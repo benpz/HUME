@@ -54,6 +54,15 @@ fn get_buffer_reports_the_buffer_language_and_line_ending() {
 }
 
 #[test]
+fn get_buffer_reports_whether_the_buffer_is_read_only() {
+    let mut ed = editor_from("-[a]>b\n");
+    insta::assert_snapshot!(get(&mut ed, "buffer read-only"), @"read-only=false");
+    run_set(&mut ed, "buffer read-only=on").unwrap();
+    insta::assert_snapshot!(get(&mut ed, "buffer read-only"), @"read-only=true");
+    assert!(ed.doc().is_read_only());
+}
+
+#[test]
 fn get_statusline_reports_the_sections_as_set_takes_them() {
     let mut ed = editor_from("-[a]>b\n");
     run_set(&mut ed, "global statusline=Mode,FilePath||Position").unwrap();
@@ -220,7 +229,7 @@ fn every_value_get_reports_sets_back_unchanged() {
             }
         }
     }
-    assert_eq!(intrinsic, ["rust", "lf"]);
+    assert_eq!(intrinsic, ["rust", "lf", "false"]);
     assert!(
         SettingKey::all().any(|setting| setting.scopes().any(|scope| scope == Scope::Pane)),
         "the pane scope is covered"

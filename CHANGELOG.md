@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Editing
+- `:ro` (or the `read-only` buffer option) makes a file or scratch buffer read-only, refusing every edit and write, and makes it writable again.
+
 ## [0.24.0] - 2026-12-12
 
 HUME now runs `init.scm` and plugins on its own Scheme interpreter in place of Steel. It follows R7RS-small, except for `call/cc`, and runs scripts about 5 times as fast as Steel. HUME also uses less than half the memory, and starts faster: about 5 times as fast with no configuration, and 7 times as fast with the example `init.scm`.

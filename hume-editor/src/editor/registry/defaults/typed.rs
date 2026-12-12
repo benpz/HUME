@@ -53,6 +53,13 @@ impl CommandRegistry {
         )
         .reg(self);
         typed(
+            "read-only",
+            "Toggle whether this buffer refuses edits and writes.",
+            &["ro"],
+            NativeTyped::Bare(typed_toggle_read_only),
+        )
+        .reg(self);
+        typed(
             "set",
             "Set a configuration value: :set global|buffer|pane key=value.",
             &[],

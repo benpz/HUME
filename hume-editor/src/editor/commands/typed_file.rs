@@ -1,4 +1,6 @@
-use hume_core::{BufferId, OnUnsaved, Severity};
+use hume_core::{
+    BufferId, BufferIntrinsicOption, ConfigOrigin, OnUnsaved, OptionInput, OptionValue, Severity,
+};
 use hume_platform::io::FileMeta;
 use hume_platform::path::AbsolutePath;
 
@@ -8,6 +10,7 @@ use super::{CloseRefused, FocusedPane};
 use crate::editor::buffer::lifecycle::{self, CloseBufferRefused};
 use crate::editor::buffer::{Buffer, BufferFile, TextRefusal};
 use crate::editor::error::CommandError;
+use crate::editor::settings::{self, BufferTarget};
 use crate::editor::tab;
 
 const STALE_WRITE_MSG: &str = "file has changed on disk (add ! to override)";
@@ -204,6 +207,27 @@ pub(in crate::editor) fn conclude_write(
     }
 }
 
+/// `:ro`: lock the focused buffer, or unlock it, through the write path of
+/// the `read-only` option.
+pub(in crate::editor) fn typed_toggle_read_only(
+    ed: &mut Editor,
+    fp: FocusedPane,
+) -> Result<(), CommandError> {
+    let bid = fp.bid(&ed.view);
+    let locked = !ed.state.buffers.get(bid).is_read_only();
+    settings::ops::apply_buffer_target(
+        &mut ed.state,
+        bid,
+        BufferTarget::Intrinsic(BufferIntrinsicOption::ReadOnly),
+        &OptionInput::Value(OptionValue::Bool(locked)),
+        ConfigOrigin::User,
+    )
+    .map_err(CommandError::new)?;
+    let state = if locked { "on" } else { "off" };
+    ed.report(Severity::Info, format!("Read-only {state}"));
+    Ok(())
+}
+
 pub(in crate::editor) fn typed_toggle_soft_wrap(
     ed: &mut Editor,
     fp: FocusedPane,
@@ -255,9 +279,9 @@ pub(in crate::editor) enum WriteKind<'a> {
     Save(&'a BufferFile),
     /// `:w <path>` on a writable buffer: it becomes the file at the path.
     SaveAs(&'a str),
-    /// `:w <path>` on a read-only buffer (e.g. `[messages]`): the content is
-    /// written to the path, but the buffer's file and dirty state are left
-    /// alone, since it did not become that file.
+    /// `:w <path>` on a view (e.g. `[messages]`): the content is written to
+    /// the path, but the buffer's file and dirty state are left alone, since
+    /// it did not become that file. A locked buffer is `Refused` instead.
     Export(&'a str),
     /// No write happens; the message says why.
     Refused(String),
@@ -265,11 +289,10 @@ pub(in crate::editor) enum WriteKind<'a> {
 
 impl<'a> WriteKind<'a> {
     pub(in crate::editor) fn classify(buf: &'a Buffer, arg: Option<&'a str>) -> Self {
-        let view = buf.is_view();
         match arg {
-            Some(path) if view => Self::Export(path),
+            Some(path) if buf.is_view() => Self::Export(path),
+            _ if buf.is_read_only() => Self::Refused(TextRefusal::ReadOnly.message(buf)),
             Some(path) => Self::SaveAs(path),
-            None if view => Self::Refused(TextRefusal::ReadOnly.message(buf)),
             None => buf
                 .file()
                 .map_or_else(|| Self::Refused("no file name".to_string()), Self::Save),
@@ -343,20 +366,22 @@ pub(in crate::editor) fn typed_write_all(
     fp: FocusedPane,
     force: bool,
 ) -> Result<(), CommandError> {
-    let dirty_savable: Vec<BufferId> = ed
-        .state
-        .buffers
-        .iter()
-        // A buffer `:w` would refuse is skipped: erroring would abort the
-        // batch after partial saves.
-        .filter(|(id, buf)| {
-            ed.state.has_unsaved_changes(*id)
-                && matches!(WriteKind::classify(buf, None), WriteKind::Save(_))
-        })
-        .map(|(id, _)| id)
-        .collect();
+    // A buffer `:w` would refuse is skipped, since erroring would abort the
+    // batch after partial saves. A locked file is named in the batch's
+    // report; a buffer with no file is not `:wa`'s to write.
+    let (mut dirty_savable, mut read_only) = (Vec::new(), Vec::new());
+    for (id, buf) in ed.state.buffers.iter() {
+        if !ed.state.has_unsaved_changes(id) {
+            continue;
+        }
+        match WriteKind::classify(buf, None) {
+            WriteKind::Save(_) => dirty_savable.push(id),
+            _ if buf.is_read_only() && buf.file().is_some() => read_only.push(id),
+            _ => {}
+        }
+    }
 
-    if dirty_savable.is_empty() {
+    if dirty_savable.is_empty() && read_only.is_empty() {
         return Ok(());
     }
 
@@ -367,7 +392,7 @@ pub(in crate::editor) fn typed_write_all(
     // saving the rest. `force` (`:wa!`) writes through the stale ones
     // instead, same as a per-buffer `:w!`. Any other write failure ends the
     // batch.
-    let batch = ed.state.pending_writes.open_batch();
+    let batch = ed.state.pending_writes.open_batch(read_only);
     for bid in dirty_savable {
         ed.request_write(bid, fp, None, force, AfterWrite::Batch(batch))?;
     }

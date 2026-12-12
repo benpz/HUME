@@ -48,6 +48,8 @@ struct WriteBatch {
     written: usize,
     stale: Vec<BufferId>,
     in_progress: Vec<BufferId>,
+    /// Modified files left unwritten because they are locked.
+    read_only: Vec<BufferId>,
 }
 
 pub(super) const SAVE_IN_PROGRESS: &str = "save in progress";
@@ -191,10 +193,16 @@ impl PendingWrites {
         self.writes.retain(|(parked, _)| *parked != bid);
     }
 
-    pub(in crate::editor) fn open_batch(&mut self) -> WriteBatchId {
+    /// Opens a `:wa` batch whose report names the `read_only` files it
+    /// leaves unwritten.
+    pub(in crate::editor) fn open_batch(&mut self, read_only: Vec<BufferId>) -> WriteBatchId {
         let id = WriteBatchId(self.next_batch);
         self.next_batch += 1;
-        self.batches.push((id, WriteBatch::default()));
+        let batch = WriteBatch {
+            read_only,
+            ..WriteBatch::default()
+        };
+        self.batches.push((id, batch));
         id
     }
 
@@ -322,6 +330,7 @@ impl Editor {
             for (reason, skipped) in [
                 ("changed on disk", batch.stale),
                 (SAVE_IN_PROGRESS, batch.in_progress),
+                ("read-only", batch.read_only),
             ] {
                 let names: Vec<String> = skipped
                     .into_iter()

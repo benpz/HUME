@@ -134,6 +134,13 @@ fn set_completer_value_line_ending() {
 }
 
 #[test]
+fn set_completer_value_read_only() {
+    let result = set_result("set buffer read-only=");
+    assert_eq!(names_of(&result), vec!["false", "true"]);
+    assert!(names_of(&set_result("set global read-only=")).is_empty());
+}
+
+#[test]
 fn set_completer_value_wrap_mode() {
     let result = set_result("set global wrap-mode=");
     assert_eq!(names_of(&result), vec!["indent", "none", "soft", "word"]);

@@ -499,6 +499,21 @@ fn buffer_read_only_is_true_for_a_plugin_view_only() {
     assert_eq!(ed.state.status_msg.text(), Some("#f #t"));
 }
 
+/// A buffer locked with `:ro` reads as read-only to a script, through
+/// `buffer-read-only?` and its `read-only` option.
+#[test]
+fn a_locked_buffer_reads_as_read_only_to_a_script() {
+    let mut ed = editor_from("-[h]>ello\n");
+    ed.execute_typed("ro", None).unwrap();
+    run_show_probe(
+        &mut ed,
+        r#"(log! 'info (string-append (text-of (buffer-read-only? pane)) " "
+                                     (text-of (get-buffer-option pane "read-only"))))"#,
+    );
+
+    assert_eq!(ed.state.status_msg.text(), Some("#t #t"));
+}
+
 #[test]
 fn buffer_read_only_is_true_for_messages() {
     let mut ed = editor_from("-[h]>ello\n");

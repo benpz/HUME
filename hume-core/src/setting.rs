@@ -11,6 +11,8 @@ named_enum! {
         Language => "language",
         /// The line ending a save writes (`lf` or `crlf`).
         LineEnding => "line-ending",
+        /// Whether the buffer refuses edits and writes. Always on for a view.
+        ReadOnly => "read-only",
     }
 }
 

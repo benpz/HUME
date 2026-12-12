@@ -1,9 +1,8 @@
 use std::ops::Range;
 
 use super::{CompletionCtx, CompletionItem, MinibufArg, theme_name_candidates};
-use crate::editor::settings::{Scope, SettingArg, SettingKey, SettingText, THEME, TableKey};
+use crate::editor::settings::{Scope, SettingArg, SettingKey, THEME, TableKey};
 use hume_core::BufferIntrinsicOption;
-use hume_editing::text::LineEnding;
 
 // ── :set arguments ────────────────────────────────────────────────────────────
 
@@ -43,8 +42,8 @@ fn complete_set_key(scope: Scope, rest: &str) -> Vec<CompletionItem> {
     prefix_completions(keys, rest)
 }
 
-/// Completes the value. A settings-table key offers
-/// [`TableKey::value_names`]; `language` and `theme` are dynamic.
+/// Completes the value. A key offers [`SettingKey::value_names`], except
+/// `language` and `theme`, whose values are dynamic.
 ///
 /// Every key checks its scope before offering values, by the rule `:set`
 /// enforces, so e.g. `:set pane indent-style=` (indent-style isn't pane-scoped) never
@@ -63,15 +62,15 @@ fn complete_set_value(
         SettingKey::Intrinsic(BufferIntrinsicOption::Language) => {
             prefix_completions(ctx.languages.iter_names(), value_prefix)
         }
-        SettingKey::Intrinsic(BufferIntrinsicOption::LineEnding) => {
-            prefix_completions(LineEnding::VALUES.iter().copied(), value_prefix)
-        }
         SettingKey::Table(TableKey::Global(THEME)) => prefix_completions(
             theme_name_candidates(ctx.dirs).iter().map(String::as_str),
             value_prefix,
         ),
-        SettingKey::Table(key) => {
-            prefix_completions(key.value_names().iter().copied(), value_prefix)
+        SettingKey::Intrinsic(
+            BufferIntrinsicOption::LineEnding | BufferIntrinsicOption::ReadOnly,
+        )
+        | SettingKey::Table(_) => {
+            prefix_completions(setting.value_names().iter().copied(), value_prefix)
         }
     }
 }

@@ -2290,6 +2290,7 @@ mod plum_helpers;
 mod popup_format;
 mod position_stores;
 mod read_only_buffer;
+mod read_only_lock;
 mod read_only_view;
 mod registers;
 mod registers_script;

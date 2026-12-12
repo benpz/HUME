@@ -88,7 +88,7 @@ HUME has one working directory, which `:pwd` shows and `:cd` changes. Relative p
 
 ## Quitting
 
-On a read-only buffer such as `[messages]`, or a scratch buffer you haven't edited, `:q` takes the pane back to the file or unsaved buffer it showed before, and keeps the pane and tab open. The read-only or scratch buffer closes once no pane shows it.
+On a read-only view such as `[messages]`, or a scratch buffer you haven't edited, `:q` takes the pane back to the file or unsaved buffer it showed before, and keeps the pane and tab open. The view or scratch buffer closes once no pane shows it.
 
 On any other buffer, or when the pane showed no file or unsaved buffer before, `:q` closes the smallest thing that is open:
 
@@ -106,7 +106,7 @@ Launched with no arguments, HUME opens a scratch buffer named `*scratch*`. It ha
 
 ## Read-only buffers
 
-Some commands open read-only buffers for inspecting the editor's state:
+Some commands open read-only views for inspecting the editor's state:
 
 | Command | Buffer | Contents |
 |---------|--------|----------|
@@ -115,6 +115,8 @@ Some commands open read-only buffers for inspecting the editor's state:
 | `:lsp-status` (`core:lsp`) | `[lsp-status]` | Language server status |
 
 The statusline shows `[RO]` for them, and editing commands are refused with a warning. Otherwise they are regular buffers: you can scroll, search, and close them with `:q` or `:bd`.
+
+Any file or scratch buffer can be made read-only too: `:ro` turns it on, and `:ro` again turns it off. `:set buffer read-only=on` does the same. A read-only buffer refuses every edit and every write: `:w`, `:w!` and `:w <path>` all fail until you turn it off, and `:wa` names it among the buffers it skips. `:e!` still reloads it from disk, and it stays read-only. A buffer can't be made read-only while a shell command started with `|` is running in it. A view such as `[messages]` is always read-only and can't be made writable.
 
 In `[messages]`, each entry's `[warning]`/`[error]`/`[trace]` tag and message text are colored by severity, and themes can restyle these independently of everything else.
 

@@ -69,10 +69,10 @@ The standard procedures, the SRFIs' and your own `define`s are plain Scheme proc
 
 | Call | Effect |
 |------|--------|
-| `set-option!` | `(set-option! key value)`{.sig} Set a global option, in the type `get-option` returns for it. Of two values from the same rank, the later wins. Raises for the per-buffer `language` and `line-ending` |
+| `set-option!` | `(set-option! key value)`{.sig} Set a global option, in the type `get-option` returns for it. Of two values from the same rank, the later wins. Raises for the per-buffer `language`, `line-ending` and `read-only` |
 | `set-buffer-option!` | `(set-buffer-option! pane key value)`{.sig} Set an option on `pane`'s buffer only, ranked against the buffer's own overrides as `set-option!` is against the global value. Raises for a global-only option |
-| `get-option` | `(get-option key)`{.sig} Read an option's global value, ignoring any buffer override. Raises for the per-buffer `language` and `line-ending` |
-| `get-buffer-option` | `(get-buffer-option pane key)`{.sig} Read `pane`'s buffer's effective value: its own override if set, else the global default (`language` and `line-ending` have no global default). Raises for a global-only option |
+| `get-option` | `(get-option key)`{.sig} Read an option's global value, ignoring any buffer override. Raises for the per-buffer `language`, `line-ending` and `read-only` |
+| `get-buffer-option` | `(get-buffer-option pane key)`{.sig} Read `pane`'s buffer's effective value: its own override if set, else the global default (`language`, `line-ending` and `read-only` have no global default). Raises for a global-only option |
 | `set-scope-styles!` | `(set-scope-styles! styles)`{.sig} Style scopes on top of every theme. `styles`: a list of hashmaps with the keys `'scope`, `'fg`, `'bg`, `'underline` (a hashmap of `'style` and `'color`) and `'modifiers` (a list of symbols), every key but `'scope` optional. See below |
 | `configure-statusline!` | `(configure-statusline! left center right)`{.sig} Set the three statusline sections, each a list of element name strings; `(get-option "statusline")` reads them back as a hashmap of `'left`, `'center` and `'right` |
 | `set-statusline-text!` | `(set-statusline-text! pane source text)`{.sig} Push `text` for a `"custom:<source>"` statusline element, scoped to `pane`'s buffer; an empty string clears it |
@@ -256,7 +256,7 @@ Only `buffer-key`, `buffer-live?`, `pane-live?`, `diagnostic-counts`, and `diagn
 | `buffer-display-path` |  | `(buffer-display-path pane [#:relative dir])`{.sig} A path for display (absolute, home directory as `~`), or `#f` for an unsaved buffer. With `#:relative dir`, relative to `dir` when the file is inside it, such as `#:relative (cwd)` for the working directory. For printing only, never for file access |
 | `buffer-name` |  | `(buffer-name pane)`{.sig} The display name: a view buffer's label (such as `[messages]`), else the filename, else the scratch buffer's name (`"*scratch*"`, `"*scratch-2*"`, …) |
 | `buffer-dirty?` |  | `(buffer-dirty? pane)`{.sig} `#t` if the buffer has unsaved edits |
-| `buffer-read-only?` |  | `(buffer-read-only? pane)`{.sig} `#t` for a read-only view: `[messages]`, `[plugin-status]`, `[lsp-status]`, or one `show-read-only-buffer!` shows. A buffer where a `\|` is running is busy, not read-only |
+| `buffer-read-only?` |  | `(buffer-read-only? pane)`{.sig} `#t` for a read-only view (`[messages]`, `[plugin-status]`, `[lsp-status]`, or one `show-read-only-buffer!` shows) and for a buffer whose `read-only` option is on. A buffer where a `\|` is running is busy, not read-only |
 | `buffer-text` |  | `(buffer-text pane [#:range range])`{.sig} The buffer's live content as a string, unsaved edits included. It always ends with a line break, and its line endings are always `\n`, whatever the file uses. For `range`, see below |
 | `buffer-lines` |  | `(buffer-lines pane [#:range range])`{.sig} The content as a list of lines, each with its ending stripped. For `range`, see below |
 | `buffer-line-count` |  | `(buffer-line-count pane)`{.sig} The number of lines `buffer-lines` returns, without building the list |

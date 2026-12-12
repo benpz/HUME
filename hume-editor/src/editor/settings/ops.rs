@@ -33,9 +33,7 @@ use hume_engine::pipeline::EngineView;
 
 #[cfg(any(test, feature = "test-util"))]
 use super::OptionAccess;
-use super::{
-    BufferKey, BufferTarget, GlobalKey, ResyncKey, SettingText, Shape, THEME, TableKey, kind,
-};
+use super::{BufferKey, BufferTarget, GlobalKey, ResyncKey, Shape, THEME, TableKey, kind};
 use crate::editor::EditorState;
 use crate::editor::buffer::Buffer;
 use crate::editor::theme;
@@ -190,8 +188,11 @@ pub(in crate::editor) fn apply_buffer_target(
         BufferTarget::Intrinsic(BufferIntrinsicOption::LineEnding) => {
             set_line_ending(state, bid, value, by).map(|()| BufferOptionWrite::Applied)
         }
+        BufferTarget::Intrinsic(BufferIntrinsicOption::ReadOnly) => {
+            set_read_only(state, bid, value, by).map(|()| BufferOptionWrite::Applied)
+        }
         BufferTarget::Intrinsic(opt @ BufferIntrinsicOption::Language) => {
-            let text = kind::parse_as::<kind::FreeText, String>(opt.name(), value)?;
+            let text = kind::parse_as::<super::LanguageKind, String>(opt.name(), value)?;
             let language = LanguageOptionText::decode(&text).map(str::to_owned);
             Ok(BufferOptionWrite::Language(language))
         }
@@ -207,7 +208,7 @@ pub(in crate::editor) fn read_buffer_target(
 ) -> Shape {
     match target {
         BufferTarget::Override(key) => super::read_buffer(key, &state.settings, &buf.overrides),
-        BufferTarget::Intrinsic(opt) => Shape::Text(intrinsic_text(state, buf, opt)),
+        BufferTarget::Intrinsic(opt) => intrinsic_shape(state, buf, opt),
     }
 }
 
@@ -239,7 +240,7 @@ fn set_line_ending(
     by: ConfigOrigin,
 ) -> Result<(), String> {
     let key = BufferIntrinsicOption::LineEnding.name();
-    let line_ending = kind::parse_as::<kind::Typed, LineEnding>(key, value)?;
+    let line_ending = kind::parse_as::<super::LineEndingKind, LineEnding>(key, value)?;
     if !state
         .buffers
         .get_mut(bid)
@@ -250,13 +251,34 @@ fn set_line_ending(
     Ok(())
 }
 
-/// `opt`'s value on `buf` as the text `:set buffer` takes back.
-fn intrinsic_text(state: &EditorState, buf: &Buffer, opt: BufferIntrinsicOption) -> String {
+/// Parse `value` as a bool and lock or unlock `bid` from `by`. Refused on a
+/// view. A write a higher origin's lock shadows is reported at Trace.
+fn set_read_only(
+    state: &mut EditorState,
+    bid: BufferId,
+    value: &OptionInput,
+    by: ConfigOrigin,
+) -> Result<(), String> {
+    let key = BufferIntrinsicOption::ReadOnly.name();
+    let locked = kind::parse_as::<super::ReadOnlyKind, bool>(key, value)?;
+    if !state.buffers.get_mut(bid).set_read_only(locked, by)? {
+        state.report_shadowed("option", format_args!("'{key}' value"));
+    }
+    Ok(())
+}
+
+/// `opt`'s value on `buf`, in the shape `:set buffer` takes back.
+fn intrinsic_shape(state: &EditorState, buf: &Buffer, opt: BufferIntrinsicOption) -> Shape {
     match opt {
-        BufferIntrinsicOption::Language => {
-            LanguageOptionText::encode(buf.language_name(&state.config.languages)).to_owned()
+        BufferIntrinsicOption::Language => <super::LanguageKind as kind::Kind<String>>::shape(
+            &LanguageOptionText::encode(buf.language_name(&state.config.languages)).to_owned(),
+        ),
+        BufferIntrinsicOption::LineEnding => {
+            <super::LineEndingKind as kind::Kind<LineEnding>>::shape(&buf.text().line_ending())
         }
-        BufferIntrinsicOption::LineEnding => buf.text().line_ending().to_text(),
+        BufferIntrinsicOption::ReadOnly => {
+            <super::ReadOnlyKind as kind::Kind<bool>>::shape(&buf.is_read_only())
+        }
     }
 }
 

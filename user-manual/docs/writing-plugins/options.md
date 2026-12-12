@@ -23,7 +23,7 @@ Outside the body, your code sets values on behalf of whoever made it run. A comm
 Pass the pane you were given (an `on-language-set` handler receives one) rather than assuming the buffer you care about is the focused one. A named value comes back as a string, like `indent-style`'s `"soft"`. Both raise for an unknown option name.
 
 - A global-only option, such as `theme`, has no buffer value, so `get-buffer-option` and `set-buffer-option!` raise for it.
-- `language` and `line-ending` are per-buffer, with no global value, so `get-option` and `set-option!` raise for them. `(get-buffer-option pane "language")` returns the buffer's language name, or `""` if it has none. `(get-buffer-option pane "line-ending")` returns `"lf"` or `"crlf"`.
+- `language`, `line-ending` and `read-only` are per-buffer, with no global value, so `get-option` and `set-option!` raise for them. `(get-buffer-option pane "language")` returns the buffer's language name, or `""` if it has none. `(get-buffer-option pane "line-ending")` returns `"lf"` or `"crlf"`. `(get-buffer-option pane "read-only")` returns `#t` or `#f`, and `set-buffer-option!` raises when it tries to make a view writable, or to make a buffer read-only while a `|` is running in it.
 - `(get-option "shell")` returns a list of strings, the program and its first arguments: `'("sh" "-c")`.
 - For `wrap-mode`, `get-buffer-option` reads the buffer and global levels only: a pane pinned with `:set pane wrap-mode=…` can show a different style than it reports.
 

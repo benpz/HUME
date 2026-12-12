@@ -75,12 +75,13 @@ Each of these options has a global default and a per-buffer override, which wins
 - Set the global default with `:set global <option>=<value>` or `(set-option! "option" value)`.
 - Override the current buffer with `:set buffer <option>=<value>`, or from a script with `(set-buffer-option! pane "option" value)`. To override per language, do it from the `on-language-set` hook (see [From `init.scm`](configuration.md#from-init-scm)).
 
-`language` and `line-ending` are the exceptions, with no global default:
+`language`, `line-ending` and `read-only` are the exceptions, with no global default:
 
 - `language` is auto-detected per buffer, and setting it overrides the detection for that buffer. `:set buffer language=` with nothing after the `=` (or `""` from a script) clears it.
 - `line-ending` is read from the file when it opens (new buffers use `lf`) and can only be set per buffer. Reloading the file from disk takes its line ending again.
+- `read-only` starts off for every file and scratch buffer and can only be set per buffer. `:ro` toggles it. See [Read-only buffers](files-and-buffers.md#read-only-buffers).
 
-A buffer option you set, with `:set buffer` or from a hook in your `init.scm`, beats a value a plugin sets for the same buffer, whichever comes first. `language` and `line-ending` rank the same way.
+A buffer option you set, with `:set buffer` or from a hook in your `init.scm`, beats a value a plugin sets for the same buffer, whichever comes first. `language`, `line-ending` and `read-only` rank the same way.
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
@@ -99,6 +100,7 @@ A buffer option you set, with `:set buffer` or from a hook in your `init.scm`, b
 | `insert-select-on-exit` | bool | `true` | Leaving Insert mode keeps the text you typed selected, instead of leaving a plain cursor |
 | `language` | string | *(auto-detected)* | The buffer's language: picks its syntax highlighting, language server, and language-specific plugins |
 | `line-ending` | `lf` \| `crlf` | *(from the file)* | The line ending a save writes. Changing it marks the buffer modified but is not an undo step, so `u` does not revert it. Setting it back to the file's own ending makes the buffer unmodified again |
+| `read-only` | bool | `false` | Refuse every edit and every write of the buffer. Always `true` for a read-only view such as `[messages]`, which can't be made writable |
 | `undo-persist` | bool | `false` | Saving the file also saves its undo history, so `u` can step back through it after the file is opened again. See [Saved undo history](files-and-buffers.md#saved-undo-history) |
 | `whitespace-newline` | `none` \| `all` | `none` | When to render newline indicators |
 | `whitespace-space` | `none` \| `all` \| `trailing` | `none` | When to render space indicators. Also reveals invisible Unicode spaces (non-breaking and ideographic) with a distinct `⍽` marker |

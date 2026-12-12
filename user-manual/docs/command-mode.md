@@ -19,14 +19,14 @@ For running HUME from a shell instead, see [Command-line Flags](cli.md).
 
 | Command | Effect |
 |---------|--------|
-| `:q`, `:quit` | Go back from a read-only or unedited scratch buffer; otherwise close the focused pane, or its tab, or the buffer; quit HUME when there is nothing left to return to. See [Quitting](files-and-buffers.md#quitting) |
+| `:q`, `:quit` | Go back from a read-only view or unedited scratch buffer; otherwise close the focused pane, or its tab, or the buffer; quit HUME when there is nothing left to return to. See [Quitting](files-and-buffers.md#quitting) |
 | `:q!` | Same, discarding unsaved changes |
 | `:qa`, `:quit-all` | Quit everything. Refuses if any buffer has unsaved changes, and shows the first one: in a pane or tab already showing it, or else in the focused pane |
 | `:qa!` | Quit everything, discarding unsaved changes |
 | `:w`, `:write` | Save |
 | `:w <path>` | Save as |
 | `:w!` | Save, retrying with a permission change if the first attempt is refused; also overwrites a file changed on disk since it was last read or saved |
-| `:wa`, `:write-all` | Save every modified buffer |
+| `:wa`, `:write-all` | Save every modified buffer, skipping read-only ones |
 | `:wa!` | Save every modified buffer as `:w!` does, including those whose file changed on disk |
 | `:wq`, `:write-quit` | Save, then close as `:q` does |
 | `:wq!` | Save as `:w!` does, then close as `:wq` does |
@@ -58,6 +58,7 @@ See [Files & Buffers](files-and-buffers.md#external-changes) for what happens wh
 | `:n`, `:new` | Open a new empty scratch buffer in the current pane |
 | `:bd`, `:buffer-delete` | Close the buffer; each pane showing it goes back to the file it showed before. Refuses if there are unsaved changes; closing the last one leaves a scratch buffer |
 | `:bd!` | Close the buffer, discarding unsaved changes |
+| `:ro`, `:read-only` | Make the buffer read-only, or writable again: a read-only buffer refuses every edit and every write. See [Read-only buffers](files-and-buffers.md#read-only-buffers) |
 
 To switch buffers from a key, bind the editor commands `goto-prev-buffer`, `goto-next-buffer` and `goto-alternate-buffer` in `init.scm`; `core:vim-keybind` binds `goto-alternate-buffer` to `Ctrl-6`. `buffer-new` opens a new scratch buffer, as `:new` does.
 

@@ -8,7 +8,9 @@ use crate::editor::clock::Clock;
 use crate::editor::edit_session::EditGroup;
 use crate::editor::position_stores::PositionStores;
 use crate::editor::settings::BufferOverrides;
-use hume_core::{BufferId, BufferLanguageTie, Claim, ConfigOrigin, LaterWins, PaneHandle, PaneId};
+use hume_core::{
+    BufferId, BufferLanguageTie, Claim, ConfigOrigin, LaterWins, PaneHandle, PaneId, Ranked,
+};
 use hume_editing::change_log::ChangeLog;
 use hume_editing::changeset::{ChangeSet, changeset_from_line_diff};
 use hume_editing::edit::{Edited, TextChange};
@@ -160,8 +162,13 @@ impl HistoryMark {
 
 /// What a buffer's text belongs to.
 enum Origin {
-    /// Text the user owns: a file's or a scratch buffer's.
-    Real { backing: Backing },
+    /// Text the user owns: a file's or a scratch buffer's. `lock` holds
+    /// whether it is read-only, from the origin of the write that set it;
+    /// empty, it is writable.
+    Real {
+        backing: Backing,
+        lock: Ranked<bool, LaterWins>,
+    },
     /// A read-only view of text the editor or a plugin built, such as
     /// `[messages]`, named by its label in the statusline and `:ls`.
     View(ViewLabel),
@@ -259,7 +266,8 @@ pub(crate) struct Buffer {
     /// The line ending at the last save (or first open). A line-ending change
     /// records no revision, so unsaved-ness compares this against the text's.
     saved_line_ending: LineEnding,
-    /// The file or view the text belongs to, if any.
+    /// The file or view the text belongs to, if any, and whether a file or
+    /// scratch buffer is locked.
     origin: Origin,
     /// Active search pattern shared by all panes viewing this buffer.
     /// `None` when no search is active. A present `SearchPattern` is always
@@ -457,10 +465,33 @@ impl Buffer {
         matches!(self.origin, Origin::View(_))
     }
 
-    /// `true` when the buffer blocks user edits: `doc_ops` refuses every
-    /// text change and Insert mode is refused. It may still be highlighted.
+    /// `true` for a view, or a buffer locked with the `read-only` option:
+    /// `doc_ops` refuses every text change, Insert mode is refused, and a
+    /// locked buffer refuses every write. It may still be highlighted.
     pub(crate) fn is_read_only(&self) -> bool {
-        self.is_view()
+        match &self.origin {
+            Origin::Real { lock, .. } => lock.get() == Some(&true),
+            Origin::View(_) => true,
+        }
+    }
+
+    /// Lock or unlock the buffer from `by`. `Ok(false)`, changing nothing,
+    /// when a higher origin set the lock. A view takes the lock it already
+    /// has and refuses an unlock. Locking a held buffer is refused, since
+    /// the held work must land on its text.
+    pub(in crate::editor) fn set_read_only(
+        &mut self,
+        locked: bool,
+        by: ConfigOrigin,
+    ) -> Result<bool, String> {
+        if locked && self.is_busy() {
+            return Err(TextRefusal::Busy.message(self));
+        }
+        match &mut self.origin {
+            Origin::Real { lock, .. } => Ok(lock.write(locked, by).outcome.is_applied()),
+            Origin::View(_) if locked => Ok(true),
+            Origin::View(label) => Err(format!("{label} is always read-only")),
+        }
     }
 
     /// `true` while a [`TextHold`] on this buffer is alive.
@@ -561,8 +592,8 @@ impl Buffer {
     /// write of it is an export (see `WriteKind::classify`).
     pub(in crate::editor::buffer) fn set_file(&mut self, file: BufferFile) {
         match &mut self.origin {
-            Origin::Real { backing } => *backing = Backing::File(file),
-            Origin::View(_) => debug_assert!(false, "a view buffer is bound to a file"),
+            Origin::Real { backing, .. } => *backing = Backing::File(file),
+            Origin::View(_) => unreachable!("a view buffer is bound to a file"),
         }
     }
 
@@ -571,9 +602,11 @@ impl Buffer {
         match &self.origin {
             Origin::Real {
                 backing: Backing::File(file),
+                ..
             } => Some(file),
             Origin::Real {
                 backing: Backing::Scratch(_),
+                ..
             }
             | Origin::View(_) => None,
         }
@@ -617,9 +650,11 @@ impl Buffer {
         match &self.origin {
             Origin::Real {
                 backing: Backing::Scratch(number),
+                ..
             } => number.to_string(),
             Origin::Real {
                 backing: Backing::File(file),
+                ..
             } => file.file_name().to_string_lossy().into_owned(),
             Origin::View(label) => label.to_string(),
         }

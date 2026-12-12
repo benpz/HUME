@@ -1435,7 +1435,7 @@ argument), then ``Enter``. Many have short aliases.
 | :qa       | quit the editor (refuses if any buffer is unsaved; use :qa!)    |
 +-----------+-----------------------------------------------------------------+
 
-On a read-only buffer such as ``[messages]``, or a scratch buffer you
+On a read-only view such as ``[messages]``, or a scratch buffer you
 haven't edited, ``:q`` takes the pane back to the file it showed
 before. Otherwise it closes the smallest thing that is open: the
 focused pane when the tab has several, the tab when only one pane is

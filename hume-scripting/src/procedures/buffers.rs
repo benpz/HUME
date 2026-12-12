@@ -100,7 +100,8 @@ pub(crate) fn buffer_dirty(buffers: &mut dyn BufferReads, bid: BufferId) -> Resu
         .ok_or_else(|| not_live("pane", bid))
 }
 
-/// Whether `bid` is a read-only view buffer.
+/// Whether `bid` refuses edits: a view, or a buffer locked with the
+/// `read-only` option.
 pub(crate) fn buffer_read_only(
     buffers: &mut dyn BufferReads,
     bid: BufferId,

@@ -31,6 +31,7 @@ use std::hash::Hash;
 
 use hume_core::{BufferIntrinsicOption, Claim, ConfigOrigin, DiagSeverity, LaterWins, OptionInput};
 use hume_editing::tab_style::TabStyle;
+use hume_editing::text::LineEnding;
 use hume_engine::builtins::line_number::LineNumberStyle;
 use hume_engine::pane::{WhitespaceConfig, WhitespaceRender, WrapMode};
 use hume_platform::path::AbsolutePath;
@@ -286,6 +287,12 @@ pub(in crate::editor) enum SettingKey {
     Table(TableKey),
 }
 
+// The kind each buffer-intrinsic option is parsed, completed and read back
+// with, named once for `:set`, its completion and `:get`.
+type LanguageKind = kind::FreeText;
+type LineEndingKind = kind::Typed;
+type ReadOnlyKind = kind::Bool;
+
 impl SettingKey {
     /// The setting `key` names, `None` for an unknown key.
     pub(in crate::editor) fn named(key: &str) -> Option<Self> {
@@ -332,6 +339,23 @@ impl SettingKey {
         match self {
             Self::Table(TableKey::Buffer(key)) => key.pane(),
             Self::Table(TableKey::Global(_)) | Self::Intrinsic(_) => None,
+        }
+    }
+
+    /// The values `:set` value completion offers for the setting, by the
+    /// parser it is written with. Empty for one that takes free text.
+    pub(in crate::editor) fn value_names(self) -> &'static [&'static str] {
+        match self {
+            Self::Intrinsic(BufferIntrinsicOption::Language) => {
+                <LanguageKind as kind::Kind<String>>::NAMES
+            }
+            Self::Intrinsic(BufferIntrinsicOption::LineEnding) => {
+                <LineEndingKind as kind::Kind<LineEnding>>::NAMES
+            }
+            Self::Intrinsic(BufferIntrinsicOption::ReadOnly) => {
+                <ReadOnlyKind as kind::Kind<bool>>::NAMES
+            }
+            Self::Table(key) => key.value_names(),
         }
     }
 

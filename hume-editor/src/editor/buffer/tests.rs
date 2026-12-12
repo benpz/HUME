@@ -1143,6 +1143,18 @@ fn changing_a_held_buffers_text_panics() {
 }
 
 #[test]
+fn a_held_buffer_refuses_the_lock() {
+    let mut d = doc("-[a]>\n");
+    let _hold = d.buf_mut().hold_text();
+    let err = d
+        .buf_mut()
+        .set_read_only(true, ConfigOrigin::User)
+        .expect_err("the lock waits for the hold");
+    insta::assert_snapshot!(err, @"*scratch* is busy: a pipe is running");
+    assert!(!d.buf().is_read_only());
+}
+
+#[test]
 fn a_held_buffer_refuses_a_line_ending_change() {
     let mut d = doc("-[a]>\n");
     let _hold = d.buf_mut().hold_text();
