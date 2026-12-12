@@ -913,6 +913,15 @@ fn set_buffer_prefer_line_comments() {
 }
 
 #[test]
+fn set_buffer_reflow_width() {
+    let global = default_settings();
+    assert_eq!(global.reflow_width, 80);
+    let ov = buffer("reflow-width", "72").unwrap();
+    assert_eq!(ov.reflow_width(&global), 72);
+    assert!(buffer("reflow-width", "0").is_err());
+}
+
+#[test]
 fn set_buffer_word_selects_whitespace() {
     let global = default_settings();
     let ov = buffer("word-selects-whitespace", "after").unwrap();

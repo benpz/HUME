@@ -203,6 +203,26 @@ fn join_lines_keeps_the_token_of_a_comment_after_code() {
 }
 
 #[test]
+fn join_lines_drops_a_repeated_token_whole() {
+    let tokens = LineCommentTokens::from_strs(&[";"]);
+    assert_state!(
+        ";; -[a]>\n;; b\n",
+        |(text, sels)| join(text, sels, Some(CommentTokens::Line(&tokens))),
+        ";; a-[ ]>b\n"
+    );
+}
+
+#[test]
+fn join_lines_keeps_a_token_repeated_another_number_of_times() {
+    let tokens = LineCommentTokens::from_strs(&[";"]);
+    assert_state!(
+        ";;; -[a]>\n;; b\n",
+        |(text, sels)| join(text, sels, Some(CommentTokens::Line(&tokens))),
+        ";;; a-[ ]>;; b\n"
+    );
+}
+
+#[test]
 fn join_lines_keeps_code_after_a_comment_line() {
     assert_state!(
         "// -[a]>\nx;\n",

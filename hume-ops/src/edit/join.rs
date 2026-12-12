@@ -39,9 +39,9 @@ struct Join {
 /// whitespace of the next line) with a single space. Whitespace-only or empty
 /// next lines produce no separator; the newline is simply removed.
 ///
-/// `comments` gives the line comment token at each site
+/// `comments` gives the line comment marker at each site
 /// [`join_comment_sites`] lists for `view`. When both lines of a pair start
-/// with the same token, the next line's token and the blanks after it go
+/// with the same marker, the next line's marker and the blanks after it go
 /// too, and a next line holding nothing else counts as blank.
 ///
 /// # Panics
@@ -55,17 +55,17 @@ pub fn plan_join_lines(view: EditView<'_>, comments: &SiteComments) -> JoinPlan 
             let Some(run) = run else {
                 return Vec::new();
             };
-            let mut token = comment_token(text, run.start, comments);
+            let mut marker = comment_marker(text, run.start, comments);
             run.iter()
                 .map(|line| {
                     let next = line.advance(1);
-                    let next_token = comment_token(text, next, comments);
-                    let shared = shared_token_end(text, token, next_token);
-                    token = next_token;
+                    let next_marker = comment_marker(text, next, comments);
+                    let shared = shared_marker_end(text, marker, next_marker);
+                    marker = next_marker;
                     let next_break = text.lines().newline(next);
                     let content_start = match shared {
-                        Some(token_end) => {
-                            next_nonblank(text, token_end, next_break.into()).unwrap_or(next_break)
+                        Some(marker_end) => {
+                            next_nonblank(text, marker_end, next_break.into()).unwrap_or(next_break)
                         }
                         None => text.lines().indent_end(next),
                     };
@@ -115,7 +115,7 @@ fn joined_runs<'v>(
     })
 }
 
-/// Where [`plan_join_lines`] reads a comment token for the selections of
+/// Where [`plan_join_lines`] reads a comment marker for the selections of
 /// `view`: every line it joins, and the line each is joined to.
 pub fn join_comment_sites(view: EditView<'_>) -> CommentSites {
     let text = view.text();
@@ -187,22 +187,22 @@ pub fn apply_join_plan(state: EditState, plan: JoinPlan) -> Edited {
     })
 }
 
-/// The line comment token that starts `line`.
-fn comment_token(
+/// The line comment marker that starts `line`.
+fn comment_marker(
     text: &BufferText,
     line: ContentLine,
     comments: &SiteComments,
 ) -> Option<ClusterRange> {
-    comments.token_at(text.lines().indent_end(line))
+    comments.marker_at(text.lines().indent_end(line))
 }
 
-/// The end of `next`, the next line's token, when the line before starts
-/// with the same `token`.
-fn shared_token_end(
+/// The end of `next`, the next line's marker, when the line before starts
+/// with the same `marker`.
+fn shared_marker_end(
     text: &BufferText,
-    token: Option<ClusterRange>,
+    marker: Option<ClusterRange>,
     next: Option<ClusterRange>,
 ) -> Option<ClusterBound> {
-    let (token, next) = (token?, next?);
-    (text.slice(token.chars()) == text.slice(next.chars())).then(|| next.end())
+    let (marker, next) = (marker?, next?);
+    (text.slice(marker.chars()) == text.slice(next.chars())).then(|| next.end())
 }

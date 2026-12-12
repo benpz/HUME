@@ -162,6 +162,8 @@ A line that opens a block comment, such as Lua's `--[[`, isn't a line comment, a
 
 `J` on two lines that start with the same line comment drops the second line's marker, so the comment reads as one line.
 
+A marker that repeats its last character, such as `;;` or `///`, is continued and dropped whole.
+
 Inside an embedded block, such as a fenced code block in Markdown, the block's own language decides the comment. To change a language's comments, see `configure-language!` in [Language settings](syntax-highlighting.md#language-settings).
 
 ## Shell commands

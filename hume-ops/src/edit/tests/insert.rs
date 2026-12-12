@@ -960,6 +960,36 @@ fn line_break_above_a_comment_line_copies_its_prefix() {
     );
 }
 
+/// [`break_with_tokens`] at the cursor in a language whose one line comment
+/// token is `;`.
+fn semicolon_break(text: BufferText, sels: SelectionSet) -> Edited {
+    let tokens = LineCommentTokens::from_strs(&[";"]);
+    break_with_tokens(
+        text,
+        sels,
+        LineBreak::AtCursor,
+        CommentTokens::Line(&tokens),
+    )
+}
+
+#[test]
+fn line_break_continues_a_repeated_token_whole() {
+    assert_state!(
+        ";; a-[b]>\n",
+        |(text, sels)| semicolon_break(text, sels),
+        ";; a\n;; -[b]>\n"
+    );
+}
+
+#[test]
+fn line_break_inside_a_repeated_token_is_plain() {
+    assert_state!(
+        ";-[;]> a\n",
+        |(text, sels)| semicolon_break(text, sels),
+        ";\n-[;]> a\n"
+    );
+}
+
 #[test]
 fn line_break_above_a_code_line_copies_its_indent() {
     assert_state!(

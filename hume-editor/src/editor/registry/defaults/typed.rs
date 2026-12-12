@@ -274,6 +274,13 @@ impl CommandRegistry {
         )
         .reg(self);
         typed(
+            "reflow",
+            "Rewrap the selected lines' paragraphs at reflow-width, or at N: :reflow 72.",
+            &[],
+            NativeTyped::Arg(typed_reflow),
+        )
+        .reg(self);
+        typed(
             "earlier",
             "Step back N revisions (:earlier 3) or to the state as of an age ago (:earlier 5m).",
             &[],

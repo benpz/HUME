@@ -101,6 +101,7 @@ A buffer option you set, with `:set buffer` or from a hook in your `init.scm`, b
 | `language` | string | *(auto-detected)* | The buffer's language: picks its syntax highlighting, language server, and language-specific plugins |
 | `line-ending` | `lf` \| `crlf` | *(from the file)* | The line ending a save writes. Changing it marks the buffer modified but is not an undo step, so `u` does not revert it. Setting it back to the file's own ending makes the buffer unmodified again |
 | `read-only` | bool | `false` | Refuse every edit and every write of the buffer. Always `true` for a read-only view such as `[messages]`, which can't be made writable |
+| `reflow-width` | integer, at least 1 | `80` | The widest line `:reflow` leaves, in columns, when it is given no width. See [Editing](command-mode.md#editing) |
 | `undo-persist` | bool | `false` | Saving the file also saves its undo history, so `u` can step back through it after the file is opened again. See [Saved undo history](files-and-buffers.md#saved-undo-history) |
 | `whitespace-newline` | `none` \| `all` | `none` | When to render newline indicators |
 | `whitespace-space` | `none` \| `all` \| `trailing` | `none` | When to render space indicators. Also reveals invisible Unicode spaces (non-breaking and ideographic) with a distinct `⍽` marker |

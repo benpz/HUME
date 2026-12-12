@@ -958,6 +958,9 @@ define_settings! {
         // line token per line instead of the language's block pair.
         "comment-prefer-line" => comment_prefer_line: bool = false,
             parser: Bool;
+        // The widest line `:reflow` leaves, in display columns.
+        "reflow-width" => reflow_width: usize = 80,
+            parser: UsizeNonzero;
         // Scope header rows over a pane's top rows (`hume_engine::scope_headers`).
         "context-enabled" => context_enabled: bool = true,
             parser: Bool;

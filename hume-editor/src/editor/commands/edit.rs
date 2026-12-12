@@ -286,7 +286,7 @@ pub(in crate::editor) fn cmd_replace(
 }
 
 /// Join lines inside each selection and select the inserted spaces. A
-/// joined comment line loses its comment token in the language of the layer
+/// joined comment line loses its comment marker in the language of the layer
 /// at its text, so the tree is brought current when a line it reads could be
 /// a comment line in some language.
 pub(in crate::editor) fn cmd_join_lines_select_spaces(

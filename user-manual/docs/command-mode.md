@@ -96,6 +96,7 @@ Splitting a pane that is already too small is refused with a message. Focusing, 
 | `:sort` | Sort adjacent rows by their selected text |
 | `:sort -r`, `:sort --reverse` | Sort in reverse |
 | `:sort -i`, `:sort --insensitive` | Sort case-insensitively. Flags combine: `:sort -ri` |
+| `:reflow [n]` | Rewrap the selected lines so none is wider than `n` columns, or the `reflow-width` option (80 unless you change it) |
 | `:earlier [n\|5m]` | Step back `n` revisions (`:earlier`, `:earlier 3`), or back to how the buffer looked an age ago (`:earlier 5m`) |
 | `:later [n\|5m]` | Step forward again after `:earlier`, same argument forms |
 
@@ -109,6 +110,14 @@ A run sorts numerically only if every row's key looks like a number: one row wit
 Two selections on the same row combine into one key rather than counting as separate rows, so `:sort` can't sort several items within one line.
 
 A single selection that spans several rows keeps its place in the buffer: the rows underneath it reorder, but the selection still covers the same stretch of text afterward.
+
+`:reflow` works on whole lines: every line a selection touches, so a cursor rewraps just its own line and `m i p` then `:reflow` rewraps a paragraph. Within those lines, a blank line separates paragraphs and stays where it is. Each paragraph's words are refilled to fit, and a word longer than the width gets a line of its own rather than being split.
+
+- The first line keeps its indentation, and the later lines take the second line's, so a hanging indent keeps its shape.
+- Each list item (`-`, `*`, `+`, `1.` or `1)`) is a paragraph of its own, and its later lines start under its text.
+- Quoted lines (`>`) are refilled as a quote. A line holding only `>` separates paragraphs, and a change in quote depth starts a new one.
+- In a comment, each line keeps its comment marker (`//`, `#`, `--`, whatever the language uses). A line holding only the marker separates paragraphs, and a change from comment to code, or to another marker, starts a new one. Leaders inside block comments aren't recognised: a line starting with the ` * ` of `/* … */` reads as a list item.
+- Afterwards each rewrapped stretch is selected. When everything already fits, nothing changes and the message says so.
 
 `:earlier` and `:later` step through the undo history: back, then forward again along the path redo follows. A bare number counts revisions; a number with an `s`/`m`/`h`/`d` suffix names an age (`:earlier 90s`, `:later 2h`). Going past either end stops at the oldest or newest revision with a message.
 

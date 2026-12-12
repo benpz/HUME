@@ -88,7 +88,7 @@ pub(super) fn autoindent_armed<'s>(
 /// line (`o`, `O`, Enter), into the session `entry` proves open. The record
 /// ends at the head, not the line's indent end: whitespace the break
 /// carried down from the line it split stays the user's. On a line that
-/// continues a comment it also holds the comment token and the blanks after
+/// continues a comment it also holds the comment marker and the blanks after
 /// it, so leaving the line as it was drops only those blanks.
 pub(in crate::editor) fn arm_autoindent(
     state: &mut EditorState,

@@ -1,3 +1,4 @@
+use std::num::NonZeroUsize;
 use std::time::Duration;
 
 use hume_core::{BufferId, Severity, TruncateEnd};
@@ -17,7 +18,10 @@ use crate::editor::input_stack::DrawerLayer;
 use crate::editor::registry::ArgError;
 use crate::editor::settings::{THEME, TableKey};
 use crate::editor::syntax::{SyntaxUse, ensure_syntax_current};
-use hume_ops::edit::{SortOpts, SortRefusal, sort_lines};
+use hume_ops::edit::{
+    ReflowOpts, ReflowRefusal, SortOpts, SortRefusal, reflow_comment_sites, reflow_lines,
+    sort_lines,
+};
 
 // ── Message log ──────────────────────────────────────────────────────────────
 
@@ -545,6 +549,70 @@ pub(in crate::editor) fn typed_sort(
         }
     };
 
+    super::apply_pane_edit(&mut ed.state, &ed.view, t, move |_| edited)?;
+    Ok(())
+}
+
+// ── Reflow ────────────────────────────────────────────────────────────────────
+
+/// `:reflow [N]`: refill the paragraphs of the lines each selection touches
+/// to `N` display columns, or to the buffer's `reflow-width`. A comment
+/// line's token is the one of the language at its text, so the tree is
+/// brought current when a line it reads could be a comment line.
+pub(in crate::editor) fn typed_reflow(
+    ed: &mut Editor,
+    fp: FocusedPane,
+    arg: Option<&str>,
+) -> Result<(), CommandError> {
+    let t = fp.pane();
+    let bid = t.bid(&ed.view);
+    let width = match arg {
+        Some(raw) => raw
+            .trim()
+            .parse::<NonZeroUsize>()
+            .map_err(|_| CommandError::transient(format!("invalid width: {raw}")))?,
+        None => {
+            let width = ed
+                .state
+                .buffers
+                .get(bid)
+                .overrides
+                .reflow_width(&ed.state.settings);
+            NonZeroUsize::new(width).expect("reflow-width is validated to be at least 1")
+        }
+    };
+    super::ensure_writable(&mut ed.state, &ed.view, t)?;
+
+    let sites = reflow_comment_sites(super::pane_view(&ed.state, &ed.view, t));
+    ensure_syntax_current(
+        &mut ed.state,
+        &mut ed.view.registry,
+        bid,
+        SyntaxUse::LineComments(&sites),
+    );
+    let buf = ed.state.buffers.get(bid);
+    let comments = sites.resolve(buf.text(), |at| {
+        super::comment_tokens_at_cluster(buf, &ed.state.config.languages, at)
+    });
+    let opts = ReflowOpts {
+        width,
+        tab_width: buf.overrides.indent_width(&ed.state.settings),
+    };
+    let result = reflow_lines(
+        hume_editing::state::EditState::bind(
+            buf.text().clone(),
+            super::pane_selections(&ed.state, &ed.view, t).clone(),
+        ),
+        &comments,
+        opts,
+    );
+    let edited = match result {
+        Ok(edited) => edited,
+        Err(ReflowRefusal::AlreadyReflowed) => {
+            ed.report(Severity::Info, "already reflowed");
+            return Ok(());
+        }
+    };
     super::apply_pane_edit(&mut ed.state, &ed.view, t, move |_| edited)?;
     Ok(())
 }

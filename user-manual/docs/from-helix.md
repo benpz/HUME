@@ -172,6 +172,7 @@ Both editors share the same foundations (multiple cursors, `;` to collapse), but
 | Align selections | `&` | `&` |
 | Trim whitespace at edges | `_` | `_` |
 | Sort | `:sort` | `:sort` (different semantics; see below) |
+| Hard-wrap text to a width | `:reflow`, width from `text-width` | [`:reflow`](command-mode.md#editing), width from `reflow-width` |
 | Narrow each selection to regex matches | `s` | `s` |
 | Select all search matches | no dedicated key; `%` (select whole buffer) then `s` | `m /` |
 | Search the selection, adding word-boundary anchors | `*` | *(none)* |

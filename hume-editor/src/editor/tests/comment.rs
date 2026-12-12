@@ -1,6 +1,6 @@
 //! Comments through the key path: `G G`, its refusals, and the language
-//! each selection resolves to; Enter, `o` and `O` continuing a comment, and
-//! `J` joining comment lines.
+//! each selection resolves to; Enter, `o` and `O` continuing a comment,
+//! `J` joining comment lines, and `:reflow` refilling them.
 
 use super::*;
 
@@ -246,4 +246,13 @@ fn without_a_language_enter_is_a_plain_break_quietly() {
 
     assert_eq!(state(&ed), "// a\n-[b]>\n");
     assert_eq!(ed.state.status_msg.text(), None);
+}
+
+#[test]
+fn reflow_keeps_the_languages_comment_token_on_each_line() {
+    let mut ed = rust_editor("-[// aa\n// bb cc dd]>\n");
+
+    ed.execute_typed("reflow 8", None).unwrap();
+
+    assert_eq!(state(&ed), "-[// aa bb\n// cc dd\n]>");
 }

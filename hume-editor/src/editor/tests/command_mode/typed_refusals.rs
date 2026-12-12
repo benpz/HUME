@@ -13,6 +13,7 @@ const TAKES_ARG: &[&str] = &[
     "buffer",
     "goto",
     "sort",
+    "reflow",
     "earlier",
     "later",
     "write",

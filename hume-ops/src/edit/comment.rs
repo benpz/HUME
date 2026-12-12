@@ -348,10 +348,10 @@ fn line_token_deletion(
     ClusterRange::between(text.full_slice(), token.start(), end)
 }
 
-/// The line indent ends a line break or join planner reads a comment token
-/// at, for one text, sorted and without repeats. A planner reads its tokens
-/// only from the [`SiteComments`] these resolve to, so a caller that checks
-/// these sites before resolving them has checked every token it reads.
+/// The line indent ends a planner reads a comment marker at, for one text,
+/// sorted and without repeats. A planner reads its markers only from the
+/// [`SiteComments`] these resolve to, so a caller that checks these sites
+/// before resolving them has checked every marker it reads.
 #[derive(Debug)]
 pub struct CommentSites {
     version: TextVersion,
@@ -379,8 +379,10 @@ impl CommentSites {
             .any(|&site| line_comment_token(text, site, tokens).is_some())
     }
 
-    /// The line comment token at each site, in the language whose tokens
-    /// `tokens_at` gives there.
+    /// The line comment marker at each site, in the language whose tokens
+    /// `tokens_at` gives there: the longest line token there, through every
+    /// repeat of its last character after it, so `;;` is one marker for a
+    /// `;` token and `///` one for a `//` token.
     ///
     /// # Panics
     /// Panics if the sites were computed for another text.
@@ -392,13 +394,14 @@ impl CommentSites {
         self.check_text(text);
         SiteComments {
             version: self.version,
-            tokens: self
+            markers: self
                 .sites
                 .into_iter()
                 .map(|site| {
-                    let token =
-                        tokens_at(site).and_then(|tokens| line_comment_token(text, site, tokens));
-                    (site, token)
+                    let marker = tokens_at(site)
+                        .and_then(|tokens| line_comment_token(text, site, tokens))
+                        .map(|token| with_repeats(text, token));
+                    (site, marker)
                 })
                 .collect(),
         }
@@ -417,10 +420,10 @@ impl CommentSites {
     }
 }
 
-/// The line comment token at each of a planner's [`CommentSites`].
+/// The line comment marker at each of a planner's [`CommentSites`].
 pub struct SiteComments {
     version: TextVersion,
-    tokens: Vec<(ClusterStart, Option<ClusterRange>)>,
+    markers: Vec<(ClusterStart, Option<ClusterRange>)>,
 }
 
 impl SiteComments {
@@ -433,19 +436,36 @@ impl SiteComments {
         );
     }
 
-    /// The line comment token at `site`.
+    /// The line comment marker at `site`.
     ///
     /// # Panics
     /// Panics if `site` is not one of the sites these were resolved from.
-    pub(in crate::edit) fn token_at(&self, site: ClusterStart) -> Option<ClusterRange> {
+    pub(in crate::edit) fn marker_at(&self, site: ClusterStart) -> Option<ClusterRange> {
         let index = self
-            .tokens
+            .markers
             .binary_search_by_key(&site.offset(), |(at, _)| at.offset())
             .unwrap_or_else(|_| {
                 panic!("no comment site was resolved at {}", site.offset().index())
             });
-        self.tokens[index].1
+        self.markers[index].1
     }
+}
+
+/// `token` through the clusters after it that repeat its last one.
+fn with_repeats(text: &BufferText, token: ClusterRange) -> ClusterRange {
+    let Some(last) = text
+        .clusters()
+        .graphemes_at(token.last().into())
+        .next()
+        .and_then(|cluster| cluster.as_char())
+    else {
+        return token;
+    };
+    text.clusters()
+        .graphemes_at(token.end())
+        .take_while(|cluster| cluster.as_char() == Some(last))
+        .last()
+        .map_or(token, |repeat| token.hull(repeat.range()))
 }
 
 /// The longest line token of `tokens` at `start`, a line's indent end: a

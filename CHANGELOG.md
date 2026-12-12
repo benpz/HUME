@@ -4,8 +4,10 @@
 
 ### Editing
 - `:ro` (or the `read-only` buffer option) makes a file or scratch buffer read-only, refusing every edit and write, and makes it writable again.
+- `:reflow` rewraps the selected lines' paragraphs at the new `reflow-width` option, or at the width you give it (`:reflow 72`).
 
 ### Fixes
+- Enter, `o`, `O` and `J` keep a repeated comment marker such as `;;` or `///` whole, rather than continuing or dropping only its first part.
 - `:wq!` keeps the buffer open when the write fails, so its unsaved changes are not lost.
 
 ## [0.24.0] - 2026-12-12

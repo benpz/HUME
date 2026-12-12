@@ -106,7 +106,7 @@ pub(in crate::edit) fn line_indent_range(text: &BufferText, pos: CharOffset) -> 
 /// lies within `allowed`, the range some insert session recorded as its own
 /// auto-inserted text, in `indent`'s coordinate space. On a blank line they
 /// are its indent; on a continued comment line the user left as it was,
-/// the blanks after the comment token. `None` when the line ends in no
+/// the blanks after the comment marker. `None` when the line ends in no
 /// blank.
 ///
 /// Containment, not equality of the whole range: `line_start == allowed.start`
@@ -236,11 +236,11 @@ impl<F: FnMut(ClusterStart) -> Option<BreakIndent>> NewLineIndent<F> {
 /// end it. Empty (or an
 /// index with no entry) when nothing is owned yet.
 ///
-/// `comments` gives the line comment token at each site
+/// `comments` gives the line comment marker at each site
 /// [`line_break_comment_sites`] lists for `view`. A break at or past the end
-/// of the token that starts a comment line continues the comment: the new
-/// line starts with that line's indent, token and the blanks after the
-/// token, up to the break, in place of any other indent. A line opened
+/// of the marker that starts a comment line continues the comment: the new
+/// line starts with that line's indent, marker and the blanks after the
+/// marker, up to the break, in place of any other indent. A line opened
 /// above a comment line starts with its whole prefix.
 ///
 /// # Panics
@@ -361,13 +361,13 @@ fn broken_line_indent(text: &BufferText, sel: SelectionView<'_>) -> LineIndent {
     line_indent_range(text, sel.start().offset())
 }
 
-/// Where [`plan_line_breaks`] reads `indent`'s line's comment token: its
+/// Where [`plan_line_breaks`] reads `indent`'s line's comment marker: its
 /// indent end, unless the line is blank.
 fn comment_site(indent: LineIndent) -> Option<ClusterStart> {
     (!indent.is_blank()).then_some(indent.ws_end)
 }
 
-/// Where [`plan_line_breaks`] reads a comment token for the selections of
+/// Where [`plan_line_breaks`] reads a comment marker for the selections of
 /// `view`.
 pub fn line_break_comment_sites(view: EditView<'_>) -> CommentSites {
     let text = view.text();
@@ -380,8 +380,8 @@ pub fn line_break_comment_sites(view: EditView<'_>) -> CommentSites {
 }
 
 /// What a line split at `split` starts its new line with when `indent`'s
-/// line is a comment line and `split` is not before the end of its token:
-/// the line's indent, its token and the blanks after the token, up to
+/// line is a comment line and `split` is not before the end of its marker:
+/// the line's indent, its marker and the blanks after the marker, up to
 /// `split`.
 fn comment_prefix(
     text: &BufferText,
@@ -389,11 +389,11 @@ fn comment_prefix(
     split: ClusterStart,
     comments: &SiteComments,
 ) -> Option<String> {
-    let token = comments.token_at(comment_site(indent)?)?;
-    if split.offset() < token.end().offset() {
+    let marker = comments.marker_at(comment_site(indent)?)?;
+    if split.offset() < marker.end().offset() {
         return None;
     }
-    let end = next_nonblank(text, token.end(), split.into()).unwrap_or(split);
+    let end = next_nonblank(text, marker.end(), split.into()).unwrap_or(split);
     Some(
         text.slice(ExclusiveRange::new(indent.start.offset(), end.offset()))
             .to_string(),
