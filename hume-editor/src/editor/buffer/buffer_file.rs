@@ -11,19 +11,19 @@ use hume_platform::path::AbsolutePath;
 /// symlink retargeted since reaches its new target, language detection reads
 /// it first, and the buffer's name and display form are derived from it. The
 /// resolved path, with every symlink resolved as of that read or write, is
-/// the buffer's identity, stored once, in [`Backing`]. A `BufferFile` never
-/// changes: a write or reload builds a new one.
+/// the buffer's identity, stored once, in [`FileRecord`]. A `BufferFile`
+/// never changes: a write or reload builds a new one.
 pub(in crate::editor) struct BufferFile {
     typed: AbsolutePath,
     /// `typed`'s file name.
     name: OsString,
     /// `typed` `~`-collapsed.
     display: String,
-    backing: Backing,
+    record: FileRecord,
 }
 
 /// Whether the file has been read or written yet.
-enum Backing {
+enum FileRecord {
     /// Not on disk yet (`:e` on a missing path): a write creates it.
     /// `resolved` is [`AbsolutePath::resolve`]'s form of the typed path.
     New { resolved: AbsolutePath },
@@ -37,12 +37,12 @@ impl BufferFile {
         resolved: AbsolutePath,
         typed: AbsolutePath,
     ) -> io::Result<Self> {
-        Self::build(typed, Backing::New { resolved })
+        Self::build(typed, FileRecord::New { resolved })
     }
 
     /// The file `meta` describes, named by the user as `typed`.
     pub(in crate::editor) fn on_disk(meta: FileMeta, typed: AbsolutePath) -> io::Result<Self> {
-        Self::build(typed, Backing::OnDisk(meta))
+        Self::build(typed, FileRecord::OnDisk(meta))
     }
 
     /// Reads the file at `typed`: its text, and the file the read resolved.
@@ -57,14 +57,14 @@ impl BufferFile {
     /// Fails with `InvalidInput` when either path has no file name (`/`,
     /// `C:\`): the buffer's name is the typed path's file name, and a
     /// nameless one would read as the scratch buffer's.
-    fn build(typed: AbsolutePath, backing: Backing) -> io::Result<Self> {
+    fn build(typed: AbsolutePath, record: FileRecord) -> io::Result<Self> {
         let nameless = |path: &AbsolutePath| {
             io::Error::new(
                 io::ErrorKind::InvalidInput,
                 format!("{}: path has no file name", path.display()),
             )
         };
-        let resolved = backing.resolved();
+        let resolved = record.resolved();
         if resolved.file_name().is_none() {
             return Err(nameless(resolved));
         }
@@ -77,12 +77,12 @@ impl BufferFile {
             typed,
             name,
             display,
-            backing,
+            record,
         })
     }
 
     pub(in crate::editor) fn resolved(&self) -> &AbsolutePath {
-        self.backing.resolved()
+        self.record.resolved()
     }
 
     pub(in crate::editor) fn typed(&self) -> &AbsolutePath {
@@ -101,9 +101,9 @@ impl BufferFile {
 
     /// The file's metadata, `None` until it is first read or written.
     pub(in crate::editor) fn file_meta(&self) -> Option<&FileMeta> {
-        match &self.backing {
-            Backing::New { .. } => None,
-            Backing::OnDisk(meta) => Some(meta),
+        match &self.record {
+            FileRecord::New { .. } => None,
+            FileRecord::OnDisk(meta) => Some(meta),
         }
     }
 
@@ -147,7 +147,7 @@ impl FileTarget {
     }
 }
 
-impl Backing {
+impl FileRecord {
     fn resolved(&self) -> &AbsolutePath {
         match self {
             Self::New { resolved } => resolved,
