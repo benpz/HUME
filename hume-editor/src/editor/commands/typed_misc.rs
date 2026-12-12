@@ -556,8 +556,7 @@ pub(in crate::editor) fn typed_sort(
 // ── Reflow ────────────────────────────────────────────────────────────────────
 
 /// `:reflow [N]`: refill the paragraphs of the lines each selection touches
-/// to `N` display columns, or to the buffer's `reflow-width`. A comment
-/// line's marker is read through `site_comments`.
+/// to `N` display columns, or to the buffer's `reflow-width`.
 pub(in crate::editor) fn typed_reflow(
     ed: &mut Editor,
     fp: FocusedPane,
@@ -590,10 +589,7 @@ pub(in crate::editor) fn typed_reflow(
         tab_width: buf.overrides.indent_width(&ed.state.settings),
     };
     let result = reflow_lines(
-        hume_editing::state::EditState::bind(
-            buf.text().clone(),
-            super::pane_selections(&ed.state, &ed.view, t).clone(),
-        ),
+        t.state(&ed.state.panes.entries, &ed.view).state(buf.text()),
         &comments,
         opts,
     );

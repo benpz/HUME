@@ -171,6 +171,12 @@ fn join_in_comments(text: BufferText, sels: SelectionSet) -> Edited {
     join(text, sels, Comments::Line(CommentTokens::Line(&tokens)))
 }
 
+/// Join in a language whose one line comment token is `;`.
+fn join_in_semicolons(text: BufferText, sels: SelectionSet) -> Edited {
+    let tokens = LineCommentTokens::from_strs(&[";"]);
+    join(text, sels, Comments::Line(CommentTokens::Line(&tokens)))
+}
+
 #[test]
 fn join_lines_drops_the_next_comment_lines_token() {
     assert_state!(
@@ -209,20 +215,18 @@ fn join_lines_keeps_the_token_of_a_comment_after_code() {
 
 #[test]
 fn join_lines_drops_a_repeated_token_whole() {
-    let tokens = LineCommentTokens::from_strs(&[";"]);
     assert_state!(
         ";; -[a]>\n;; b\n",
-        |(text, sels)| join(text, sels, Comments::Line(CommentTokens::Line(&tokens))),
+        |(text, sels)| join_in_semicolons(text, sels),
         ";; a-[ ]>b\n"
     );
 }
 
 #[test]
 fn join_lines_keeps_a_token_repeated_another_number_of_times() {
-    let tokens = LineCommentTokens::from_strs(&[";"]);
     assert_state!(
         ";;; -[a]>\n;; b\n",
-        |(text, sels)| join(text, sels, Comments::Line(CommentTokens::Line(&tokens))),
+        |(text, sels)| join_in_semicolons(text, sels),
         ";;; a-[ ]>;; b\n"
     );
 }

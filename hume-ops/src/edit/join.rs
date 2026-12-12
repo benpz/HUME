@@ -205,11 +205,9 @@ fn dropped_marker_end(
     marker: Option<CommentMarker>,
     next: Option<CommentMarker>,
 ) -> Option<ClusterBound> {
-    match next? {
-        CommentMarker::Leader(next) => Some(next.end()),
-        CommentMarker::Line(next) => {
-            let marker = marker?.range();
-            (text.slice(marker.chars()) == text.slice(next.chars())).then(|| next.end())
-        }
+    let next = next?;
+    match next {
+        CommentMarker::Leader(range) => Some(range.end()),
+        CommentMarker::Line(range) => marker?.same_text(next, text).then(|| range.end()),
     }
 }

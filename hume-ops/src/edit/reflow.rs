@@ -23,15 +23,16 @@ use std::num::NonZeroUsize;
 
 use hume_core::is_space_char;
 use hume_editing::edit::{Edited, Landing, Landings, edit};
-use hume_editing::selection::{EditView, Facing, SelectionView};
+use hume_editing::selection::{EditView, Facing};
 use hume_editing::state::EditState;
 use hume_editing::text::BufferText;
-use hume_rope::cluster::ClusterStart;
+use hume_rope::cluster::{ClusterRange, ClusterStart};
 use hume_rope::line::ContentLine;
 use hume_rope::offset::{ExclusiveRange, InclusiveRange};
 use hume_rope::width::str_width;
 
 use super::comment::{CommentMarker, CommentSites, SiteComments};
+use super::line_groups;
 use crate::word_unit::next_nonblank;
 
 /// How [`reflow_lines`] measures a line.
@@ -50,40 +51,15 @@ pub enum ReflowRefusal {
     AlreadyReflowed,
 }
 
-/// The lines one or more selections touch, merged where they share a line.
-struct Region<'v> {
-    lines: InclusiveRange<ContentLine>,
-    selections: Vec<SelectionView<'v>>,
-}
-
-/// One region per run of selections sharing a line, in text order.
-fn regions<'v>(view: &EditView<'v>) -> Vec<Region<'v>> {
-    let mut regions: Vec<Region<'v>> = Vec::new();
-    for sel in view.iter() {
-        let lines = sel.lines();
-        match regions.last_mut() {
-            Some(last) if lines.start <= last.lines.end => {
-                last.lines.end = last.lines.end.max(lines.end);
-                last.selections.push(sel);
-            }
-            _ => regions.push(Region {
-                lines,
-                selections: vec![sel],
-            }),
-        }
-    }
-    regions
-}
-
 /// Where [`reflow_lines`] reads a comment marker for the selections of
 /// `view`: the indent end of every line they touch.
 pub fn reflow_comment_sites(view: EditView<'_>) -> CommentSites {
     let text = view.text();
     CommentSites::new(
         text,
-        regions(&view)
+        line_groups(&view)
             .iter()
-            .flat_map(|region| region.lines.iter())
+            .flat_map(|group| group.lines.iter())
             .map(|line| text.lines().indent_end(line))
             .collect(),
     )
@@ -93,7 +69,7 @@ pub fn reflow_comment_sites(view: EditView<'_>) -> CommentSites {
 /// text changes is selected whole afterwards; a region that keeps its text
 /// keeps its selections.
 ///
-/// `comments` gives the line comment marker at each site
+/// `comments` gives the comment marker at each site
 /// [`reflow_comment_sites`] lists for the selections of `state`.
 ///
 /// # Panics
@@ -107,16 +83,15 @@ pub fn reflow_lines(
     let view = state.view();
     let text = state.text();
     comments.check_version(text.version(), "reflow_lines");
-    let regions = regions(&view);
+    let regions = line_groups(&view);
     // Computed before the edit so that text already reflowed records no
     // undo step and leaves a clean buffer clean.
-    let reflowed: Vec<Option<String>> = regions
+    let reflowed: Vec<Option<(ClusterRange, String)>> = regions
         .iter()
         .map(|region| {
+            let span = text.lines().span(region.lines.start, region.lines.end);
             let new = reflow_region(text, region.lines, comments, opts);
-            let range = text.lines().span(region.lines.start, region.lines.end);
-            let old = String::from(text.slice(range.chars()));
-            (new != old).then_some(new)
+            (text.slice(span.chars()) != new.as_str()).then_some((span, new))
         })
         .collect();
     if reflowed.iter().all(Option::is_none) {
@@ -127,12 +102,11 @@ pub fn reflow_lines(
         let mut primary = 0;
         for (region, new) in regions.iter().zip(&reflowed) {
             match new {
-                Some(new) => {
+                Some((span, new)) => {
                     if region.selections.iter().any(|sel| sel.is_primary()) {
                         primary = landings.len();
                     }
-                    let range = text.lines().span(region.lines.start, region.lines.end);
-                    let mark = builder.replace(range, new);
+                    let mark = builder.replace(*span, new);
                     landings.push(Landing::covering(mark, Facing::Forward));
                 }
                 None => {
@@ -156,7 +130,7 @@ struct LineParts {
     prefix: String,
     /// Where the list marker starts in `prefix`, on a list item.
     item_at: Option<usize>,
-    marker: Option<String>,
+    marker: Option<CommentMarker>,
     quote_depth: usize,
     /// The text after the prefix: empty on a blank line.
     body: String,
@@ -164,10 +138,12 @@ struct LineParts {
 
 impl LineParts {
     /// Whether this line goes on with the paragraph `first` starts.
-    fn continues(&self, first: &LineParts) -> bool {
-        self.item_at.is_none()
-            && self.marker == first.marker
-            && self.quote_depth == first.quote_depth
+    fn continues(&self, first: &LineParts, text: &BufferText) -> bool {
+        let same_marker = match (self.marker, first.marker) {
+            (Some(marker), Some(first)) => marker.same_text(first, text),
+            (marker, first) => marker.is_none() && first.is_none(),
+        };
+        self.item_at.is_none() && same_marker && self.quote_depth == first.quote_depth
     }
 
     /// The prefix with its list marker and the blanks after it turned to
@@ -188,23 +164,28 @@ impl LineParts {
 fn line_parts(text: &BufferText, line: ContentLine, comments: &SiteComments) -> LineParts {
     let newline = text.lines().newline(line);
     let indent_end = text.lines().indent_end(line);
-    let marker = comments.marker_at(indent_end).map(CommentMarker::range);
+    let marker = comments.marker_at(indent_end);
     let body_start = match marker {
-        Some(marker) => next_nonblank(text, marker.end(), newline.into()).unwrap_or(newline),
+        Some(marker) => {
+            next_nonblank(text, marker.range().end(), newline.into()).unwrap_or(newline)
+        }
         None => indent_end,
     };
     let piece = |from: ClusterStart, to: ClusterStart| {
         String::from(text.slice(ExclusiveRange::new(from.offset(), to.offset())))
     };
-    let lead = piece(text.lines().start(line), body_start);
-    let rest = piece(body_start, newline);
-    let markers = leading_markers(&rest);
+    let mut prefix = piece(text.lines().start(line), body_start);
+    let mut body = piece(body_start, newline);
+    let markers = leading_markers(&body);
+    let item_at = markers.item_at.map(|at| prefix.len() + at);
+    prefix.push_str(&body[..markers.body_at]);
+    body.drain(..markers.body_at);
     LineParts {
-        prefix: format!("{lead}{}", &rest[..markers.body_at]),
-        item_at: markers.item_at.map(|at| lead.len() + at),
-        marker: marker.map(|marker| String::from(text.slice(marker.chars()))),
+        prefix,
+        item_at,
+        marker,
         quote_depth: markers.quote_depth,
-        body: rest[markers.body_at..].to_owned(),
+        body,
     }
 }
 
@@ -276,7 +257,7 @@ fn reflow_region(
         }
         if paragraph
             .first()
-            .is_some_and(|first| !parts.continues(first))
+            .is_some_and(|first| !parts.continues(first, text))
         {
             fill(&paragraph, opts, &mut out);
             paragraph.clear();
@@ -296,40 +277,43 @@ fn fill(paragraph: &[LineParts], opts: ReflowOpts, out: &mut String) {
         || first.hanging(opts.tab_width),
         |second| Cow::Borrowed(second.prefix.as_str()),
     );
-    // A marker word joins the word before it, so no wrapped line starts with
-    // one and reads as a list item or a quote.
-    let mut words: Vec<String> = Vec::new();
-    for word in paragraph
+    let words: Vec<&str> = paragraph
         .iter()
         .flat_map(|line| line.body.split([' ', '\t']))
         .filter(|word| !word.is_empty())
-    {
-        match words.last_mut() {
-            Some(last) if is_quote_marker(word) || is_list_marker(word) => {
-                last.push(' ');
-                last.push_str(word);
-            }
-            _ => words.push(word.to_owned()),
-        }
-    }
+        .collect();
     let width = opts.width.get();
+    let later_width = str_width(&later_prefix, 0, opts.tab_width);
     out.push_str(&first.prefix);
     let mut col = str_width(&first.prefix, 0, opts.tab_width);
-    let mut line_has_word = false;
-    for word in &words {
-        if line_has_word {
-            if col + 1 + str_width(word, col + 1, opts.tab_width) > width {
+    // A marker word joins the word before it, so no wrapped line starts with
+    // one and reads as a list item or a quote.
+    let groups = words.chunk_by(|_, word| is_quote_marker(word) || is_list_marker(word));
+    for (index, group) in groups.enumerate() {
+        // A word holds no tab, so its width does not depend on its column.
+        let group_width = group
+            .iter()
+            .map(|word| str_width(word, 0, opts.tab_width))
+            .sum::<usize>()
+            + group.len()
+            - 1;
+        if index > 0 {
+            if col + 1 + group_width > width {
                 out.push('\n');
                 out.push_str(&later_prefix);
-                col = str_width(&later_prefix, 0, opts.tab_width);
+                col = later_width;
             } else {
                 out.push(' ');
                 col += 1;
             }
         }
-        out.push_str(word);
-        col += str_width(word, col, opts.tab_width);
-        line_has_word = true;
+        for (at, word) in group.iter().enumerate() {
+            if at > 0 {
+                out.push(' ');
+            }
+            out.push_str(word);
+        }
+        col += group_width;
     }
     out.push('\n');
 }

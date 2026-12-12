@@ -286,7 +286,7 @@ pub(in crate::editor) enum SyntaxUse<'a> {
     /// The comment marker at each of these sites: the line comment tokens of
     /// the language of the layer there, and whether a block comment leader
     /// lies in a comment.
-    LineComments(&'a CommentSites),
+    CommentMarkers(&'a CommentSites),
     /// The indent of a new line.
     Indent,
     /// The regions a pane can fold.
@@ -330,7 +330,7 @@ pub(in crate::editor) enum SyntaxUse<'a> {
 /// - for [`SyntaxUse::Folds`], no layer has a fold query;
 /// - for [`SyntaxUse::InjectedLanguages`], the root grammar has no
 ///   injections query, so there is no layer but the root;
-/// - for [`SyntaxUse::LineComments`], no site starts with a block comment
+/// - for [`SyntaxUse::CommentMarkers`], no site starts with a block comment
 ///   leader, whose highlight scope only the tree knows, and either the root
 ///   grammar has no injections query or no line comment token of any
 ///   language starts at a site: no layer's language can make that line a
@@ -377,7 +377,7 @@ pub(in crate::editor) fn ensure_syntax_current(
                 .any(|layer| layer.bundle.indents.is_some()),
             SyntaxUse::Folds => layers.can_fold(),
             SyntaxUse::InjectedLanguages => syn.bundle().injections.is_some(),
-            SyntaxUse::LineComments(sites) => {
+            SyntaxUse::CommentMarkers(sites) => {
                 sites.any_leader_candidate(buf.text())
                     || (syn.bundle().injections.is_some()
                         && state

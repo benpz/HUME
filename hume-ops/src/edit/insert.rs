@@ -236,7 +236,7 @@ impl<F: FnMut(ClusterStart) -> Option<BreakIndent>> NewLineIndent<F> {
 /// end it. Empty (or an
 /// index with no entry) when nothing is owned yet.
 ///
-/// `comments` gives the line comment marker at each site
+/// `comments` gives the comment marker at each site
 /// [`line_break_comment_sites`] lists for `view`. A break at or past the end
 /// of the marker that starts a comment line continues the comment: the new
 /// line starts with that line's indent, marker and the blanks after the

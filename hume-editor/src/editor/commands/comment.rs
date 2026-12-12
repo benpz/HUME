@@ -13,7 +13,6 @@ use hume_ops::edit::{
 use hume_rope::cluster::{ClusterRange, ClusterStart};
 use hume_rope::line::ContentLine;
 use hume_rope::lines::char_to_line_byte;
-use hume_treesitter::highlight::layer_highlights_for_line;
 use hume_treesitter::registry::LanguageRegistry;
 
 use super::{CommandPane, apply_pane_edit, ensure_writable, pane_view};
@@ -72,7 +71,7 @@ pub(super) fn site_comments(
     bid: BufferId,
     sites: CommentSites,
 ) -> SiteComments {
-    ensure_syntax_current(state, scopes, bid, SyntaxUse::LineComments(&sites));
+    ensure_syntax_current(state, scopes, bid, SyntaxUse::CommentMarkers(&sites));
     let buf = state.buffers.get(bid);
     sites.resolve(
         buf.text(),
@@ -85,7 +84,9 @@ pub(super) fn site_comments(
 /// `false` without one. Grammars name their comment nodes their own way,
 /// but their highlight queries agree on the `comment` scope.
 fn in_comment_at(buf: &Buffer, scopes: &ScopeRegistry, at: ClusterStart) -> bool {
-    let Some(layers) = buf.current_layers() else {
+    // `spans_for_line` reads the committed layers, which `current_layers`
+    // confirms describe this text.
+    let (Some(_), Some(syntax)) = (buf.current_layers(), buf.syntax_source()) else {
         return false;
     };
     let rope = buf.text().rope();
@@ -93,15 +94,7 @@ fn in_comment_at(buf: &Buffer, scopes: &ScopeRegistry, at: ClusterStart) -> bool
     // A cluster start is never on the phantom trailing line.
     let line = ContentLine::new(line.index());
     let mut spans = Vec::new();
-    layer_highlights_for_line(
-        layers,
-        line,
-        rope,
-        &mut Vec::new(),
-        &mut Vec::new(),
-        &mut Vec::new(),
-        &mut spans,
-    );
+    syntax.spans_for_line(line, rope, &mut spans);
     spans
         .iter()
         .find(|(range, _)| range.contains(byte))

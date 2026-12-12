@@ -18,6 +18,7 @@ use hume_rope::cluster::{ClusterBound, ClusterRange, ClusterStart};
 use hume_rope::line::ContentLine;
 use hume_rope::offset::{CharOffset, InclusiveRange};
 
+use super::line_groups;
 use crate::word_unit::{next_nonblank, prev_nonblank};
 
 /// Which kind of comment a unit spanning several lines takes when its
@@ -73,7 +74,7 @@ pub fn plan_comment_toggle<'t, E>(
     let text = view.text();
     let primary_line = view.primary().lines().start;
     let mut units = Vec::new();
-    for lines in merged_lines(view) {
+    for lines in line_groups(&view).into_iter().map(|group| group.lines) {
         let span = trimmed_span(text, lines);
         let tokens = tokens_at(span.unwrap_or_else(|| text.lines().range(lines.start)))
             .map_err(CommentPlanError::Tokens)?;
@@ -253,18 +254,6 @@ fn block_comment(span: ClusterRange, pair: &BlockCommentPair, ops: &mut Vec<Comm
         format!("{} ", pair.start()),
     ));
     ops.push(CommentOp::Insert(span.end(), format!(" {}", pair.end())));
-}
-
-/// The selections' line ranges, merged where two share a line.
-fn merged_lines(view: EditView<'_>) -> Vec<InclusiveRange<ContentLine>> {
-    let mut merged: Vec<InclusiveRange<ContentLine>> = Vec::new();
-    for lines in view.iter().map(|sel| sel.lines()) {
-        match merged.last_mut() {
-            Some(last) if lines.start <= last.end => last.end = last.end.max(lines.end),
-            _ => merged.push(lines),
-        }
-    }
-    merged
 }
 
 fn trimmed_span(text: &BufferText, lines: InclusiveRange<ContentLine>) -> Option<ClusterRange> {
@@ -456,6 +445,11 @@ impl CommentMarker {
         match self {
             Self::Line(range) | Self::Leader(range) => range,
         }
+    }
+
+    /// Whether `other` spells the same marker in `text`.
+    pub(in crate::edit) fn same_text(self, other: Self, text: &BufferText) -> bool {
+        text.slice(self.range().chars()) == text.slice(other.range().chars())
     }
 }
 

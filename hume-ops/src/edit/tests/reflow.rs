@@ -7,40 +7,43 @@ use pretty_assertions::assert_eq;
 use std::num::NonZeroUsize;
 use test_fixtures::assert_state;
 
-/// Reflow at `width` with tab stops every `tab_width` columns, every line
-/// seeing `comments`.
+/// Reflow at `width` with tab stops every 4 columns, every line seeing
+/// `comments`.
 fn reflow_with(
     text: BufferText,
     sels: SelectionSet,
     width: usize,
-    tab_width: u8,
     comments: Comments<'_>,
 ) -> Result<Edited, ReflowRefusal> {
     let sites = comments.resolve(reflow_comment_sites(EditView::bind(&text, &sels)), &text);
     let opts = ReflowOpts {
         width: NonZeroUsize::new(width).expect("a test width is positive"),
-        tab_width,
+        tab_width: 4,
     };
     reflow_lines(test_fixtures::testing::state(text, sels), &sites, opts)
 }
 
 /// Reflow at `width` in a language without comments.
 fn reflow(text: BufferText, sels: SelectionSet, width: usize) -> Edited {
-    reflow_with(text, sels, width, 4, Comments::None).expect("the text changes")
+    reflow_with(text, sels, width, Comments::None).expect("the text changes")
+}
+
+/// Reflow at `width` in a language whose line comment tokens are `tokens`.
+fn reflow_in_tokens(text: BufferText, sels: SelectionSet, width: usize, tokens: &[&str]) -> Edited {
+    let tokens = LineCommentTokens::from_strs(tokens);
+    reflow_with(
+        text,
+        sels,
+        width,
+        Comments::Line(CommentTokens::Line(&tokens)),
+    )
+    .expect("the text changes")
 }
 
 /// Reflow at `width` in a language whose line comment tokens are `//`,
 /// `///` and `//!`.
 fn reflow_in_comments(text: BufferText, sels: SelectionSet, width: usize) -> Edited {
-    let tokens = LineCommentTokens::from_strs(&["//", "///", "//!"]);
-    reflow_with(
-        text,
-        sels,
-        width,
-        4,
-        Comments::Line(CommentTokens::Line(&tokens)),
-    )
-    .expect("the text changes")
+    reflow_in_tokens(text, sels, width, &["//", "///", "//!"])
 }
 
 // ── Filling ────────────────────────────────────────────────────────────────
@@ -183,24 +186,11 @@ fn a_different_comment_token_starts_a_new_paragraph() {
     );
 }
 
-/// Reflow at `width` in a language whose one line comment token is `token`.
-fn reflow_in_token(text: BufferText, sels: SelectionSet, width: usize, token: &str) -> Edited {
-    let tokens = LineCommentTokens::from_strs(&[token]);
-    reflow_with(
-        text,
-        sels,
-        width,
-        4,
-        Comments::Line(CommentTokens::Line(&tokens)),
-    )
-    .expect("the text changes")
-}
-
 #[test]
 fn a_repeated_comment_token_joins_lines_whole() {
     assert_state!(
         "-[;; aa\n;; bb]>\n",
-        |(text, sels)| reflow_in_token(text, sels, 20, ";"),
+        |(text, sels)| reflow_in_tokens(text, sels, 20, &[";"]),
         "-[;; aa bb\n]>"
     );
 }
@@ -209,7 +199,7 @@ fn a_repeated_comment_token_joins_lines_whole() {
 fn a_repeated_comment_token_starts_every_wrapped_line() {
     assert_state!(
         "-[;; aa bb cc]>\n",
-        |(text, sels)| reflow_in_token(text, sels, 6, ";"),
+        |(text, sels)| reflow_in_tokens(text, sels, 6, &[";"]),
         "-[;; aa\n;; bb\n;; cc\n]>"
     );
 }
@@ -218,7 +208,7 @@ fn a_repeated_comment_token_starts_every_wrapped_line() {
 fn a_token_with_its_last_character_repeated_is_kept_whole() {
     assert_state!(
         "-[/// aa bb]>\n",
-        |(text, sels)| reflow_in_token(text, sels, 7, "//"),
+        |(text, sels)| reflow_in_tokens(text, sels, 7, &["//"]),
         "-[/// aa\n/// bb\n]>"
     );
 }
@@ -226,7 +216,7 @@ fn a_token_with_its_last_character_repeated_is_kept_whole() {
 /// Reflow at `width` in a language without line comments, every line
 /// inside a block comment.
 fn reflow_in_block_comment(text: BufferText, sels: SelectionSet, width: usize) -> Edited {
-    reflow_with(text, sels, width, 4, Comments::InBlock).expect("the text changes")
+    reflow_with(text, sels, width, Comments::InBlock).expect("the text changes")
 }
 
 #[test]
@@ -401,7 +391,7 @@ fn text_that_already_fits_is_refused() {
     // clean buffer modified.
     let (text, sels) = test_fixtures::testing::parse_state("-[aa bb\ncc]>\n");
     assert_eq!(
-        reflow_with(text, sels, 5, 4, Comments::None).err(),
+        reflow_with(text, sels, 5, Comments::None).err(),
         Some(ReflowRefusal::AlreadyReflowed)
     );
 }

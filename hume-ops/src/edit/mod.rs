@@ -1,6 +1,8 @@
 use hume_editing::edit::{EditBuilder, Edited, Landing, Landings, edit};
-use hume_editing::selection::SelectionView;
+use hume_editing::selection::{EditView, SelectionView};
 use hume_editing::state::EditState;
+use hume_rope::line::ContentLine;
+use hume_rope::offset::InclusiveRange;
 
 mod align;
 mod case;
@@ -63,6 +65,31 @@ where
         let landings = state.view().iter().map(|sel| f(plan, sel)).collect();
         Landings::new(landings, primary)
     })
+}
+
+/// The lines one or more selections touch, merged where they share a line.
+struct LineGroup<'v> {
+    lines: InclusiveRange<ContentLine>,
+    selections: Vec<SelectionView<'v>>,
+}
+
+/// One group per run of selections sharing a line, in text order.
+fn line_groups<'v>(view: &EditView<'v>) -> Vec<LineGroup<'v>> {
+    let mut groups: Vec<LineGroup<'v>> = Vec::new();
+    for sel in view.iter() {
+        let lines = sel.lines();
+        match groups.last_mut() {
+            Some(last) if lines.start <= last.lines.end => {
+                last.lines.end = last.lines.end.max(lines.end);
+                last.selections.push(sel);
+            }
+            _ => groups.push(LineGroup {
+                lines,
+                selections: vec![sel],
+            }),
+        }
+    }
+    groups
 }
 
 #[cfg(test)]

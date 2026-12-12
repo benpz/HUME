@@ -49,8 +49,12 @@ fn define_language(
     id
 }
 
+/// The comment tokens every Rust fixture here declares.
+const RUST_LINE_TOKENS: &[&str] = &["//", "///"];
+const RUST_BLOCK_PAIRS: &[(&str, &str)] = &[("/*", "*/")];
+
 fn rust_editor(src: &str) -> Editor {
-    editor_in(src, "rust", &["//", "///"], &[("/*", "*/")])
+    editor_in(src, "rust", RUST_LINE_TOKENS, RUST_BLOCK_PAIRS)
 }
 
 fn toggle(ed: &mut Editor) {
@@ -274,7 +278,7 @@ fn reflow_keeps_the_languages_comment_token_on_each_line() {
 fn rust_grammar_editor(src: &str) -> Editor {
     test_fixtures::require_grammars(&["rust"]);
     let mut ed = editor_from(src);
-    let rust = define_language(&mut ed, "rust", &["//", "///"], &[("/*", "*/")]);
+    let rust = define_language(&mut ed, "rust", RUST_LINE_TOKENS, RUST_BLOCK_PAIRS);
     attach_fixture_grammar(&mut ed, "rust", "tree_sitter_rust");
     let bid = ed.focused_buffer_id();
     ed.set_buffer_language(bid, Some(rust)).expect_open();
