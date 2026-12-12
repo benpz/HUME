@@ -948,15 +948,18 @@ fn colon_w_bang_writes_writable_file() {
     assert!(!ed.state.should_quit);
 }
 
+/// A scratch buffer has no file to write, and `:wq!` keeps it open with
+/// its changes rather than quitting.
 #[test]
-fn colon_wq_bang_quits_even_if_write_fails() {
-    // Scratch buffer (no file_path): write will fail, but :wq! should still quit.
+fn colon_wq_bang_stays_open_when_the_write_fails() {
     let mut ed = editor_from("-[h]>ello\n");
+    dirty_focused(&mut ed);
     for ch in ":wq!".chars() {
         ed.handle_key(key(ch));
     }
     ed.handle_key(key_enter());
-    assert!(ed.state.should_quit);
+    assert!(!ed.state.should_quit);
+    assert!(focused_unsaved(&ed));
 }
 
 #[test]

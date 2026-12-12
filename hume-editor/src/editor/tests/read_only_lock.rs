@@ -26,8 +26,9 @@ fn ro_toggles_whether_the_buffer_takes_edits() {
     assert_eq!(ed.doc().text().to_string(), "hello world\n");
 }
 
-/// `:w` and `:w!` on a locked file are refused, and `:w <path>` neither
-/// writes the path nor rebinds the buffer to it.
+/// `:w` and `:w!` on a locked file are refused, `:wq!` keeps it open with
+/// its changes, and `:w <path>` neither writes the path nor rebinds the
+/// buffer to it.
 #[test]
 fn every_write_of_a_locked_file_is_refused() {
     let (mut ed, file) = editor_with_file("-[h]>ello\n", "hello\n");
@@ -37,10 +38,12 @@ fn every_write_of_a_locked_file_is_refused() {
     let tmp = tempfile::tempdir().unwrap();
     let target = tmp.path().join("copy.txt");
 
-    for cmd in ["w", "w!", "wq", &format!("w {}", target.display())] {
+    for cmd in ["w", "w!", "wq", "wq!", &format!("w {}", target.display())] {
         let err = ed.execute_typed(cmd, None).expect_err(cmd);
         assert_eq!(err.message(), read_only_refusal(&ed), "{cmd}");
     }
+    assert!(!ed.state.should_quit);
+    assert!(focused_unsaved(&ed));
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "hello\n");
     assert!(!target.exists());
     assert_eq!(ed.doc().path().cloned(), path);

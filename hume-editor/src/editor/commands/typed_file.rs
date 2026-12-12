@@ -172,11 +172,11 @@ pub(in crate::editor) fn write_and_continue(
 
 /// Carries out `after` for a write attempt that ended in `written`.
 ///
-/// `force` applies to the quit too (proceed with the quit even if the write
-/// fails). A quit whose pane is not the focused pane showing `bid` any more
-/// (the write was parked while focus moved) is cancelled: the write still
-/// happened. A `:wa` write is recorded in its batch, and a hard failure ends
-/// the batch.
+/// A failed write never quits, so its buffer keeps its changes; after a
+/// successful write, `force` reaches the quit as `:q!`'s does. A quit whose
+/// pane is not the focused pane showing `bid` any more (the write was parked
+/// while focus moved) is cancelled: the write still happened. A `:wa` write
+/// is recorded in its batch, and a hard failure ends the batch.
 pub(in crate::editor) fn conclude_write(
     ed: &mut Editor,
     bid: BufferId,
@@ -197,12 +197,6 @@ pub(in crate::editor) fn conclude_write(
     };
     match written {
         Ok(()) => typed_quit(ed, pane, force),
-        Err(WriteError::InProgress) => Err(WriteError::InProgress.into()),
-        Err(e) if force => {
-            typed_quit(ed, pane, true)
-                .expect("force quit cannot fail: it skips the unsaved-changes and pipe checks");
-            Err(e.into())
-        }
         Err(e) => Err(e.into()),
     }
 }
