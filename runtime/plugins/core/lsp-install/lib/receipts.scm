@@ -17,8 +17,7 @@
         (list-sort < (filter-map lsp-install/install-number (dir-entries dir)))
         '())))
 
-;;; `(folder . receipt)` for `name`'s current install, its newest install folder with a
-;;; readable receipt, or #f.
+;;; `(folder . receipt)` for `name`'s newest install with a readable receipt, or #f.
 (define (lsp-install/current-install name)
   (any (lambda (install)
          (let* ((folder  (path-join (lsp-install/server-dir name) (number->string install)))
@@ -63,8 +62,7 @@
                                env-dirs))
                    "))")))
 
-;;; Builds `name`'s next install with `(build folder)`, which answers `(bin . env-dirs)`,
-;;; commits it under `version` and answers the installed binary's path.
+;;; Commits `(build folder)`'s `(bin . env-dirs)` as `name`'s `version`; answers the bin path.
 (define (lsp-install/build-new-install! name version build)
   (let* ((dir       (lsp-install/server-dir name))
          (folder    (lsp-install/new-install-folder name))

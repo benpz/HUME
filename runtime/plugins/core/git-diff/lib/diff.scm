@@ -1,7 +1,6 @@
 ;;; core:git-diff — diff.scm. See docs/pipeline.md.
 
-;;; Calls `paint!` with `target` when it differs from what `painted` reads in `entry`,
-;;; and records `target` with `set-painted!`.
+;;; Paints and records `target` unless `painted` already reads it in `entry`.
 (define (git-diff/reconcile-rendering! entry pane painted set-painted! target paint!)
   (unless (equal? (painted entry) target)
     (paint! pane target)
@@ -43,8 +42,7 @@
     (unless (git-diff/inline-visible? entry)
       (git-diff/reconcile-inline! entry pane '()))))
 
-;;; `spawn-async!` callback for `refresh!`'s `git cat-file`; a failure logs at
-;;; `failure-severity` — see docs/pipeline.md's "Severity routing".
+;;; `refresh!`'s `git cat-file` callback — see docs/pipeline.md's "Severity routing".
 (define (git-diff/handle-fetch-result! pane failure-severity result)
   (let ([exit-code (hashmap-ref result 'exit)]
         [stdout (hashmap-ref result 'stdout)])
@@ -59,8 +57,7 @@
           (git-diff/entry-set! pane set-git-diff/entry-ref-text! 'unavailable)
           (git-diff/apply-hunks! pane '())))))
 
-;;; Immediate (non-debounced) refresh — `schedule-refresh!` is the debounced entry point.
-;;; A buffer without its own ref diffs against `default-ref`.
+;;; Non-debounced refresh; a buffer without its own ref diffs against `default-ref`.
 (define (git-diff/refresh! pane default-ref failure-severity)
   (let* ([entry (git-diff/buffer-entry pane)]
          [path (git-diff/diffable-path pane entry)])

@@ -42,8 +42,7 @@
        (let ((panes (buffer-panes pane)))
          (if (null? panes) #f (car panes)))))
 
-;; `answers` pairs each range of a round with its `lsp-request-all!` results.
-;; See docs/decorations.md, "Inlay hints", on the response.
+;; `answers` pairs each range of a round with its results. See docs/decorations.md, "Inlay hints".
 (define (lsp/set-round-hints! pane answers)
   (unless (or (not (lsp/inlay-on? pane))
               (find (lambda (a) (lsp/none-answered? (cdr a))) answers))
@@ -74,8 +73,7 @@
         (lsp/set-round-hints! pane (map cons ranges results))))
     (hash 'supersede lsp/inlay-batch)))
 
-;;; `pane` is any pane value of the buffer; the pane is resolved when the debounce fires.
-;; See docs/decorations.md, "Inlay hints".
+;; `pane` is any pane of the buffer. See docs/decorations.md, "Inlay hints".
 (define lsp/request-hints
   (debounce-by 200
     (lambda (pane)

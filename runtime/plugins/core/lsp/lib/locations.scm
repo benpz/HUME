@@ -4,8 +4,7 @@
 (define (lsp/response-locations res)
   (if (json-array? res) (json-list res) (list res)))
 
-;; Logs `message` when the answer held no locations. Locations with no place
-;; to jump to are reported by `lsp/report-skipped!`.
+;; Logs `message` when the answer held no locations.
 (define (lsp/report-not-found! locations message)
   (when (null? locations) (log! 'info message)))
 
@@ -68,8 +67,7 @@
     ((and lsp/*locations* (equal? (lsp/locations-session-drawer lsp/*locations*) drawer))
      (lsp/end-locations-session!))))
 
-;; Makes `session` list `places`: each listed buffer's line count and the lines
-;; of its rows, keyed by `buffer-key`, with the rows current.
+;; Makes `session` list `places`, with each buffer's line count and row lines by `buffer-key`.
 (define (lsp/set-places! session pane places)
   (let loop ((places places)
              (counts (hash (buffer-key pane) (buffer-line-count pane)))
@@ -90,8 +88,7 @@
                                                    (or (hashmap-ref/default lines key #f) '())))))
               (loop (cdr places) counts lines))))))
 
-;; `places` are the rows to list; `tracked` is the request's position; `shape`
-;; maps position params to request params.
+;; `tracked` is the request's position; `shape` maps position params to request params.
 (define (lsp/show-locations! pane tracked places method shape not-found)
   (lsp/end-locations-session!)
   (let ((drawer (show-drawer-list! (focused-pane) (lsp/payload-rows lsp/place-row places)
@@ -149,8 +146,7 @@
 
 (define lsp/refresh-locations (debounce 300 lsp/refresh-locations!))
 
-;; Whether a hunk of `changes` covers one of `lines`, or adds or removes lines
-;; at or above one.
+;; Whether a hunk of `changes` covers one of `lines` or shifts lines at or above one.
 (define (lsp/hunks-move-rows? changes lines)
   (any (lambda (h)
          (let* ((start (hashmap-ref h 'old-start-line))

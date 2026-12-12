@@ -15,8 +15,7 @@
 
 ;; ── Lifecycle ─────────────────────────────────────────────────────────────────
 
-;;; Every live entry point calls this first; #t when the buffer was untracked —
-;;; see docs/architecture.md's "Tracking a buffer".
+;;; #t when the buffer was untracked — see docs/architecture.md's "Tracking a buffer".
 (define (git-diff/track! pane)
   (git-diff/ensure-entry! pane git-diff/signs-default git-diff/inline-default))
 
@@ -96,8 +95,7 @@
   "Clear what a source drew through `git-diff/render-diff` and stop hiding the buffer's own inline git diff for it. Arguments: pane, the decoration source name."
   git-diff/release-source!)
 
-;;; `:toggle-git-signs`/`:toggle-inline-diff`'s shared completion universe — see
-;;; docs/architecture.md's "Ref handling".
+;;; Ref completion for the toggle commands — see docs/architecture.md's "Ref handling".
 (register-completion-source! "git-diff:refs"
   (lambda (id input cursor)
     (let ([path (buffer-path (focused-pane))])

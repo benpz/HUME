@@ -30,8 +30,7 @@
 (define (plum/archive-file name)
   (string-append name ".tar.gz"))
 
-;;; Calls `body` on the path of `file` in the grammar staging directory and returns its
-;;; result, deleting the file once `body` returns or raises.
+;;; `(body path)` for `file` in the grammar staging directory, deleting the file however it exits.
 (define (plum/with-staged-file! file body)
   (let ((path (path-join (plum/grammar-staging-dir) file)))
     (make-dir! (plum/grammar-staging-dir))
@@ -172,8 +171,7 @@
             (log! 'error failure)))))
     (remove-dir! path)))
 
-;;; Installs `name` from `source`, its entry in a `plum/served-plan` result.
-;;; See docs/grammars.md's "Grammar install pipeline".
+;;; Installs `name` from its `plum/served-plan` entry — see docs/grammars.md's "Grammar install pipeline".
 (define (plum/install-one name source)
   (let* ((older (grammar-installs name))
          (folder (path-join (grammar-dir name) (plum/new-install-name older))))
@@ -220,8 +218,7 @@
                             "treesitter.hume " *plum-grammar-tag* " for " (grammar-platform))))
     plan))
 
-;;; Installs `plan`, a `plum/served-plan` result, skipping a grammar whose dependency failed,
-;;; and returns how many installed. See docs/grammars.md's "Grammar install pipeline".
+;;; Installs `plan`, skipping a grammar whose dependency failed; returns how many installed.
 (define (plum/install-plan! plan)
   (plum/batch-run! "installed grammar" (map car plan)
     (lambda (name) (plum/install-one name (cdr (assoc name plan))))

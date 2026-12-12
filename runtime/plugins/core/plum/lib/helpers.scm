@@ -18,8 +18,7 @@
 
 ;; ── Two-level repo discovery ──────────────────────────────────────────────────
 
-;;; Walk `root`/<user>/<repo>/ and return "user/repo" strings for every leaf
-;;; containing `marker` — see docs/repos.md's "Plugin discovery" and "Layout and discovery".
+;;; "user/repo" for each `root`/<user>/<repo>/ holding `marker` — see docs/repos.md's "Plugin discovery".
 (define (plum/two-level-repos root marker)
   (if (not (file-exists? root))
       '()
@@ -39,8 +38,7 @@
 (define (plum/staging-dir)
   (path-join (data-dir) "plum-staging"))
 
-;;; Fills the empty directory `stage` with `fill`, given `stage`, then moves it to `dest`,
-;;; replacing `dest` only once `fill` has returned. `stage` is deleted on failure.
+;;; `(fill stage)`, then `stage` replaces `dest`; `stage` is deleted on failure.
 (define (plum/staged-install! stage dest fill)
   (remove-dir! stage)
   (make-dir! stage)
@@ -53,9 +51,7 @@
         (set! landed #t))
       (lambda () (unless landed (remove-dir! stage))))))
 
-;;; Installs `url` into `dest` at `ref`, replacing `dest` only once the new clone is
-;;; checked out and `build`, given the clone's directory, has returned.
-;;; See docs/repos.md's "Pinned plugins".
+;;; Installs `url` at `ref` into `dest`, after `(build dir)` — see docs/repos.md's "Pinned plugins".
 (define (plum/install-repo! url dest ref #:build [build #f])
   (plum/staged-install!
     (path-join (plum/staging-dir) (path-file-name (path-parent dest)) (path-file-name dest)) dest
@@ -67,8 +63,7 @@
       (plum/git-sync! stage ref)
       (when build (build stage)))))
 
-;;; Checks the clone in `dir` out at origin's `ref`, or its default branch for #f.
-;;; See docs/repos.md's "Pinned plugins".
+;;; Checks `dir` out at origin's `ref`, or its default branch for #f — see docs/repos.md's "Pinned plugins".
 (define (plum/git-sync! dir ref)
   (let ((by-name (and ref (not (plum/commit-id? ref 40)))))
     (plum/git! dir (if by-name

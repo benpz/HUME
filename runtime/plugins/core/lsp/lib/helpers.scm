@@ -1,5 +1,4 @@
-;;; core:lsp/lib/helpers.scm — shared helpers used by every feature file. See
-;;; docs/architecture.md.
+;;; core:lsp/helpers.scm — shared helpers. See docs/architecture.md.
 
 ;; ── Capabilities ────────────────────────────────────────────────────────────
 
@@ -10,16 +9,14 @@
 (define (lsp/cap-flag? cap field)
   (equal? (lsp/cap-field cap field #f) #t))
 
-;; Calls `(proceed servers)` with the servers `lsp-route` finds, or reports its
-;; err. See docs/architecture.md, "Guards".
+;; `(proceed servers)` with `lsp-route`'s servers, or its error. See docs/architecture.md, "Guards".
 (define (lsp/with-servers pane what proceed #:feature [feature #f] #:method [method #f])
   (let ((route (lsp-route pane #:feature feature #:method method)))
     (if (hashmap-ref route 'err)
         (lsp/report-error! what (hashmap-ref route 'err))
         (proceed (hashmap-ref route 'servers)))))
 
-;; Jumps the focused pane to `location`, a `goto-location!` target, and logs
-;; when the place it names no longer exists.
+;; Jumps the focused pane to `location`, logging when its place no longer exists.
 (define (lsp/jump-to! location)
   (unless (and location (goto-location! (focused-pane) location))
     (log! 'warning "lsp: the location no longer exists")))
@@ -65,8 +62,7 @@
   (log! (if (memq (hashmap-ref err 'kind) '(unavailable stopped)) 'info 'error)
         (string-append "lsp " what ": " (hashmap-ref err 'message))))
 
-;; The entries of an `lsp-request-all!` answer that are neither an error nor
-;; null, in server order.
+;; The non-error, non-null entries of an `lsp-request-all!` answer, in server order.
 (define (lsp/answered results)
   (remove (lambda (r) (or (hashmap-ref r 'err) (eq? (hashmap-ref r 'result) 'null)))
           results))

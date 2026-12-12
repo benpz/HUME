@@ -1,5 +1,4 @@
-;;; core:plum/themes.scm — third-party THEME install pipeline. See
-;;; docs/repos.md.
+;;; core:plum/themes.scm — the theme install pipeline. See docs/repos.md.
 
 (include "lib/helpers.scm")
 
@@ -20,8 +19,7 @@
 
 ;; ── Slug validation ────────────────────────────────────────────────────────────
 
-;;; Returns the slug, or #f after reporting a status message — see
-;;; docs/repos.md's "Slug validation" for the malformed-vs-unsafe error-routing distinction.
+;;; The slug, or #f after a status message — see docs/repos.md's "Slug validation".
 (define (plum/parse-slug cmd slug)
   (let ((parts (if (string? slug) (string-split slug "/") '())))
     (cond
@@ -50,8 +48,7 @@
       (error "no themes/*.toml in the repo"))
     names))
 
-;;; `((repo . names) ...)` for the installed repos other than `slug`, in slug order;
-;;; see docs/repos.md's "Name collisions".
+;;; `((repo . names) ...)` for the installed repos other than `slug`, in slug order.
 (define (plum/other-theme-repos slug)
   (map (lambda (other) (cons other (plum/repo-theme-names other)))
        (delete slug (plum/installed-theme-repos))))
@@ -67,9 +64,7 @@
          (plum/theme-file (plum/themes-dir) name)
          (plum/theme-text (plum/repo-themes-dir slug) name)))
 
-;;; For each of `names`, keeps the copy in place when one of `others`, a
-;;; `plum/other-theme-repos` list, ships the same text, else copies the first of `others`
-;;; that ships it, else deletes it. See docs/repos.md's "Name collisions".
+;;; Settles each of `names` from `others` — see docs/repos.md's "Name collisions".
 (define (plum/drop-theme-names! names others)
   (for-each
     (lambda (name)
@@ -166,8 +161,7 @@
           (when slug
             (let ((src-dir (plum/theme-src-dir slug))
                   (names   (plum/repo-theme-names slug)))
-              ;; "Installed" is the clone existing, not still holding `themes/*.toml` —
-              ;; see `plum/installed-theme-repos`'s marker.
+              ;; Installed means the clone exists, not that it still holds `themes/*.toml`.
               (if (not (file-exists? src-dir))
                   (log! 'info (plum/msg slug " is not installed"))
                   (begin

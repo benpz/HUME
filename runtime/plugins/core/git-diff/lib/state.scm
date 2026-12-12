@@ -88,9 +88,7 @@
       (cancel-async! job)
       (git-diff/set-slot! pane key #f))))
 
-;;; Starts `program` as the job in slot `key`, cancelling that slot's current
-;;; job. `on-result` runs only while the job still owns the slot, so a result
-;;; queued before a cancel or a replacement is dropped.
+;;; Starts `program` as slot `key`'s job — see docs/architecture.md's "Job slots".
 (define (git-diff/spawn-job! pane key program args cwd on-result)
   (git-diff/cancel-job! pane key)
   (let* ([id (box #f)]

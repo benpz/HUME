@@ -1,8 +1,6 @@
 ;;; core:lsp/goto.scm — goto family and references. See docs/features.md.
 
-;; Shared by all four goto-family methods and `lsp/references` below. `shape`
-;; maps position params to the request's params. See docs/features.md, "Goto
-;; and references".
+;; `shape` maps position params to request params. See docs/features.md, "Goto and references".
 (define (lsp/goto-request pane method
                           #:shape [shape (lambda (params) params)]
                           #:always-drawer? [always-drawer? #f]

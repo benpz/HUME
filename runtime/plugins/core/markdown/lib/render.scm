@@ -17,8 +17,7 @@
 
 (define (md-preview/line-of pane) (lambda (char) (char-offset->line pane char)))
 
-;;; `(line-of char)` gives a char's line, `(info line)` a line's `(start-char . text)`, and
-;;; `(load! range)` reads a line range's infos in one call.
+;;; `(info line)` is a line's `(start-char . text)`; `load!` reads a range's infos in one call.
 (define-record-type <md-preview/lines>
   (md-preview/lines line-of info load!)
   md-preview/lines?

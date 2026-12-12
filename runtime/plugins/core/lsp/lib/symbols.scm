@@ -53,8 +53,7 @@
 
 ;; ── Document symbols ─────────────────────────────────────────────────────────
 
-;; Conses the rows of a `DocumentSymbol` and its descendants onto `acc`, so
-;; `acc` ends up in reverse pre-order. Each row carries its parent's name.
+;; Conses `sym`'s and its descendants' rows onto `acc` in reverse pre-order.
 (define (lsp/push-document-symbol-rows pane sym container acc)
   (let* ((name (json-ref sym "name"))
          (children (json-ref-or sym #f "children"))

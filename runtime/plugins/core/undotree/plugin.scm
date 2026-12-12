@@ -48,9 +48,7 @@
 (define (undotree/shows-buffer? session pane)
   (and session (equal? (buffer-key pane) (buffer-key (undotree/session-pane session)))))
 
-;;; Makes `drawer`, which shows `pane`'s freshly rendered tree, the session.
-;;; The session is stored before the diff is drawn, so a raising renderer
-;;; leaves it matching the drawer.
+;;; Makes `drawer` the session before the diff draws — see README.md's "Session".
 (define (undotree/commit! drawer pane rendered)
   (let* ([previous undotree/*session*]
          [node (undotree/rendered-current-node rendered)]

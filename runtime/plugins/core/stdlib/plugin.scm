@@ -90,8 +90,7 @@
 
 ;; ── Word tokenization ─────────────────────────────────────────────────────────
 
-;;; `(split-words str word-chars)`, pulling `word-chars` from `pane`'s own setting —
-;;; see README.md's "Word tokenization".
+;;; `split-words` with `pane`'s `word-chars` — see README.md's "Word tokenization".
 (define (stdlib/split-words pane str)
   (split-words str (get-buffer-option pane "word-chars")))
 

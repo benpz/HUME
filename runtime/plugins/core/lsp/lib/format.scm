@@ -1,5 +1,4 @@
-;;; core:lsp/format.scm — textDocument/formatting / rangeFormatting /
-;;; rangesFormatting. See docs/features.md.
+;;; core:lsp/format.scm — document and range formatting. See docs/features.md.
 
 (define lsp/format-max-ranges
   (call! "stdlib/config-integer" "core:lsp" (plugin-config) 'format-max-ranges 16 1))
@@ -11,9 +10,7 @@
 (define (lsp/format-edits res)
   (if (eq? res 'null) (list) (json-list res)))
 
-;; Sends one `rangeFormatting` request per range to `server` and, once all
-;; have answered, hands `apply!` every answer's edits, or `fail!` the first
-;; error in range order.
+;; One `rangeFormatting` per range; `apply!` gets all edits, or `fail!` the first error.
 (define (lsp/format-fan-out! pane server td ranges fail! apply!)
   (let ((opts (lsp/format-options pane)))
     (call! "stdlib/lsp-batch" pane
@@ -32,10 +29,7 @@
               (apply! (append-map (lambda (answer) (lsp/format-edits (cadr answer))) answers)))))
       #f)))
 
-;; `get-ranges` a thunk returning a list of LSP ranges, or #f for the whole
-;; buffer; `done` a thunk called once the format ends, or #f. `quiet` skips the
-;; notices for a buffer no server can format and for a buffer that needs no
-;; change. See docs/features.md, "Range requests".
+;; `get-ranges` and `done` are thunks or #f; `quiet` drops the no-op notices.
 (define (lsp/format-document! pane get-ranges done quiet)
   (define gen (buffer-generation pane))
   (define (finish!) (when done (done)))

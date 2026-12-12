@@ -1,5 +1,4 @@
-;;; core:lsp/diagnostics.scm — diagnostics navigation, drawer, EOL summary, gutter
-;;; signs. See docs/decorations.md.
+;;; core:lsp/diagnostics.scm — diagnostics. See docs/decorations.md.
 
 ;; ── Helpers ──────────────────────────────────────────────────────────────────
 

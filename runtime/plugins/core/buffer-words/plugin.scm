@@ -48,8 +48,7 @@
 
 ;; ── Scanning ──────────────────────────────────────────────────────────────────
 
-;;; The other-case form of `w`'s first letter, or `#f` when not "plain" enough
-;;; to flip safely — see README.md's "Case twins".
+;;; The other-case form of `w`'s first letter, or `#f` — see README.md's "Case twins".
 (define (bw/case-twin w)
   (let ([rest (substring w 1 (string-length w))])
     (and (equal? rest (string-downcase rest))
@@ -108,8 +107,7 @@
          [form (if (and twin (not (equal? head (char-downcase head)))) twin w)])
     (and (buffer-search pane (regex (word-search-pattern pane form))) #t)))
 
-;;; `set` updated for `changes`: `set` itself when no word joins or leaves,
-;;; `#f` when a restarted walk costs less — see README.md's "Updating after an edit".
+;;; `set` after `changes`, or `#f` to restart the walk — see README.md's "Updating after an edit".
 (define (bw/updated-set set pane changes)
   (if (null? changes)
       set
@@ -127,9 +125,7 @@
                                      (set-difference set (list->set (make-default-comparator) (bw/with-twins gone))))])
                       (bw/add-words kept (set->list new-words)))))))))
 
-;;; Walk position `p`, a line of the text before `changes`, in the text after
-;;; them. `side` is 'forward or 'backward, the end of a hunk spanning `p` it
-;;; lands on — see README.md's "Updating after an edit".
+;;; Walk position `p` moved through `changes` on `side` — see README.md's "Updating after an edit".
 (define (bw/shift-line changes p side)
   (let ([above (fold (lambda (h acc) (if (< (hashmap-ref h 'old-start-line) p) h acc)) #f changes)])
     (cond [(not above) p]
@@ -147,8 +143,7 @@
   (set-bw/state-building! entry #f)
   (set-bw/state-timer! entry #f))
 
-;;; Pushes `entry`'s finished word list to the open menu, if any — see README.md's
-;;; "Answering a trigger".
+;;; Pushes `entry`'s finished word list to the open menu — see README.md's "Answering a trigger".
 (define (bw/push-finished-answer! entry)
   (let ([id (bw/state-live-id entry)])
     (when id
@@ -173,8 +168,7 @@
             0
             (min (- hi 1) (+ (char-offset->line pane (- target 1)) 1))))))
 
-;;; One walk tick, caught up with any edit since the last one — see README.md's
-;;; "Cursor-outward, line-windowed indexing" and "Updating after an edit".
+;;; One walk tick — see README.md's "Cursor-outward, line-windowed indexing".
 (define (bw/walk! pane fwd-from bwd-from)
   (let* ([entry (bw/entry pane)]
          [now (buffer-generation pane)]
@@ -200,8 +194,7 @@
                 (set-bw/state-timer! entry (after! bw/tick-delay-ms
                                              (lambda () (bw/walk! pane fwd-hi bwd-lo))))))))))
 
-;;; Cancels any in-flight walk and restarts it fresh — see README.md's
-;;; "Staleness".
+;;; Cancels any in-flight walk and restarts it — see README.md's "Staleness".
 (define (bw/reindex! pane)
   (let ([entry (or (bw/entry pane) (and (buffer-live? pane) (bw/fresh-entry)))])
     (when entry
@@ -212,8 +205,7 @@
         (bw/install! pane entry)
         (bw/walk! pane anchor anchor)))))
 
-;;; Brings `pane`'s complete index up to date after edits; a running walk
-;;; catches up on its own — see README.md's "Updating after an edit".
+;;; Brings `pane`'s finished index up to date — see README.md's "Updating after an edit".
 (define (bw/refresh! pane)
   (let ([entry (bw/entry pane)])
     (unless (and entry (bw/state-building entry))
@@ -252,8 +244,7 @@
 
 ;; ── Completion source ─────────────────────────────────────────────────────────
 
-;;; Answers from the cache `bw/walk!` builds, stashing `id` for `bw/push-finished-answer!`
-;;; while a walk runs — see README.md's "Double-buffered cache" and "Answering a trigger".
+;;; Answers from `bw/walk!`'s cache — see README.md's "Answering a trigger".
 (register-completion-source! "buffer-words"
   (lambda (id pane prefix)
     (let* ([entry (bw/entry pane)]

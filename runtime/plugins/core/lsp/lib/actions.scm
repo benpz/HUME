@@ -49,8 +49,7 @@
                              (json-list (hashmap-ref r 'result)))))
               (lsp/answered results)))
 
-;; An action's menu row: its title, followed by its server's name when more
-;; than one server offered actions.
+;; An action's menu row: its title, plus its server's name when several servers offered.
 (define (lsp/action-row offered)
   (let ((several (find
                         (lambda (entry) (not (equal? (car entry) (car (car offered)))))
