@@ -37,7 +37,7 @@
 //! from where the text ended after a refill, so a scan passes each byte once.
 //!
 //! A procedure that takes a port as an optional last argument is a
-//! [`Defaulting`] row: the VM supplies the current port where it resolves a
+//! [`DefaultingRow`]: the VM supplies the current port where it resolves a
 //! call that leaves it out, so the procedure always receives its port.
 
 use std::fs::{self, File};
@@ -45,15 +45,15 @@ use std::io::{self, BufWriter, ErrorKind, Read, Write};
 use std::mem;
 use std::path::{Path, PathBuf};
 
-use crate::builtin::{BinaryFn, Builtin, Ranged2Fn, UnaryFn, index};
+use crate::builtin::{Builtin, index};
 use crate::bytevectors;
 use crate::chars::character;
 use crate::error::Error;
 use crate::heap::{
-    BytevectorHandle, Carried, Heap, NativeCode, NativeHandle, PortFn, PortHandle, Spare,
-    StringHandle, Text, Writable,
+    BytevectorHandle, Heap, NativeHandle, PortHandle, Spare, StringHandle, Text, Writable,
 };
 use crate::host::Capability;
+use crate::native::{BinaryFn, Carried, NativeCode, PortFn, Ranged2Fn, UnaryFn};
 use crate::printer::{PRINT_STEPS, PrintMode, Printing};
 use crate::reader::{self, ReadResult, Reader, Source, Stacks};
 use crate::sequence::{Bounds, Indexed, range_of};
@@ -1470,13 +1470,13 @@ pub(crate) const PROCEDURES: &[Builtin] = &[
 
 /// A builtin whose function takes a port, which is the current port of
 /// `direction` when a call leaves it out.
-struct Defaulting {
+struct DefaultingRow {
     name: &'static str,
     function: PortFn,
     direction: Direction,
 }
 
-impl Defaulting {
+impl DefaultingRow {
     /// A builtin whose only argument is its port.
     const fn only_port(name: &'static str, function: UnaryFn, direction: Direction) -> Self {
         Self {
@@ -1523,28 +1523,28 @@ impl Defaulting {
 }
 
 /// The procedures that default their port.
-const DEFAULTING: &[Defaulting] = &[
-    Defaulting::only_port("newline", newline, Direction::Output),
-    Defaulting::only_port("flush-output-port", flush_output_port, Direction::Output),
-    Defaulting::printing("write", PrintMode::Write),
-    Defaulting::printing("write-shared", PrintMode::WriteShared),
-    Defaulting::printing("write-simple", PrintMode::WriteSimple),
-    Defaulting::printing("display", PrintMode::Display),
-    Defaulting::after_operand("write-char", write_char, Direction::Output),
-    Defaulting::after_operand("write-u8", write_u8, Direction::Output),
-    Defaulting::after_operand_ranged("write-string", write_string, Direction::Output),
-    Defaulting::after_operand_ranged("write-bytevector", write_bytevector, Direction::Output),
-    Defaulting::only_port("read", read, Direction::Input),
-    Defaulting::only_port("read-char", read_char, Direction::Input),
-    Defaulting::only_port("peek-char", peek_char, Direction::Input),
-    Defaulting::only_port("read-line", read_line, Direction::Input),
-    Defaulting::only_port("char-ready?", char_ready, Direction::Input),
-    Defaulting::only_port("read-u8", read_u8, Direction::Input),
-    Defaulting::only_port("peek-u8", peek_u8, Direction::Input),
-    Defaulting::only_port("u8-ready?", u8_ready, Direction::Input),
-    Defaulting::after_operand("read-string", read_string, Direction::Input),
-    Defaulting::after_operand("read-bytevector", read_bytevector, Direction::Input),
-    Defaulting::after_operand_ranged("read-bytevector!", read_bytevector_into, Direction::Input),
+const DEFAULTING: &[DefaultingRow] = &[
+    DefaultingRow::only_port("newline", newline, Direction::Output),
+    DefaultingRow::only_port("flush-output-port", flush_output_port, Direction::Output),
+    DefaultingRow::printing("write", PrintMode::Write),
+    DefaultingRow::printing("write-shared", PrintMode::WriteShared),
+    DefaultingRow::printing("write-simple", PrintMode::WriteSimple),
+    DefaultingRow::printing("display", PrintMode::Display),
+    DefaultingRow::after_operand("write-char", write_char, Direction::Output),
+    DefaultingRow::after_operand("write-u8", write_u8, Direction::Output),
+    DefaultingRow::after_operand_ranged("write-string", write_string, Direction::Output),
+    DefaultingRow::after_operand_ranged("write-bytevector", write_bytevector, Direction::Output),
+    DefaultingRow::only_port("read", read, Direction::Input),
+    DefaultingRow::only_port("read-char", read_char, Direction::Input),
+    DefaultingRow::only_port("peek-char", peek_char, Direction::Input),
+    DefaultingRow::only_port("read-line", read_line, Direction::Input),
+    DefaultingRow::only_port("char-ready?", char_ready, Direction::Input),
+    DefaultingRow::only_port("read-u8", read_u8, Direction::Input),
+    DefaultingRow::only_port("peek-u8", peek_u8, Direction::Input),
+    DefaultingRow::only_port("u8-ready?", u8_ready, Direction::Input),
+    DefaultingRow::after_operand("read-string", read_string, Direction::Input),
+    DefaultingRow::after_operand("read-bytevector", read_bytevector, Direction::Input),
+    DefaultingRow::after_operand_ranged("read-bytevector!", read_bytevector_into, Direction::Input),
 ];
 
 /// The procedures that call a procedure with a current port bound to the

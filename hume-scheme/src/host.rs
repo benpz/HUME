@@ -11,10 +11,10 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use crate::builtin::Builtin;
-use crate::code::Closed;
 use crate::error::Error;
 use crate::heap::{Heap, NativeHandle, StringHandle};
 use crate::lists;
+use crate::native::Closed;
 use crate::sequence::Indexed;
 use crate::strings;
 use crate::symbol::Symbol;

@@ -135,18 +135,19 @@ use std::rc::Rc;
 
 use crate::builtin::call_closed;
 use crate::code::{
-    Arithmetic, CaptureIndex, CaptureSource, CellIndex, Clause, Clauses, Closed, CodeRef,
-    ConstantIndex, Direct, DirectCall, ExtendedFormals, FormalsShape, IndexedLoop, Instr, ListLoop,
-    Loop, Protocol, Raise, Reg, Relation, Sequence, Takes,
+    Arithmetic, CaptureIndex, CaptureSource, CellIndex, Clause, Clauses, CodeRef, ConstantIndex,
+    DirectCall, ExtendedFormals, FormalsShape, IndexedLoop, Instr, ListLoop, Loop, Protocol, Raise,
+    Reg, Relation, Sequence, Takes,
 };
 use crate::embedding::Natives;
 use crate::error::{Error, Halt, Location};
 use crate::heap::{
-    Carried, ClosureHandle, Collection, Heap, HeapRef, NativeCode, NativeHandle, PortRun,
-    PromiseState, Rooted, StringHandle, Variable, VectorHandle, Writable,
+    ClosureHandle, Collection, Heap, HeapRef, NativeHandle, PromiseState, Rooted, StringHandle,
+    Variable, VectorHandle, Writable,
 };
 use crate::interrupt::Interrupter;
 use crate::lists::Builder;
+use crate::native::{Carried, Closed, Direct, NativeCode, PortRun};
 use crate::operation::Operation;
 use crate::printer::PrintMode;
 use crate::toplevel::TopLevel;

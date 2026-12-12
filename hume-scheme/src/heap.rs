@@ -111,11 +111,8 @@ use std::{fmt, iter, mem};
 
 use rustc_hash::FxHashSet;
 
-use crate::builtin::{self, BinaryFn, Ranged2Fn, UnaryFn};
-use crate::code::{
-    Arity, CaptureIndex, Closed, CodeIndex, CodeRef, Direct, ExtendedFormals, InlineOp,
-    NamedFormal, Protocol, Unit,
-};
+use crate::builtin;
+use crate::code::{CaptureIndex, CodeIndex, CodeRef, ExtendedFormals, InlineOp, NamedFormal, Unit};
 use crate::comparators::{ComparatorKind, ComparatorSlot, Equivalence};
 use crate::compiler::Environment;
 use crate::control;
@@ -126,14 +123,15 @@ use crate::globals::{GlobalSlot, Locations};
 use crate::keywords;
 use crate::lists;
 use crate::maps;
+use crate::native::{
+    Carried, Closed, Defaulting, Direct, NativeCode, PortFn, RecordOp, RecordProcedure,
+};
 use crate::opaque::{ErasedOpaque, Opaque, OpaqueSlot};
 use crate::operation::Operation;
 use crate::owner::Owner;
-use crate::ports::{Direction, Port};
-use crate::printer::PrintMode;
+use crate::ports::Port;
 use crate::symbol::{Symbol, SymbolTable};
 use crate::value::Value;
-use crate::vm::Continuation;
 
 #[cfg(test)]
 mod census;
@@ -380,287 +378,6 @@ struct RootTable {
 struct PairSlot {
     car: Value,
     cdr: Value,
-}
-
-/// A native procedure: what a call of it runs, with the procedure's name
-/// where it has one. A call of a count it takes none of raises the
-/// wrong-number error.
-pub(crate) enum NativeCode {
-    /// A function every call runs without the VM. A call of the builtin of
-    /// an op, [`Direct::Op`], with the op's operand count compiles to
-    /// the op.
-    Function { name: Symbol, function: Direct },
-    /// A closure every call runs without the VM, which a call reaches
-    /// through the native, never as a compiled direct call.
-    Closed { name: Symbol, closed: Rc<Closed> },
-    /// A procedure of a record type, whose type the collector traces. A
-    /// call runs it without the VM.
-    Record {
-        name: Symbol,
-        procedure: RecordProcedure,
-    },
-    /// A native whose calls the VM carries out, all of them or those of
-    /// some argument counts.
-    Carried(Carried),
-}
-
-impl NativeCode {
-    /// The name the procedure prints with, which an escape procedure and a
-    /// parameter object lack.
-    pub(crate) fn name(&self) -> Option<Symbol> {
-        match self {
-            Self::Function { name, .. } | Self::Closed { name, .. } | Self::Record { name, .. } => {
-                Some(*name)
-            }
-            Self::Carried(carried) => carried.name(),
-        }
-    }
-
-    /// Whether the native takes a call of `count` arguments: any other count
-    /// raises the wrong-number error.
-    fn accepts(&self, count: usize) -> bool {
-        match self {
-            Self::Function { function, .. } => function.accepts(count),
-            Self::Closed { closed, .. } => closed.accepts(count),
-            Self::Record { procedure, .. } => procedure.op.accepts(count),
-            Self::Carried(carried) => carried.accepts(count),
-        }
-    }
-
-    /// What a call of the native with `argc` arguments runs without the VM,
-    /// or `None` when the VM carries the call out.
-    pub(crate) fn direct(&self, argc: usize) -> Option<Direct> {
-        match self {
-            Self::Function { function, .. } => Some(*function),
-            Self::Closed { .. } | Self::Record { .. } => None,
-            Self::Carried(carried) => carried.direct(argc),
-        }
-    }
-}
-
-/// A native the VM carries out calls of.
-pub(crate) enum Carried {
-    /// The protocol the VM carries out in place of a function.
-    Protocol { name: Symbol, protocol: Protocol },
-    /// A builtin whose port argument a call may leave out.
-    Defaulting(Defaulting),
-    /// A builtin that opens the file its first argument names and calls its
-    /// second argument with the parameter object `parameter` bound to the
-    /// port of that file, an input port or an output port by `direction`.
-    Binding {
-        name: Symbol,
-        parameter: NativeHandle,
-        direction: Direction,
-    },
-    /// A parameter object: `value` is what a call of it returns where no
-    /// `parameterize` binds it, and `converter`, when it has one, is what a
-    /// `parameterize` passes each value to.
-    Parameter {
-        value: Value,
-        converter: Option<Value>,
-    },
-    /// An escape procedure, which delivers its arguments to the continuation
-    /// it names.
-    Escape(Continuation),
-    /// `operation` with `bound` as its first argument, so a call passes the
-    /// others.
-    Bound {
-        name: Symbol,
-        operation: Operation,
-        bound: Value,
-    },
-    /// `load` of an interaction environment: a frame of its own reads the
-    /// file its first argument names, and compiles and runs each of its
-    /// forms in turn in its second, or in `environment` when the call
-    /// passes none.
-    Load {
-        name: Symbol,
-        environment: EnvironmentHandle,
-    },
-    /// A native of a library of natives, the one at `index` among the
-    /// natives of the interpreter, which runs with the context of the run.
-    Library {
-        name: Symbol,
-        arity: Arity,
-        index: usize,
-    },
-    /// Such a native that takes optional or named parameters: a call's
-    /// arguments are bound into the slots of `formals`, and it is given the
-    /// slots.
-    Extended {
-        name: Symbol,
-        formals: Box<ExtendedFormals>,
-        index: usize,
-    },
-}
-
-impl Carried {
-    /// Whether the VM takes a call of `count` arguments, as resolving it
-    /// does. An escape procedure takes any count and delivers the values to
-    /// its continuation.
-    fn accepts(&self, count: usize) -> bool {
-        match self {
-            Self::Protocol { protocol, .. } => protocol.accepts(count),
-            Self::Defaulting(defaulting) => defaulting.function.accepts(count),
-            Self::Binding { .. } => count == 2,
-            Self::Parameter { .. } => count == 0,
-            Self::Escape(_) => true,
-            Self::Bound { operation, .. } => operation.accepts_bound(count),
-            Self::Load { .. } => (1..=2).contains(&count),
-            Self::Library { arity, .. } => arity.accepts(count),
-            Self::Extended { formals, .. } => formals.accepts_plain(count),
-        }
-    }
-
-    fn name(&self) -> Option<Symbol> {
-        match self {
-            Self::Protocol { name, .. }
-            | Self::Defaulting(Defaulting { name, .. })
-            | Self::Binding { name, .. }
-            | Self::Bound { name, .. }
-            | Self::Load { name, .. }
-            | Self::Library { name, .. }
-            | Self::Extended { name, .. } => Some(*name),
-            Self::Parameter { .. } | Self::Escape(_) => None,
-        }
-    }
-
-    /// What a call with `argc` arguments runs without the VM, where one
-    /// does: a loop that calls nothing back, or a port procedure given its
-    /// port.
-    pub(crate) fn direct(&self, argc: usize) -> Option<Direct> {
-        match self {
-            Self::Protocol {
-                protocol: Protocol::Loop(kind),
-                ..
-            } => kind.native(argc).map(Direct::Binary),
-            Self::Defaulting(defaulting) if argc != defaulting.function.at() => {
-                match defaulting.function.run() {
-                    PortRun::Direct(direct) => Some(direct),
-                    PortRun::Print(_) => None,
-                }
-            }
-            Self::Protocol { .. }
-            | Self::Defaulting(_)
-            | Self::Binding { .. }
-            | Self::Parameter { .. }
-            | Self::Escape(_)
-            | Self::Bound { .. }
-            | Self::Load { .. }
-            | Self::Library { .. }
-            | Self::Extended { .. } => None,
-        }
-    }
-}
-
-/// A builtin that takes a port, which a call may leave out. A call that
-/// passes the arguments before the port alone is completed, where the VM
-/// resolves it, with the value of the parameter object `parameter`.
-pub(crate) struct Defaulting {
-    name: Symbol,
-    parameter: NativeHandle,
-    function: PortFn,
-}
-
-impl Defaulting {
-    /// The parameter object whose value a call that leaves the port out
-    /// passes.
-    pub(crate) fn parameter(&self) -> NativeHandle {
-        self.parameter
-    }
-
-    pub(crate) fn function(&self) -> PortFn {
-        self.function
-    }
-}
-
-/// The function of a builtin that takes a port, by where the port is
-/// among its arguments.
-#[derive(Clone, Copy)]
-pub(crate) enum PortFn {
-    /// The port alone.
-    Port(UnaryFn),
-    /// What it writes, or the count it reads, then the port.
-    OperandPort(BinaryFn),
-    /// What it writes or reads into, then the port, then the optional
-    /// `start` and `end` of a range of the first.
-    OperandPortRanged(Ranged2Fn),
-    /// What it prints in the mode, then the port, which the VM carries out
-    /// in rounds.
-    Print(PrintMode),
-}
-
-impl PortFn {
-    /// The index of the port among the arguments.
-    pub(crate) fn at(self) -> usize {
-        match self {
-            Self::Port(_) => 0,
-            Self::OperandPort(_) | Self::OperandPortRanged(_) | Self::Print(_) => 1,
-        }
-    }
-
-    /// Whether a call of `count` arguments is taken: one that leaves the
-    /// port out, or one the function takes with it.
-    pub(crate) fn accepts(self, count: usize) -> bool {
-        count == self.at()
-            || match self.run() {
-                PortRun::Direct(direct) => direct.accepts(count),
-                PortRun::Print(_) => count == self.at() + 1,
-            }
-    }
-
-    /// What a call that passes the port runs.
-    pub(crate) fn run(self) -> PortRun {
-        match self {
-            Self::Port(f) => PortRun::Direct(Direct::Unary(f)),
-            Self::OperandPort(f) => PortRun::Direct(Direct::Binary(f)),
-            Self::OperandPortRanged(f) => PortRun::Direct(Direct::Ranged2(f)),
-            Self::Print(mode) => PortRun::Print(mode),
-        }
-    }
-}
-
-/// What a call of a port procedure that passes the port runs.
-pub(crate) enum PortRun {
-    /// A function, without the VM.
-    Direct(Direct),
-    /// A print in the mode, which the VM carries out in rounds.
-    Print(PrintMode),
-}
-
-/// A procedure a `define-record-type` evaluation made: its record type and
-/// what it does with records of that type.
-pub(crate) struct RecordProcedure {
-    pub(crate) record_type: RecordTypeHandle,
-    pub(crate) op: RecordOp,
-}
-
-/// What a record procedure does.
-#[derive(Clone)]
-pub(crate) enum RecordOp {
-    /// Makes a record of `fields` fields whose field `arguments[j]` holds
-    /// argument `j`, and every other field the unspecified value.
-    Construct {
-        fields: usize,
-        arguments: Box<[usize]>,
-    },
-    /// Tells whether its argument is a record of the type.
-    Predicate,
-    /// Reads the field of this index.
-    Access(usize),
-    /// Stores its second argument in the field of this index.
-    Modify(usize),
-}
-
-impl RecordOp {
-    /// Whether the procedure takes a call of `count` arguments.
-    fn accepts(&self, count: usize) -> bool {
-        match self {
-            Self::Construct { arguments, .. } => count == arguments.len(),
-            Self::Predicate | Self::Access(_) => count == 1,
-            Self::Modify(_) => count == 2,
-        }
-    }
 }
 
 /// A record: its type and the values of its fields.
@@ -2433,11 +2150,7 @@ impl Heap {
         parameter: NativeHandle,
         function: PortFn,
     ) -> NativeHandle {
-        let defaulting = Defaulting {
-            name,
-            parameter,
-            function,
-        };
+        let defaulting = Defaulting::new(name, parameter, function);
         self.alloc_native_slot(NativeCode::Carried(Carried::Defaulting(defaulting)))
     }
 
@@ -3293,10 +3006,10 @@ impl Heap {
                         NativeCode::Carried(Carried::Bound { bound, .. }) => {
                             pending.extend(HeapRef::of(*bound));
                         }
-                        NativeCode::Carried(
-                            Carried::Defaulting(Defaulting { parameter, .. })
-                            | Carried::Binding { parameter, .. },
-                        ) => {
+                        NativeCode::Carried(Carried::Defaulting(defaulting)) => {
+                            pending.push(defaulting.parameter().into());
+                        }
+                        NativeCode::Carried(Carried::Binding { parameter, .. }) => {
                             pending.push((*parameter).into());
                         }
                         NativeCode::Carried(Carried::Load { environment, .. }) => {

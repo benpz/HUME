@@ -6,15 +6,10 @@ use std::rc::Rc;
 
 use rustc_hash::FxHashSet;
 
-use crate::builtin::{
-    BinaryFn, BinaryTwoValuesFn, LeadingFn, NullaryFn, QuaternaryFn, QuinaryFn, Ranged1Fn,
-    Ranged2Fn, Ranged3Fn, TernaryFn, UnaryFn, UnaryOptionalFn, UnaryTwoValuesFn, VariadicFn,
-};
 use crate::embedding::Bound;
-use crate::error::{Error, Source, Span};
+use crate::error::{Source, Span};
 use crate::globals::GlobalSlot;
-use crate::heap::{EnvironmentHandle, Heap};
-use crate::lists::Path;
+use crate::native::{BinaryTwoValuesFn, Direct, UnaryTwoValuesFn};
 use crate::operation::Operation;
 use crate::ports::Direction;
 use crate::symbol::Symbol;
@@ -292,92 +287,10 @@ pub(crate) enum IndexedLoop {
     ForEach,
 }
 
-/// The function of a builtin that a call runs without the VM, by its shape,
-/// which says the argument counts it takes: it reads its arguments where
-/// they lie and returns one value.
-#[derive(Clone, Copy)]
-pub(crate) enum Direct {
-    Nullary(NullaryFn),
-    Unary(UnaryFn),
-    Binary(BinaryFn),
-    Ternary(TernaryFn),
-    Quaternary(QuaternaryFn),
-    Quinary(QuinaryFn),
-    /// One argument and an optional second.
-    UnaryOptional(UnaryOptionalFn),
-    /// One, two or three arguments, then the optional `start` and `end` of
-    /// a range of the elements of one of them.
-    Ranged1(Ranged1Fn),
-    Ranged2(Ranged2Fn),
-    Ranged3(Ranged3Fn),
-    /// One or more arguments: the first, and the rest.
-    Leading(LeadingFn),
-    /// Two or more arguments, which the function compares in turn.
-    Chained(VariadicFn),
-    /// Any number of arguments.
-    Rest(VariadicFn),
-    /// From `min` to `max` arguments, inclusive.
-    Between {
-        min: u8,
-        max: u8,
-        function: VariadicFn,
-    },
-    /// The builtin of an op: of a numeric op, any count the op admits, and
-    /// of any other op its operand count.
-    Op(InlineOp),
-    /// A composition of `car` and `cdr` steps.
-    Cxr(Path),
-}
-
 const _: () = assert!(
     mem::size_of::<Direct>() == 16,
     "a builtin's function is a function pointer or a small op"
 );
-
-/// A closure a native runs, which keeps what it answers from, by the
-/// arguments it takes.
-pub(crate) enum Closed {
-    /// A builtin of no arguments.
-    Nullary(NullaryClosure),
-    /// A builtin of one argument.
-    Unary(UnaryClosure),
-    /// A builtin that returns an environment the interpreter made, which
-    /// the collector marks with the native.
-    Environment(EnvironmentFn),
-}
-
-/// The closure of a builtin of no arguments.
-pub(crate) type NullaryClosure = Box<dyn Fn(&mut Heap) -> Result<Value, Error>>;
-
-/// The closure of a builtin of one argument.
-pub(crate) type UnaryClosure = Box<dyn Fn(&mut Heap, Value) -> Result<Value, Error>>;
-
-/// A builtin that returns an environment.
-#[derive(Clone, Copy)]
-pub(crate) enum EnvironmentFn {
-    /// `interaction-environment`, of no arguments.
-    Interaction(EnvironmentHandle),
-    /// `scheme-report-environment` or `null-environment`, of the version of
-    /// the report, which must be the one it supports.
-    Report(EnvironmentHandle, Report),
-}
-
-impl EnvironmentFn {
-    pub(crate) fn environment(self) -> EnvironmentHandle {
-        match self {
-            Self::Interaction(environment) | Self::Report(environment, _) => environment,
-        }
-    }
-}
-
-/// What a report environment binds.
-#[derive(Clone, Copy)]
-pub(crate) enum Report {
-    /// Every name `(scheme r5rs)` exports: `scheme-report-environment`'s.
-    Full,
-    /// The syntax of those names alone: `null-environment`'s.
-    Null,
-}
 
 /// A call [`Instr::CallDirect`] makes: what it runs, with how many
 /// arguments.

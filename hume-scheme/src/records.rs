@@ -9,13 +9,10 @@
 //! which makes a new type and its procedures each time it runs, so the
 //! form is generative wherever it is evaluated.
 
-use crate::code::Closed;
 use crate::error::Error;
-use crate::heap::{
-    Heap, NativeCode, NativeHandle, RecordHandle, RecordOp, RecordProcedure, RecordSlot,
-    RecordTypeHandle,
-};
+use crate::heap::{Heap, NativeHandle, RecordHandle, RecordSlot, RecordTypeHandle};
 use crate::lists;
+use crate::native::{Closed, NativeCode, RecordOp, RecordProcedure};
 use crate::symbol::Symbol;
 use crate::value::Value;
 

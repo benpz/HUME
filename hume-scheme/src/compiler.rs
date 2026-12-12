@@ -40,13 +40,14 @@ use rustc_hash::FxHashMap;
 
 use crate::code::{
     Arithmetic, BinaryOp, CaptureIndex, CaptureSource, CellIndex, Clause, Clauses, Code,
-    ConstantIndex, Direct, DirectCall, DirectIndex, ExtendedClause, InlineOp, Instr, NumericOp,
-    Reg, Relation, Takes, TernaryOp, UnaryOp, Unit, span_at,
+    ConstantIndex, DirectCall, DirectIndex, ExtendedClause, InlineOp, Instr, NumericOp, Reg,
+    Relation, Takes, TernaryOp, UnaryOp, Unit, span_at,
 };
 use crate::error::{Error, Location, Source, Span};
 use crate::globals::GlobalSlot;
 use crate::heap::{ClosureHandle, EnvironmentHandle, Heap, NativeHandle};
 use crate::library::import_declaration;
+use crate::native::Direct;
 use crate::reader::SpanTable;
 use crate::symbol::Symbol;
 use crate::toplevel::TopLevel;

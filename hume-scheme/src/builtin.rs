@@ -4,16 +4,19 @@
 use std::rc::Rc;
 
 use crate::code::{
-    Arithmetic, BinaryOp, Closed, Direct, EnvironmentFn, Exit, IndexedLoop, InlineOp, ListLoop,
-    Loop, NumericOp, Protocol, Raise, Report, Sequence, TernaryOp, TwoValues, UnaryOp,
+    Arithmetic, BinaryOp, Exit, IndexedLoop, InlineOp, ListLoop, Loop, NumericOp, Protocol, Raise,
+    Sequence, TernaryOp, TwoValues, UnaryOp,
 };
 use crate::error::Error;
 use crate::globals::GlobalSlot;
-use crate::heap::{
-    Carried, EnvironmentHandle, Heap, NativeCode, NativeHandle, StringHandle, VectorHandle,
-};
+use crate::heap::{EnvironmentHandle, Heap, NativeHandle, StringHandle, VectorHandle};
 use crate::host::Host;
 use crate::lists::Path;
+use crate::native::{
+    BinaryFn, Carried, Closed, Direct, EnvironmentFn, LeadingFn, NativeCode, NullaryFn,
+    QuaternaryFn, QuinaryFn, Ranged1Fn, Ranged2Fn, Ranged3Fn, Report, TernaryFn, UnaryFn,
+    UnaryOptionalFn, VariadicFn,
+};
 use crate::operation::Operation;
 use crate::ports::{Direction, Streams};
 use crate::sequence::Bounds;
@@ -23,55 +26,6 @@ use crate::{
     booleans, bytevectors, chars, control, equivalence, features, host, library, lists, numbers,
     ports, sequence, strings, symbols, vectors,
 };
-
-/// The code of a builtin written as a native function of a slice of its
-/// arguments: one that takes any count, or two or more compared in turn.
-pub(crate) type VariadicFn = fn(&mut Heap, &[Value]) -> Result<Value, Error>;
-
-/// The code of a builtin written as a native function of no arguments.
-pub(crate) type NullaryFn = fn(&mut Heap) -> Result<Value, Error>;
-
-/// The code of a builtin written as a native function of its one argument.
-pub(crate) type UnaryFn = fn(&mut Heap, Value) -> Result<Value, Error>;
-
-/// The code of a builtin written as a native function of its two arguments.
-pub(crate) type BinaryFn = fn(&mut Heap, Value, Value) -> Result<Value, Error>;
-
-/// The code of a builtin written as a native function of its three
-/// arguments.
-pub(crate) type TernaryFn = fn(&mut Heap, Value, Value, Value) -> Result<Value, Error>;
-
-/// The code of a builtin written as a native function of its one argument
-/// and an optional second.
-pub(crate) type UnaryOptionalFn = fn(&mut Heap, Value, Option<Value>) -> Result<Value, Error>;
-
-/// The code of a builtin written as a native function of its four
-/// arguments.
-pub(crate) type QuaternaryFn = fn(&mut Heap, Value, Value, Value, Value) -> Result<Value, Error>;
-
-/// The code of a builtin written as a native function of its five
-/// arguments.
-pub(crate) type QuinaryFn =
-    fn(&mut Heap, Value, Value, Value, Value, Value) -> Result<Value, Error>;
-
-/// The code of a builtin written as a native function of one, two or three
-/// arguments and the range of elements the optional `start` and `end` after
-/// them name.
-pub(crate) type Ranged1Fn = fn(&mut Heap, Value, Bounds) -> Result<Value, Error>;
-pub(crate) type Ranged2Fn = fn(&mut Heap, Value, Value, Bounds) -> Result<Value, Error>;
-pub(crate) type Ranged3Fn = fn(&mut Heap, Value, Value, Value, Bounds) -> Result<Value, Error>;
-
-/// The code of a builtin written as a native function of its first argument
-/// and the rest.
-pub(crate) type LeadingFn = fn(&mut Heap, Value, &[Value]) -> Result<Value, Error>;
-
-/// The code of a builtin that delivers two values, written as a function of
-/// its one argument.
-pub(crate) type UnaryTwoValuesFn = fn(Value) -> Result<[Value; 2], Error>;
-
-/// The code of a builtin that delivers two values, written as a function of
-/// its two arguments.
-pub(crate) type BinaryTwoValuesFn = fn(Value, Value) -> Result<[Value; 2], Error>;
 
 /// What a call of a builtin runs: a function, whose shape is the argument
 /// counts it takes, or a protocol the VM carries out, which matches its
@@ -285,110 +239,6 @@ impl BinaryOp {
     }
 }
 
-impl Direct {
-    /// Whether the code takes a call of `count` arguments, as
-    /// [`Direct::call`] does: any other count raises the wrong-number error.
-    pub(crate) fn accepts(self, count: usize) -> bool {
-        match self {
-            Self::Nullary(_) => count == 0,
-            Self::Unary(_) | Self::Cxr(_) => count == 1,
-            Self::Binary(_) => count == 2,
-            Self::Ternary(_) => count == 3,
-            Self::Quaternary(_) => count == 4,
-            Self::Quinary(_) => count == 5,
-            Self::UnaryOptional(_) => (1..=2).contains(&count),
-            Self::Ranged1(_) => (1..=3).contains(&count),
-            Self::Ranged2(_) => (2..=4).contains(&count),
-            Self::Ranged3(_) => (3..=5).contains(&count),
-            Self::Leading(_) => count >= 1,
-            Self::Chained(_) => count >= 2,
-            Self::Rest(_) => true,
-            Self::Between { min, max, .. } => {
-                (usize::from(min)..=usize::from(max)).contains(&count)
-            }
-            Self::Op(op) => op.accepts(count),
-        }
-    }
-
-    /// The value of the call of this code, the code of the procedure
-    /// `operator`, with `arguments`, or the error it raises: the
-    /// wrong-number error when the code takes no call of that many.
-    #[inline(always)]
-    pub(crate) fn call(
-        self,
-        heap: &mut Heap,
-        arguments: &[Value],
-        operator: &Value,
-    ) -> Result<Value, Error> {
-        match self {
-            Self::Nullary(f) => match arguments {
-                [] => f(heap),
-                _ => wrong_number(operator, arguments),
-            },
-            Self::Unary(f) => match *arguments {
-                [a] => f(heap, a),
-                _ => wrong_number(operator, arguments),
-            },
-            Self::Binary(f) => match *arguments {
-                [a, b] => f(heap, a, b),
-                _ => wrong_number(operator, arguments),
-            },
-            Self::Ternary(f) => match *arguments {
-                [a, b, c] => f(heap, a, b, c),
-                _ => wrong_number(operator, arguments),
-            },
-            Self::Quaternary(f) => match *arguments {
-                [a, b, c, d] => f(heap, a, b, c, d),
-                _ => wrong_number(operator, arguments),
-            },
-            Self::Quinary(f) => match *arguments {
-                [a, b, c, d, e] => f(heap, a, b, c, d, e),
-                _ => wrong_number(operator, arguments),
-            },
-            Self::UnaryOptional(f) => match *arguments {
-                [a] => f(heap, a, None),
-                [a, b] => f(heap, a, Some(b)),
-                _ => wrong_number(operator, arguments),
-            },
-            Self::Ranged1(f) => match *arguments {
-                [a, ref rest @ ..] if rest.len() <= 2 => f(heap, a, Bounds::trailing(rest)),
-                _ => wrong_number(operator, arguments),
-            },
-            Self::Ranged2(f) => match *arguments {
-                [a, b, ref rest @ ..] if rest.len() <= 2 => f(heap, a, b, Bounds::trailing(rest)),
-                _ => wrong_number(operator, arguments),
-            },
-            Self::Ranged3(f) => match *arguments {
-                [a, b, c, ref rest @ ..] if rest.len() <= 2 => {
-                    f(heap, a, b, c, Bounds::trailing(rest))
-                }
-                _ => wrong_number(operator, arguments),
-            },
-            Self::Leading(f) => match *arguments {
-                [first, ref rest @ ..] => f(heap, first, rest),
-                [] => wrong_number(operator, arguments),
-            },
-            Self::Chained(f) => match arguments {
-                [_, _, ..] => f(heap, arguments),
-                _ => wrong_number(operator, arguments),
-            },
-            Self::Rest(f) => f(heap, arguments),
-            Self::Between { min, max, function } => {
-                if (usize::from(min)..=usize::from(max)).contains(&arguments.len()) {
-                    function(heap, arguments)
-                } else {
-                    wrong_number(operator, arguments)
-                }
-            }
-            Self::Op(op) => op.call(heap, arguments, operator),
-            Self::Cxr(path) => match *arguments {
-                [a] => path.follow(heap, a),
-                _ => wrong_number(operator, arguments),
-            },
-        }
-    }
-}
-
 impl TwoValues {
     /// Whether the code takes a call of `count` arguments, as
     /// [`TwoValues::call`] does.
@@ -465,25 +315,6 @@ impl InlineOp {
                 [a, b] => op.apply(heap, a, b),
                 _ => wrong_number(operator, arguments),
             },
-        }
-    }
-}
-
-/// The wrong-number error of a call of `operator` with `arguments`, a count
-/// its code takes no call of.
-#[cold]
-#[inline(never)]
-fn wrong_number<T>(operator: &Value, arguments: &[Value]) -> Result<T, Error> {
-    Err(Error::wrong_number_of_arguments(*operator, arguments.len()))
-}
-
-impl Closed {
-    /// Whether the closure takes a call of `count` arguments, as
-    /// [`call_closed`] does.
-    pub(crate) fn accepts(&self, count: usize) -> bool {
-        match self {
-            Self::Nullary(_) | Self::Environment(EnvironmentFn::Interaction(_)) => count == 0,
-            Self::Unary(_) | Self::Environment(EnvironmentFn::Report(..)) => count == 1,
         }
     }
 }
@@ -789,4 +620,127 @@ pub(crate) fn interaction_procedures(
 /// `name` with a new constant location that holds `value`.
 pub(crate) fn located(heap: &mut Heap, name: Symbol, value: Value) -> (Symbol, GlobalSlot) {
     (name, heap.locations_mut().constant(name, value))
+}
+
+impl Direct {
+    /// Whether the code takes a call of `count` arguments, as
+    /// [`Direct::call`] does: any other count raises the wrong-number error.
+    pub(crate) fn accepts(self, count: usize) -> bool {
+        match self {
+            Self::Nullary(_) => count == 0,
+            Self::Unary(_) | Self::Cxr(_) => count == 1,
+            Self::Binary(_) => count == 2,
+            Self::Ternary(_) => count == 3,
+            Self::Quaternary(_) => count == 4,
+            Self::Quinary(_) => count == 5,
+            Self::UnaryOptional(_) => (1..=2).contains(&count),
+            Self::Ranged1(_) => (1..=3).contains(&count),
+            Self::Ranged2(_) => (2..=4).contains(&count),
+            Self::Ranged3(_) => (3..=5).contains(&count),
+            Self::Leading(_) => count >= 1,
+            Self::Chained(_) => count >= 2,
+            Self::Rest(_) => true,
+            Self::Between { min, max, .. } => {
+                (usize::from(min)..=usize::from(max)).contains(&count)
+            }
+            Self::Op(op) => op.accepts(count),
+        }
+    }
+
+    /// The value of the call of this code, the code of the procedure
+    /// `operator`, with `arguments`, or the error it raises: the
+    /// wrong-number error when the code takes no call of that many.
+    #[inline(always)]
+    pub(crate) fn call(
+        self,
+        heap: &mut Heap,
+        arguments: &[Value],
+        operator: &Value,
+    ) -> Result<Value, Error> {
+        match self {
+            Self::Nullary(f) => match arguments {
+                [] => f(heap),
+                _ => wrong_number(operator, arguments),
+            },
+            Self::Unary(f) => match *arguments {
+                [a] => f(heap, a),
+                _ => wrong_number(operator, arguments),
+            },
+            Self::Binary(f) => match *arguments {
+                [a, b] => f(heap, a, b),
+                _ => wrong_number(operator, arguments),
+            },
+            Self::Ternary(f) => match *arguments {
+                [a, b, c] => f(heap, a, b, c),
+                _ => wrong_number(operator, arguments),
+            },
+            Self::Quaternary(f) => match *arguments {
+                [a, b, c, d] => f(heap, a, b, c, d),
+                _ => wrong_number(operator, arguments),
+            },
+            Self::Quinary(f) => match *arguments {
+                [a, b, c, d, e] => f(heap, a, b, c, d, e),
+                _ => wrong_number(operator, arguments),
+            },
+            Self::UnaryOptional(f) => match *arguments {
+                [a] => f(heap, a, None),
+                [a, b] => f(heap, a, Some(b)),
+                _ => wrong_number(operator, arguments),
+            },
+            Self::Ranged1(f) => match *arguments {
+                [a, ref rest @ ..] if rest.len() <= 2 => f(heap, a, Bounds::trailing(rest)),
+                _ => wrong_number(operator, arguments),
+            },
+            Self::Ranged2(f) => match *arguments {
+                [a, b, ref rest @ ..] if rest.len() <= 2 => f(heap, a, b, Bounds::trailing(rest)),
+                _ => wrong_number(operator, arguments),
+            },
+            Self::Ranged3(f) => match *arguments {
+                [a, b, c, ref rest @ ..] if rest.len() <= 2 => {
+                    f(heap, a, b, c, Bounds::trailing(rest))
+                }
+                _ => wrong_number(operator, arguments),
+            },
+            Self::Leading(f) => match *arguments {
+                [first, ref rest @ ..] => f(heap, first, rest),
+                [] => wrong_number(operator, arguments),
+            },
+            Self::Chained(f) => match arguments {
+                [_, _, ..] => f(heap, arguments),
+                _ => wrong_number(operator, arguments),
+            },
+            Self::Rest(f) => f(heap, arguments),
+            Self::Between { min, max, function } => {
+                if (usize::from(min)..=usize::from(max)).contains(&arguments.len()) {
+                    function(heap, arguments)
+                } else {
+                    wrong_number(operator, arguments)
+                }
+            }
+            Self::Op(op) => op.call(heap, arguments, operator),
+            Self::Cxr(path) => match *arguments {
+                [a] => path.follow(heap, a),
+                _ => wrong_number(operator, arguments),
+            },
+        }
+    }
+}
+
+impl Closed {
+    /// Whether the closure takes a call of `count` arguments, as
+    /// [`call_closed`] does.
+    pub(crate) fn accepts(&self, count: usize) -> bool {
+        match self {
+            Self::Nullary(_) | Self::Environment(EnvironmentFn::Interaction(_)) => count == 0,
+            Self::Unary(_) | Self::Environment(EnvironmentFn::Report(..)) => count == 1,
+        }
+    }
+}
+
+/// The wrong-number error of a call of `operator` with `arguments`, a count
+/// its code takes no call of.
+#[cold]
+#[inline(never)]
+fn wrong_number<T>(operator: &Value, arguments: &[Value]) -> Result<T, Error> {
+    Err(Error::wrong_number_of_arguments(*operator, arguments.len()))
 }

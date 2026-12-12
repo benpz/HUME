@@ -1,6 +1,7 @@
 use std::iter;
 
 use super::*;
+use crate::code::Arity;
 use crate::code::{Instr, Reg};
 use crate::comparators::Procedures;
 use crate::globals::GlobalSlot;
