@@ -1326,7 +1326,7 @@ fn native_call_bang_at_init_top_level_raises_naming_the_command() {
         err.contains("'move-right' can't run while loading config"),
         "got: {err}"
     );
-    assert_ne!(ed.state.settings.prompt_history_levels, 77);
+    assert_ne!(ed.state.settings.prompt_history_levels.get(), 77);
     assert_eq!(state(&ed), "-[a]>bc\n");
 }
 

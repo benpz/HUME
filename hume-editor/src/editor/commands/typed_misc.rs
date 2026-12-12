@@ -568,15 +568,12 @@ pub(in crate::editor) fn typed_reflow(
             .trim()
             .parse::<NonZeroUsize>()
             .map_err(|_| CommandError::transient(format!("invalid width: {raw}")))?,
-        None => {
-            let width = ed
-                .state
-                .buffers
-                .get(bid)
-                .overrides
-                .reflow_width(&ed.state.settings);
-            NonZeroUsize::new(width).expect("reflow-width is validated to be at least 1")
-        }
+        None => ed
+            .state
+            .buffers
+            .get(bid)
+            .overrides
+            .reflow_width(&ed.state.settings),
     };
     super::ensure_writable(&mut ed.state, &ed.view, t)?;
 

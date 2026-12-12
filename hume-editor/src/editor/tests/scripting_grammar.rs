@@ -102,7 +102,7 @@ fn a_buffer_over_the_size_cap_loads_no_grammar() {
         .unwrap();
     let lang = register_fixture_grammar(&mut ed, "json", "tree_sitter_json");
     super::language::attach_host(&mut ed, "");
-    ed.state.settings.syntax_highlight_max_bytes = 1;
+    ed.state.settings.syntax_highlight_max_bytes = std::num::NonZeroUsize::MIN;
 
     ed.set_buffer_language(bid, Some(lang)).expect_open();
     ed.reparse_stale_buffers();
@@ -470,7 +470,7 @@ fn reparse_detaches_when_buffer_exceeds_max_bytes() {
     );
 
     // Any non-empty buffer exceeds 1 byte.
-    ed.state.settings.syntax_highlight_max_bytes = 1;
+    ed.state.settings.syntax_highlight_max_bytes = std::num::NonZeroUsize::MIN;
     ed.reparse_stale_buffers();
     assert!(
         ed.state.buffers.get(bid).syntax.is_none(),
@@ -604,7 +604,7 @@ fn reparse_reattaches_after_shrink_under_cap() {
     );
 
     // Force detach by setting a 1-byte cap: any non-empty buffer exceeds it.
-    ed.state.settings.syntax_highlight_max_bytes = 1;
+    ed.state.settings.syntax_highlight_max_bytes = std::num::NonZeroUsize::MIN;
     ed.reparse_stale_buffers();
     assert!(
         ed.state.buffers.get(bid).syntax.is_none(),
@@ -612,7 +612,7 @@ fn reparse_reattaches_after_shrink_under_cap() {
     );
 
     // Restore a generous cap: next reparse must re-attach.
-    ed.state.settings.syntax_highlight_max_bytes = usize::MAX;
+    ed.state.settings.syntax_highlight_max_bytes = std::num::NonZeroUsize::MAX;
     ed.reparse_stale_buffers();
     assert!(
         ed.state.buffers.get(bid).syntax.is_some(),

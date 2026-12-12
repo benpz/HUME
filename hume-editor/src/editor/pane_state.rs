@@ -12,6 +12,8 @@
 //! The in-progress insert/paste session is not here, typed-run and
 //! autoindent records included; see [`super::edit_session`].
 
+use std::num::NonZeroUsize;
+
 use hume_core::{BufferId, PaneId};
 use hume_engine::folds::Fold;
 use hume_engine::pipeline::{EngineView, PanePool, UnattachedPane};
@@ -580,7 +582,7 @@ impl PaneView {
         view: &mut EngineView,
         bid: BufferId,
         buffer: &mut Buffer,
-        jump_list_capacity: usize,
+        jump_list_capacity: NonZeroUsize,
         chrome: PaneChrome,
     ) -> UnattachedPane {
         let (pane, render, fold_lane) = build_pane(&mut view.registry, bid, chrome);

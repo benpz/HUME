@@ -12,6 +12,7 @@
 //! Vim/Helix semantics.
 
 use std::collections::VecDeque;
+use std::num::NonZeroUsize;
 
 use hume_core::{BufferId, PaneId};
 use hume_engine::pipeline::EngineView;
@@ -25,7 +26,8 @@ use super::{Editor, EditorState};
 
 /// Default capacity, used in tests to construct jump lists without importing `EditorSettings`.
 #[cfg(test)]
-pub(in crate::editor::jump_list) const DEFAULT_JUMP_LIST_CAPACITY: usize = 100;
+pub(in crate::editor::jump_list) const DEFAULT_JUMP_LIST_CAPACITY: NonZeroUsize =
+    NonZeroUsize::new(100).expect("100 is not zero");
 
 /// A single saved cursor position in the jump list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -88,7 +90,7 @@ pub(in crate::editor) struct JumpList {
     /// Current position. `cursor == entries.len()` means "at the present".
     cursor: usize,
     /// Maximum number of entries. Oldest entry is dropped when exceeded.
-    capacity: usize,
+    capacity: NonZeroUsize,
     /// Entries captured before a navigation that may edit their buffer, one
     /// per open [`PendingJump`], innermost last. They are carried through
     /// edits like `entries`, but belong to no history until pushed.
@@ -117,15 +119,7 @@ struct PendingJump(usize);
 
 impl JumpList {
     /// Create a new jump list with the given capacity limit.
-    ///
-    /// `capacity == 0` is a silent black hole (every `push` immediately
-    /// evicts what it just pushed) rather than a documented "unlimited",
-    /// unlike `undo-levels`, where `0` means exactly that. The settings
-    /// parser (`UsizeNonzero`) already rejects `0` for `jump-list-capacity`
-    /// before it can reach here; this just makes the trap loud if that
-    /// guard is ever bypassed (a test constructing a `JumpList` directly).
-    pub(in crate::editor) fn new(capacity: usize) -> Self {
-        debug_assert!(capacity > 0, "JumpList capacity must be non-zero");
+    pub(in crate::editor) fn new(capacity: NonZeroUsize) -> Self {
         Self {
             entries: VecDeque::new(),
             cursor: 0,
@@ -138,13 +132,12 @@ impl JumpList {
     /// (`entries.len()` at the present), as an earlier run left it. Past
     /// `capacity` the oldest entries drop and the cursor moves with them.
     pub(in crate::editor) fn resumed(
-        capacity: usize,
+        capacity: NonZeroUsize,
         entries: Vec<JumpEntry>,
         cursor: usize,
     ) -> Self {
-        debug_assert!(capacity > 0, "JumpList capacity must be non-zero");
         debug_assert!(cursor <= entries.len(), "the cursor stands within the list");
-        let dropped = entries.len().saturating_sub(capacity);
+        let dropped = entries.len().saturating_sub(capacity.get());
         Self {
             entries: entries.into_iter().skip(dropped).collect(),
             cursor: cursor.saturating_sub(dropped),
@@ -158,8 +151,7 @@ impl JumpList {
     /// `hume_editing::history::UndoTree::set_undo_levels`): lowering the cap
     /// does not retroactively trim existing entries. No cursor adjustment is
     /// needed here, since no entries are removed by this call.
-    pub(in crate::editor) fn set_capacity(&mut self, capacity: usize) {
-        debug_assert!(capacity > 0, "JumpList capacity must be non-zero");
+    pub(in crate::editor) fn set_capacity(&mut self, capacity: NonZeroUsize) {
         self.capacity = capacity;
     }
 
@@ -181,7 +173,7 @@ impl JumpList {
             None => self.entries.push_back(entry),
         }
 
-        while self.entries.len() > self.capacity {
+        while self.entries.len() > self.capacity.get() {
             self.entries.pop_front();
         }
 
@@ -313,7 +305,7 @@ impl JumpList {
             // to `capacity + 1` here (capacity stops being an invariant of
             // the type). `while`, matching `push`, for the same
             // shrink-converges-in-one-call reasoning.
-            while self.entries.len() > self.capacity {
+            while self.entries.len() > self.capacity.get() {
                 self.entries.pop_front();
             }
             self.cursor = self.entries.len() - 1;

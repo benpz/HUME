@@ -9,6 +9,7 @@
 //! with the prompt.
 //!
 use std::collections::VecDeque;
+use std::num::NonZeroUsize;
 
 // ── HistoryKind ───────────────────────────────────────────────────────────────
 
@@ -58,7 +59,7 @@ impl HistoryKind {
 #[derive(Debug)]
 pub(in crate::editor) struct History {
     entries: VecDeque<String>,
-    capacity: usize,
+    capacity: NonZeroUsize,
 }
 
 /// One prompt's walk through its ring, from the first Up until an edit, a
@@ -73,14 +74,7 @@ pub(super) struct HistoryWalk {
 }
 
 impl History {
-    /// `capacity == 0` is a silent black hole (every `push` immediately
-    /// evicts what it just pushed) rather than a documented "unlimited",
-    /// unlike `undo-levels`, where `0` means exactly that. The settings
-    /// parser (`UsizeNonzero`) already rejects `0` for `prompt-history-levels`
-    /// before it can reach here; this just makes the trap loud if that
-    /// guard is ever bypassed (a test constructing a `History` directly).
-    pub(in crate::editor) fn new(capacity: usize) -> Self {
-        debug_assert!(capacity > 0, "History capacity must be non-zero");
+    pub(in crate::editor) fn new(capacity: NonZeroUsize) -> Self {
         Self {
             entries: VecDeque::new(),
             capacity,
@@ -96,7 +90,7 @@ impl History {
         if !entry.trim().is_empty() && !is_duplicate {
             self.entries.push_back(entry);
         }
-        while self.entries.len() > self.capacity {
+        while self.entries.len() > self.capacity.get() {
             self.entries.pop_front();
         }
     }
@@ -106,8 +100,7 @@ impl History {
     /// `hume_editing::history::UndoTree::set_undo_levels`): lowering the cap
     /// does not retroactively trim existing entries. Called when
     /// `prompt-history-levels` is changed at runtime.
-    pub(in crate::editor) fn set_capacity(&mut self, new_cap: usize) {
-        debug_assert!(new_cap > 0, "History capacity must be non-zero");
+    pub(in crate::editor) fn set_capacity(&mut self, new_cap: NonZeroUsize) {
         self.capacity = new_cap;
     }
 
@@ -168,7 +161,7 @@ pub(crate) struct HistoryStore {
 }
 
 impl HistoryStore {
-    pub(in crate::editor) fn new(capacity: usize) -> Self {
+    pub(in crate::editor) fn new(capacity: NonZeroUsize) -> Self {
         Self {
             command: History::new(capacity),
             search_f: History::new(capacity),
@@ -219,7 +212,7 @@ impl HistoryStore {
     /// Update the capacity of every ring; see `History::set_capacity` for
     /// why this doesn't trim. Called when the `prompt-history-levels` setting
     /// changes at runtime.
-    pub(in crate::editor) fn set_capacity(&mut self, new_cap: usize) {
+    pub(in crate::editor) fn set_capacity(&mut self, new_cap: NonZeroUsize) {
         for ring in self.rings_mut() {
             ring.set_capacity(new_cap);
         }

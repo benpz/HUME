@@ -36,7 +36,7 @@ fn set_option_applies_history_capacity() {
     let result = eval_set_option(&mut ed, r#"(set-option! "prompt-history-levels" 2)"#);
     assert!(result.is_ok(), "eval must succeed: {result:?}");
 
-    assert_eq!(ed.state.settings.prompt_history_levels, 2);
+    assert_eq!(ed.state.settings.prompt_history_levels.get(), 2);
     assert_eq!(
         ed.state.history.get(HistoryKind::Command).entries().len(),
         3,
@@ -78,7 +78,7 @@ fn set_option_applies_jump_list_capacity() {
     let result = eval_set_option(&mut ed, r#"(set-option! "jump-list-capacity" 2)"#);
     assert!(result.is_ok(), "eval must succeed: {result:?}");
 
-    assert_eq!(ed.state.settings.jump_list_capacity, 2);
+    assert_eq!(ed.state.settings.jump_list_capacity.get(), 2);
     assert_eq!(
         ed.state.panes.entries[pid].jumps.len(),
         5,

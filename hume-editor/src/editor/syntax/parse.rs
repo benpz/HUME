@@ -18,7 +18,7 @@ impl EditorState {
     /// copies drift apart (one `>`, another `<=`), so a cap change could
     /// reach only some of them.
     pub(in crate::editor::syntax::parse) fn syntax_size_ok(&self, bid: BufferId) -> bool {
-        self.buffers.get(bid).text().len_bytes() <= self.settings.syntax_highlight_max_bytes
+        self.buffers.get(bid).text().len_bytes() <= self.settings.syntax_highlight_max_bytes.get()
     }
 
     fn surface_parse_worker_disconnect(&mut self) {

@@ -7,6 +7,7 @@
 //! refuses a script value of any other type before reading what it holds.
 
 use std::fmt;
+use std::num::NonZeroUsize;
 
 use hume_core::{OptionInput, OptionType, OptionValue, StatuslineSections};
 use hume_platform::process::batch::ShellCommand;
@@ -169,10 +170,31 @@ impl Kind<usize> for Usize {
     }
 }
 
-/// A count where 0 is refused.
+/// A count or size where 0 is refused.
 pub(super) struct UsizeNonzero;
 
-impl Kind<usize> for UsizeNonzero {
+impl Kind<NonZeroUsize> for UsizeNonzero {
+    type Script = i64;
+    const NAMES: &'static [&'static str] = &[];
+
+    fn parse_text(text: &str) -> Result<NonZeroUsize, String> {
+        parse_usize(text).and_then(nonzero)
+    }
+
+    fn parse_script(value: &i64) -> Result<NonZeroUsize, String> {
+        script_count(*value).and_then(nonzero)
+    }
+
+    fn shape(value: &NonZeroUsize) -> Shape {
+        Shape::Int(value.get())
+    }
+}
+
+/// A duration in milliseconds where 0 is refused. It stays a plain count
+/// because every reader handles 0 ms as firing at once.
+pub(super) struct Millis;
+
+impl Kind<usize> for Millis {
     type Script = i64;
     const NAMES: &'static [&'static str] = &[];
 
@@ -373,12 +395,20 @@ fn script_count(value: i64) -> Result<usize, String> {
     usize::try_from(value).map_err(|_| not_a_count(value))
 }
 
+/// The error for a 0 where at least 1 is required.
+const NOT_AT_LEAST_ONE: &str = "must be at least 1";
+
 /// `n`, refused when it is 0.
 fn at_least_one<T: PartialEq + Default>(n: T) -> Result<T, String> {
     if n == T::default() {
-        return Err("must be at least 1".into());
+        return Err(NOT_AT_LEAST_ONE.into());
     }
     Ok(n)
+}
+
+/// `n` as a [`NonZeroUsize`], refused when it is 0.
+fn nonzero(n: usize) -> Result<NonZeroUsize, String> {
+    NonZeroUsize::new(n).ok_or_else(|| NOT_AT_LEAST_ONE.into())
 }
 
 /// The error for a tab width outside `u8`.

@@ -14,9 +14,9 @@ fn editor_settings_default_values() {
     assert_eq!(s.mouse_scroll_lines, 3);
     assert!(s.mouse);
     assert!(!s.mouse_select);
-    assert_eq!(s.jump_list_capacity, 100);
+    assert_eq!(s.jump_list_capacity.get(), 100);
     assert_eq!(s.jump_list_min_lines, 5);
-    assert_eq!(s.prompt_history_levels, 100);
+    assert_eq!(s.prompt_history_levels.get(), 100);
     assert_eq!(s.undo_levels, 0);
     assert_eq!(s.indent_width, 4);
     assert!(s.indent_guides);
@@ -560,7 +560,8 @@ fn set_global_jump_list_capacity() {
     assert_eq!(
         global("jump-list-capacity", "50")
             .unwrap()
-            .jump_list_capacity,
+            .jump_list_capacity
+            .get(),
         50
     );
 }
@@ -585,7 +586,8 @@ fn set_global_history_capacity() {
     assert_eq!(
         global("prompt-history-levels", "50")
             .unwrap()
-            .prompt_history_levels,
+            .prompt_history_levels
+            .get(),
         50
     );
 }
@@ -915,9 +917,9 @@ fn set_buffer_prefer_line_comments() {
 #[test]
 fn set_buffer_reflow_width() {
     let global = default_settings();
-    assert_eq!(global.reflow_width, 80);
+    assert_eq!(global.reflow_width.get(), 80);
     let ov = buffer("reflow-width", "72").unwrap();
-    assert_eq!(ov.reflow_width(&global), 72);
+    assert_eq!(ov.reflow_width(&global).get(), 72);
     assert!(buffer("reflow-width", "0").is_err());
 }
 

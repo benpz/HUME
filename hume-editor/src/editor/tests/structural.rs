@@ -440,7 +440,8 @@ fn structural_command_after_a_failed_parse_reparses_instead_of_reading_stale_lay
 #[test]
 fn structural_command_over_the_size_cap_after_an_edit_is_a_no_op() {
     let mut ed = rust_editor("fn target() {\n    -[l]>et y = 2;\n}\n");
-    ed.state.settings.syntax_highlight_max_bytes = 8;
+    ed.state.settings.syntax_highlight_max_bytes =
+        std::num::NonZeroUsize::new(8).expect("8 is not zero");
 
     ed.feed_key(key('x'));
     ed.feed_key(key('d'));

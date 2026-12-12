@@ -29,6 +29,7 @@
 
 use std::fmt;
 use std::hash::Hash;
+use std::num::NonZeroUsize;
 
 use hume_core::{BufferIntrinsicOption, Claim, ConfigOrigin, DiagSeverity, LaterWins, OptionInput};
 use hume_editing::tab_style::TabStyle;
@@ -816,7 +817,7 @@ define_settings! {
         // Resizes every open pane's live jump list cap. Like undo-levels
         // below, takes effect on the next push, not retroactively. See
         // `editor::settings::ops::resync_derived_state` and `JumpList::set_capacity`.
-        "jump-list-capacity" => jump_list_capacity: usize = 100,
+        "jump-list-capacity" => jump_list_capacity: NonZeroUsize = const { NonZeroUsize::new(100).expect("100 is not zero") },
             parser: UsizeNonzero,
             resync: true;
         "jump-list-min-lines" => jump_list_min_lines: usize = 5,
@@ -825,7 +826,7 @@ define_settings! {
         // undo-levels below, takes effect on the next push, not
         // retroactively. See `editor::settings::ops::resync_derived_state`
         // and `History::set_capacity`.
-        "prompt-history-levels" => prompt_history_levels: usize = 100,
+        "prompt-history-levels" => prompt_history_levels: NonZeroUsize = const { NonZeroUsize::new(100).expect("100 is not zero") },
             parser: UsizeNonzero,
             resync: true;
         // 0 is a valid, meaningful value here (unlimited), unlike
@@ -852,13 +853,13 @@ define_settings! {
         "session-root" => session_root: SessionRoot = SessionRoot::Path(startup.clone()),
             parser: Typed;
         "script-init-budget-ms" => script_init_budget_ms: usize = 10_000,
-            parser: UsizeNonzero;
+            parser: Millis;
         "script-command-budget-ms" => script_command_budget_ms: usize = 1_000,
-            parser: UsizeNonzero;
+            parser: Millis;
         // How long a write waits for `on-before-buffer-save` handlers that
         // took `done` before it goes ahead without them.
         "hook-before-save-timeout-ms" => hook_before_save_timeout_ms: usize = 1_000,
-            parser: UsizeNonzero;
+            parser: Millis;
         "command-completion" => command_completion: CommandCompletion = CommandCompletion::default(),
             parser: Typed;
         "clipboard-joins-ring" => clipboard_joins_ring: ClipboardJoinsRing = ClipboardJoinsRing::default(),
@@ -888,20 +889,20 @@ define_settings! {
         // The program `pipe` runs each command line with.
         "shell" => shell: ShellCommand = ShellCommand::default(),
             parser: Shell;
-        "syntax-highlight-max-bytes" => syntax_highlight_max_bytes: usize = 1_048_576,
+        "syntax-highlight-max-bytes" => syntax_highlight_max_bytes: NonZeroUsize = const { NonZeroUsize::new(1_048_576).expect("1 MiB is not zero") },
             parser: UsizeNonzero;
         // Scroll bursts (page-down held, mouse wheel) must collapse to one
         // OnViewportChange fire, not one per frame.
         "hook-viewport-debounce-ms" => hook_viewport_debounce_ms: usize = 80,
-            parser: UsizeNonzero;
+            parser: Millis;
         // rust-analyzer's first requests during indexing are slow; 10s
         // gives real-world servers room before the request is dropped as
         // TimedOut.
         "lsp-request-timeout-ms" => lsp_request_timeout_ms: usize = 10_000,
-            parser: UsizeNonzero;
+            parser: Millis;
         // A typing burst collapses to one diagnostics pull per buffer.
         "lsp-diagnostics-pull-debounce-ms" => lsp_diagnostics_pull_debounce_ms: usize = 250,
-            parser: UsizeNonzero;
+            parser: Millis;
         // Hint = most lenient: every severity renders. Gates the diagnostic
         // underline/extra-highlight and gutter-sign render write sides.
         "lsp-diagnostics-min-severity" => lsp_diagnostics_min_severity: DiagSeverity = DiagSeverity::Hint,
@@ -959,7 +960,7 @@ define_settings! {
         "comment-prefer-line" => comment_prefer_line: bool = false,
             parser: Bool;
         // The widest line `:reflow` leaves, in display columns.
-        "reflow-width" => reflow_width: usize = 80,
+        "reflow-width" => reflow_width: NonZeroUsize = const { NonZeroUsize::new(80).expect("80 is not zero") },
             parser: UsizeNonzero;
         // Scope header rows over a pane's top rows (`hume_engine::scope_headers`).
         "context-enabled" => context_enabled: bool = true,

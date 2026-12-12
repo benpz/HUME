@@ -6,6 +6,10 @@ use hume_editing::selection::EditView;
 use hume_editing::text::BufferText;
 use test_fixtures::testing::{cursor, single};
 
+fn cap(n: usize) -> NonZeroUsize {
+    NonZeroUsize::new(n).expect("a test capacity is positive")
+}
+
 /// One text shared by every entry whose text no test builds: long enough for
 /// the largest `char_pos` a test names, and one lineage so any entry built on
 /// it reads back against it.
@@ -101,8 +105,8 @@ fn truncation_on_new_push() {
 
 #[test]
 fn capacity_cap() {
-    const CAP: usize = DEFAULT_JUMP_LIST_CAPACITY;
-    let mut jl = JumpList::new(CAP);
+    const CAP: usize = DEFAULT_JUMP_LIST_CAPACITY.get();
+    let mut jl = JumpList::new(DEFAULT_JUMP_LIST_CAPACITY);
     for i in 0..=CAP {
         jl.push(entry(i * 10, i));
     }
@@ -125,13 +129,13 @@ fn capacity_cap() {
 fn set_capacity_defers_trim_to_next_push() {
     // Lowering the cap takes effect on the next push. An immediate trim
     // would drop jl.len() to 2 right after the call.
-    let mut jl = JumpList::new(10);
+    let mut jl = JumpList::new(cap(10));
     for i in 0..5 {
         jl.push(entry(i * 10, i));
     }
     assert_eq!(jl.len(), 5);
 
-    jl.set_capacity(2);
+    jl.set_capacity(cap(2));
     assert_eq!(
         jl.len(),
         5,
@@ -167,13 +171,13 @@ fn set_capacity_shrink_converges_on_a_deduplicated_push() {
     // The dedup branch must still reach the trim loop. Otherwise a shrink
     // would only converge on a push that appended a new entry, and
     // never on one that overwrote the last entry in place.
-    let mut jl = JumpList::new(10);
+    let mut jl = JumpList::new(cap(10));
     for i in 0..5 {
         jl.push(entry(i * 10, i));
     }
     assert_eq!(jl.len(), 5);
 
-    jl.set_capacity(2);
+    jl.set_capacity(cap(2));
 
     // Same line AND buffer as the last push (line 4): hits the dedup
     // branch, not the plain append.
@@ -187,12 +191,12 @@ fn set_capacity_shrink_converges_on_a_deduplicated_push() {
 
 #[test]
 fn set_capacity_raising_it_does_not_drop_entries() {
-    let mut jl = JumpList::new(2);
+    let mut jl = JumpList::new(cap(2));
     jl.push(entry(0, 0));
     jl.push(entry(10, 1));
     assert_eq!(jl.len(), 2);
 
-    jl.set_capacity(10);
+    jl.set_capacity(cap(10));
     assert_eq!(
         jl.len(),
         2,
@@ -216,18 +220,18 @@ fn set_capacity_raising_it_does_not_drop_entries() {
 /// involved) to isolate that exact sequence.
 #[test]
 fn shrink_then_raise_with_no_push_between_resurrects_every_entry() {
-    const OVER_DEFAULT: usize = DEFAULT_JUMP_LIST_CAPACITY + 200;
+    const OVER_DEFAULT: NonZeroUsize = DEFAULT_JUMP_LIST_CAPACITY.saturating_add(200);
     let mut jl = JumpList::new(OVER_DEFAULT);
-    for i in 0..OVER_DEFAULT {
+    for i in 0..OVER_DEFAULT.get() {
         jl.push(entry(i * 10, i));
     }
-    assert_eq!(jl.len(), OVER_DEFAULT);
+    assert_eq!(jl.len(), OVER_DEFAULT.get());
 
     // The reset: shrink to the compiled-in default. Deferred, no trim yet.
     jl.set_capacity(DEFAULT_JUMP_LIST_CAPACITY);
     assert_eq!(
         jl.len(),
-        OVER_DEFAULT,
+        OVER_DEFAULT.get(),
         "shrinking must not eagerly trim: nothing has pushed since"
     );
 
@@ -238,7 +242,7 @@ fn shrink_then_raise_with_no_push_between_resurrects_every_entry() {
     jl.set_capacity(OVER_DEFAULT);
     assert_eq!(
         jl.len(),
-        OVER_DEFAULT,
+        OVER_DEFAULT.get(),
         "raising the cap back up before any push must resurrect every entry, \
          not just whatever survived a (nonexistent) eager string-trim-both"
     );
@@ -721,17 +725,17 @@ fn prune_buffer_remaining_entries_navigable() {
 #[test]
 fn a_resumed_list_walks_from_where_it_stood() {
     let line = |e: Option<&JumpEntry>| e.map(|e| e.primary_line.index());
-    let mut jl = JumpList::resumed(10, vec![entry(0, 0), entry(10, 5), entry(20, 10)], 1);
+    let mut jl = JumpList::resumed(cap(10), vec![entry(0, 0), entry(10, 5), entry(20, 10)], 1);
     assert_eq!(line(jl.forward()), Some(10));
     assert_eq!(line(jl.forward()), None);
 
-    let mut jl = JumpList::resumed(10, vec![entry(0, 0), entry(10, 5), entry(20, 10)], 1);
+    let mut jl = JumpList::resumed(cap(10), vec![entry(0, 0), entry(10, 5), entry(20, 10)], 1);
     assert_eq!(line(jl.backward(entry(30, 15))), Some(0));
 }
 
 #[test]
 fn a_resumed_list_at_the_present_saves_the_current_position_on_backward() {
-    let mut jl = JumpList::resumed(10, vec![entry(0, 0), entry(10, 5)], 2);
+    let mut jl = JumpList::resumed(cap(10), vec![entry(0, 0), entry(10, 5)], 2);
     assert_eq!(
         jl.backward(entry(30, 15)).map(|e| e.primary_line.index()),
         Some(5)
@@ -741,12 +745,12 @@ fn a_resumed_list_at_the_present_saves_the_current_position_on_backward() {
 
 #[test]
 fn a_resumed_list_keeps_its_newest_entries_within_capacity() {
-    let jl = JumpList::resumed(2, vec![entry(0, 0), entry(10, 5), entry(20, 10)], 3);
+    let jl = JumpList::resumed(cap(2), vec![entry(0, 0), entry(10, 5), entry(20, 10)], 3);
     let (entries, cursor) = jl.history();
     let lines: Vec<_> = entries.iter().map(|e| e.primary_line.index()).collect();
     assert_eq!(lines, [5, 10]);
     assert_eq!(cursor, 2);
 
-    let jl = JumpList::resumed(2, vec![entry(0, 0), entry(10, 5), entry(20, 10)], 0);
+    let jl = JumpList::resumed(cap(2), vec![entry(0, 0), entry(10, 5), entry(20, 10)], 0);
     assert_eq!(jl.history().1, 0);
 }

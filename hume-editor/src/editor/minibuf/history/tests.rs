@@ -1,11 +1,15 @@
 use super::*;
 
+fn cap(n: usize) -> NonZeroUsize {
+    NonZeroUsize::new(n).expect("a test capacity is positive")
+}
+
 fn h(capacity: usize) -> History {
-    History::new(capacity)
+    History::new(cap(capacity))
 }
 
 fn store(capacity: usize) -> HistoryStore {
-    HistoryStore::new(capacity)
+    HistoryStore::new(cap(capacity))
 }
 
 // ── History ───────────────────────────────────────────────────────────────
@@ -175,8 +179,8 @@ fn set_capacity_defers_trim_to_next_push() {
     assert_eq!(h.entries.len(), 3);
 
     // Shrink: existing entries are untouched (Vim-style deferred trim).
-    h.set_capacity(2);
-    assert_eq!(h.capacity, 2);
+    h.set_capacity(cap(2));
+    assert_eq!(h.capacity.get(), 2);
     assert_eq!(
         h.entries.len(),
         3,
@@ -204,7 +208,7 @@ fn shrink_then_raise_with_no_push_between_resurrects_every_entry() {
     assert_eq!(h.entries.len(), 20);
 
     // The reset: shrink to a smaller default. Deferred: no trim yet.
-    h.set_capacity(5);
+    h.set_capacity(cap(5));
     assert_eq!(
         h.entries.len(),
         20,
@@ -214,7 +218,7 @@ fn shrink_then_raise_with_no_push_between_resurrects_every_entry() {
     // init.scm re-raising the setting. Still no push, so nothing to converge.
     // An eager trim on the shrink above would already have dropped every
     // entry past 5, and raising the cap here could not bring them back.
-    h.set_capacity(20);
+    h.set_capacity(cap(20));
     assert_eq!(
         h.entries.len(),
         20,
@@ -238,7 +242,7 @@ fn set_capacity_shrink_converges_on_a_duplicate_push() {
     h.push("c".into());
     assert_eq!(h.entries.len(), 3);
 
-    h.set_capacity(2);
+    h.set_capacity(cap(2));
 
     // Consecutive duplicate of the last entry: hits the dedup branch, not
     // the plain append.
@@ -261,13 +265,13 @@ fn history_store_set_capacity_updates_all_rings() {
     s.get_mut(HistoryKind::Pipe).push("sort".into());
     s.get_mut(HistoryKind::Sift).push("o".into());
 
-    s.set_capacity(5);
+    s.set_capacity(cap(5));
 
-    assert_eq!(s.get(HistoryKind::Command).capacity, 5);
-    assert_eq!(s.get(HistoryKind::SearchForward).capacity, 5);
-    assert_eq!(s.get(HistoryKind::SearchBackward).capacity, 5);
-    assert_eq!(s.get(HistoryKind::Pipe).capacity, 5);
-    assert_eq!(s.get(HistoryKind::Sift).capacity, 5);
+    assert_eq!(s.get(HistoryKind::Command).capacity.get(), 5);
+    assert_eq!(s.get(HistoryKind::SearchForward).capacity.get(), 5);
+    assert_eq!(s.get(HistoryKind::SearchBackward).capacity.get(), 5);
+    assert_eq!(s.get(HistoryKind::Pipe).capacity.get(), 5);
+    assert_eq!(s.get(HistoryKind::Sift).capacity.get(), 5);
     // Existing entries fit in 5 so none were evicted.
     assert_eq!(s.get(HistoryKind::Command).entries().len(), 1);
 }

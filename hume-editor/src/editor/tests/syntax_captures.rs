@@ -270,7 +270,7 @@ fn over_cap_buffer_returns_the_empty_list() {
     let mut ed = markdown_editor("# A\n");
     define_check(&mut ed, tmp.path(), &insert_then(HEADING_Z, HEADINGS));
     // Below the buffer's size, so the edit leaves the tree stale.
-    ed.state.settings.syntax_highlight_max_bytes = 1;
+    ed.state.settings.syntax_highlight_max_bytes = std::num::NonZeroUsize::MIN;
     assert_eq!(check(&mut ed), "[]");
 }
 

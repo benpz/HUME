@@ -326,7 +326,7 @@ impl DetachedStores {
                 &mut view,
                 buffer,
                 buf,
-                1,
+                std::num::NonZeroUsize::MIN,
                 super::pane_state::PaneChrome::Bare,
             )
             .pane_id();
