@@ -13,7 +13,21 @@ use hume_core::{
 /// `line` and `block` configured as its comment tokens.
 fn editor_in(src: &str, name: &str, line: &[&str], block: &[(&str, &str)]) -> Editor {
     let mut ed = editor_from(src);
-    super::language::attach_host(&mut ed, "");
+    let id = define_language(&mut ed, name, line, block);
+    let bid = ed.focused_buffer_id();
+    ed.set_buffer_language(bid, Some(id)).expect_open();
+    ed
+}
+
+/// Register a language named `name` with `line` and `block` configured as
+/// its comment tokens, under a scripting host.
+fn define_language(
+    ed: &mut Editor,
+    name: &str,
+    line: &[&str],
+    block: &[(&str, &str)],
+) -> LanguageId {
+    super::language::attach_host(ed, "");
     let languages = &mut ed.state.config.languages;
     let (id, _) = languages.register_identity_no_rebuild(
         name,
@@ -32,9 +46,7 @@ fn editor_in(src: &str, name: &str, line: &[&str], block: &[(&str, &str)]) -> Ed
             .all(|&(_, outcome)| outcome == WriteOutcome::Applied),
         "{outcomes:?}"
     );
-    let bid = ed.focused_buffer_id();
-    ed.set_buffer_language(bid, Some(id)).expect_open();
-    ed
+    id
 }
 
 fn rust_editor(src: &str) -> Editor {
@@ -255,4 +267,74 @@ fn reflow_keeps_the_languages_comment_token_on_each_line() {
     ed.execute_typed("reflow 8", None).unwrap();
 
     assert_eq!(state(&ed), "-[// aa bb\n// cc dd\n]>");
+}
+
+/// [`rust_editor`] with the rust fixture grammar attached and its first
+/// parse drained, so the tree is current.
+fn rust_grammar_editor(src: &str) -> Editor {
+    test_fixtures::require_grammars(&["rust"]);
+    let mut ed = editor_from(src);
+    let rust = define_language(&mut ed, "rust", &["//", "///"], &[("/*", "*/")]);
+    attach_fixture_grammar(&mut ed, "rust", "tree_sitter_rust");
+    let bid = ed.focused_buffer_id();
+    ed.set_buffer_language(bid, Some(rust)).expect_open();
+    ed.reparse_stale_buffers();
+    assert!(
+        ed.doc().current_layers().is_some(),
+        "premise: the buffer has a current tree"
+    );
+    ed
+}
+
+#[test]
+fn enter_in_a_block_comment_continues_its_leader() {
+    let mut ed = rust_grammar_editor("/*\n * a-[b]>\n */\n");
+
+    ed.feed_keys([key('i'), key_enter()]);
+
+    assert_eq!(state(&ed), "/*\n * a\n * -[b]>\n */\n");
+}
+
+#[test]
+fn j_in_a_block_comment_drops_the_joined_lines_leader() {
+    let mut ed = rust_grammar_editor("/*\n * -[a]>\n * b\n */\n");
+
+    ed.feed_key(key('J'));
+
+    assert_eq!(state(&ed), "/*\n * a-[ ]>b\n */\n");
+}
+
+#[test]
+fn reflow_in_a_block_comment_keeps_the_leader_on_each_line() {
+    let mut ed = rust_grammar_editor("/*\n-[ * aa bb cc]>\n */\n");
+
+    ed.execute_typed("reflow 8", None).unwrap();
+
+    assert_eq!(state(&ed), "/*\n-[ * aa bb\n * cc\n]> */\n");
+}
+
+#[test]
+fn j_keeps_a_star_that_starts_a_line_of_code() {
+    let mut ed = rust_grammar_editor("const Z: i32 = -[x]>\n    * y;\n");
+
+    ed.feed_key(key('J'));
+
+    assert_eq!(state(&ed), "const Z: i32 = x-[ ]>* y;\n");
+}
+
+#[test]
+fn o_continues_a_leader_in_a_block_comment_edited_since_the_last_parse() {
+    let mut ed = rust_grammar_editor("-[x]>\n/*\n * a\n */\n");
+    ed.doc_mut().overrides.indent_smart = Some(false);
+    ed.feed_keys([key('i'), key('y'), key_esc()]);
+    let generation = ed.doc().text().generation();
+    let syn = ed.doc().syntax.as_ref().expect("a rust buffer has syntax");
+    assert!(
+        !syn.is_current(generation),
+        "premise: the tree is behind the text"
+    );
+
+    ed.feed_keys([key('j'), key('j'), key('o')]);
+
+    assert_eq!(ed.doc().text().to_string(), "yx\n/*\n * a\n * \n */\n");
 }

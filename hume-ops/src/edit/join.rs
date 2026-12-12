@@ -10,7 +10,7 @@ use hume_rope::cluster::{ClusterBound, ClusterRange};
 use hume_rope::line::ContentLine;
 use hume_rope::offset::{ExclusiveRange, InclusiveRange};
 
-use super::comment::{CommentSites, SiteComments};
+use super::comment::{CommentMarker, CommentSites, SiteComments};
 use crate::word_unit::next_nonblank;
 
 /// The joins [`plan_join_lines`] computed, for the text it read: for each
@@ -39,10 +39,12 @@ struct Join {
 /// whitespace of the next line) with a single space. Whitespace-only or empty
 /// next lines produce no separator; the newline is simply removed.
 ///
-/// `comments` gives the line comment marker at each site
-/// [`join_comment_sites`] lists for `view`. When both lines of a pair start
-/// with the same marker, the next line's marker and the blanks after it go
-/// too, and a next line holding nothing else counts as blank.
+/// `comments` gives the comment marker at each site [`join_comment_sites`]
+/// lists for `view`. When both lines of a pair start with the same line
+/// comment marker, or the next line starts with a block comment leader, the
+/// next line's marker and the blanks after it go too, and a next line
+/// holding nothing else counts as blank. A leader always goes: its line lies
+/// inside the comment, so the join does too.
 ///
 /// # Panics
 /// Panics if `comments` were resolved for another text, or lack a site
@@ -60,10 +62,10 @@ pub fn plan_join_lines(view: EditView<'_>, comments: &SiteComments) -> JoinPlan 
                 .map(|line| {
                     let next = line.advance(1);
                     let next_marker = comment_marker(text, next, comments);
-                    let shared = shared_marker_end(text, marker, next_marker);
+                    let dropped = dropped_marker_end(text, marker, next_marker);
                     marker = next_marker;
                     let next_break = text.lines().newline(next);
-                    let content_start = match shared {
+                    let content_start = match dropped {
                         Some(marker_end) => {
                             next_nonblank(text, marker_end, next_break.into()).unwrap_or(next_break)
                         }
@@ -187,22 +189,27 @@ pub fn apply_join_plan(state: EditState, plan: JoinPlan) -> Edited {
     })
 }
 
-/// The line comment marker that starts `line`.
+/// The comment marker that starts `line`.
 fn comment_marker(
     text: &BufferText,
     line: ContentLine,
     comments: &SiteComments,
-) -> Option<ClusterRange> {
+) -> Option<CommentMarker> {
     comments.marker_at(text.lines().indent_end(line))
 }
 
-/// The end of `next`, the next line's marker, when the line before starts
-/// with the same `marker`.
-fn shared_marker_end(
+/// The end of `next`, the next line's marker, when joining that line to one
+/// starting with `marker` drops it.
+fn dropped_marker_end(
     text: &BufferText,
-    marker: Option<ClusterRange>,
-    next: Option<ClusterRange>,
+    marker: Option<CommentMarker>,
+    next: Option<CommentMarker>,
 ) -> Option<ClusterBound> {
-    let (marker, next) = (marker?, next?);
-    (text.slice(marker.chars()) == text.slice(next.chars())).then(|| next.end())
+    match next? {
+        CommentMarker::Leader(next) => Some(next.end()),
+        CommentMarker::Line(next) => {
+            let marker = marker?.range();
+            (text.slice(marker.chars()) == text.slice(next.chars())).then(|| next.end())
+        }
+    }
 }

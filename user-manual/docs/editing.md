@@ -164,6 +164,8 @@ A line that opens a block comment, such as Lua's `--[[`, isn't a line comment, a
 
 A marker that repeats its last character, such as `;;` or `///`, is continued and dropped whole.
 
+Inside a block comment, a line starting with `*` counts as a comment line too: Enter, `o` and `O` continue it with its `*`, and `J` drops the `*` of the line it joins. HUME tells a block comment from code through the language's syntax highlighting, so this needs a grammar for the language.
+
 Inside an embedded block, such as a fenced code block in Markdown, the block's own language decides the comment. To change a language's comments, see `configure-language!` in [Language settings](syntax-highlighting.md#language-settings).
 
 ## Shell commands

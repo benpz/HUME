@@ -1,4 +1,5 @@
 use super::super::*;
+use super::Comments;
 use crate::auto_pairs::{DEFAULT_PAIRS, Pair};
 use crate::edit::insert::line_indent_range;
 use hume_core::{BlockCommentTokens, CommentTokens, LineCommentTokens};
@@ -62,7 +63,7 @@ fn break_with(
         place,
         allowed,
         pairs,
-        None,
+        Comments::None,
         logging(indent, asked),
     )
 }
@@ -83,7 +84,7 @@ fn break_in_comments(
         place,
         &[],
         &[],
-        Some(CommentTokens::Line(&tokens)),
+        Comments::Line(CommentTokens::Line(&tokens)),
         logging(indent, asked),
     )
 }
@@ -106,11 +107,13 @@ fn break_in(
     place: LineBreak,
     allowed: &[ExclusiveRange<CharOffset>],
     pairs: &[Pair],
-    comments: Option<CommentTokens<'_>>,
+    comments: Comments<'_>,
     indent_at: impl FnMut(ClusterStart) -> Option<BreakIndent>,
 ) -> Edited {
-    let comments =
-        line_break_comment_sites(EditView::bind(&text, &sels)).resolve(&text, |_| comments);
+    let comments = comments.resolve(
+        line_break_comment_sites(EditView::bind(&text, &sels)),
+        &text,
+    );
     let plan = plan_line_breaks(
         EditView::bind(&text, &sels),
         place,
@@ -126,7 +129,7 @@ fn break_in(
 /// The comment sites a line break reads for `sels`, in a language with no
 /// comment tokens.
 fn no_comments(text: &BufferText, sels: &SelectionSet) -> SiteComments {
-    line_break_comment_sites(EditView::bind(text, sels)).resolve(text, |_| None)
+    line_break_comment_sites(EditView::bind(text, sels)).resolve(text, |_| None, |_| false)
 }
 
 fn clear_trailing_blanks_owning(text: BufferText, sels: SelectionSet) -> Edited {
@@ -990,6 +993,52 @@ fn line_break_inside_a_repeated_token_is_plain() {
     );
 }
 
+/// [`break_in`] at `place` with `comments`, nothing owned and no pairs.
+fn break_with_comments(
+    text: BufferText,
+    sels: SelectionSet,
+    place: LineBreak,
+    comments: Comments<'_>,
+) -> Edited {
+    break_in(text, sels, place, &[], &[], comments, |_| None)
+}
+
+#[test]
+fn line_break_continues_a_block_comment_leader() {
+    assert_state!(
+        " * a-[b]>\n",
+        |(text, sels)| break_with_comments(text, sels, LineBreak::AtCursor, Comments::InBlock),
+        " * a\n * -[b]>\n"
+    );
+}
+
+#[test]
+fn line_break_above_a_block_comment_leader_copies_it() {
+    assert_state!(
+        " * -[a]>\n",
+        |(text, sels)| break_with_comments(text, sels, LineBreak::AboveLine, Comments::InBlock),
+        " * -[\n]> * a\n"
+    );
+}
+
+#[test]
+fn line_break_after_a_star_outside_a_comment_is_plain() {
+    assert_state!(
+        " * a-[b]>\n",
+        |(text, sels)| break_with_comments(text, sels, LineBreak::AtCursor, Comments::None),
+        " * a\n -[b]>\n"
+    );
+}
+
+#[test]
+fn line_break_after_a_block_comment_end_is_plain() {
+    assert_state!(
+        " */-[\n]>",
+        |(text, sels)| break_with_comments(text, sels, LineBreak::AtCursor, Comments::InBlock),
+        " */\n -[\n]>"
+    );
+}
+
 #[test]
 fn line_break_above_a_code_line_copies_its_indent() {
     assert_state!(
@@ -1006,7 +1055,7 @@ fn break_with_tokens(
     place: LineBreak,
     tokens: CommentTokens<'_>,
 ) -> Edited {
-    break_in(text, sels, place, &[], &[], Some(tokens), |_| None)
+    break_with_comments(text, sels, place, Comments::Line(tokens))
 }
 
 /// [`break_with_tokens`] with `line` and `block` comment tokens.
@@ -1499,7 +1548,7 @@ fn a_break_on_an_untouched_continued_comment_drops_the_blank_after_its_token() {
                 LineBreak::AtCursor,
                 &allowed,
                 &[],
-                Some(CommentTokens::Line(&tokens)),
+                Comments::Line(CommentTokens::Line(&tokens)),
                 |_| None,
             )
         },

@@ -13,7 +13,7 @@ use hume_ops::edit::{
 use hume_rope::offset::{CharOffset, ExclusiveRange};
 use hume_treesitter::indent::{electric_indent, indent_for_new_line};
 
-use super::comment::comment_tokens_at_cluster;
+use super::comment::site_comments;
 use super::{
     FocusedPane, apply_focused_edit_grouped, autoindent_armed, doc, effective_word_chars,
     indent_format, pane_view, rearm_autoindent_lines,
@@ -59,16 +59,8 @@ pub(super) fn break_line(
     let bid = fp.bid(view);
     let smart = indent_tree(state, &mut view.registry, bid);
     let sites = line_break_comment_sites(pane_view(state, view, fp.pane()));
-    ensure_syntax_current(
-        state,
-        &mut view.registry,
-        bid,
-        SyntaxUse::LineComments(&sites),
-    );
+    let comments = site_comments(state, &mut view.registry, bid, sites);
     let buf = doc(state, view, fp.pane());
-    let comments = sites.resolve(buf.text(), |at| {
-        comment_tokens_at_cluster(buf, &state.config.languages, at)
-    });
     let format = indent_format(buf, &state.settings);
     let (pairs_enabled, pairs) = buf.overrides.auto_pairs_ref(&state.settings);
     let pairs = if pairs_enabled { pairs } else { &[] };

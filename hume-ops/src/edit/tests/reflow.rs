@@ -1,4 +1,5 @@
 use super::super::*;
+use super::Comments;
 use hume_core::{CommentTokens, LineCommentTokens};
 use hume_editing::selection::{EditView, SelectionSet};
 use hume_editing::text::BufferText;
@@ -7,15 +8,15 @@ use std::num::NonZeroUsize;
 use test_fixtures::assert_state;
 
 /// Reflow at `width` with tab stops every `tab_width` columns, every line
-/// in a language with `comments`.
+/// seeing `comments`.
 fn reflow_with(
     text: BufferText,
     sels: SelectionSet,
     width: usize,
     tab_width: u8,
-    comments: Option<CommentTokens<'_>>,
+    comments: Comments<'_>,
 ) -> Result<Edited, ReflowRefusal> {
-    let sites = reflow_comment_sites(EditView::bind(&text, &sels)).resolve(&text, |_| comments);
+    let sites = comments.resolve(reflow_comment_sites(EditView::bind(&text, &sels)), &text);
     let opts = ReflowOpts {
         width: NonZeroUsize::new(width).expect("a test width is positive"),
         tab_width,
@@ -25,14 +26,21 @@ fn reflow_with(
 
 /// Reflow at `width` in a language without comments.
 fn reflow(text: BufferText, sels: SelectionSet, width: usize) -> Edited {
-    reflow_with(text, sels, width, 4, None).expect("the text changes")
+    reflow_with(text, sels, width, 4, Comments::None).expect("the text changes")
 }
 
 /// Reflow at `width` in a language whose line comment tokens are `//`,
 /// `///` and `//!`.
 fn reflow_in_comments(text: BufferText, sels: SelectionSet, width: usize) -> Edited {
     let tokens = LineCommentTokens::from_strs(&["//", "///", "//!"]);
-    reflow_with(text, sels, width, 4, Some(CommentTokens::Line(&tokens))).expect("the text changes")
+    reflow_with(
+        text,
+        sels,
+        width,
+        4,
+        Comments::Line(CommentTokens::Line(&tokens)),
+    )
+    .expect("the text changes")
 }
 
 // ── Filling ────────────────────────────────────────────────────────────────
@@ -178,7 +186,14 @@ fn a_different_comment_token_starts_a_new_paragraph() {
 /// Reflow at `width` in a language whose one line comment token is `token`.
 fn reflow_in_token(text: BufferText, sels: SelectionSet, width: usize, token: &str) -> Edited {
     let tokens = LineCommentTokens::from_strs(&[token]);
-    reflow_with(text, sels, width, 4, Some(CommentTokens::Line(&tokens))).expect("the text changes")
+    reflow_with(
+        text,
+        sels,
+        width,
+        4,
+        Comments::Line(CommentTokens::Line(&tokens)),
+    )
+    .expect("the text changes")
 }
 
 #[test]
@@ -205,6 +220,39 @@ fn a_token_with_its_last_character_repeated_is_kept_whole() {
         "-[/// aa bb]>\n",
         |(text, sels)| reflow_in_token(text, sels, 7, "//"),
         "-[/// aa\n/// bb\n]>"
+    );
+}
+
+/// Reflow at `width` in a language without line comments, every line
+/// inside a block comment.
+fn reflow_in_block_comment(text: BufferText, sels: SelectionSet, width: usize) -> Edited {
+    reflow_with(text, sels, width, 4, Comments::InBlock).expect("the text changes")
+}
+
+#[test]
+fn block_comment_leader_lines_join_and_wrap_with_the_leader() {
+    assert_state!(
+        "-[ * aa\n * bb cc]>\n",
+        |(text, sels)| reflow_in_block_comment(text, sels, 8),
+        "-[ * aa bb\n * cc\n]>"
+    );
+}
+
+#[test]
+fn a_line_holding_only_a_block_comment_leader_separates_paragraphs() {
+    assert_state!(
+        "-[ * aa\n *\n * bb\n * cc]>\n",
+        |(text, sels)| reflow_in_block_comment(text, sels, 20),
+        "-[ * aa\n *\n * bb cc\n]>"
+    );
+}
+
+#[test]
+fn a_list_item_after_a_block_comment_leader_wraps_under_its_text() {
+    assert_state!(
+        "-[ * - aa bb]>\n",
+        |(text, sels)| reflow_in_block_comment(text, sels, 8),
+        "-[ * - aa\n *   bb\n]>"
     );
 }
 
@@ -353,7 +401,7 @@ fn text_that_already_fits_is_refused() {
     // clean buffer modified.
     let (text, sels) = test_fixtures::testing::parse_state("-[aa bb\ncc]>\n");
     assert_eq!(
-        reflow_with(text, sels, 5, 4, None).err(),
+        reflow_with(text, sels, 5, 4, Comments::None).err(),
         Some(ReflowRefusal::AlreadyReflowed)
     );
 }
@@ -373,6 +421,22 @@ fn reflow_sites(marked: &str) -> Vec<usize> {
 #[test]
 fn a_selection_reads_every_line_it_touches_at_its_indent_end() {
     assert_eq!(reflow_sites("-[a\n  b]>\nc\n"), [0, 4]);
+}
+
+#[test]
+fn only_a_leader_candidate_is_asked_whether_it_lies_in_a_comment() {
+    let (text, sels) = test_fixtures::testing::parse_state("-[aa\n * bb\n *x\n */\n// cc]>\n");
+    let tokens = LineCommentTokens::from_strs(&["//"]);
+    let mut asked = Vec::new();
+    reflow_comment_sites(EditView::bind(&text, &sels)).resolve(
+        &text,
+        |_| Some(CommentTokens::Line(&tokens)),
+        |site| {
+            asked.push(site.offset().index());
+            true
+        },
+    );
+    assert_eq!(asked, [4]);
 }
 
 #[test]

@@ -557,8 +557,7 @@ pub(in crate::editor) fn typed_sort(
 
 /// `:reflow [N]`: refill the paragraphs of the lines each selection touches
 /// to `N` display columns, or to the buffer's `reflow-width`. A comment
-/// line's token is the one of the language at its text, so the tree is
-/// brought current when a line it reads could be a comment line.
+/// line's marker is read through `site_comments`.
 pub(in crate::editor) fn typed_reflow(
     ed: &mut Editor,
     fp: FocusedPane,
@@ -584,16 +583,8 @@ pub(in crate::editor) fn typed_reflow(
     super::ensure_writable(&mut ed.state, &ed.view, t)?;
 
     let sites = reflow_comment_sites(super::pane_view(&ed.state, &ed.view, t));
-    ensure_syntax_current(
-        &mut ed.state,
-        &mut ed.view.registry,
-        bid,
-        SyntaxUse::LineComments(&sites),
-    );
+    let comments = super::site_comments(&mut ed.state, &mut ed.view.registry, bid, sites);
     let buf = ed.state.buffers.get(bid);
-    let comments = sites.resolve(buf.text(), |at| {
-        super::comment_tokens_at_cluster(buf, &ed.state.config.languages, at)
-    });
     let opts = ReflowOpts {
         width,
         tab_width: buf.overrides.indent_width(&ed.state.settings),

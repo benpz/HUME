@@ -1,7 +1,8 @@
 //! `:reflow`: refill the paragraphs of the lines each selection touches so
 //! no line is wider than a width.
 //!
-//! A line's prefix is its indent, then its line comment marker, any quote
+//! A line's prefix is its indent, then its comment marker (a line comment
+//! token, or the `*` leader of a line inside a block comment), any quote
 //! markers (runs of `>`) and at most one list marker (`-`, `*`, `+`, or one
 //! to nine digits then `.` or `)`), each with the blanks after it. These
 //! blanks are the ones indentation counts, no-break and ideographic spaces
@@ -30,7 +31,7 @@ use hume_rope::line::ContentLine;
 use hume_rope::offset::{ExclusiveRange, InclusiveRange};
 use hume_rope::width::str_width;
 
-use super::comment::{CommentSites, SiteComments};
+use super::comment::{CommentMarker, CommentSites, SiteComments};
 use crate::word_unit::next_nonblank;
 
 /// How [`reflow_lines`] measures a line.
@@ -187,7 +188,7 @@ impl LineParts {
 fn line_parts(text: &BufferText, line: ContentLine, comments: &SiteComments) -> LineParts {
     let newline = text.lines().newline(line);
     let indent_end = text.lines().indent_end(line);
-    let marker = comments.marker_at(indent_end);
+    let marker = comments.marker_at(indent_end).map(CommentMarker::range);
     let body_start = match marker {
         Some(marker) => next_nonblank(text, marker.end(), newline.into()).unwrap_or(newline),
         None => indent_end,

@@ -1,4 +1,5 @@
 use super::super::*;
+use super::Comments;
 use hume_core::{BlockCommentTokens, CommentTokens, LineCommentTokens};
 use hume_editing::selection::{EditView, SelectionSet};
 use hume_editing::text::BufferText;
@@ -6,9 +7,9 @@ use test_fixtures::assert_state;
 
 // ── plan_join_lines ────────────────────────────────────────────────────────
 
-/// Plan and apply one join, every line in a language with `comments`.
-fn join(text: BufferText, sels: SelectionSet, comments: Option<CommentTokens<'_>>) -> Edited {
-    let comments = join_comment_sites(EditView::bind(&text, &sels)).resolve(&text, |_| comments);
+/// Plan and apply one join, every line seeing `comments`.
+fn join(text: BufferText, sels: SelectionSet, comments: Comments<'_>) -> Edited {
+    let comments = comments.resolve(join_comment_sites(EditView::bind(&text, &sels)), &text);
     let plan = plan_join_lines(EditView::bind(&text, &sels), &comments);
     apply_join_plan(test_fixtures::testing::state(text, sels), plan)
 }
@@ -18,7 +19,7 @@ fn join_lines_cursor_on_line_joins_with_next() {
     // Cursor on '2' (line 2 of 5). Single-line selection → extends to next line.
     assert_state!(
         "1\n-[2]>\n3\n4\n5\n",
-        |(text, sels)| join(text, sels, None),
+        |(text, sels)| join(text, sels, Comments::None),
         "1\n2-[ ]>3\n4\n5\n"
     );
 }
@@ -28,7 +29,7 @@ fn join_lines_range_spans_two_lines_joins_them() {
     // Forward selection spanning lines 2-3 → joins them.
     assert_state!(
         "1\n-[2\n3]>\n4\n5\n",
-        |(text, sels)| join(text, sels, None),
+        |(text, sels)| join(text, sels, Comments::None),
         "1\n2-[ ]>3\n4\n5\n"
     );
 }
@@ -38,7 +39,7 @@ fn join_lines_range_spans_three_lines_joins_all() {
     // Forward selection spanning lines 2-3-4 → joins all three.
     assert_state!(
         "1\n-[2\n3\n4]>\n5\n",
-        |(text, sels)| join(text, sels, None),
+        |(text, sels)| join(text, sels, Comments::None),
         "1\n2-{ }>3-[ ]>4\n5\n"
     );
 }
@@ -49,7 +50,7 @@ fn join_lines_two_disjoint_cursors_each_joins_independently() {
     // Each joins its line with the next, independently.
     assert_state!(
         "1\n-{2}>\n3\n-[4]>\n5\n",
-        |(text, sels)| join(text, sels, None),
+        |(text, sels)| join(text, sels, Comments::None),
         "1\n2-{ }>3\n4-[ ]>5\n"
     );
 }
@@ -58,7 +59,7 @@ fn join_lines_two_disjoint_cursors_each_joins_independently() {
 fn join_lines_two_cursors_on_one_line_join_it_once() {
     assert_state!(
         "a-{b}>c d-[e]>\nf\n",
-        |(text, sels)| join(text, sels, None),
+        |(text, sels)| join(text, sels, Comments::None),
         "abc de-[ ]>f\n"
     );
 }
@@ -69,7 +70,7 @@ fn join_lines_keeps_a_cursor_that_has_nothing_to_join() {
     // cursor on the last line has no next line and stays where it is.
     assert_state!(
         "-{1}>\n\n-[3]>\n",
-        |(text, sels)| join(text, sels, None),
+        |(text, sels)| join(text, sels, Comments::None),
         "-{1}>\n-[3]>\n"
     );
 }
@@ -79,7 +80,7 @@ fn join_lines_skips_empty_line_no_space() {
     // Cursor on line 2, next line is empty → no space inserted.
     assert_state!(
         "1\n-[2]>\n\n3\n",
-        |(text, sels)| join(text, sels, None),
+        |(text, sels)| join(text, sels, Comments::None),
         "1\n-[2]>\n3\n"
     );
 }
@@ -92,7 +93,7 @@ fn join_lines_multi_cursor_including_last_line_joins_others() {
     // inserted spaces become the new selections.
     assert_state!(
         "-{1}>\n-[2]>\n-[3]>\n",
-        |(text, sels)| join(text, sels, None),
+        |(text, sels)| join(text, sels, Comments::None),
         "1-{ }>2-[ ]>3\n"
     );
 }
@@ -102,7 +103,7 @@ fn join_lines_cursor_on_last_line_noop() {
     // Cursor on the last line: nothing to join, buffer and cursor unchanged.
     assert_state!(
         "1\n2\n3\n4\n-[5]>\n",
-        |(text, sels)| join(text, sels, None),
+        |(text, sels)| join(text, sels, Comments::None),
         "1\n2\n3\n4\n-[5]>\n"
     );
 }
@@ -111,7 +112,7 @@ fn join_lines_cursor_on_last_line_noop() {
 fn join_lines_skips_an_indent_cluster_made_of_a_space_and_a_combining_mark() {
     assert_state!(
         "-[a]>\n \u{301}b\n",
-        |(text, sels)| join(text, sels, None),
+        |(text, sels)| join(text, sels, Comments::None),
         "a-[ ]>b\n"
     );
 }
@@ -120,7 +121,7 @@ fn join_lines_skips_an_indent_cluster_made_of_a_space_and_a_combining_mark() {
 fn join_lines_drops_a_non_breaking_space_indent() {
     assert_state!(
         "-[a]>\n\u{a0}\u{3000}b\n",
-        |(text, sels)| join(text, sels, None),
+        |(text, sels)| join(text, sels, Comments::None),
         "a-[ ]>b\n"
     );
 }
@@ -130,21 +131,25 @@ fn a_space_joined_after_a_prepend_char_selects_the_cluster_it_joins() {
     // A Prepend char glues to what follows, so the inserted space joins it.
     assert_state!(
         "-[a]>\u{600}\nb\n",
-        |(text, sels)| join(text, sels, None),
+        |(text, sels)| join(text, sels, Comments::None),
         "a-[\u{600} ]>b\n"
     );
 }
 
 #[test]
 fn join_lines_on_an_empty_first_line_keeps_the_cursor_on_its_break() {
-    assert_state!("-[\n]>\n", |(text, sels)| join(text, sels, None), "-[\n]>");
+    assert_state!(
+        "-[\n]>\n",
+        |(text, sels)| join(text, sels, Comments::None),
+        "-[\n]>"
+    );
 }
 
 #[test]
 fn join_lines_over_a_blank_line_after_an_empty_first_line_keeps_the_cursor_on_its_break() {
     assert_state!(
         "-[\n   \n]>x\n",
-        |(text, sels)| join(text, sels, None),
+        |(text, sels)| join(text, sels, Comments::None),
         "-[\n]>x\n"
     );
 }
@@ -153,7 +158,7 @@ fn join_lines_over_a_blank_line_after_an_empty_first_line_keeps_the_cursor_on_it
 fn join_lines_on_an_empty_line_without_a_space_lands_on_that_lines_own_break() {
     assert_state!(
         "a\n-[\n]>\n\nb\n",
-        |(text, sels)| join(text, sels, None),
+        |(text, sels)| join(text, sels, Comments::None),
         "a\n-[\n]>\nb\n"
     );
 }
@@ -163,7 +168,7 @@ fn join_lines_on_an_empty_line_without_a_space_lands_on_that_lines_own_break() {
 /// Join in a language whose line comment tokens are `//` and `///`.
 fn join_in_comments(text: BufferText, sels: SelectionSet) -> Edited {
     let tokens = LineCommentTokens::from_strs(&["//", "///"]);
-    join(text, sels, Some(CommentTokens::Line(&tokens)))
+    join(text, sels, Comments::Line(CommentTokens::Line(&tokens)))
 }
 
 #[test]
@@ -207,7 +212,7 @@ fn join_lines_drops_a_repeated_token_whole() {
     let tokens = LineCommentTokens::from_strs(&[";"]);
     assert_state!(
         ";; -[a]>\n;; b\n",
-        |(text, sels)| join(text, sels, Some(CommentTokens::Line(&tokens))),
+        |(text, sels)| join(text, sels, Comments::Line(CommentTokens::Line(&tokens))),
         ";; a-[ ]>b\n"
     );
 }
@@ -217,8 +222,26 @@ fn join_lines_keeps_a_token_repeated_another_number_of_times() {
     let tokens = LineCommentTokens::from_strs(&[";"]);
     assert_state!(
         ";;; -[a]>\n;; b\n",
-        |(text, sels)| join(text, sels, Some(CommentTokens::Line(&tokens))),
+        |(text, sels)| join(text, sels, Comments::Line(CommentTokens::Line(&tokens))),
         ";;; a-[ ]>;; b\n"
+    );
+}
+
+#[test]
+fn join_lines_drops_the_next_lines_block_comment_leader() {
+    assert_state!(
+        " * -[a]>\n * b\n",
+        |(text, sels)| join(text, sels, Comments::InBlock),
+        " * a-[ ]>b\n"
+    );
+}
+
+#[test]
+fn join_lines_drops_a_leader_after_a_block_comment_opener() {
+    assert_state!(
+        "/** -[a]>\n * b\n",
+        |(text, sels)| join(text, sels, Comments::InBlock),
+        "/** a-[ ]>b\n"
     );
 }
 
@@ -264,7 +287,11 @@ fn join_lines_keeps_a_block_comment_opener_that_starts_with_the_line_token() {
     let block = BlockCommentTokens::from_pairs(&[("#[[", "]]")]);
     assert_state!(
         "# -[a]>\n#[[ b\n",
-        |(text, sels)| join(text, sels, Some(CommentTokens::Both(&line, &block))),
+        |(text, sels)| join(
+            text,
+            sels,
+            Comments::Line(CommentTokens::Both(&line, &block))
+        ),
         "# a-[ ]>#[[ b\n"
     );
 }
@@ -275,7 +302,11 @@ fn join_lines_keeps_a_julia_block_comment_opener() {
     let block = BlockCommentTokens::from_pairs(&[("#=", "=#")]);
     assert_state!(
         "# -[a]>\n#= b\n",
-        |(text, sels)| join(text, sels, Some(CommentTokens::Both(&line, &block))),
+        |(text, sels)| join(
+            text,
+            sels,
+            Comments::Line(CommentTokens::Both(&line, &block))
+        ),
         "# a-[ ]>#= b\n"
     );
 }
@@ -285,7 +316,7 @@ fn join_lines_keeps_the_token_of_a_comment_after_a_shebang() {
     let line = LineCommentTokens::from_strs(&["#"]);
     assert_state!(
         "-[#]>!/bin/sh\n# x\n",
-        |(text, sels)| join(text, sels, Some(CommentTokens::Line(&line))),
+        |(text, sels)| join(text, sels, Comments::Line(CommentTokens::Line(&line))),
         "#!/bin/sh-[ ]># x\n"
     );
 }
@@ -326,7 +357,8 @@ fn a_cursor_on_the_line_a_selection_ends_on_reads_on_from_it() {
 #[should_panic(expected = "no comment site was resolved at 2")]
 fn a_join_planned_with_a_line_breaks_comments_panics_at_the_line_it_adds() {
     let (text, sels) = test_fixtures::testing::parse_state("-[a]>\nb\n");
-    let comments = line_break_comment_sites(EditView::bind(&text, &sels)).resolve(&text, |_| None);
+    let comments =
+        line_break_comment_sites(EditView::bind(&text, &sels)).resolve(&text, |_| None, |_| false);
     plan_join_lines(EditView::bind(&text, &sels), &comments);
 }
 
@@ -336,5 +368,5 @@ fn resolving_comment_sites_against_another_text_panics() {
     let (text, sels) = test_fixtures::testing::parse_state("-[a]>\nb\n");
     let sites = join_comment_sites(EditView::bind(&text, &sels));
     let (other, _) = test_fixtures::testing::parse_state("-[c]>\nd\n");
-    sites.resolve(&other, |_| None);
+    sites.resolve(&other, |_| None, |_| false);
 }

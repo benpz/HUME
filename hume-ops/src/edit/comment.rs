@@ -13,6 +13,7 @@ use hume_editing::edit::{Edited, Landing, Landings, edit};
 use hume_editing::selection::EditView;
 use hume_editing::state::EditState;
 use hume_editing::text::{BufferText, TextVersion};
+use hume_editing::word::blank_class;
 use hume_rope::cluster::{ClusterBound, ClusterRange, ClusterStart};
 use hume_rope::line::ContentLine;
 use hume_rope::offset::{CharOffset, InclusiveRange};
@@ -368,6 +369,18 @@ impl CommentSites {
         }
     }
 
+    /// Whether the line of any site starts with a block comment leader, which
+    /// only the editor's syntax tree can confirm: see [`Self::resolve`].
+    ///
+    /// # Panics
+    /// Panics if the sites were computed for another text.
+    pub fn any_leader_candidate(&self, text: &BufferText) -> bool {
+        self.check_text(text);
+        self.sites
+            .iter()
+            .any(|&site| leader_at(text, site).is_some())
+    }
+
     /// Whether `tokens` make the line of any site a comment line.
     ///
     /// # Panics
@@ -379,10 +392,13 @@ impl CommentSites {
             .any(|&site| line_comment_token(text, site, tokens).is_some())
     }
 
-    /// The line comment marker at each site, in the language whose tokens
-    /// `tokens_at` gives there: the longest line token there, through every
-    /// repeat of its last character after it, so `;;` is one marker for a
-    /// `;` token and `///` one for a `//` token.
+    /// The comment marker at each site. A line comment marker is the longest
+    /// line token of the language whose tokens `tokens_at` gives there,
+    /// through every repeat of its last character after it, so `;;` is one
+    /// marker for a `;` token and `///` one for a `//` token. Without one, a
+    /// block comment leader is a `*` and its repeats, followed by a blank or
+    /// the line's end, where `in_comment_at` confirms a comment. That is
+    /// asked only at such a site.
     ///
     /// # Panics
     /// Panics if the sites were computed for another text.
@@ -390,6 +406,7 @@ impl CommentSites {
         self,
         text: &BufferText,
         mut tokens_at: impl FnMut(ClusterStart) -> Option<CommentTokens<'t>>,
+        mut in_comment_at: impl FnMut(ClusterStart) -> bool,
     ) -> SiteComments {
         self.check_text(text);
         SiteComments {
@@ -400,7 +417,12 @@ impl CommentSites {
                 .map(|site| {
                     let marker = tokens_at(site)
                         .and_then(|tokens| line_comment_token(text, site, tokens))
-                        .map(|token| with_repeats(text, token));
+                        .map(|token| CommentMarker::Line(with_repeats(text, token)))
+                        .or_else(|| {
+                            leader_at(text, site)
+                                .filter(|_| in_comment_at(site))
+                                .map(CommentMarker::Leader)
+                        });
                     (site, marker)
                 })
                 .collect(),
@@ -420,10 +442,27 @@ impl CommentSites {
     }
 }
 
-/// The line comment marker at each of a planner's [`CommentSites`].
+/// What starts a comment line after its indent.
+#[derive(Clone, Copy, Debug)]
+pub(in crate::edit) enum CommentMarker {
+    /// A line comment token.
+    Line(ClusterRange),
+    /// The `*` that starts a line inside a block comment.
+    Leader(ClusterRange),
+}
+
+impl CommentMarker {
+    pub(in crate::edit) fn range(self) -> ClusterRange {
+        match self {
+            Self::Line(range) | Self::Leader(range) => range,
+        }
+    }
+}
+
+/// The comment marker at each of a planner's [`CommentSites`].
 pub struct SiteComments {
     version: TextVersion,
-    markers: Vec<(ClusterStart, Option<ClusterRange>)>,
+    markers: Vec<(ClusterStart, Option<CommentMarker>)>,
 }
 
 impl SiteComments {
@@ -436,11 +475,11 @@ impl SiteComments {
         );
     }
 
-    /// The line comment marker at `site`.
+    /// The comment marker at `site`.
     ///
     /// # Panics
     /// Panics if `site` is not one of the sites these were resolved from.
-    pub(in crate::edit) fn marker_at(&self, site: ClusterStart) -> Option<ClusterRange> {
+    pub(in crate::edit) fn marker_at(&self, site: ClusterStart) -> Option<CommentMarker> {
         let index = self
             .markers
             .binary_search_by_key(&site.offset(), |(at, _)| at.offset())
@@ -449,6 +488,15 @@ impl SiteComments {
             });
         self.markers[index].1
     }
+}
+
+/// The block comment leader a line would start with at `site`, its indent
+/// end: a `*` and its repeats, followed by a blank or the line's end.
+fn leader_at(text: &BufferText, site: ClusterStart) -> Option<ClusterRange> {
+    let star = ClusterRange::between(text.full_slice(), site, match_forward(text, site, "*")?)?;
+    let leader = with_repeats(text, star);
+    let after = text.clusters().graphemes_at(leader.end()).next()?;
+    blank_class(after.first()).is_some().then_some(leader)
 }
 
 /// `token` through the clusters after it that repeat its last one.

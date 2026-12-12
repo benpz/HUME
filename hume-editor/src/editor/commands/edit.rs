@@ -13,7 +13,7 @@ use hume_ops::register::{CLIPBOARD_REGISTER, KILL_RING_REGISTER, Piece};
 use hume_ops::surround::wrap_each_selection;
 
 use super::super::{EditorState, doc_ops};
-use super::comment::comment_tokens_at_cluster;
+use super::comment::site_comments;
 use super::{
     CommandPane, ExitCursor, FocusedPane, apply_focused_edit_grouped, apply_pane_edit,
     apply_pane_motion, begin_insert_session_preserving_register, begin_typed_run, doc,
@@ -22,7 +22,6 @@ use super::{
 use crate::editor::buffer::{Buffer, HistoryWalkResult};
 use crate::editor::error::CommandError;
 use crate::editor::position_stores::PositionStores;
-use crate::editor::syntax::{SyntaxUse, ensure_syntax_current};
 
 // ── Edit composites ───────────────────────────────────────────────────────────
 
@@ -298,16 +297,7 @@ pub(in crate::editor) fn cmd_join_lines_select_spaces(
 ) -> Result<(), CommandError> {
     let bid = t.bid(view);
     let sites = join_comment_sites(pane_view(state, view, t));
-    ensure_syntax_current(
-        state,
-        &mut view.registry,
-        bid,
-        SyntaxUse::LineComments(&sites),
-    );
-    let buf = state.buffers.get(bid);
-    let comments = sites.resolve(buf.text(), |at| {
-        comment_tokens_at_cluster(buf, &state.config.languages, at)
-    });
+    let comments = site_comments(state, &mut view.registry, bid, sites);
     let plan = plan_join_lines(pane_view(state, view, t), &comments);
     apply_pane_edit(state, view, t, move |s| apply_join_plan(s, plan))?;
     Ok(())

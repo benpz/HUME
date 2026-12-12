@@ -389,7 +389,7 @@ fn comment_prefix(
     split: ClusterStart,
     comments: &SiteComments,
 ) -> Option<String> {
-    let marker = comments.marker_at(comment_site(indent)?)?;
+    let marker = comments.marker_at(comment_site(indent)?)?.range();
     if split.offset() < marker.end().offset() {
         return None;
     }
