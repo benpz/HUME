@@ -10,7 +10,7 @@ fn dump_file(dir: &tempfile::TempDir) -> std::path::PathBuf {
 
 /// An editor on a scratch buffer that has opened `path` with `:e`, so the
 /// file's buffer is focused and `OnBufferEnter` has been settled.
-fn editor_that_opened(path: &std::path::Path) -> Editor {
+pub(super) fn editor_that_opened(path: &std::path::Path) -> Editor {
     let mut ed = editor_from("-[s]>cratch\n");
     type_cmd_event(&mut ed, &format!(":e {}", path.display()));
     ed
@@ -107,29 +107,6 @@ fn a_save_as_does_not_redirect_the_pending_dump_to_the_new_path() {
     assert_eq!(ed.doc().text().to_string(), "crashed\n");
     assert!(!dump_file(&dir).exists());
     assert!(dir.path().join("other.txt.dump").exists());
-}
-
-#[cfg(unix)]
-#[test]
-fn a_dump_that_is_a_symlink_is_ignored_with_a_warning() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("foo.txt");
-    std::fs::write(&path, "disk\n").unwrap();
-    let secret = dir.path().join("secret");
-    std::fs::write(&secret, "private\n").unwrap();
-    std::os::unix::fs::symlink(&secret, dir.path().join("foo.txt.dump")).unwrap();
-
-    let ed = editor_that_opened(&path);
-
-    assert!(ed.state.input.confirm().is_none());
-    assert_eq!(ed.doc().text().to_string(), "disk\n");
-    assert!(
-        ed.state
-            .message_log
-            .entries()
-            .any(|m| m.text.contains("foo.txt.dump")),
-        "a warning names the ignored dump"
-    );
 }
 
 #[test]

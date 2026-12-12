@@ -2,23 +2,13 @@
 // the on-lsp-notification hook, fired as an `EditorEvent` through `fire_hook`.
 
 use hume_platform::dirs::Dirs;
-#[cfg(unix)]
-use std::cell::RefCell;
 use std::path::Path;
-#[cfg(unix)]
-use std::rc::Rc;
 
 use super::lsp_rig::{LspRig, RigSpec};
 use super::*;
-#[cfg(unix)]
-use hume_lsp::backend::LspBackend;
 use hume_lsp::backend::ServerId;
 use hume_lsp::codec::Message;
-#[cfg(unix)]
-use hume_lsp::inline::InlineLspBackend;
 use hume_lsp::test_util::RecordingLspBackend;
-#[cfg(unix)]
-use hume_lsp::transport::InboundEvent;
 
 /// The capabilities the bridge tests' servers advertise: every standard
 /// method those tests send is routed by one.
@@ -512,67 +502,6 @@ fn callback_error_lands_in_message_log_not_a_crash() {
         log.contains("callback error: "),
         "an erroring callback must be reported, not crash the editor: {log:?}"
     );
-}
-
-/// Wraps `InlineLspBackend`, logging the method name of every `send()` call
-/// (`Request` and `Notification` alike) into one shared, arrival-ordered
-/// log. `RecordingLspBackend` (test_util) keeps requests and notifications
-/// in two separate logs, which can't answer the ordering question "did the
-/// didChange reach the wire before this request": only a single combined
-/// log can.
-#[cfg(unix)]
-pub(super) struct OrderedLogBackend {
-    inner: InlineLspBackend,
-    log: Rc<RefCell<Vec<String>>>,
-}
-
-#[cfg(unix)]
-impl OrderedLogBackend {
-    pub(super) fn new() -> (Self, Rc<RefCell<Vec<String>>>) {
-        let log = Rc::new(RefCell::new(Vec::new()));
-        (
-            Self {
-                inner: InlineLspBackend::new(),
-                log: log.clone(),
-            },
-            log,
-        )
-    }
-
-    pub(super) fn respond_to(&mut self, method: &str, result: serde_json::Value) {
-        self.inner.respond_to(method, result);
-    }
-}
-
-#[cfg(unix)]
-impl LspBackend for OrderedLogBackend {
-    fn start(
-        &mut self,
-        cmd: &str,
-        args: &[String],
-        launch: hume_platform::process::Launch<'_>,
-        env: &[(String, String)],
-    ) -> std::io::Result<ServerId> {
-        self.inner.start(cmd, args, launch, env)
-    }
-
-    fn send(&mut self, server: ServerId, msg: Message) {
-        let method = match &msg {
-            Message::Request { method, .. } => method.clone(),
-            Message::Notification { method, .. } => method.clone(),
-            Message::Response { .. } => "<response>".to_string(),
-        };
-        self.log.borrow_mut().push(method);
-        self.inner.send(server, msg);
-    }
-
-    fn drain(&mut self) -> Vec<(ServerId, InboundEvent)> {
-        self.inner.drain()
-    }
-
-    fn shutdown(&mut self, server: ServerId) {
-        self.inner.shutdown(server);
-    }
 }
 
 #[test]

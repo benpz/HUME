@@ -32,10 +32,6 @@ fn buffer_index_out_of_range_errors() {
     );
 }
 
-// ── :b by full absolute path ──────────────────────────────────────────────────
-
-// ── :b by exact basename ──────────────────────────────────────────────────────
-
 // ── :b by basename prefix ─────────────────────────────────────────────────────
 
 #[test]
@@ -49,8 +45,6 @@ fn buffer_no_match_errors() {
         "must say 'no buffer matching', got: {err}"
     );
 }
-
-// ── :b scratch buffer ─────────────────────────────────────────────────────────
 
 // ── :b current buffer is a no-op ─────────────────────────────────────────────
 

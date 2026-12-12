@@ -267,6 +267,33 @@ fn a_on_wide_selection_collapses_after_end() {
     assert_eq!(state(&ed), "hel-[l]>o\n");
 }
 
+/// `i` with a forward selection collapses to the start of the selection.
+#[test]
+fn insert_at_selection_start_forward() {
+    let mut ed = editor_from("foo -[bar]> baz\n");
+    ed.handle_key(key('i'));
+    assert_eq!(state(&ed), "foo -[b]>ar baz\n");
+    assert_eq!(ed.state.mode(), Mode::Insert);
+}
+
+/// `i` with a backward selection also collapses to the start (lower index).
+#[test]
+fn insert_at_selection_start_backward() {
+    let mut ed = editor_from("foo <[bar]- baz\n");
+    ed.handle_key(key('i'));
+    assert_eq!(state(&ed), "foo -[b]>ar baz\n");
+    assert_eq!(ed.state.mode(), Mode::Insert);
+}
+
+/// `i` with a collapsed cursor just enters insert at the same position.
+#[test]
+fn insert_at_selection_start_collapsed() {
+    let mut ed = editor_from("foo -[b]>ar baz\n");
+    ed.handle_key(key('i'));
+    assert_eq!(state(&ed), "foo -[b]>ar baz\n");
+    assert_eq!(ed.state.mode(), Mode::Insert);
+}
+
 // ── `a` / `A` step-back on Esc ────────────────────────────────────────────────
 
 /// After `a` + typing + Esc the cursor must land on the last typed character,

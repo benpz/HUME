@@ -615,8 +615,6 @@ pub(in crate::editor) fn step_paste_commit(state: &mut EditorState, defers: bool
     }
 }
 
-// ── Native-only pre-body steps ─────────────────────────────────────────────────
-
 // ── AFTER (native steps) ────────────────────────────────────────────────────
 
 /// Re-align the viewport after a forward object jump (`}`,

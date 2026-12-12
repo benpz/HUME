@@ -1,5 +1,5 @@
 //! Unix-only tests, gated once at the `mod unix;` declaration in the
-//! parent: symlinks and directory permissions.
+//! parent: symlinks, directory permissions and root-anchored paths.
 
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::PathBuf;
@@ -180,4 +180,19 @@ fn symlinks_answer_as_the_link_and_as_what_it_points_at() {
             );
         }
     }
+}
+
+#[test]
+fn path_join_starts_over_at_a_root_anchored_segment() {
+    let mut host = fs_host();
+    assert_eq!(
+        string_or_false(&mut host, "(path-join \"a\" \"/b\")"),
+        Some("/b".to_owned())
+    );
+}
+
+#[test]
+fn a_root_anchored_path_is_absolute() {
+    let mut host = fs_host();
+    holds(&mut host, "(eq? (path-absolute? \"/a\") #t)");
 }

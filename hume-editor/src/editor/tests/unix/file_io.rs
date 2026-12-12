@@ -1,4 +1,3 @@
-use super::super::file_io::open_file_buffer;
 use super::*;
 use pretty_assertions::assert_eq;
 
@@ -1696,4 +1695,12 @@ fn colon_w_bang_on_readonly_file_preserves_perms() {
     // Permissions must be preserved at 0o444.
     let mode = std::fs::metadata(&tmp).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode, 0o444, "0o444 must be preserved on the new inode");
+}
+
+/// Create a temp file and open it as one more buffer. The buffer starts clean
+/// (same content as the file). Caller must dirty it themselves after switching.
+fn open_file_buffer(ed: &mut Editor, content: &str) -> (tempfile::TempPath, BufferId) {
+    let (buf, tmp_path) = file_buffer(content);
+    let bid = ed.open_buffer(buf);
+    (tmp_path, bid)
 }

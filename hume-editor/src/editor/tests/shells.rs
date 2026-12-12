@@ -8,7 +8,7 @@ use hume_scripting::{SchemeHost, ScriptValue};
 const CURSOR: char = '‸';
 
 /// A scripting host that has loaded `(hume shells)`, as startup does.
-fn shells_host() -> SchemeHost {
+pub(super) fn shells_host() -> SchemeHost {
     let mut host = bare_host(&repo_runtime_dirs());
     host.eval_runtime(
         hume_scripting::RuntimeFile::Library("shells"),
@@ -128,7 +128,13 @@ fn parse(host: &mut SchemeHost, dialect: &str, line: &str) -> Word {
 
 /// What `dialect` writes for `name` after the word `typed`, the whole
 /// line, and closes when `close`.
-fn write(host: &mut SchemeHost, dialect: &str, typed: &str, name: &str, close: bool) -> String {
+pub(super) fn write(
+    host: &mut SchemeHost,
+    dialect: &str,
+    typed: &str,
+    name: &str,
+    close: bool,
+) -> String {
     eval_string(
         host,
         &format!(
@@ -202,7 +208,7 @@ fn assert_writes(dialect: &str, cases: &[(&str, &str, bool, String)]) {
 }
 
 /// A name with every character a shell reads specially.
-const NASTY_NAME: &str = "a b\t$c'd\"e\\f|g;h&i(j)k<l>m*n?o[p]q{r}s!t#u~v`w";
+pub(super) const NASTY_NAME: &str = "a b\t$c'd\"e\\f|g;h&i(j)k<l>m*n?o[p]q{r}s!t#u~v`w";
 
 // ── Choosing a dialect ───────────────────────────────────────────────────────
 
@@ -443,24 +449,6 @@ fn posix_reads_back_what_it_writes() {
     );
 }
 
-#[cfg(unix)]
-#[test]
-fn sh_reads_a_written_name_as_the_name() {
-    let mut host = shells_host();
-    for typed in ["", "\"", "'"] {
-        let written = write(&mut host, "posix", typed, NASTY_NAME, true);
-        let output = std::process::Command::new("sh")
-            .args(["-c", &format!("printf %s {written}")])
-            .output()
-            .expect("sh runs");
-        assert_eq!(
-            String::from_utf8_lossy(&output.stdout),
-            NASTY_NAME,
-            "{typed:?} → {written:?}"
-        );
-    }
-}
-
 // ── fish ─────────────────────────────────────────────────────────────────────
 
 #[test]
@@ -599,7 +587,7 @@ fn pwsh_reads_back_a_word_it_left_open() {
 
 #[test]
 fn pwsh_writes_a_path_that_needs_quoting_in_single_quotes() {
-    let separator = if cfg!(windows) { "\\" } else { "/" };
+    let separator = std::path::MAIN_SEPARATOR_STR;
     let s = str::to_owned;
     assert_writes(
         "pwsh",
@@ -619,24 +607,6 @@ fn pwsh_writes_a_path_that_needs_quoting_in_single_quotes() {
 #[test]
 fn pwsh_reads_back_what_it_writes() {
     reads_back_what_it_writes("pwsh", &["", "\"", "'", "a` b/"], &[NASTY_NAME, "plain"]);
-}
-
-#[cfg(windows)]
-#[test]
-fn powershell_reads_a_written_name_as_the_name() {
-    let mut host = shells_host();
-    for typed in ["", "\"", "'"] {
-        let written = write(&mut host, "pwsh", typed, NASTY_NAME, true);
-        let output = std::process::Command::new("powershell")
-            .args(["-NoProfile", "-Command", &format!("Write-Output {written}")])
-            .output()
-            .expect("powershell runs");
-        assert_eq!(
-            String::from_utf8_lossy(&output.stdout).trim_end_matches(['\r', '\n']),
-            NASTY_NAME,
-            "{typed:?} → {written:?}"
-        );
-    }
 }
 
 // ── cmd ──────────────────────────────────────────────────────────────────────

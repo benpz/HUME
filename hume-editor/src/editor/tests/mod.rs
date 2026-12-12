@@ -2216,7 +2216,6 @@ pub(in crate::editor) mod doubles;
 mod edit_text;
 mod editor_cwd;
 mod events;
-mod file_io;
 mod find;
 mod folds;
 mod frame_pacing;
@@ -2331,6 +2330,8 @@ mod vim_keybind;
 mod virtual_line_scroll;
 mod visible_range;
 mod visual_move;
+#[cfg(windows)]
+mod windows;
 mod word_chars;
 mod word_motion_settings;
 mod worker_panic;

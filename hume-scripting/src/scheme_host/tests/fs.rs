@@ -151,11 +151,6 @@ fn path_join_pushes_each_segment_as_a_path_does() {
         string_or_false(&mut host, "(path-join \"only\")"),
         Some("only".to_owned())
     );
-    #[cfg(unix)]
-    assert_eq!(
-        string_or_false(&mut host, "(path-join \"a\" \"/b\")"),
-        Some("/b".to_owned())
-    );
     assert!(matches!(halted(&mut host, "(path-join)"), Halted::Error(_)));
     assert_eq!(
         refusal(&mut host, "(path-join \"a\" 5)"),
@@ -624,8 +619,6 @@ fn path_parts_are_what_path_gives() {
         );
     }
     holds(&mut host, "(eq? (path-absolute? \"a\") #f)");
-    #[cfg(unix)]
-    holds(&mut host, "(eq? (path-absolute? \"/a\") #t)");
     assert_eq!(
         refusal(&mut host, "(path-parent 5)"),
         "path: expected a string 5"

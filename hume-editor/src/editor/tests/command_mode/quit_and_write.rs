@@ -948,6 +948,20 @@ fn colon_w_bang_writes_writable_file() {
     assert!(!ed.state.should_quit);
 }
 
+/// `:wq!` force-writes and then quits. Even for a writable (scratch-free)
+/// file, `should_quit` must be `true` after the command.
+#[test]
+fn colon_wq_bang_force_writes_and_quits() {
+    let (mut ed, tmp) = editor_with_file("-[h]>ello\n", "hello\n");
+    for ch in ":wq!".chars() {
+        ed.handle_key(key(ch));
+    }
+    ed.handle_key(key_enter());
+    assert_eq!(ed.state.status_msg.text(), Some("Written 1 lines"));
+    assert_eq!(std::fs::read_to_string(&tmp).unwrap(), "hello\n");
+    assert!(ed.state.should_quit);
+}
+
 /// A scratch buffer has no file to write, and `:wq!` keeps it open with
 /// its changes rather than quitting.
 #[test]

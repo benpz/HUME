@@ -1,7 +1,14 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use super::*;
+use hume_lsp::backend::{LspBackend, ServerId};
+use hume_lsp::codec::Message;
+use hume_lsp::inline::InlineLspBackend;
+use hume_lsp::transport::InboundEvent;
 use hume_platform::dirs::Dirs;
 
-use super::super::lsp_bridge::{OrderedLogBackend, bridge_initialize_result};
+use super::super::lsp_bridge::bridge_initialize_result;
 
 /// Two requests under one `#:supersede` key queued in the same command dispatch (so
 /// both flush in one batch, the first still pending when the second sends):
@@ -402,4 +409,62 @@ fn didchange_reaches_the_wire_before_a_same_dispatch_request() {
         "the queued edit's didChange must reach the wire before the request \
          fired in the same dispatch, got: {methods:?}"
     );
+}
+
+/// Wraps `InlineLspBackend`, logging the method name of every `send()` call
+/// (`Request` and `Notification` alike) into one shared, arrival-ordered
+/// log. `RecordingLspBackend` (test_util) keeps requests and notifications
+/// in two separate logs, which can't answer the ordering question "did the
+/// didChange reach the wire before this request": only a single combined
+/// log can.
+struct OrderedLogBackend {
+    inner: InlineLspBackend,
+    log: Rc<RefCell<Vec<String>>>,
+}
+
+impl OrderedLogBackend {
+    fn new() -> (Self, Rc<RefCell<Vec<String>>>) {
+        let log = Rc::new(RefCell::new(Vec::new()));
+        (
+            Self {
+                inner: InlineLspBackend::new(),
+                log: log.clone(),
+            },
+            log,
+        )
+    }
+
+    fn respond_to(&mut self, method: &str, result: serde_json::Value) {
+        self.inner.respond_to(method, result);
+    }
+}
+
+impl LspBackend for OrderedLogBackend {
+    fn start(
+        &mut self,
+        cmd: &str,
+        args: &[String],
+        launch: hume_platform::process::Launch<'_>,
+        env: &[(String, String)],
+    ) -> std::io::Result<ServerId> {
+        self.inner.start(cmd, args, launch, env)
+    }
+
+    fn send(&mut self, server: ServerId, msg: Message) {
+        let method = match &msg {
+            Message::Request { method, .. } => method.clone(),
+            Message::Notification { method, .. } => method.clone(),
+            Message::Response { .. } => "<response>".to_string(),
+        };
+        self.log.borrow_mut().push(method);
+        self.inner.send(server, msg);
+    }
+
+    fn drain(&mut self) -> Vec<(ServerId, InboundEvent)> {
+        self.inner.drain()
+    }
+
+    fn shutdown(&mut self, server: ServerId) {
+        self.inner.shutdown(server);
+    }
 }
