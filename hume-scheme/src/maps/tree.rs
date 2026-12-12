@@ -19,7 +19,7 @@ use std::ops::Range;
 
 use super::End;
 use super::path::Path;
-use crate::heap::{Heap, TreeNode, TreeNodeHandle};
+use crate::heap::{ComparatorHandle, Heap, TreeNodeHandle};
 use crate::value::Value;
 
 /// The root of a tree, `None` for the tree of no entries.
@@ -375,3 +375,26 @@ fn height_bound(count: usize) -> usize {
 
 #[cfg(test)]
 mod tests;
+
+/// A mapping: the comparator that orders its keys, the root of the tree
+/// that holds its entries, `None` when it has none, and whether a linear
+/// update has taken it, after which a procedure that narrows its argument
+/// to a mapping raises on it.
+#[derive(Clone, Copy)]
+pub(crate) struct MappingSlot {
+    pub(crate) comparator: ComparatorHandle,
+    pub(crate) root: Option<TreeNodeHandle>,
+    pub(crate) spent: bool,
+}
+
+/// A node of a mapping's tree: one entry, its subtrees, and the count of
+/// entries under it, itself included. A node is never written after it is
+/// allocated.
+#[derive(Clone, Copy)]
+pub(crate) struct TreeNode {
+    pub(crate) key: Value,
+    pub(crate) value: Value,
+    pub(crate) left: Option<TreeNodeHandle>,
+    pub(crate) right: Option<TreeNodeHandle>,
+    pub(crate) size: usize,
+}

@@ -34,7 +34,8 @@ use crate::code::Relation;
 use crate::comparators::hash::hash_value;
 use crate::comparators::{self, Chained, Question, ask, holds};
 use crate::error::Error;
-use crate::heap::{ComparatorHandle, Entry};
+use crate::heap::ComparatorHandle;
+use crate::maps::trie::Entry;
 use crate::operation::{Answer, Machine, Next, Operation, Pending, Twin};
 use crate::value::Value;
 

@@ -32,8 +32,9 @@ use crate::builtin::{self, Builtin};
 use crate::comparators::hash::stored_hash;
 use crate::comparators::{self, Question, ask, holds};
 use crate::error::Error;
-use crate::heap::{ComparatorHandle, Heap, MappingHandle, MappingSlot, TreeNode, TreeNodeHandle};
+use crate::heap::{ComparatorHandle, Heap, MappingHandle, TreeNodeHandle};
 use crate::lists;
+use crate::maps::tree::{MappingSlot, TreeNode};
 use crate::operation::{Answer, Machine, Next, Operation, Pending, Twin};
 use crate::value::Value;
 

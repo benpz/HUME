@@ -20,7 +20,7 @@
 use std::slice;
 
 use super::path::Path;
-use crate::heap::{Child, Entry, Heap, TrieNode, TrieNodeHandle};
+use crate::heap::{ComparatorHandle, Heap, TrieNodeHandle};
 use crate::value::Value;
 
 /// The root of a trie, `None` for the trie of no entries.
@@ -534,3 +534,44 @@ impl Cursor {
 
 #[cfg(test)]
 mod tests;
+
+/// A hashmap, a set or a bag: the comparator that equates and hashes its
+/// keys, the root of the trie that holds its entries, `None` when it has
+/// none, and whether a linear update has taken it, after which a procedure
+/// that narrows its argument to a hashmap raises on it. A set or a bag is
+/// never taken.
+#[derive(Clone, Copy)]
+pub(crate) struct HashedSlot {
+    pub(crate) comparator: ComparatorHandle,
+    pub(crate) root: Option<TrieNodeHandle>,
+    pub(crate) spent: bool,
+}
+
+/// One entry of a hashed collection.
+#[derive(Clone, Copy)]
+pub(crate) struct Entry {
+    pub(crate) key: Value,
+    pub(crate) value: Value,
+}
+
+/// What a trie node holds at one place of its bitmap.
+#[derive(Clone, Copy)]
+pub(crate) enum Child {
+    /// The one entry of its hash.
+    Single { hash: u32, entry: Entry },
+    /// A node of the two or more entries of `hash`, each a `Single`, the
+    /// first added first, and no bitmap.
+    Run { hash: u32, node: TrieNodeHandle },
+    /// A node that holds entries of at least two hashes.
+    Branch(TrieNodeHandle),
+}
+
+/// A node of a hashed collection's trie: the children at the places of
+/// its bitmap that are set, in the order of the places, or the entries of
+/// a [`Child::Run`], and the count of entries under it. A node is never
+/// written after it is allocated.
+pub(crate) struct TrieNode {
+    pub(crate) count: usize,
+    pub(crate) bitmap: u32,
+    pub(crate) children: Box<[Child]>,
+}

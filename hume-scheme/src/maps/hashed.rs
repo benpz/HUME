@@ -22,7 +22,8 @@ use super::trie::{self, RunAddress};
 use super::update::{Place, Then};
 use crate::comparators::{self, Question, ask, ask_admission, ask_hash, hash_of, holds};
 use crate::error::Error;
-use crate::heap::{ComparatorHandle, HashedSlot};
+use crate::heap::ComparatorHandle;
+use crate::maps::trie::HashedSlot;
 use crate::operation::{Answer, Machine, Next, Pending};
 use crate::value::Value;
 

@@ -10,7 +10,8 @@
 use super::{Kind, counts, narrow, to_alist};
 use crate::builtin::{self, Builtin};
 use crate::error::Error;
-use crate::heap::{Entry, Heap};
+use crate::heap::Heap;
+use crate::maps::trie::Entry;
 use crate::value::Value;
 
 pub(crate) const PROCEDURES: &[Builtin] = &[

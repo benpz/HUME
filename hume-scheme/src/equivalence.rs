@@ -8,10 +8,11 @@ use crate::builtin::Builtin;
 use crate::code::{BinaryOp, InlineOp};
 use crate::error::Error;
 use crate::heap::{
-    BytevectorHandle, Entry, Heap, HeapRef, MappingHandle, OpaqueHandle, PairHandle, StringHandle,
+    BytevectorHandle, Heap, HeapRef, MappingHandle, OpaqueHandle, PairHandle, StringHandle,
     StringText, VectorHandle,
 };
 use crate::maps::tree::Direction;
+use crate::maps::trie::Entry;
 use crate::maps::{Collection, Trie, tree, trie};
 use crate::value::{EqvKey, Value};
 

@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
 use super::{Cursor, Root, address, append, hashed_entries, len, remove, replace, run_at};
-use crate::heap::{Child, Collection, Entry, Heap, TrieNodeHandle};
+use crate::heap::{Collection, Heap, TrieNodeHandle};
+use crate::maps::trie::{Child, Entry};
 use crate::testing::as_fixnum;
 use crate::value::Value;
 

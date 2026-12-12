@@ -10,7 +10,7 @@
 //! form is generative wherever it is evaluated.
 
 use crate::error::Error;
-use crate::heap::{Heap, NativeHandle, RecordHandle, RecordSlot, RecordTypeHandle};
+use crate::heap::{Heap, NativeHandle, RecordHandle, RecordTypeHandle};
 use crate::lists;
 use crate::native::{Closed, NativeCode, RecordOp, RecordProcedure};
 use crate::symbol::Symbol;
@@ -126,3 +126,9 @@ pub(crate) fn definer(heap: &mut Heap, name: Symbol, procedures: Vec<(Symbol, Re
 
 #[cfg(test)]
 mod tests;
+
+/// A record: its type and the values of its fields.
+pub(crate) struct RecordSlot {
+    pub(crate) record_type: RecordTypeHandle,
+    pub(crate) fields: Box<[Value]>,
+}

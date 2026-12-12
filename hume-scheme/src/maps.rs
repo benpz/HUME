@@ -71,10 +71,11 @@ use crate::comparators::{self, ComparatorKind, Question, ask, hash, holds};
 use crate::equivalence::equal;
 use crate::error::Error;
 use crate::heap::{
-    BagHandle, ComparatorHandle, Entry, HashedSlot, HashmapHandle, Heap, HeapRef, MappingHandle,
-    MappingSlot, SetHandle,
+    BagHandle, ComparatorHandle, HashmapHandle, Heap, HeapRef, MappingHandle, SetHandle,
 };
 use crate::lists;
+use crate::maps::tree::MappingSlot;
+use crate::maps::trie::{Entry, HashedSlot};
 use crate::operation::{Answer, Machine, Next, Operation, Pending, Twin};
 use crate::value::Value;
 use tree::Direction;
