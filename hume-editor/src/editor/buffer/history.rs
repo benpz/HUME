@@ -11,9 +11,32 @@ use hume_editing::hunk::{ChangeHunk, change_hunks};
 use hume_editing::selection::SelectionSet;
 use hume_editing::text::BufferText;
 
-use super::{Buffer, HistoryMark, HistoryWalkResult};
+use super::{Buffer, disk};
 use crate::editor::EditorState;
 use crate::editor::position_stores::PositionStores;
+
+/// What one composed undo/redo walk hands back. See
+/// [`Buffer::apply_transactions`]'s doc for each part's contract. Named
+/// once here so `undo_n`/`redo_n`, `doc_ops::apply_doc_history_walk`, and
+/// `commands::edit::history_step` all spell the same shape.
+pub(in crate::editor) type HistoryWalkResult = Option<(SelectionSet, ChangeSet, usize)>;
+
+/// The part of a buffer's undo state `on-undo-history-changed` reports: the
+/// history's `change_seq` and the revision `buffer-undo-tree` marks `saved?`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::editor) struct HistoryMark {
+    seq: u64,
+    saved: Option<RevisionId>,
+}
+
+impl HistoryMark {
+    pub(super) fn of(history: &History, saved: Option<RevisionId>) -> Self {
+        Self {
+            seq: history.change_seq(),
+            saved,
+        }
+    }
+}
 
 /// The selections one pane's edits of a buffer were made with and left,
 /// mapped to the buffer's text.
@@ -259,5 +282,39 @@ impl EditorState {
             OnUnsaved::Refuse if self.has_unsaved_changes(bid) => Err(Unsaved(bid)),
             _ => Ok(()),
         }
+    }
+}
+
+impl Buffer {
+    /// `true` if the buffer has unsaved changes.
+    ///
+    /// Comparing revision IDs means undoing back to the save point correctly
+    /// reports a clean buffer, which a simple `dirty: bool` flag cannot do.
+    /// `saved_revision == None` (saved state evicted by promotion) always
+    /// reads dirty.
+    ///
+    /// Tracks revision identity, not byte equality with the saved text: a
+    /// history walk that lands on a *different* revision whose text happens
+    /// to be byte-identical to the saved one (e.g. undoing an insert and its
+    /// own later delete, past the save point) still reads dirty. Making this
+    /// content-truthful would mean hashing the buffer on every dirty query
+    /// (the statusline makes one every frame) for a case that self-corrects
+    /// on the next real edit or save.
+    pub(in crate::editor::buffer) fn revision_dirty(&self) -> bool {
+        self.saved_revision != Some(self.history.current_id())
+    }
+
+    /// Record the current revision as the saved state.
+    ///
+    /// Call this immediately after a successful file write.
+    pub(in crate::editor::buffer) fn mark_saved(&mut self) {
+        self.saved_revision = Some(self.history.current_id());
+        self.saved_line_ending = self.text.line_ending();
+        self.disk_state = disk::DiskState::InSync;
+    }
+
+    /// Set the `undo-levels` cap on this buffer's history. `0` means unlimited.
+    pub(in crate::editor) fn set_undo_levels(&mut self, levels: usize) {
+        self.history.set_undo_levels(levels);
     }
 }

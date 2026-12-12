@@ -367,7 +367,7 @@ impl Editor {
     /// inlay hint appearing or changing shape can shift a line's wrap
     /// column, moving the cursor's own display line without the selection
     /// itself moving. `EditorState::layout_key`'s `buffer_tag` carries
-    /// `decorations.generation(bid)`, so `frame::reveal_due_cursor` derives
+    /// `decorations.generation(bid)`, so `settle::reveal_due_cursor` derives
     /// the reveal from that rather than this function raising it.
     pub(super) fn update_inlay_hint_providers(&mut self, panes: &[DecoratedPane]) {
         use hume_engine::providers::InlineInsert;
@@ -435,7 +435,7 @@ impl Editor {
     /// further wrapped display line, moving the cursor's own row without the
     /// selection itself moving.
     /// `EditorState::layout_key`'s `buffer_tag` carries
-    /// `decorations.generation(bid)`, so `frame::reveal_due_cursor` derives
+    /// `decorations.generation(bid)`, so `settle::reveal_due_cursor` derives
     /// the reveal from that rather than this function raising it.
     pub(super) fn update_eol_text_providers(&mut self, panes: &[DecoratedPane]) {
         use hume_engine::providers::InlineInsert;
@@ -495,7 +495,7 @@ impl Editor {
     /// A mirror appearing or changing shape above the cursor can move its
     /// own display line relative to the viewport without the selection
     /// itself moving. `EditorState::layout_key`'s `buffer_tag` carries
-    /// `decorations.generation(bid)`, so `frame::reveal_due_cursor` derives
+    /// `decorations.generation(bid)`, so `settle::reveal_due_cursor` derives
     /// the reveal from that rather than this function raising it directly.
     pub(super) fn sync_buffer_mirrors(&mut self, panes: &[DecoratedPane]) {
         for p in panes {

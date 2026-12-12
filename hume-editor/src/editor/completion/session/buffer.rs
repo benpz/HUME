@@ -575,7 +575,7 @@ impl BufferSession {
         &self,
         range: Range<usize>,
         with_detail: bool,
-    ) -> Vec<hume_ui::popup::MenuRow> {
+    ) -> Vec<hume_ui::menu::MenuRow> {
         self.core.rows_in(range, with_detail)
     }
 }

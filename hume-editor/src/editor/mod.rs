@@ -77,6 +77,7 @@ pub(crate) mod search;
 mod selection_history;
 pub(crate) mod session;
 pub(crate) mod settings;
+mod settle;
 mod stamped_file;
 mod syntax;
 pub(crate) mod tab;

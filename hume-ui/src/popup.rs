@@ -21,9 +21,12 @@
 //! rows, so width is measured over visible rows only. `PopupOverlay`,
 //! `MenuOverlay` and `PopupBandWidget::render` paint the resolved result,
 //! clipped defensively to `pane_rect`.
+//!
+//! [`resolve_menu`]: crate::menu::resolve_menu
+//! [`menu_window`]: crate::menu::menu_window
 
 use hume_engine::text_lines::{StyledLine, push_run};
-use hume_engine::types::{ResolvedStyle, Scope};
+use hume_engine::types::ResolvedStyle;
 use hume_grid::{Rect, Rgb};
 use std::cell::{Cell, Ref, RefCell};
 use std::sync::Arc;
@@ -32,11 +35,10 @@ use hume_engine::lock::SharedSlot;
 
 use hume_engine::providers::{ChromeProvider, OverlayProvider};
 use hume_engine::render::Canvas;
-use hume_engine::theme::{Theme, ui_scopes};
-use hume_rope::width::{chrome_cluster_width, chrome_width};
+use hume_engine::theme::Theme;
+use hume_rope::width::chrome_cluster_width;
 
-use super::list_row::ListRow;
-use super::menu_box::{BoxRows, FRAME_CELLS, MenuBoxStyles, draw_menu_box};
+use super::menu_box::{BoxRows, FRAME_CELLS, MenuBoxStyles, draw_menu_box, inner_rows};
 
 /// Maximum popup width in terminal columns, before any pane-width clamp.
 /// Popup-only: a menu doesn't wrap, so it has no analogous cap here (it
@@ -331,11 +333,6 @@ impl PopupState {
     }
 }
 
-/// Rows of content a box `outer_h` rows tall shows inside its frame.
-fn inner_rows(outer_h: u16) -> usize {
-    outer_h.saturating_sub(FRAME_CELLS) as usize
-}
-
 /// Overlay that paints a `PopupState` snapshot in `ui.popup`: a hover-style
 /// popup (`show-popup!`) or the completion documentation box.
 pub(crate) struct PopupOverlay {
@@ -566,225 +563,6 @@ pub fn resolve_band(
     }
 }
 
-/// One menu row: a primary label, plus an optional plain second part
-/// right-aligned against it (an LSP completion candidate's `detail`, e.g.).
-/// See [`resolve_menu`] for how the two are laid out into one row.
-#[derive(Clone)]
-pub struct MenuRow {
-    pub main: ListRow,
-    pub trailing: Option<String>,
-}
-
-impl MenuRow {
-    /// A single-column row, `trailing` absent.
-    pub fn plain(main: ListRow) -> Self {
-        Self {
-            main,
-            trailing: None,
-        }
-    }
-}
-
-/// The blank column separator between a row's `main` and `trailing` parts.
-const MENU_COLUMN_GAP: u16 = 2;
-
-/// Which rows of a menu are on screen this frame, resolved by
-/// [`menu_window`] from *counts alone*, before any row is materialized. A
-/// caller slices its own list to `range`, hands those rows alone to
-/// [`resolve_menu`], and the rest of the list never reaches the resolver at
-/// all. Every field but `range` is private and there is no constructor
-/// besides `menu_window`, so a window can't be faked or widened by hand.
-pub struct MenuWindow {
-    /// The `[start, end)` slice of the full ranked list that's visible.
-    pub range: std::ops::Range<usize>,
-    /// The highlighted row, window-relative; `None` for an empty list or with
-    /// no row picked.
-    selected_rel: Option<usize>,
-    /// Outer row count including the 1-cell frame, already clamped to the
-    /// pane's height.
-    outer_h: u16,
-    /// The full list's length `range` was cut from: the scrollbar thumb's
-    /// denominator.
-    total_rows: usize,
-}
-
-/// Phase 1 of resolving a menu (selection menu or completion menu): the
-/// visible window, from `total_rows`/`selected`/the pane's height only.
-/// Height doesn't depend on width, and the pane clamp on it can be applied
-/// directly here: `resolve_popup_geometry` (inside [`resolve_menu`])
-/// reclamps it again with the final width, but a value already `<=` the
-/// pane's height is unaffected by a second `.min`.
-///
-/// A session narrowed to zero matches still resolves a (tiny, unpainted:
-/// `draw_menu_box` bails on an empty window) box:
-/// geometry stays a pure function of `(total_rows, pane)`, with no
-/// special-cased early return, so a caller never sees a stale rect from
-/// the *previous* nonempty frame linger into this one.
-///
-/// A `None` selection highlights nothing and windows from the top.
-pub fn menu_window(total_rows: usize, selected: Option<usize>, pane_rect: Rect) -> MenuWindow {
-    let raw_outer_h = super::menu_box::outer_rows(total_rows, super::menu_box::MAX_MENU_ROWS);
-    let outer_h = raw_outer_h.min(pane_rect.height);
-    let inner_h = inner_rows(outer_h);
-    let (selected_rel, range) = if total_rows == 0 {
-        (None, 0..0)
-    } else {
-        let selected = selected.map(|row| row.min(total_rows - 1));
-        let range = super::menu_box::window_range(
-            total_rows,
-            selected.unwrap_or(0).saturating_sub(inner_h / 2),
-            inner_h,
-        );
-        (selected.map(|row| row - range.start), range)
-    };
-    MenuWindow {
-        range,
-        selected_rel,
-        outer_h,
-        total_rows,
-    }
-}
-
-/// Phase 2: a menu's content + position for this frame, from `rows`, which
-/// are `window.range`'s rows, nothing more. No wrapping (menu
-/// entries are short labels, not prose), so, unlike [`resolve_popup`], there
-/// is no fixed width budget: the box is as wide as `rows` need, up
-/// to the pane clamp. Because a caller can only ever hand over the window's
-/// own rows, one long candidate scrolled out of view *cannot* inflate the
-/// box. That guarantee is the reason the resolver is split in two, not a
-/// property this function has to remember to uphold. Column widths
-/// (`main`/`trailing`) are resolved from `rows` and composed into each row
-/// before painting: `draw_menu_box` receives pre-aligned rows, unaware
-/// rows ever had two parts.
-pub fn resolve_menu(
-    rows: &[MenuRow],
-    window: MenuWindow,
-    placement: PopupPlacement,
-    border: bool,
-) -> MenuState {
-    debug_assert_eq!(
-        rows.len(),
-        window.range.len(),
-        "resolve_menu: `rows` must be the window's own slice"
-    );
-
-    let max_inner = placement.pane_rect.width.saturating_sub(FRAME_CELLS);
-    let main_w = super::menu_box::widest(rows.iter().map(|r| r.main.text()));
-    let trail_w = super::menu_box::widest(rows.iter().filter_map(|r| r.trailing.as_deref()));
-    let main_col = main_w.min(max_inner);
-    // `trail_w == 0` (no row has a `trailing` at all) already collapses to
-    // `trail_col == 0` through the `.min` below. A real budget-of-zero and
-    // an absent trailing column are indistinguishable to this arithmetic,
-    // and that's fine: both mean "reserve no trailing column".
-    let trail_col = trail_w.min(
-        max_inner
-            .saturating_sub(main_col)
-            .saturating_sub(MENU_COLUMN_GAP),
-    );
-    let inner_w = main_col
-        + if trail_col > 0 {
-            MENU_COLUMN_GAP + trail_col
-        } else {
-            0
-        };
-
-    let composed: Vec<ListRow> = rows
-        .iter()
-        .map(|row| compose_menu_row(row, main_col, trail_col))
-        .collect();
-
-    let (x, y, outer_w, outer_h) = resolve_popup_geometry(
-        inner_w + FRAME_CELLS,
-        window.outer_h,
-        placement.anchor,
-        placement.pane_rect,
-    );
-    MenuState {
-        rows: composed,
-        rect: Rect::new(x, y, outer_w, outer_h),
-        selected: window.selected_rel,
-        total_rows: window.total_rows,
-        scroll: window.range.start,
-        border,
-    }
-}
-
-/// Compose one [`MenuRow`] into a single painted row: `main` left-aligned
-/// and padded to `main_col`, then (when `trail_col > 0`) [`MENU_COLUMN_GAP`]
-/// blank cells and `trailing` right-aligned and padded to `trail_col`. A
-/// row with no `trailing` of its own still reserves that column as blank, so
-/// every row's second part lines up under the others'. Both parts are
-/// truncated (never wrapped) to their column width, since a menu row is
-/// one screen line.
-fn compose_menu_row(row: &MenuRow, main_col: u16, trail_col: u16) -> ListRow {
-    use hume_core::TruncateEnd;
-
-    let main = row.main.clone().fit(main_col as usize, TruncateEnd::Tail);
-    if trail_col == 0 {
-        return main;
-    }
-    let main_pad = main_col as usize - chrome_width(main.text());
-    let trailing = hume_rope::width::truncate_marked(
-        row.trailing.as_deref().unwrap_or(""),
-        trail_col as usize,
-        TruncateEnd::Tail,
-    );
-    let trail_pad = trail_col as usize - chrome_width(&trailing);
-    let gap = main_pad + MENU_COLUMN_GAP as usize + trail_pad;
-    main.append(&format!("{:gap$}{trailing}", ""))
-}
-
-/// A menu's content and position for this frame, resolved by
-/// [`resolve_menu`]; `MenuOverlay` only paints it.
-pub struct MenuState {
-    /// The visible window's rows, each already laid out to the box's inner
-    /// width.
-    pub rows: Vec<ListRow>,
-    /// Outer footprint (including the 1-cell frame), top-left corner already
-    /// flipped/clamped to the pane.
-    pub rect: Rect,
-    /// The highlighted row, an index into `rows`; `None` with no row picked.
-    pub selected: Option<usize>,
-    /// The full list's row count and the window's start within it, for the
-    /// scrollbar thumb.
-    pub total_rows: usize,
-    pub scroll: usize,
-    /// Fed from the `popup-border` setting.
-    pub border: bool,
-}
-
-/// Overlay that paints a [`MenuState`] in `ui.menu`: the selection menu, the
-/// completion menu and the minibuffer's `:` completion, each from its own
-/// slot.
-pub(crate) struct MenuOverlay {
-    pub(crate) data: SharedSlot<Option<MenuState>>,
-}
-
-impl OverlayProvider for MenuOverlay {
-    fn is_active(&self) -> bool {
-        self.data.read().is_some()
-    }
-
-    fn render(&self, theme: &Theme, canvas: &mut Canvas) {
-        let guard = self.data.read();
-        let Some(state) = guard.as_ref() else { return };
-        draw_menu_box(
-            canvas,
-            state.rect,
-            BoxRows::List {
-                rows: &state.rows,
-                selected: state.selected,
-                selected_style: theme.resolve_by_name(Scope(ui_scopes::MENU_SELECTED)),
-                theme,
-            },
-            state.total_rows,
-            state.scroll,
-            state.border,
-            MenuBoxStyles::menu(theme),
-        );
-    }
-}
-
 /// Resolve the top-left corner and clamped size for a `width` × `height` box
 /// (the outer footprint, including any frame) anchored near `anchor`
 /// (cursor cell, absolute screen coords) within `pane_rect`. Callers pass
@@ -796,7 +574,7 @@ impl OverlayProvider for MenuOverlay {
 /// `PopupOverlay`'s bounds check is a defensive backstop, not a substitute
 /// for this: without the clamp, a box wider or taller than the pane can
 /// never satisfy that check, and the whole popup is not drawn, with no error.
-fn resolve_popup_geometry(
+pub(crate) fn resolve_popup_geometry(
     width: u16,
     height: u16,
     anchor: (u16, u16),

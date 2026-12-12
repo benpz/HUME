@@ -21,7 +21,7 @@ use super::stack::{
 
 /// `(show-menu! items on-select)`'s raw content, held on `EditorState`
 /// until the next frame's `Editor::sync_menu_view` resolves it into a
-/// positioned `hume_ui::popup::MenuState` with `selected` set. `callback`
+/// positioned `hume_ui::menu::MenuState` with `selected` set. `callback`
 /// fires at most once, on a selection or a dismissal and never on
 /// `close-menu!`, then the whole model is dropped.
 ///
@@ -31,7 +31,7 @@ use super::stack::{
 /// stays open. Measuring is `resolve_menu`'s own job, done fresh each call
 /// from that slice alone.
 pub(in crate::editor) struct MenuLayer {
-    rows: NonEmpty<hume_ui::popup::MenuRow>,
+    rows: NonEmpty<hume_ui::menu::MenuRow>,
     /// One per row: what `callback` gets when that row is chosen.
     payloads: NonEmpty<hume_scripting::Rooted>,
     pub(in crate::editor) selected: usize,
@@ -95,7 +95,7 @@ pub(in crate::editor) fn open_menu(
     // Built before anything changes, so a refused row leaves the open menu
     // and the recording as they were.
     let rows = script_rows(items, &mut view.registry)?
-        .map(|(row, payload)| (hume_ui::popup::MenuRow::plain(row), payload));
+        .map(|(row, payload)| (hume_ui::menu::MenuRow::plain(row), payload));
     let input = state
         .waiting_input(InputOpener::Code)
         .map_err(|refusal| SetError::Call(refusal.to_string()))?;
@@ -128,7 +128,7 @@ impl MenuLayer {
     /// token (the only minting site, same as `DrawerLayer::new`).
     fn new(
         input: WaitingInput,
-        items: NonEmpty<(hume_ui::popup::MenuRow, hume_scripting::Rooted)>,
+        items: NonEmpty<(hume_ui::menu::MenuRow, hume_scripting::Rooted)>,
         callback: hume_scripting::Callback,
     ) -> Self {
         let (rows, payloads) = items.unzip();
@@ -162,7 +162,7 @@ impl MenuLayer {
         let rows = items
             .iter()
             .map(|item| {
-                let row = hume_ui::popup::MenuRow::plain(hume_ui::list_row::ListRow::plain(
+                let row = hume_ui::menu::MenuRow::plain(hume_ui::list_row::ListRow::plain(
                     (*item).to_owned(),
                 ));
                 let payload = hume_scripting::Rooted::for_test(crate::editor::tests::marker(item));
@@ -175,7 +175,7 @@ impl MenuLayer {
 
     /// The rows the menu shows.
     #[cfg(test)]
-    pub(in crate::editor) fn rows(&self) -> &[hume_ui::popup::MenuRow] {
+    pub(in crate::editor) fn rows(&self) -> &[hume_ui::menu::MenuRow] {
         &self.rows
     }
 
@@ -281,12 +281,12 @@ impl Editor {
 
         let resolved = placement.and_then(|placement| {
             let model = self.state.input.menu()?;
-            let window = hume_ui::popup::menu_window(
+            let window = hume_ui::menu::menu_window(
                 model.rows.len(),
                 Some(model.selected),
                 placement.pane_rect,
             );
-            Some(hume_ui::popup::resolve_menu(
+            Some(hume_ui::menu::resolve_menu(
                 &model.rows[window.range.clone()],
                 window,
                 placement,

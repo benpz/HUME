@@ -157,7 +157,7 @@ pub(in crate::editor) fn split_pane_onto(
     let old_buffer_id = view.panes[old_focused].buffer_id();
     // At the size the source pane has before the split shrinks it, so a
     // same-buffer split inherits the view its last frame would have drawn.
-    crate::editor::frame::settle_pane(state, view, old_focused);
+    crate::editor::settle::settle_pane(state, view, old_focused);
     let new_pid = open_pane_in_layout(state, view, direction, None, buffer)?;
     let bid = view.panes[new_pid].buffer_id();
 

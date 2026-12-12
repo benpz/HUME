@@ -192,7 +192,7 @@ fn register_lsp_server(
         ..
     }: Arguments<1, 0, 5>,
 ) -> Result<Value, Error> {
-    let name = decode::server_name(heap, name, "name")?;
+    let name = decode::lsp::server_name(heap, name, "name")?;
     let command = decode::string(heap, or_false(command), "#:command")?.into_owned();
     let args = args.map_or(Ok(Vec::new()), |args| decode::strings(heap, args, "#:args"))?;
     let init_options = decode::optional(or_false(init_options), |options| {
@@ -221,7 +221,7 @@ fn unregister_lsp_server(
     heap: &mut Heap,
     arguments: &[Value],
 ) -> Result<Value, Error> {
-    let name = decode::server_name(heap, arguments[0], "name")?;
+    let name = decode::lsp::server_name(heap, arguments[0], "name")?;
     lsp::unregister_lsp_server(ctx, name).map_err(raise)?;
     Ok(Value::Unspecified)
 }
@@ -235,7 +235,7 @@ fn queue_language_servers(
     tier: ListTier,
 ) -> Result<Value, Error> {
     let language = decode::string(heap, arguments[0], "language")?.into_owned();
-    let entries = decode::server_list(heap, arguments[1], "entries")?;
+    let entries = decode::lsp::server_list(heap, arguments[1], "entries")?;
     lsp::set_language_servers(ctx, tier, language, entries).map_err(raise)?;
     Ok(Value::Unspecified)
 }
@@ -274,7 +274,7 @@ fn lsp_language_servers(
 /// `(lsp-stop! target)`: `target` is a server, a pane or a server name. See
 /// [`lsp::lsp_stop`].
 fn lsp_stop(ctx: &mut ScriptCtx<'_>, heap: &mut Heap, arguments: &[Value]) -> Result<Value, Error> {
-    let target = decode::server_target(ctx, heap, arguments[0], "target")?;
+    let target = decode::lsp::server_target(ctx, heap, arguments[0], "target")?;
     lsp::lsp_stop(ctx, target).map_err(raise)?;
     Ok(Value::Unspecified)
 }
@@ -285,7 +285,7 @@ fn lsp_restart(
     heap: &mut Heap,
     arguments: &[Value],
 ) -> Result<Value, Error> {
-    let target = decode::server_target(ctx, heap, arguments[0], "target")?;
+    let target = decode::lsp::server_target(ctx, heap, arguments[0], "target")?;
     lsp::lsp_restart(ctx, target).map_err(raise)?;
     Ok(Value::Unspecified)
 }
@@ -305,7 +305,7 @@ fn lsp_show_status(
 /// `None` for `lsp-request-all!`, which takes no `#:to`.
 fn route_spec(heap: &Heap, feature: Value, to: Option<Value>) -> Result<RouteSpec, Error> {
     Ok(RouteSpec {
-        feature: decode::feature(heap, feature, "#:feature")?,
+        feature: decode::lsp::feature(heap, feature, "#:feature")?,
         to: to
             .map(|to| decode::optional(to, |to| decode::opaque::<ServerRef>(heap, to, "#:to")))
             .transpose()?
@@ -378,7 +378,7 @@ fn lsp_request_all(
     let callback = decode::callback(heap, callback, "callback", 2, ctx)?;
     let pane = decode::requester_pane(ctx, pane, "pane")?;
     let route = route_spec(heap, or_false(feature), None)?;
-    let params = decode::request_params(heap, params, "params")?;
+    let params = decode::lsp::request_params(heap, params, "params")?;
     let spec = request_spec(heap, method, callback, route, options)?;
     lsp::lsp_request_all(ctx, pane, params, spec).map_err(raise)?;
     Ok(Value::Unspecified)
@@ -429,7 +429,7 @@ fn lsp_route(
     }: Arguments<1, 0, 2>,
 ) -> Result<Value, Error> {
     let bid = decode::live_pane_buffer(heap, ctx, pane, "pane")?;
-    let feature = decode::feature(heap, or_false(feature), "#:feature")?;
+    let feature = decode::lsp::feature(heap, or_false(feature), "#:feature")?;
     let method = decode::optional_string(heap, or_false(method), "#:method")?;
     let route = lsp::lsp_route(ctx, bid, feature, method).map_err(raise)?;
     Ok(convert::script_value(heap, route))
@@ -484,7 +484,7 @@ fn lsp_capability(
     }: Arguments<1, 0, 2>,
 ) -> Result<Value, Error> {
     let server = decode::opaque::<ServerRef>(heap, server, "server")?;
-    let feature = decode::feature(heap, or_false(feature), "#:feature")?;
+    let feature = decode::lsp::feature(heap, or_false(feature), "#:feature")?;
     let method = decode::optional_string(heap, or_false(method), "#:method")?;
     let capability = lsp::lsp_capability(ctx, &server, feature, method).map_err(raise)?;
     Ok(convert::script_value(heap, capability))
@@ -506,7 +506,7 @@ fn lsp_server_registered(
     heap: &mut Heap,
     arguments: &[Value],
 ) -> Result<Value, Error> {
-    let name = decode::server_name(heap, arguments[0], "name")?;
+    let name = decode::lsp::server_name(heap, arguments[0], "name")?;
     let registered = lsp::lsp_server_registered(ctx, &name).map_err(raise)?;
     Ok(Value::Bool(registered))
 }

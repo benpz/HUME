@@ -222,7 +222,7 @@ function VSeam({ fg, bg }) {
 
 // The seam between the two stacked neighbor panes — a `─` run in `ui.window`
 // (muted), not `ui.window.focused`: it isn't adjacent to the focused pane,
-// so `focused_seam_segment` (hume-engine/src/pipeline/layout.rs:481-505)
+// so `focused_seam_segment` (hume-engine/src/pipeline/seams.rs)
 // never lights it up. This is the only place in the preview `ui.window`
 // (as opposed to `ui.window.focused`) is actually demonstrated.
 function HSeam({ fg, bg }) {

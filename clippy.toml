@@ -65,9 +65,9 @@ disallowed-methods = [
     "hume_scripting::procedures::panes::FocusedHandle::handle",
     # A view read between frames must first follow the cursor moves made
     # since the last frame, and that reveal policy is the editor's, so the
-    # engine cannot run it itself. `frame::settled_pane_view`,
-    # `frame::settled_view_layouts` and `frame::settle_pane`
-    # (`hume-editor/src/editor/frame.rs`) run it and are the way in for every
+    # engine cannot run it itself. `settle::settled_pane_view`,
+    # `settle::settled_view_layouts` and `settle::settle_pane`
+    # (`hume-editor/src/editor/settle.rs`) run it and are the way in for every
     # other reader, the ones that keep a view (a split, a buffer switch, a
     # session snapshot) included. The exceptions are the frame's own reveal
     # pass and the provider snapshot taken around it, a click (which aims at

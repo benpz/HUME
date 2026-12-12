@@ -71,7 +71,7 @@ pub(in crate::editor) fn end_focus_sessions(state: &mut EditorState, view: &Engi
 ///   `mru`'s tail equal to the buffer on screen.
 ///
 /// Saves the pane's scroll for the buffer it leaves, settled first as the next
-/// frame would settle it (`frame::settle_pane`), restores `target`'s saved scroll
+/// frame would settle it (`settle::settle_pane`), restores `target`'s saved scroll
 /// (zero on first visit), and seeds the pane's state for `target` if it has
 /// never shown `target` before. The first pane to show `target` owns its
 /// restored selection history. Records `target` as the pane's most recently
@@ -87,14 +87,14 @@ pub(in crate::editor) fn switch_pane_to_buffer(
         end_focus_sessions(state, ev);
     }
     let last_content_line = state.buffers.get(target).text().last_content_line();
-    super::frame::settle_pane(state, ev, pid);
+    super::settle::settle_pane(state, ev, pid);
     #[allow(clippy::disallowed_methods)] // settled above, so it saves the view a frame would show
     ev.show_buffer(&state.focus.0, pid, target, last_content_line);
     if is_focused_switch {
         state.buffers.touch_mru(target);
     }
     state.buffers.get_mut(target).claim_restored_history(pid);
-    // `frame::reveal_due_cursor` indexes the pane's state for `target`
+    // `settle::reveal_due_cursor` indexes the pane's state for `target`
     // directly, so it must exist from the first visit.
     super::pane_state::ensure(
         &mut state.panes.entries,

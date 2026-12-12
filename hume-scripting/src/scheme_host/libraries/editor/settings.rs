@@ -1,14 +1,19 @@
 //! The settings group of `(hume editor)`: `set-option!`, `get-option`,
 //! `set-buffer-option!`, `get-buffer-option` and `set-scope-styles!`.
 
-use hume_core::ScopeStyleInput;
+use std::fmt;
+
+use hume_core::{OptionInput, OptionType, OptionValue, ScopeStyleInput, StatuslineSections};
 use hume_scheme::{Arity, Error, Heap, Value};
 
 use crate::ScriptValue;
-use crate::procedures::settings::{self, SCOPE_STYLE_KEYS, SCOPE_STYLES, UNDERLINE_KEYS};
+use crate::procedures::settings::{
+    self, SCOPE_STYLE_KEYS, SCOPE_STYLES, SECTION_KEYS, UNDERLINE_KEYS,
+};
 use crate::scheme_host::HostNative;
+use crate::scheme_host::decode::{Slot, entry, list};
 use crate::scheme_host::libraries::raise;
-use crate::scheme_host::{ScriptCtx, convert, decode};
+use crate::scheme_host::{ScriptCtx, convert, decode, report};
 
 pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[
     HostNative::new("set-option!", Arity::Exactly(2), set_option),
@@ -25,7 +30,7 @@ fn set_option(
     arguments: &[Value],
 ) -> Result<Value, Error> {
     let key = decode::string(heap, arguments[0], "key")?;
-    let value = decode::option_input(heap, arguments[1]);
+    let value = option_input(heap, arguments[1]);
     settings::set_option(ctx, &key, value).map_err(raise)?;
     Ok(Value::Unspecified)
 }
@@ -50,7 +55,7 @@ fn set_buffer_option(
     let pane = decode::pane(heap, arguments[0], "pane")?;
     let key = decode::string(heap, arguments[1], "key")?;
     let buffer = decode::live_buffer_of(ctx, pane, "pane")?;
-    let value = decode::option_input(heap, arguments[2]);
+    let value = option_input(heap, arguments[2]);
     settings::set_buffer_option(ctx, buffer, &key, value).map_err(raise)?;
     Ok(Value::Unspecified)
 }
@@ -122,4 +127,74 @@ fn scope_style(
         underline_style,
         modifiers,
     })
+}
+
+/// `value` as the editor's option layer takes it. Nothing is refused here: a
+/// list or hashmap whose contents do not decode, and a value of no option
+/// type, reach the editor as such, which refuses them once it knows the
+/// option.
+fn option_input(heap: &Heap, value: Value) -> OptionInput {
+    let decoded = |ty, read: Result<OptionValue, Error>| match read {
+        Ok(value) => OptionInput::Value(value),
+        Err(error) => OptionInput::Unreadable {
+            ty,
+            error: report::error_line(heap, &error),
+        },
+    };
+    match value {
+        Value::Bool(b) => OptionInput::Value(OptionValue::Bool(b)),
+        Value::Fixnum(n) => OptionInput::Value(OptionValue::Int(n)),
+        Value::String(text) => {
+            OptionInput::Value(OptionValue::Str(heap.string(text).to_str().into_owned()))
+        }
+        Value::EmptyList | Value::Pair(_) => decoded(
+            OptionType::List,
+            option_strings(heap, value, "list item").map(OptionValue::List),
+        ),
+        Value::Hashmap(_) => decoded(
+            OptionType::Sections,
+            option_sections(heap, value).map(OptionValue::Sections),
+        ),
+        value => OptionInput::Foreign(shown(heap, value)),
+    }
+}
+
+/// The statusline's sections: each of `left`, `center` and `right` a list of
+/// element names.
+fn option_sections(heap: &Heap, value: Value) -> Result<StatuslineSections, Error> {
+    let [left, center, right] = entry(heap, value, &"sections", SECTION_KEYS)?;
+    let section = |slot: Slot<'_>| option_strings(heap, slot.required()?, &slot.label());
+    Ok(StatuslineSections {
+        left: section(left)?,
+        center: section(center)?,
+        right: section(right)?,
+    })
+}
+
+/// The strings of the proper list `value`. An option value has one spelling,
+/// so a symbol item is refused as a symbol value is, unlike the other string
+/// lists.
+fn option_strings(
+    heap: &Heap,
+    value: Value,
+    label: &(impl fmt::Display + ?Sized),
+) -> Result<Vec<String>, Error> {
+    list(heap, value, label)?
+        .into_iter()
+        .map(|item| match item {
+            Value::String(text) => Ok(heap.string(text).to_str().into_owned()),
+            item => Err(Error::new(
+                format!("{label}: expected a string, got {}", shown(heap, item)),
+                [],
+            )),
+        })
+        .collect()
+}
+
+/// A script value of no option type, as an error names it.
+fn shown(heap: &Heap, value: Value) -> String {
+    match value {
+        Value::Symbol(symbol) => format!("the symbol '{}", heap.symbol_name(symbol)),
+        value => report::written(heap, value),
+    }
 }

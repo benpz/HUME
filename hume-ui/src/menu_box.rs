@@ -63,6 +63,11 @@ pub(crate) const FRAME_EDGE: u16 = 1;
 /// Cells the frame takes across a box, both edges together, on either axis.
 pub(crate) const FRAME_CELLS: u16 = 2 * FRAME_EDGE;
 
+/// Rows of content a box `outer_h` rows tall shows inside its frame.
+pub(crate) fn inner_rows(outer_h: u16) -> usize {
+    outer_h.saturating_sub(FRAME_CELLS) as usize
+}
+
 /// Widest of an arbitrary run of texts' display widths, or `0` for an empty
 /// run.
 pub(crate) fn widest(texts: impl Iterator<Item = impl AsRef<str>>) -> u16 {

@@ -573,7 +573,7 @@ impl<Id: Copy + PartialEq, S> SlotSet<Id, S> {
         &self,
         range: std::ops::Range<usize>,
         with_detail: bool,
-    ) -> Vec<hume_ui::popup::MenuRow> {
+    ) -> Vec<hume_ui::menu::MenuRow> {
         range
             .filter_map(|idx| self.selected_item(idx))
             .map(|item| item.menu_row(with_detail))

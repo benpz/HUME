@@ -6,7 +6,7 @@ use std::num::NonZeroU16;
 use hume_grid::{Position, Rect};
 
 use super::BOTTOM_BANDS;
-use super::layout::{FocusedLayout, LayoutTree, Seam, Side};
+use super::split_tree::{FocusedLayout, LayoutTree, Seam, Side};
 use crate::pane::ViewGeometry;
 use crate::scope_headers::ScopeHeaderInputs;
 use hume_core::PaneId;

@@ -23,7 +23,7 @@ comment; this page only says where to look.
 
 ## One edit, end to end
 
-1. `Buffer::apply_edit` (`hume-editor/src/editor/buffer/mod.rs`) pairs the
+1. `Buffer::apply_edit` (`hume-editor/src/editor/buffer/edit.rs`) pairs the
    pane's `SelectionSet` with the buffer text through `EditState::bind`.
 2. The command (`hume-ops`, usually through `hume-ops/src/edit/mod.rs`'s
    `apply_edit`) calls `edit::edit`, records operations on the

@@ -246,10 +246,7 @@ impl Editor {
         &mut self,
         screen: &ScreenLayout,
         cursor_cell: Option<(u16, u16)>,
-    ) -> Option<(
-        hume_ui::popup::MenuState,
-        Option<hume_ui::popup::PopupState>,
-    )> {
+    ) -> Option<(hume_ui::menu::MenuState, Option<hume_ui::popup::PopupState>)> {
         // The menu anchor is ranked against one text and reads as absent
         // once the text moves, until the next settle-time
         // `reconcile_completion` pass re-ranks (`event/pump.rs`). A pane
@@ -270,13 +267,13 @@ impl Editor {
 
         let session = self.state.input.buffer_completion()?;
         let menu = |with_detail| {
-            let window = hume_ui::popup::menu_window(
+            let window = hume_ui::menu::menu_window(
                 session.len(),
                 Some(session.selected()),
                 placement.pane_rect,
             );
             let rows = session.rows_in(window.range.clone(), with_detail);
-            hume_ui::popup::resolve_menu(&rows, window, placement, border)
+            hume_ui::menu::resolve_menu(&rows, window, placement, border)
         };
         let (menu, slot) = if completion_docs {
             let lean = menu(false);

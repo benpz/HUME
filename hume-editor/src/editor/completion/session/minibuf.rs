@@ -283,7 +283,7 @@ impl MinibufSession {
     }
 
     /// Rows always carry `detail`: the minibuffer has no documentation box.
-    pub(in crate::editor) fn rows_in(&self, range: Range<usize>) -> Vec<hume_ui::popup::MenuRow> {
+    pub(in crate::editor) fn rows_in(&self, range: Range<usize>) -> Vec<hume_ui::menu::MenuRow> {
         self.core.rows_in(range, true)
     }
 

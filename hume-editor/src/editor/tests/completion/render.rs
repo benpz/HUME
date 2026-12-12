@@ -1,5 +1,5 @@
 //! The menu's geometry (`sync_completion_menu_view`/
-//! `sync_minibuf_completion_view` through `hume_ui::popup::menu_window` +
+//! `sync_minibuf_completion_view` through `hume_ui::menu::menu_window` +
 //! `resolve_menu`), the documentation box beside it, and the three
 //! full-frame snapshots.
 
@@ -614,7 +614,7 @@ fn completion_popup_anchor_matches_an_independent_content_pos_walk_when_wrapped(
     let gutter_w = ed.state.pane_geometry(&ed.view, pid, size).gutter_width;
     let layout_key = ed.state.layout_key(&ed.view, pid, size);
     let Editor { state, view, .. } = &mut ed;
-    let (mut dlm, vp, rows) = crate::editor::frame::settled_pane_rows(
+    let (mut dlm, vp, rows) = crate::editor::settle::settled_pane_rows(
         &state.buffers,
         &mut state.panes.entries,
         &mut view.panes,

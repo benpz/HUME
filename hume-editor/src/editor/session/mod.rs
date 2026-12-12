@@ -91,7 +91,7 @@ impl Editor {
             .map(|(pid, _)| pid)
             .collect();
         for pid in pids {
-            super::frame::settle_pane(&mut self.state, &mut self.view, pid);
+            super::settle::settle_pane(&mut self.state, &mut self.view, pid);
         }
         write(&path, &SessionSnapshot::capture(&self.state, &self.view))
     }

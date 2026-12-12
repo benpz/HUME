@@ -119,3 +119,93 @@ fn shares_that_do_not_suit_the_members_are_refused() {
 
     split.set_seams(Seams::Placed(vec![SplitShare::HALF]));
 }
+
+fn width_split(members: Vec<LayoutTree>) -> LayoutTree {
+    LayoutTree::split(Direction::Horizontal, members)
+}
+
+fn height_split(members: Vec<LayoutTree>) -> LayoutTree {
+    LayoutTree::split(Direction::Vertical, members)
+}
+
+fn width_split_of_three(a: PaneId, b: PaneId, c: PaneId) -> LayoutTree {
+    width_split(vec![
+        LayoutTree::Leaf(a),
+        LayoutTree::Leaf(b),
+        LayoutTree::Leaf(c),
+    ])
+}
+
+fn width_split_of_four(a: PaneId, b: PaneId, c: PaneId, d: PaneId) -> LayoutTree {
+    width_split(vec![
+        LayoutTree::Leaf(a),
+        LayoutTree::Leaf(b),
+        LayoutTree::Leaf(c),
+        LayoutTree::Leaf(d),
+    ])
+}
+
+/// `top` stacked above `bottom`.
+fn height_split_of_two(top: PaneId, bottom: PaneId) -> LayoutTree {
+    height_split(vec![LayoutTree::Leaf(top), LayoutTree::Leaf(bottom)])
+}
+
+/// Every leaf's rect in `area`, with dividers.
+fn rects(tree: &LayoutTree, area: Rect) -> Vec<(PaneId, Rect)> {
+    let mut out = Vec::new();
+    tree.collect_rects_into(area, true, &mut out);
+    out
+}
+
+fn rect_of(tree: &LayoutTree, pid: PaneId, area: Rect) -> Rect {
+    tree.find_rect(pid, area, true).expect("a leaf of the tree")
+}
+
+const AREA: Rect = Rect {
+    x: 0,
+    y: 0,
+    width: 100,
+    height: 50,
+};
+
+fn widths(layout: &FocusedLayout, panes: &[PaneId]) -> Vec<u16> {
+    widths_in(AREA, layout, panes)
+}
+
+fn resize(layout: &mut FocusedLayout, axis: Direction, how: Resize, cells: u16) {
+    assert_eq!(
+        layout.resize_focused(AREA, true, axis, how, cells),
+        Ok(()),
+        "setup: the resize moves a seam"
+    );
+}
+
+/// `a | (b over (c | d))`, focused on `b`.
+fn width_split_around_a_height_split_holding_a_width_split(
+    a: PaneId,
+    b: PaneId,
+    c: PaneId,
+    d: PaneId,
+) -> FocusedLayout {
+    FocusedLayout::from_parts(
+        width_split(vec![
+            LayoutTree::Leaf(a),
+            height_split(vec![
+                LayoutTree::Leaf(b),
+                width_split(vec![LayoutTree::Leaf(c), LayoutTree::Leaf(d)]),
+            ]),
+        ]),
+        b,
+    )
+}
+
+fn widths_in(area: Rect, layout: &FocusedLayout, panes: &[PaneId]) -> Vec<u16> {
+    panes
+        .iter()
+        .map(|&p| rect_of(layout.tree(), p, area).width)
+        .collect()
+}
+
+mod focus_split_close;
+mod resize_rotate;
+mod tree;

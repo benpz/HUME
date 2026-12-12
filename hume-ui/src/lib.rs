@@ -14,6 +14,7 @@
 
 pub mod drawer;
 pub mod list_row;
+pub mod menu;
 pub mod menu_box;
 pub mod picker_panel;
 pub mod popup;
@@ -22,8 +23,9 @@ use hume_engine::lock::SharedSlot;
 use hume_engine::pipeline::BOTTOM_BANDS;
 use hume_engine::providers::{ChromeProvider, OverlayProvider};
 
+use menu::MenuOverlay;
 use picker_panel::PickerOverlay;
-use popup::{MenuOverlay, PopupOverlay};
+use popup::PopupOverlay;
 
 /// Every overlay view shared between the editor's per-frame write side and
 /// the engine's render side. One owner, so a new overlay is one field
@@ -43,11 +45,11 @@ use popup::{MenuOverlay, PopupOverlay};
 /// pair here would have been a pass-through with nothing left to add.
 #[derive(Default)]
 pub struct OverlayViews {
-    pub minibuf_completion: SharedSlot<Option<popup::MenuState>>,
+    pub minibuf_completion: SharedSlot<Option<menu::MenuState>>,
     pub popup: SharedSlot<Option<popup::PopupState>>,
     pub popup_band: SharedSlot<Option<popup::PopupRows>>,
-    pub menu: SharedSlot<Option<popup::MenuState>>,
-    pub completion_menu: SharedSlot<Option<popup::MenuState>>,
+    pub menu: SharedSlot<Option<menu::MenuState>>,
+    pub completion_menu: SharedSlot<Option<menu::MenuState>>,
     pub completion_doc: SharedSlot<Option<popup::PopupState>>,
     pub drawer: SharedSlot<Option<drawer::DrawerViewState>>,
     pub picker: SharedSlot<Option<picker_panel::PickerViewState>>,

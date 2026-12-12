@@ -291,7 +291,7 @@ fn goto_location_centers_by_display_line_not_buffer_line_under_wrap() {
     let size = ed.pane_size(pid);
     let layout_key = ed.state.layout_key(&ed.view, pid, size);
     let Editor { state, view, .. } = &mut ed;
-    let (mut dlm, viewport) = crate::editor::frame::settled_pane_view(
+    let (mut dlm, viewport) = crate::editor::settle::settled_pane_view(
         &state.buffers,
         &mut state.panes.entries,
         &mut view.panes,

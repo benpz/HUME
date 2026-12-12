@@ -256,7 +256,7 @@ deterministically, one keystroke removed from the actual mistake.
 
 **Concrete instance:** type `DEFAULT_`, accept an LSP completion item
 `DEFAULT_WIDTH` (grows the token by 5 chars), type any character — panic in
-`hume-editing/src/changeset/mod.rs`'s `compose`. `lsp/edits.rs`'s
+`hume-editing/src/changeset/compose.rs`'s `compose`. `lsp/edits.rs`'s
 `commit_changeset` applied the accept through the ungrouped path; the
 already-open insert-session group never saw it. A second, independent bug
 found during the same trace: `refilter_lsp_completion_after_edit`
@@ -927,7 +927,7 @@ correct.
 `run`, `run_body`), `hume-editor/src/editor/commands/target.rs`
 (`CommandPane::resolve`, `FocusedPane::resolve`),
 `hume-editor/src/editor/commands/insert_session.rs` (`tear_down_insert`),
-`hume-editor/src/editor/buffer/mod.rs` (`commit_edit_group`),
+`hume-editor/src/editor/buffer/edit.rs` (`commit_edit_group`),
 `hume-editor/src/editor/tests/insert_session_buffer_switch.rs`
 (`insert_teardown_commits_on_the_sessions_own_pane_not_current_focus`).
 

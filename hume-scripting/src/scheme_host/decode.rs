@@ -9,14 +9,13 @@ use std::fmt;
 use std::path::PathBuf;
 
 use hume_core::{
-    BufferId, FirstTab, HostToken, ListEntry, LspFeature, LspFeatureSet, OptionInput, OptionType,
-    OptionValue, PaneHandle, ServerName, StatuslineSections,
+    BufferId, FirstTab, HostToken, ListEntry, LspFeature, LspFeatureSet, PaneHandle, ServerName,
 };
 use hume_rope::position_encoding::PositionEncoding;
 use hume_rope::spanned::SpannedText;
 use hume_scheme::{Error, Heap, Opaque, Value};
 
-use super::{ScriptCtx, keep, libraries, report};
+use super::{ScriptCtx, keep, libraries};
 use crate::host::{
     EventShape, FocusedHandle, PickerBinding, RowDisplay, RowSpanScopes, SelectionInfo, ShownHandle,
 };
@@ -30,13 +29,15 @@ use crate::procedures::panes::{
     focused_pane as resolve_focused, live as resolve_requester, live_buffer,
     shown_pane as resolve_shown,
 };
-use crate::procedures::settings::SECTION_KEYS;
 use crate::procedures::shapes::{END_CHAR, END_LINE, START_CHAR, START_LINE};
 use crate::procedures::ui::{
     DrawerRows, ITEMS, ROW_DISPLAY_KEYS, ROW_SPAN_KEYS, false_payload, row_display as styled_row,
 };
 use crate::types::{DocSpan, LspServerTarget, Params, RequestParams};
 use crate::{Callback, DocPos, DocRange, DocUri, Rooted, ServerRef};
+
+pub(super) mod lsp;
+pub(super) mod ui;
 
 /// The deepest nesting of arrays and objects `serde_json` parses, so no
 /// deeper JSON reaches a server.
@@ -643,119 +644,6 @@ pub(super) fn tagged_json(
     Ok((handle, encoding))
 }
 
-/// A feature symbol, or `None` for `#f`.
-pub(super) fn feature(
-    heap: &Heap,
-    value: Value,
-    parameter: &str,
-) -> Result<Option<LspFeature>, Error> {
-    optional(value, |feature| {
-        symbol_of(heap, feature, parameter, &LspFeature::NAMED)
-    })
-}
-
-/// The server name the string `value` spells.
-pub(super) fn server_name(heap: &Heap, value: Value, parameter: &str) -> Result<ServerName, Error> {
-    let text = string(heap, value, parameter)?;
-    parse_server_name(&text, parameter).map_err(libraries::raise)
-}
-
-/// What `lsp-stop!` and `lsp-restart!` act on: a server value (that running
-/// server), a pane whose buffer is open (every server attached to the
-/// buffer), or a server name as a string or symbol (every running instance
-/// of it).
-pub(super) fn server_target(
-    ctx: &mut ScriptCtx<'_>,
-    heap: &Heap,
-    value: Value,
-    parameter: &str,
-) -> Result<LspServerTarget, Error> {
-    if let Some(server) = heap.opaque::<ServerRef>(value) {
-        return Ok(LspServerTarget::Server(server.id));
-    }
-    if let Some(&ScriptPane(pane)) = heap.opaque::<ScriptPane>(value) {
-        return live_buffer_of(ctx, pane, parameter).map(LspServerTarget::Buffer);
-    }
-    let name = match value {
-        Value::String(_) | Value::Symbol(_) => string(heap, value, parameter)?,
-        _ => {
-            return Err(refuse(
-                parameter,
-                "a server, a pane or a server name",
-                value,
-            ));
-        }
-    };
-    parse_server_name(&name, parameter)
-        .map(LspServerTarget::Name)
-        .map_err(libraries::raise)
-}
-
-/// The entries of the server list `value`, or `None` for `#f`, which clears
-/// the list. An entry is a server name, or a hashmap with a `name` and at
-/// most one of `only-features` and `except-features`, a list of feature
-/// symbols. An error names the list `parameter`.
-pub(super) fn server_list(
-    heap: &Heap,
-    value: Value,
-    parameter: &str,
-) -> Result<Option<Vec<ListEntry>>, Error> {
-    optional(value, |entries| {
-        list(heap, entries, parameter)?
-            .into_iter()
-            .map(|item| server_list_entry(heap, item, parameter))
-            .collect()
-    })
-}
-
-fn server_list_entry(heap: &Heap, item: Value, parameter: &str) -> Result<ListEntry, Error> {
-    if !matches!(item, Value::Hashmap(_)) {
-        return list_entry(server_name(heap, item, parameter)?, None, None)
-            .map_err(libraries::raise);
-    }
-    let [name, only, except] = entry(heap, item, &parameter, SERVER_ENTRY_KEYS)?;
-    let name = server_name(heap, name.required()?, parameter)?;
-    let features = |slot: Slot<'_>| -> Result<Option<LspFeatureSet>, Error> {
-        slot.optional()
-            .map(|set| {
-                let label = slot.label();
-                list(heap, set, &label)?
-                    .into_iter()
-                    .map(|feature| name_of(heap, feature, &label, &LspFeature::NAMED))
-                    .collect()
-            })
-            .transpose()
-    };
-    list_entry(name, features(only)?, features(except)?).map_err(libraries::raise)
-}
-
-/// The params of `lsp-request-all!`: the params every server receives, or a
-/// list of `(server . params)` pairs giving each named server its own.
-pub(super) fn request_params(
-    heap: &Heap,
-    value: Value,
-    parameter: &str,
-) -> Result<RequestParams, Error> {
-    if !matches!(value, Value::EmptyList | Value::Pair(_)) {
-        return params(heap, value, parameter).map(RequestParams::Shared);
-    }
-    list(heap, value, parameter)?
-        .into_iter()
-        .map(|item| {
-            let refused = || refuse(parameter, "each entry to be (server . params)", item);
-            let Value::Pair(pair) = item else {
-                return Err(refused());
-            };
-            let server = heap
-                .opaque::<ServerRef>(heap.car(pair))
-                .cloned()
-                .ok_or_else(refused)?;
-            Ok((server, params(heap, heap.cdr(pair), parameter)?))
-        })
-        .collect::<Result<_, Error>>()
-        .map(RequestParams::PerServer)
-}
-
 /// One entry of a `buffer-selections` list: `(anchor head start end
 /// primary?)`, the four offsets non-negative exact integers.
 pub(super) fn selection(
@@ -915,136 +803,6 @@ fn range(
     Ok((start.non_negative()?, end.non_negative()?))
 }
 
-/// What a menu, drawer or picker row hands its callback: anything but `#f`,
-/// which the callback gets for no row.
-fn row_payload(heap: &Heap, value: Value, label: &dyn fmt::Display) -> Result<Rooted, Error> {
-    if matches!(value, Value::Bool(false)) {
-        return Err(libraries::raise(false_payload(label)));
-    }
-    Ok(keep(heap, value))
-}
-
-/// One list row's display (a drawer row, a menu row): a string, or a
-/// hashmap with the keys `text`, `spans` and `selected-scope`, each span a
-/// hashmap with the keys `start-char`, `end-char` and `scope`, and
-/// `selected-scope` when given.
-pub(super) fn row_display(
-    heap: &Heap,
-    value: Value,
-    label: &dyn fmt::Display,
-) -> Result<RowDisplay, Error> {
-    match value {
-        Value::String(_) | Value::Symbol(_) => Ok(RowDisplay {
-            content: SpannedText::plain(string(heap, value, label)?.into_owned()),
-            selected_scope: None,
-        }),
-        Value::Hashmap(_) => {
-            let [text, spans, selected_scope] = entry(heap, value, label, ROW_DISPLAY_KEYS)?;
-            let text = text.string(heap)?;
-            let span_list = match spans.optional() {
-                Some(list) => entries(
-                    heap,
-                    list,
-                    &spans.label(),
-                    ROW_SPAN_KEYS,
-                    |[start, end, scope, selected]| {
-                        let scopes = RowSpanScopes {
-                            scope: scope.string(heap)?,
-                            selected: selected.optional_string(heap)?,
-                        };
-                        Ok((start.non_negative()?, end.non_negative()?, scopes))
-                    },
-                )?,
-                None => Vec::new(),
-            };
-            let selected_scope = selected_scope.optional_string(heap)?;
-            styled_row(text, span_list, &spans.label(), selected_scope).map_err(libraries::raise)
-        }
-        _ => Err(refuse(
-            label,
-            &format!(
-                "a string or a hashmap with keys from {}",
-                quoted_keys(ROW_DISPLAY_KEYS)
-            ),
-            value,
-        )),
-    }
-}
-
-/// The `(display . payload)` pairs of the proper list `value`, each display
-/// read by `display`. An error names the entry `<list> <index>`.
-pub(super) fn display_items<D>(
-    heap: &Heap,
-    value: Value,
-    list_label: &dyn fmt::Display,
-    display: impl Fn(&Heap, Value, &dyn fmt::Display) -> Result<D, Error>,
-) -> Result<Vec<(D, Rooted)>, Error> {
-    let items = list(heap, value, list_label)?;
-    let mut rows = Vec::with_capacity(items.len());
-    for (index, item) in items.into_iter().enumerate() {
-        let label = ItemLabel {
-            list: list_label,
-            index,
-        };
-        let Value::Pair(pair) = item else {
-            return Err(refuse(&label, "(display . payload)", item));
-        };
-        rows.push((
-            display(heap, heap.car(pair), &label)?,
-            row_payload(heap, heap.cdr(pair), &label)?,
-        ));
-    }
-    Ok(rows)
-}
-
-/// The items of a picker: `(text . payload)` pairs.
-pub(super) fn picker_items(heap: &Heap, value: Value) -> Result<Vec<(String, Rooted)>, Error> {
-    display_items(heap, value, &ITEMS, |heap, text, label| {
-        string(heap, text, label).map(Cow::into_owned)
-    })
-}
-
-/// A drawer's `items`: `(display . payload)` pairs when `render` is `None`,
-/// otherwise opaque keys the `render` procedure turns into displays, each
-/// its row's payload.
-pub(super) fn drawer_rows(
-    heap: &Heap,
-    items: Value,
-    render: Option<Callback>,
-) -> Result<DrawerRows, Error> {
-    Ok(match render {
-        None => DrawerRows::Rows(display_items(heap, items, &ITEMS, row_display)?),
-        Some(render) => DrawerRows::Keys {
-            keys: list(heap, items, ITEMS)?
-                .into_iter()
-                .map(|key| row_payload(heap, key, &ITEMS))
-                .collect::<Result<_, _>>()?,
-            render,
-        },
-    })
-}
-
-/// A picker's keymap: a hashmap from a key spec naming one key to a
-/// procedure of two arguments, the selected item and the picker's token.
-pub(super) fn picker_keymap(
-    heap: &Heap,
-    value: Value,
-    parameter: &str,
-    ctx: &ScriptCtx<'_>,
-) -> Result<Vec<PickerBinding>, Error> {
-    hashmap(heap, value, parameter)?
-        .into_iter()
-        .map(|(spec, binding)| {
-            let key = single_key(&spec.text, parameter).map_err(libraries::raise)?;
-            Ok(PickerBinding {
-                key,
-                spec: spec.text.into_owned(),
-                binding: callback(heap, binding, parameter, 2, ctx)?,
-            })
-        })
-        .collect()
-}
-
 /// The `(start, end)` char offsets of a `start-char`/`end-char` hashmap.
 pub(super) fn char_range(
     heap: &Heap,
@@ -1061,76 +819,6 @@ pub(super) fn line_range(
     label: &dyn fmt::Display,
 ) -> Result<(usize, usize), Error> {
     range(heap, value, label, [START_LINE, END_LINE])
-}
-
-/// `value` as the editor's option layer takes it. Nothing is refused here: a
-/// list or hashmap whose contents do not decode, and a value of no option
-/// type, reach the editor as such, which refuses them once it knows the
-/// option.
-pub(super) fn option_input(heap: &Heap, value: Value) -> OptionInput {
-    let decoded = |ty, read: Result<OptionValue, Error>| match read {
-        Ok(value) => OptionInput::Value(value),
-        Err(error) => OptionInput::Unreadable {
-            ty,
-            error: report::error_line(heap, &error),
-        },
-    };
-    match value {
-        Value::Bool(b) => OptionInput::Value(OptionValue::Bool(b)),
-        Value::Fixnum(n) => OptionInput::Value(OptionValue::Int(n)),
-        Value::String(text) => {
-            OptionInput::Value(OptionValue::Str(heap.string(text).to_str().into_owned()))
-        }
-        Value::EmptyList | Value::Pair(_) => decoded(
-            OptionType::List,
-            option_strings(heap, value, "list item").map(OptionValue::List),
-        ),
-        Value::Hashmap(_) => decoded(
-            OptionType::Sections,
-            option_sections(heap, value).map(OptionValue::Sections),
-        ),
-        value => OptionInput::Foreign(shown(heap, value)),
-    }
-}
-
-/// The statusline's sections: each of `left`, `center` and `right` a list of
-/// element names.
-fn option_sections(heap: &Heap, value: Value) -> Result<StatuslineSections, Error> {
-    let [left, center, right] = entry(heap, value, &"sections", SECTION_KEYS)?;
-    let section = |slot: Slot<'_>| option_strings(heap, slot.required()?, &slot.label());
-    Ok(StatuslineSections {
-        left: section(left)?,
-        center: section(center)?,
-        right: section(right)?,
-    })
-}
-
-/// The strings of the proper list `value`. An option value has one spelling,
-/// so a symbol item is refused as a symbol value is, unlike the other string
-/// lists.
-fn option_strings(
-    heap: &Heap,
-    value: Value,
-    label: &(impl fmt::Display + ?Sized),
-) -> Result<Vec<String>, Error> {
-    list(heap, value, label)?
-        .into_iter()
-        .map(|item| match item {
-            Value::String(text) => Ok(heap.string(text).to_str().into_owned()),
-            item => Err(Error::new(
-                format!("{label}: expected a string, got {}", shown(heap, item)),
-                [],
-            )),
-        })
-        .collect()
-}
-
-/// A script value of no option type, as an error names it.
-fn shown(heap: &Heap, value: Value) -> String {
-    match value {
-        Value::Symbol(symbol) => format!("the symbol '{}", heap.symbol_name(symbol)),
-        value => report::written(heap, value),
-    }
 }
 
 /// The request params the Scheme data `value` encodes: a symbol is its name,

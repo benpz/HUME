@@ -825,7 +825,7 @@ impl SchemeHost {
                     list: &"row",
                     index: place,
                 };
-                decode::row_display(heap, row, &label)
+                decode::ui::row_display(heap, row, &label)
                     .map(|display| (place, display))
                     .map_err(|e| report::error_line(heap, &e))
             })

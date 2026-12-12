@@ -15,24 +15,21 @@ use crate::theme::{ScopeRegistry, Theme};
 use crate::types::{EditorMode, ScopeId};
 
 mod geometry;
-mod layout;
 mod pane_pool;
 mod pane_render;
+mod seams;
+mod split_tree;
 #[cfg(test)]
 mod tests;
 
 use geometry::DrawnLayout;
 pub use geometry::{ChromeRows, ContentWidth, PaneHit, PaneSize, ScreenLayout};
-use layout::{
-    ARM_E, ARM_N, ARM_S, ARM_W, collect_seam_arms, focused_pane_corners, focused_seam_segment,
-    junction_glyph,
-};
-pub use layout::{
+pub use pane_pool::{PanePool, UnattachedPane};
+use pane_render::render_pane;
+pub use split_tree::{
     Cycle, DetachedPane, Direction, FocusedLayout, LayoutTree, Resize, ResizeRefused, Rotation,
     Seam, SeamHandle, Side, SinglePane, Split, SplitShare, SplitTooSmall, StaleSeam,
 };
-pub use pane_pool::{PanePool, UnattachedPane};
-use pane_render::render_pane;
 
 // Frame scratch buffers
 
@@ -662,72 +659,7 @@ impl EngineView {
                 .find(|(pid, _)| *pid == focused_pane_id)
                 .map(|(_, r)| *r);
             let seams = self.drawn.record_seams(self.layout.tree(), pane_area);
-            ctx.seam_arms.clear();
-            collect_seam_arms(seams, &mut ctx.seam_arms);
-
-            // `theme.default_style()` (ui.text's color) is the base layer here for the
-            // same reason it's the base for a content display line
-            // (`style_display_line`'s `base_style`) and a virtual display
-            // line (`base_scope` in `pane_render.rs`): a scope that leaves
-            // `fg` unset should fall
-            // back to the theme's own base text color everywhere, not just on
-            // some rendered surfaces: the seam is chrome HUME draws itself,
-            // it isn't Helix's own border (which leaves an unset fg as
-            // whatever the terminal already shows), so there's no reason for
-            // it to be the one exception.
-            //
-            // Only `ui.background`'s *background* is layered, never its whole
-            // style, the same constraint `style_display_line`'s Tier 4 and
-            // `render.rs`'s `row_bg` apply. A background scope has no business
-            // contributing a foreground, and letting it would give a theme
-            // that sets `ui.background = { fg, bg }` a seam glyph in that fg
-            // and nowhere else, contradicting the base-layer rule above.
-            let seam_base =
-                crate::style::line_base(self.theme.default_style(), self.theme.ui().background.bg);
-            let muted = seam_base.layer(self.theme.ui().window);
-            let accent = seam_base.layer(self.theme.ui().window_focused);
-
-            // Junction cells at the focused pane's corners are missed by the
-            // per-seam accent test (see `focused_pane_corners`); precompute
-            // them once so the per-cell loop only does a membership check.
-            let corners = focused_rect.map(focused_pane_corners);
-
-            // The grid's size, read once ahead of `canvas` below. `Grid` is
-            // origin-free, so this `(u16, u16)` is all a per-seam clamp
-            // needs, and it's `Copy` rather than a borrow, so it can be read
-            // before the canvas takes its exclusive `&mut Grid` for the whole
-            // seam pass.
-            let (grid_w, grid_h) = grid.size();
-            let mut canvas = crate::render::Canvas::new(grid, self.theme.ui().invisible, None);
-            for seam in seams {
-                let (x0, y0, x1, y1) =
-                    crate::render::clamp_rect_to_grid((grid_w, grid_h), seam.rect);
-                let base = match seam.direction() {
-                    Direction::Horizontal => ARM_N | ARM_S,
-                    Direction::Vertical => ARM_E | ARM_W,
-                };
-                // The slice of this seam adjacent to the focused pane, drawn
-                // in the accent color. Computed once per seam so the per-cell
-                // loop below only needs a bounds check, not a repeated call.
-                let accent_rect = focused_rect.and_then(|fr| focused_seam_segment(seam.rect, fr));
-
-                for y in y0..y1 {
-                    for x in x0..x1 {
-                        let arms = ctx.seam_arms.get(&(x, y)).copied().unwrap_or(0);
-                        let glyph = junction_glyph(base | arms);
-                        let in_accent = accent_rect
-                            .is_some_and(|r| r.contains(Position::new(x, y)))
-                            || corners.is_some_and(|cs| cs.contains(&Some((x, y))));
-                        let style = if in_accent { accent } else { muted };
-                        // One junction glyph per seam cell. Through the same
-                        // writer as everything else rather than a raw cell
-                        // poke, bounded to this single cell. A box-drawing
-                        // glyph never needs the placeholder substitution, but
-                        // `write_text_run` takes no exemption from it.
-                        canvas.write_text_run(x, y, glyph, style, x + 1);
-                    }
-                }
-            }
+            seams::draw(seams, focused_rect, &self.theme, &mut ctx.seam_arms, grid);
         }
 
         // ── Render overlays on top (may span panes) ───────────────────────────

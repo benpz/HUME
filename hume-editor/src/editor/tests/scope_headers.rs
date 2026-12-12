@@ -186,7 +186,7 @@ pub(super) fn drawn_rows(ed: &mut Editor, pid: PaneId, n: u16) -> Vec<DrawnRow> 
     let rope = state.buffers.get(bid).text().rope();
     let mut rows: Vec<Result<DrawnRow, ContentLine>> = Vec::new();
     {
-        let (mut dlm, _, pane_rows) = crate::editor::frame::settled_pane_rows(
+        let (mut dlm, _, pane_rows) = crate::editor::settle::settled_pane_rows(
             &state.buffers,
             &mut state.panes.entries,
             &mut view.panes,

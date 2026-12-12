@@ -63,11 +63,11 @@ pub(crate) struct PaneBufferState {
     /// character under an unmoved cursor still deserves a reveal). A sibling
     /// pane's edit does *not* raise this: [`PaneBufferState::carry_selections`]
     /// only remaps the position, leaving the reveal decision for such
-    /// external changes to `frame.rs`'s [`PaneBufferState::last_layout_key`]/
+    /// external changes to `settle.rs`'s [`PaneBufferState::last_layout_key`]/
     /// [`PaneBufferState::parked`] comparison instead, which is gated on this
     /// pane's own parked state rather than firing unconditionally.
     ///
-    /// Read and cleared by `frame::reveal_due_cursor`, alongside that
+    /// Read and cleared by `settle::reveal_due_cursor`, alongside that
     /// comparison: either one being true means the vertical
     /// `Viewport::reveal` correction runs in that pass; both false means
     /// `cursor::content_pos` re-derives the caret's current position
@@ -76,7 +76,7 @@ pub(crate) struct PaneBufferState {
     /// selection behind a virtual block always could produce.
     pub reveal_pending: bool,
     /// This pane's [`LayoutKey`] as of the last read of one:
-    /// `frame::reveal_due_cursor`'s own memo, compared against a fresh
+    /// `settle::reveal_due_cursor`'s own memo, compared against a fresh
     /// `EditorState::layout_key` each time it runs to derive reveals for
     /// every layout change at once: a resize, a wrap-mode pin or
     /// toggle, a buffer switch (the very first read for a `(pane, buffer)`
@@ -88,7 +88,7 @@ pub(crate) struct PaneBufferState {
     /// `false`: a pane parked behind an unfollowable scroll must not snap
     /// back onto its cursor just because something changed elsewhere in the
     /// buffer it happens to be viewing. `pub(in crate::editor)`, matching
-    /// `reveal_pending`'s own visibility: `frame.rs` is its only reader, and
+    /// `reveal_pending`'s own visibility: `settle.rs` is its only reader, and
     /// it is a pure memo with no invariant to funnel through a narrower API.
     ///
     /// Not reset on a buffer switch: a pane revisiting a
@@ -101,7 +101,7 @@ pub(crate) struct PaneBufferState {
     /// `SecondaryMap` entry, same as everything else on this struct).
     pub(in crate::editor) last_layout_key: Option<LayoutKey>,
     /// Whether this pane's cursor sat outside the scroll-margin band as of the
-    /// last time `frame::reveal_due_cursor` settled it: `Viewport::settled_row`
+    /// last time `settle::reveal_due_cursor` settled it: `Viewport::settled_row`
     /// returning `None`, the case a wheel or `Ctrl-d` scroll leaves behind
     /// when `carry` can't fully follow it (a virtual block too tall for the
     /// band, a document edge). Gates whether a [`PaneBufferState::last_layout_key`]
@@ -174,7 +174,7 @@ impl PaneBufferState {
 
     /// Carry this pane's selections for the buffer through `change`. Raises
     /// no reveal of its own: a text change moves the text generation, which
-    /// `frame::reveal_due_cursor` already reads off `EditorState::layout_key`
+    /// `settle::reveal_due_cursor` already reads off `EditorState::layout_key`
     /// and reveals for, gated on [`PaneBufferState::parked`] like every other
     /// external change (see that field's own doc for why a parked pane must
     /// not snap back just because the head it can't currently see also

@@ -78,12 +78,12 @@ impl Editor {
             return;
         }
         let area = screen.area_above_statusline();
-        let view = (|| -> Option<hume_ui::popup::MenuState> {
+        let view = (|| -> Option<hume_ui::menu::MenuState> {
             let session = self.state.input.minibuf_completion()?;
             let anchor_byte = session.menu_anchor_byte()?;
             let selected = session.selected();
             let anchor_x = minibuf?.x_at(anchor_byte);
-            let window = hume_ui::popup::menu_window(session.len(), selected, area);
+            let window = hume_ui::menu::menu_window(session.len(), selected, area);
             let rows = session.rows_in(window.range.clone());
             // Anchoring at the statusline row, one past `area`'s bottom, is
             // what drives `resolve_popup_geometry` into its flip-above
@@ -91,7 +91,7 @@ impl Editor {
             // the rows just above the command line. The -1 pulls the frame
             // left so the first label column sits under the token in the
             // input.
-            Some(hume_ui::popup::resolve_menu(
+            Some(hume_ui::menu::resolve_menu(
                 &rows,
                 window,
                 hume_ui::popup::PopupPlacement {

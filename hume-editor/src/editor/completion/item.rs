@@ -373,8 +373,8 @@ impl CompletionItem {
     /// handful of rows in the visible window, and a clone per row per frame
     /// there is cheaper than paying an `Arc<str>` conversion for
     /// every parsed item, most of which are never scrolled into view.
-    pub(super) fn menu_row(&self, with_detail: bool) -> hume_ui::popup::MenuRow {
-        hume_ui::popup::MenuRow {
+    pub(super) fn menu_row(&self, with_detail: bool) -> hume_ui::menu::MenuRow {
+        hume_ui::menu::MenuRow {
             main: hume_ui::list_row::ListRow::plain(self.label.clone()),
             trailing: self
                 .detail

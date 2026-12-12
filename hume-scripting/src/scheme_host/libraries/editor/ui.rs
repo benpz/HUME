@@ -163,7 +163,7 @@ fn show_menu(
     let pane = decode::pane(heap, arguments[0], "pane")?;
     let on_select = decode::callback(heap, arguments[2], "on-select", 1, ctx)?;
     let pane = decode::focused_handle(ctx, pane, "pane")?;
-    let items = decode::display_items(heap, arguments[1], &ui::ITEMS, decode::row_display)?;
+    let items = decode::ui::display_items(heap, arguments[1], &ui::ITEMS, decode::ui::row_display)?;
     let token = ui::show_menu(ctx, pane, items, on_select).map_err(raise)?;
     Ok(token_or_absent(heap, token))
 }
@@ -193,7 +193,7 @@ fn show_drawer_list(
     let render = decode::optional(or_false(render), |render| {
         decode::callback(heap, render, "#:render", 2, ctx)
     })?;
-    let items = decode::drawer_rows(heap, items, render)?;
+    let items = decode::ui::drawer_rows(heap, items, render)?;
     let selected = selected.map_or(Ok(0), |value| decode::non_negative(value, "#:selected"))?;
     let truncate = truncate.map_or(Ok(TruncateEnd::Tail), |value| {
         decode::symbol_of(heap, value, "#:truncate", &TruncateEnd::NAMED)
@@ -231,7 +231,7 @@ fn update_drawer_list(
     let render = decode::optional(or_false(render), |render| {
         decode::callback(heap, render, "#:render", 2, ctx)
     })?;
-    let items = decode::drawer_rows(heap, items, render)?;
+    let items = decode::ui::drawer_rows(heap, items, render)?;
     let applied = ui::update_drawer_list(ctx, token, items, on_select, selected).map_err(raise)?;
     Ok(Value::Bool(applied))
 }
@@ -295,8 +295,8 @@ fn picker(
     }: Arguments<3, 0, 6>,
 ) -> Result<Value, Error> {
     let pane = decode::focused_pane(heap, ctx, pane, "pane")?;
-    let items = decode::picker_items(heap, items)?;
-    let keymap = decode::picker_keymap(heap, keymap, "keymap", ctx)?;
+    let items = decode::ui::picker_items(heap, items)?;
+    let keymap = decode::ui::picker_keymap(heap, keymap, "keymap", ctx)?;
     let pending = decode::boolean(or_false(pending), "#:pending")?;
     let common = common_opts(
         ctx,
@@ -319,7 +319,7 @@ fn live_picker(
     arguments: &[Value],
 ) -> Result<Value, Error> {
     let pane = decode::focused_pane(heap, ctx, arguments[0], "pane")?;
-    let keymap = decode::picker_keymap(heap, arguments[1], "keymap", ctx)?;
+    let keymap = decode::ui::picker_keymap(heap, arguments[1], "keymap", ctx)?;
     let on_query_change = decode::callback(heap, arguments[4], "on-query-change", 2, ctx)?;
     let common = common_opts(
         ctx,
@@ -365,7 +365,7 @@ fn feed(
     mode: PickerFeedMode,
 ) -> Result<Value, Error> {
     let token = decode::token_or_none(arguments[0], "token")?;
-    let items = decode::picker_items(heap, arguments[1])?;
+    let items = decode::ui::picker_items(heap, arguments[1])?;
     let applied = ui::picker_feed(ctx, token, items, mode).map_err(raise)?;
     Ok(Value::Bool(applied))
 }

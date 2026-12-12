@@ -26,7 +26,7 @@ use super::{EditorState, commands};
 /// headers are on, its committed syntax layers, which decide how many header
 /// rows the top margin grows by.
 ///
-/// `frame::reveal_due_cursor` stores this in
+/// `settle::reveal_due_cursor` stores this in
 /// `PaneBufferState::last_layout_key` and compares it against a fresh one
 /// each time it runs (resize, wrap-mode change, buffer switch, decoration
 /// generation, a parse landing while headers are on, a fold opening or
@@ -334,7 +334,7 @@ impl ShownLines {
 
 /// The lines pane `pid` shows between frames, for `(viewport-range pane)`,
 /// `(buffer-viewport-ranges pane)` and the `OnViewportChange` payload, read
-/// from the settled view (`frame::settled_pane_rows`).
+/// from the settled view (`settle::settled_pane_rows`).
 pub(in crate::editor) fn shown_lines(
     state: &mut EditorState,
     view: &mut EngineView,
@@ -343,7 +343,7 @@ pub(in crate::editor) fn shown_lines(
     let size = state.pane_size(view, pid);
     let key = state.layout_key(view, pid, size);
     let doc = state.buffers.get(view.panes[pid].buffer_id());
-    let (mut dlm, viewport, rows) = super::frame::settled_pane_rows(
+    let (mut dlm, viewport, rows) = super::settle::settled_pane_rows(
         &state.buffers,
         &mut state.panes.entries,
         &mut view.panes,
