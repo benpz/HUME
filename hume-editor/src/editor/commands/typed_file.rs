@@ -265,11 +265,11 @@ pub(in crate::editor) enum WriteKind<'a> {
 
 impl<'a> WriteKind<'a> {
     pub(in crate::editor) fn classify(buf: &'a Buffer, arg: Option<&'a str>) -> Self {
-        let read_only = buf.is_read_only();
+        let view = buf.is_view();
         match arg {
-            Some(path) if read_only => Self::Export(path),
+            Some(path) if view => Self::Export(path),
             Some(path) => Self::SaveAs(path),
-            None if read_only => Self::Refused(TextRefusal::ReadOnly.message(buf)),
+            None if view => Self::Refused(TextRefusal::ReadOnly.message(buf)),
             None => buf
                 .file()
                 .map_or_else(|| Self::Refused("no file name".to_string()), Self::Save),

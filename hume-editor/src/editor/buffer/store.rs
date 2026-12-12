@@ -16,7 +16,7 @@ use hume_engine::pipeline::Cycle;
 use hume_platform::path::AbsolutePath;
 use hume_treesitter::syntax::Syntax;
 
-use crate::editor::buffer::{Buffer, NewBuffer, Origin, SavedSelections, ViewLabel};
+use crate::editor::buffer::{Backing, Buffer, NewBuffer, Origin, SavedSelections, ViewLabel};
 use crate::editor::clock::Clock;
 use crate::editor::doc_ops::HistoryAdmitted;
 
@@ -92,13 +92,20 @@ impl BufferStore {
             NewBuffer::Scratch(text) => {
                 self.scratch_count += 1;
                 let number = ScratchNumber(self.scratch_count);
-                (text, Origin::Scratch(number), None)
+                let backing = Backing::Scratch(number);
+                (text, Origin::Real { backing }, None)
             }
             NewBuffer::File {
                 text,
                 file,
                 pending_dump,
-            } => (text, Origin::File(file), pending_dump),
+            } => (
+                text,
+                Origin::Real {
+                    backing: Backing::File(file),
+                },
+                pending_dump,
+            ),
             NewBuffer::View { text, label } => (text, Origin::View(label), None),
         };
         let buffer = Buffer::new(text, origin, pending_dump, self.clock.clone());

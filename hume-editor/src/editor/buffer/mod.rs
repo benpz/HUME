@@ -160,12 +160,18 @@ impl HistoryMark {
 
 /// What a buffer's text belongs to.
 enum Origin {
-    /// Nothing: a scratch buffer, named by its number.
-    Scratch(ScratchNumber),
-    File(BufferFile),
+    /// Text the user owns: a file's or a scratch buffer's.
+    Real { backing: Backing },
     /// A read-only view of text the editor or a plugin built, such as
     /// `[messages]`, named by its label in the statusline and `:ls`.
     View(ViewLabel),
+}
+
+/// Where a real buffer's text is kept.
+enum Backing {
+    /// Nothing: a scratch buffer, named by its number.
+    Scratch(ScratchNumber),
+    File(BufferFile),
 }
 
 /// What a new buffer is made from. [`store::BufferStore::open`] builds the
@@ -445,10 +451,16 @@ impl Buffer {
     }
 
     /// `true` for a view buffer (`[messages]`, `[plugin-status]`, a plugin's
-    /// view), which blocks user edits: `doc_ops` refuses every text change
-    /// and Insert mode is refused. It may still be highlighted.
-    pub(crate) fn is_read_only(&self) -> bool {
+    /// view): text the editor or a plugin built, which no file backs and no
+    /// language is detected for.
+    pub(crate) fn is_view(&self) -> bool {
         matches!(self.origin, Origin::View(_))
+    }
+
+    /// `true` when the buffer blocks user edits: `doc_ops` refuses every
+    /// text change and Insert mode is refused. It may still be highlighted.
+    pub(crate) fn is_read_only(&self) -> bool {
+        self.is_view()
     }
 
     /// `true` while a [`TextHold`] on this buffer is alive.
@@ -548,15 +560,22 @@ impl Buffer {
     /// Bind the buffer to `file`. A view buffer is never bound to one: a
     /// write of it is an export (see `WriteKind::classify`).
     pub(in crate::editor::buffer) fn set_file(&mut self, file: BufferFile) {
-        debug_assert!(!self.is_read_only(), "a view buffer is bound to a file");
-        self.origin = Origin::File(file);
+        match &mut self.origin {
+            Origin::Real { backing } => *backing = Backing::File(file),
+            Origin::View(_) => debug_assert!(false, "a view buffer is bound to a file"),
+        }
     }
 
     /// The backing file, or `None` for scratch/synthetic buffers.
     pub(in crate::editor) fn file(&self) -> Option<&BufferFile> {
         match &self.origin {
-            Origin::File(file) => Some(file),
-            Origin::Scratch(_) | Origin::View(_) => None,
+            Origin::Real {
+                backing: Backing::File(file),
+            } => Some(file),
+            Origin::Real {
+                backing: Backing::Scratch(_),
+            }
+            | Origin::View(_) => None,
         }
     }
 
@@ -564,7 +583,7 @@ impl Buffer {
     pub(in crate::editor) fn label(&self) -> Option<&ViewLabel> {
         match &self.origin {
             Origin::View(label) => Some(label),
-            Origin::Scratch(_) | Origin::File(_) => None,
+            Origin::Real { .. } => None,
         }
     }
 
@@ -596,8 +615,12 @@ impl Buffer {
     /// buffers, `*scratch*` or `*scratch-N*` for scratch ones.
     pub(crate) fn display_name(&self) -> String {
         match &self.origin {
-            Origin::Scratch(number) => number.to_string(),
-            Origin::File(file) => file.file_name().to_string_lossy().into_owned(),
+            Origin::Real {
+                backing: Backing::Scratch(number),
+            } => number.to_string(),
+            Origin::Real {
+                backing: Backing::File(file),
+            } => file.file_name().to_string_lossy().into_owned(),
             Origin::View(label) => label.to_string(),
         }
     }
@@ -675,7 +698,7 @@ impl Buffer {
         change: &ChangeSet,
     ) {
         debug_assert!(
-            self.is_read_only(),
+            self.is_view(),
             "follow_view_change: an edit to a writable buffer belongs in its history"
         );
         if !change.is_identity() {
