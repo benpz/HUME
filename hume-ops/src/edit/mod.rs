@@ -45,7 +45,7 @@ pub use insert::{
 pub use join::{JoinPlan, apply_join_plan, join_comment_sites, plan_join_lines};
 pub use paste::{paste_after, paste_before, paste_placement, replaced_texts};
 pub use pipe::fit_pipe_output;
-pub use reflow::{ReflowOpts, ReflowRefusal, reflow_comment_sites, reflow_lines};
+pub use reflow::{ReflowOpts, reflow_comment_sites, reflow_lines};
 pub use replace::{
     replace_around_cursors, replace_each_selection, replace_selections,
     replace_span_around_cursors, word_start_before,

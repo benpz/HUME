@@ -26,7 +26,7 @@ use hume_editing::edit::{Edited, Landing, Landings, edit};
 use hume_editing::selection::{EditView, Facing};
 use hume_editing::state::EditState;
 use hume_editing::text::BufferText;
-use hume_rope::cluster::{ClusterRange, ClusterStart};
+use hume_rope::cluster::ClusterStart;
 use hume_rope::line::ContentLine;
 use hume_rope::offset::{ExclusiveRange, InclusiveRange};
 use hume_rope::width::str_width;
@@ -42,13 +42,6 @@ pub struct ReflowOpts {
     pub width: NonZeroUsize,
     /// Columns between tab stops, for a prefix that holds a tab.
     pub tab_width: u8,
-}
-
-/// Why [`reflow_lines`] made no edit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ReflowRefusal {
-    /// Every region already reads as reflowing would leave it.
-    AlreadyReflowed,
 }
 
 /// Where [`reflow_lines`] reads a comment marker for the selections of
@@ -67,7 +60,7 @@ pub fn reflow_comment_sites(view: EditView<'_>) -> CommentSites {
 
 /// Reflow the lines each selection touches to `opts.width`. A region whose
 /// text changes is selected whole afterwards; a region that keeps its text
-/// keeps its selections.
+/// keeps its selections, so text already reflowed comes back unchanged.
 ///
 /// `comments` gives the comment marker at each site
 /// [`reflow_comment_sites`] lists for the selections of `state`.
@@ -75,52 +68,33 @@ pub fn reflow_comment_sites(view: EditView<'_>) -> CommentSites {
 /// # Panics
 /// Panics if `comments` were resolved for another text, or lack a site
 /// this reads.
-pub fn reflow_lines(
-    state: EditState,
-    comments: &SiteComments,
-    opts: ReflowOpts,
-) -> Result<Edited, ReflowRefusal> {
+pub fn reflow_lines(state: EditState, comments: &SiteComments, opts: ReflowOpts) -> Edited {
     let view = state.view();
     let text = state.text();
     comments.check_version(text.version(), "reflow_lines");
-    let regions = line_groups(&view);
-    // Computed before the edit so that text already reflowed records no
-    // undo step and leaves a clean buffer clean.
-    let reflowed: Vec<Option<(ClusterRange, String)>> = regions
-        .iter()
-        .map(|region| {
-            let span = text.lines().span(region.lines.start, region.lines.end);
-            let new = reflow_region(text, region.lines, comments, opts);
-            (text.slice(span.chars()) != new.as_str()).then_some((span, new))
-        })
-        .collect();
-    if reflowed.iter().all(Option::is_none) {
-        return Err(ReflowRefusal::AlreadyReflowed);
-    }
-    Ok(edit(&state, |builder| {
+    edit(&state, |builder| {
         let mut landings = Vec::new();
         let mut primary = 0;
-        for (region, new) in regions.iter().zip(&reflowed) {
-            match new {
-                Some((span, new)) => {
-                    if region.selections.iter().any(|sel| sel.is_primary()) {
+        for region in line_groups(&view) {
+            let span = text.lines().span(region.lines.start, region.lines.end);
+            let new = reflow_region(text, region.lines, comments, opts);
+            if text.slice(span.chars()) == new.as_str() {
+                for sel in &region.selections {
+                    if sel.is_primary() {
                         primary = landings.len();
                     }
-                    let mark = builder.replace(*span, new);
-                    landings.push(Landing::covering(mark, Facing::Forward));
+                    landings.push(Landing::kept(sel.selection()));
                 }
-                None => {
-                    for sel in &region.selections {
-                        if sel.is_primary() {
-                            primary = landings.len();
-                        }
-                        landings.push(Landing::kept(sel.selection()));
-                    }
+            } else {
+                if region.selections.iter().any(|sel| sel.is_primary()) {
+                    primary = landings.len();
                 }
+                let mark = builder.replace(span, &new);
+                landings.push(Landing::covering(mark, Facing::Forward));
             }
         }
         Landings::new(landings, primary)
-    }))
+    })
 }
 
 /// A line split where its words start.

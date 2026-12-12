@@ -19,8 +19,7 @@ use crate::editor::registry::ArgError;
 use crate::editor::settings::{THEME, TableKey};
 use crate::editor::syntax::{SyntaxUse, ensure_syntax_current};
 use hume_ops::edit::{
-    ReflowOpts, ReflowRefusal, SortOpts, SortRefusal, reflow_comment_sites, reflow_lines,
-    sort_lines,
+    ReflowOpts, SortOpts, SortRefusal, reflow_comment_sites, reflow_lines, sort_lines,
 };
 
 // ── Message log ──────────────────────────────────────────────────────────────
@@ -527,9 +526,9 @@ pub(in crate::editor) fn typed_sort(
     let t = fp.pane();
     super::ensure_writable(&mut ed.state, &ed.view, t)?;
 
-    // Computing the sort before touching the buffer is what lets a refusal
-    // (`SortRefusal`) leave the buffer untouched: an identity edit would
-    // still record an undo revision and mark the buffer dirty.
+    // Computing the sort before touching the buffer lets a refusal
+    // (`SortRefusal`) say why nothing moved and leave the selections as they
+    // are, where the edit would select each one's whole lines.
     let result = sort_lines(
         hume_editing::state::EditState::bind(
             super::doc(&ed.state, &ed.view, t).text().clone(),
@@ -588,19 +587,15 @@ pub(in crate::editor) fn typed_reflow(
         width,
         tab_width: buf.overrides.indent_width(&ed.state.settings),
     };
-    let result = reflow_lines(
-        t.state(&ed.state.panes.entries, &ed.view).state(buf.text()),
-        &comments,
-        opts,
-    );
-    let edited = match result {
-        Ok(edited) => edited,
-        Err(ReflowRefusal::AlreadyReflowed) => {
-            ed.report(Severity::Info, "already reflowed");
-            return Ok(());
-        }
-    };
-    super::apply_pane_edit(&mut ed.state, &ed.view, t, move |_| edited)?;
+    let mut unchanged = false;
+    super::apply_pane_edit(&mut ed.state, &ed.view, t, |state| {
+        let edited = reflow_lines(state, &comments, opts);
+        unchanged = edited.changes().is_identity();
+        edited
+    })?;
+    if unchanged {
+        ed.report(Severity::Info, "already reflowed");
+    }
     Ok(())
 }
 

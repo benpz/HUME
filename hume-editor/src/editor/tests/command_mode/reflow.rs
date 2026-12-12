@@ -63,7 +63,7 @@ fn reflow_undo_restores_text_and_selections_in_one_step() {
 fn reflow_on_text_that_already_fits_reports_info_and_leaves_buffer_clean() {
     let mut ed = editor_from("-[aa bb\ncc]>\n");
     ed.execute_typed("reflow 5", None)
-        .expect("text that already fits is refused, not an error");
+        .expect("text that already fits is not an error");
     assert_eq!(ed.state.status_msg.text(), Some("already reflowed"));
     assert!(!focused_unsaved(&ed));
     assert!(!ed.doc().can_undo());

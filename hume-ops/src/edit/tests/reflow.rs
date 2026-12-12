@@ -14,7 +14,7 @@ fn reflow_with(
     sels: SelectionSet,
     width: usize,
     comments: Comments<'_>,
-) -> Result<Edited, ReflowRefusal> {
+) -> Edited {
     let sites = comments.resolve(reflow_comment_sites(EditView::bind(&text, &sels)), &text);
     let opts = ReflowOpts {
         width: NonZeroUsize::new(width).expect("a test width is positive"),
@@ -25,7 +25,7 @@ fn reflow_with(
 
 /// Reflow at `width` in a language without comments.
 fn reflow(text: BufferText, sels: SelectionSet, width: usize) -> Edited {
-    reflow_with(text, sels, width, Comments::None).expect("the text changes")
+    reflow_with(text, sels, width, Comments::None)
 }
 
 /// Reflow at `width` in a language whose line comment tokens are `tokens`.
@@ -37,7 +37,6 @@ fn reflow_in_tokens(text: BufferText, sels: SelectionSet, width: usize, tokens: 
         width,
         Comments::Line(CommentTokens::Line(&tokens)),
     )
-    .expect("the text changes")
 }
 
 /// Reflow at `width` in a language whose line comment tokens are `//`,
@@ -216,7 +215,7 @@ fn a_token_with_its_last_character_repeated_is_kept_whole() {
 /// Reflow at `width` in a language without line comments, every line
 /// inside a block comment.
 fn reflow_in_block_comment(text: BufferText, sels: SelectionSet, width: usize) -> Edited {
-    reflow_with(text, sels, width, Comments::InBlock).expect("the text changes")
+    reflow_with(text, sels, width, Comments::InBlock)
 }
 
 #[test]
@@ -386,13 +385,12 @@ fn a_region_that_already_fits_keeps_its_selection() {
 }
 
 #[test]
-fn text_that_already_fits_is_refused() {
-    // Applying an identity edit would still record an undo step and mark a
-    // clean buffer modified.
+fn text_that_already_fits_comes_back_unchanged() {
     let (text, sels) = test_fixtures::testing::parse_state("-[aa bb\ncc]>\n");
-    assert_eq!(
-        reflow_with(text, sels, 5, Comments::None).err(),
-        Some(ReflowRefusal::AlreadyReflowed)
+    assert!(
+        reflow_with(text, sels, 5, Comments::None)
+            .changes()
+            .is_identity()
     );
 }
 
