@@ -24,7 +24,7 @@ fn reflow_with(
 }
 
 /// Reflow at `width` in a language without comments.
-fn reflow(text: BufferText, sels: SelectionSet, width: usize) -> Edited {
+pub(super) fn reflow(text: BufferText, sels: SelectionSet, width: usize) -> Edited {
     reflow_with(text, sels, width, Comments::None)
 }
 
@@ -310,6 +310,24 @@ fn a_list_item_after_text_starts_a_new_paragraph() {
 }
 
 #[test]
+fn a_number_of_nine_digits_marks_a_list_item() {
+    assert_state!(
+        "-[aa\n123456789. bb]>\n",
+        |(text, sels)| reflow(text, sels, 40),
+        "-[aa\n123456789. bb]>\n"
+    );
+}
+
+#[test]
+fn a_number_of_ten_digits_is_text() {
+    assert_state!(
+        "-[aa\n1234567890. bb]>\n",
+        |(text, sels)| reflow(text, sels, 40),
+        "-[aa 1234567890. bb\n]>"
+    );
+}
+
+#[test]
 fn quoted_lines_join_as_a_quote() {
     assert_state!(
         "-[> aa\n> bb\n> cc dd]>\n",
@@ -351,6 +369,105 @@ fn a_spaced_dash_never_starts_a_wrapped_line() {
         "-[aa bb - cc]>\n",
         |(text, sels)| reflow(text, sels, 5),
         "-[aa\nbb -\ncc\n]>"
+    );
+}
+
+#[test]
+fn a_heading_marker_never_starts_a_wrapped_line() {
+    assert_state!(
+        "-[aaaa # bb]>\n",
+        |(text, sels)| reflow(text, sels, 5),
+        "-[aaaa #\nbb\n]>"
+    );
+}
+
+#[test]
+fn a_heading_separates_paragraphs_and_stays() {
+    assert_state!(
+        "-[## Title\naa\nbb]>\n",
+        |(text, sels)| reflow(text, sels, 20),
+        "-[## Title\naa bb\n]>"
+    );
+}
+
+#[test]
+fn a_heading_wider_than_the_width_stays_whole() {
+    assert_state!(
+        "-[# aa bb cc]>\n",
+        |(text, sels)| reflow(text, sels, 5),
+        "-[# aa bb cc]>\n"
+    );
+}
+
+#[test]
+fn seven_hashes_are_not_a_heading() {
+    assert_state!(
+        "-[aa\n####### bb]>\n",
+        |(text, sels)| reflow(text, sels, 20),
+        "-[aa ####### bb\n]>"
+    );
+}
+
+#[test]
+fn a_word_starting_with_a_comment_token_never_starts_a_wrapped_line() {
+    assert_state!(
+        "-[aaaa #123]>\n",
+        |(text, sels)| reflow_in_tokens(text, sels, 5, &["#"]),
+        "-[aaaa #123]>\n"
+    );
+}
+
+#[test]
+fn a_word_never_repeats_a_comment_marker_written_without_a_blank() {
+    assert_state!(
+        "-[//aa bb /cc]>\n",
+        |(text, sels)| reflow_in_tokens(text, sels, 7, &["//"]),
+        "-[//aa\n//bb /cc\n]>"
+    );
+}
+
+#[test]
+fn a_word_never_lengthens_a_comment_marker_written_without_a_blank() {
+    assert_state!(
+        "-[//aa bb !cc]>\n",
+        |(text, sels)| reflow_in_comments(text, sels, 7),
+        "-[//aa\n//bb !cc\n]>"
+    );
+}
+
+#[test]
+fn a_dash_before_a_no_break_space_never_starts_a_wrapped_line() {
+    assert_state!(
+        "-[aaaa -\u{a0}b]>\n",
+        |(text, sels)| reflow(text, sels, 5),
+        "-[aaaa -\u{a0}b]>\n"
+    );
+}
+
+#[test]
+fn a_quote_marker_word_never_starts_a_wrapped_line() {
+    assert_state!(
+        "-[aa bb > cc]>\n",
+        |(text, sels)| reflow(text, sels, 5),
+        "-[aa\nbb >\ncc\n]>"
+    );
+}
+
+#[test]
+fn a_numbered_marker_word_never_starts_a_wrapped_line() {
+    assert_state!(
+        "-[aa bb 1. cc]>\n",
+        |(text, sels)| reflow(text, sels, 5),
+        "-[aa\nbb 1.\ncc\n]>"
+    );
+}
+
+#[test]
+fn a_tab_between_words_splits_them() {
+    assert_state!(
+        "-[aa\tbb]>\n",
+        |(text, sels)| reflow(text, sels, 3),
+        "-[aa\nbb\n]>"
     );
 }
 
@@ -398,6 +515,15 @@ fn a_region_that_already_fits_keeps_its_selection() {
         "-{a}>a\n-[bb cc]>\n",
         |(text, sels)| reflow(text, sels, 2),
         "-{a}>a\n-[bb\ncc\n]>"
+    );
+}
+
+#[test]
+fn a_primary_in_an_unchanged_region_after_a_changed_one_stays_primary() {
+    assert_state!(
+        "-{aa bb}>\n-[c]>c\n",
+        |(text, sels)| reflow(text, sels, 2),
+        "-{aa\nbb\n}>-[c]>c\n"
     );
 }
 

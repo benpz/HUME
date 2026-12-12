@@ -18,7 +18,7 @@ use super::apply_edit;
 use super::comment::{CommentSites, SiteComments};
 use crate::auto_pairs::{Pair, pair_around};
 use crate::register::Placement;
-use crate::word_unit::{next_nonblank, prev_nonblank};
+use crate::word_unit::prev_nonblank;
 
 /// Insert `ch` at every selection.
 ///
@@ -389,11 +389,11 @@ fn comment_prefix(
     split: ClusterStart,
     comments: &SiteComments,
 ) -> Option<String> {
-    let marker = comments.marker_at(comment_site(indent)?)?.range();
-    if split.offset() < marker.end().offset() {
+    let marker = comments.marker_at(comment_site(indent)?)?;
+    if split.offset() < marker.range().end().offset() {
         return None;
     }
-    let end = next_nonblank(text, marker.end(), split.into()).unwrap_or(split);
+    let end = marker.text_start(text, indent.line_break).min(split);
     Some(
         text.slice(ExclusiveRange::new(indent.start.offset(), end.offset()))
             .to_string(),

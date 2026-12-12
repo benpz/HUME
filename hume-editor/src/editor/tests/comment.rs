@@ -273,6 +273,15 @@ fn reflow_keeps_the_languages_comment_token_on_each_line() {
     assert_eq!(state(&ed), "-[// aa bb\n// cc dd\n]>");
 }
 
+#[test]
+fn reflow_never_starts_a_wrapped_line_with_the_languages_comment_token() {
+    let mut ed = editor_in("-[Fix the crash, see #123]>\n", "git-commit", &["#"], &[]);
+
+    ed.execute_typed("reflow 20", None).unwrap();
+
+    assert_eq!(state(&ed), "-[Fix the crash,\nsee #123\n]>");
+}
+
 /// [`rust_editor`] with the rust fixture grammar attached and its first
 /// parse drained, so the tree is current.
 fn rust_grammar_editor(src: &str) -> Editor {

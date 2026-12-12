@@ -140,3 +140,24 @@ fn insert_pair_close_lands_on_the_close_before_the_sample() {
         );
     }
 }
+
+#[test]
+fn reflow_keeps_every_cluster_but_the_spaces_and_breaks_between_words() {
+    let kept = |text: &str| -> Vec<String> {
+        text.graphemes(true)
+            .filter(|c| *c != " " && *c != "\n")
+            .map(str::to_owned)
+            .collect()
+    };
+    for s in ALL {
+        let marked = format!("-[aa {s}bb cc]>\n");
+        let (text, sels) = parse_state(&marked);
+        let before = kept(&text.to_string());
+        let reflowed = super::reflow::reflow(text, sels, 3);
+        assert_eq!(
+            kept(&reflowed.state().text().to_string()),
+            before,
+            "sample {s:?}"
+        );
+    }
+}

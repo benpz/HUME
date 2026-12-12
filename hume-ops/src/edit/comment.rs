@@ -8,7 +8,7 @@
 //! uncommented, whichever kind it holds; otherwise every unit is commented
 //! in its preferred kind.
 
-use hume_core::{BlockCommentPair, CommentTokens};
+use hume_core::{BlockCommentPair, CommentTokens, LineCommentTokens, is_space_char};
 use hume_editing::edit::{Edited, Landing, Landings, edit};
 use hume_editing::selection::EditView;
 use hume_editing::state::EditState;
@@ -17,6 +17,8 @@ use hume_editing::word::blank_class;
 use hume_rope::cluster::{ClusterBound, ClusterRange, ClusterStart};
 use hume_rope::line::ContentLine;
 use hume_rope::offset::{CharOffset, ExclusiveRange, InclusiveRange};
+
+use unicode_segmentation::UnicodeSegmentation;
 
 use super::line_groups;
 use crate::word_unit::{next_nonblank, prev_nonblank};
@@ -381,14 +383,14 @@ impl CommentSites {
     }
 
     /// The comment marker at each site, under the tokens `tokens_at` gives
-    /// there. A line comment marker is the longest line token, through every
-    /// repeat of its last character after it, so `;;` is one marker for a
-    /// `;` token and `///` one for a `//` token. Without one, a block comment
-    /// leader is a `*` and its repeats followed by a blank or the line's end,
-    /// on a line that lines starting the same way lead up from a line
-    /// opening a block comment: one whose start ends in `*` (`/*`, `(*`),
-    /// at that line's indent end, and whose end does not close it on that
-    /// line.
+    /// there, and those tokens' line comment tokens. A line comment marker
+    /// is the longest line token, through every repeat of its last character
+    /// after it, so `;;` is one marker for a `;` token and `///` one for a
+    /// `//` token. Without one, a block comment leader is a `*` and its
+    /// repeats followed by a blank or the line's end, on a line that lines
+    /// starting the same way lead up from a line opening a block comment:
+    /// one whose start ends in `*` (`/*`, `(*`), at that line's indent end,
+    /// and whose end does not close it on that line.
     ///
     /// # Panics
     /// Panics if the sites were computed for another text.
@@ -399,25 +401,34 @@ impl CommentSites {
     ) -> SiteComments {
         self.check_text(text);
         let mut openers = OpenerWalk::default();
+        let mut line_tokens: Vec<LineCommentTokens> = Vec::new();
+        let mut resolved = Vec::with_capacity(self.sites.len());
+        for at in self.sites {
+            let tokens = tokens_at(at);
+            let marker = tokens.and_then(|tokens| {
+                line_comment_token(text, at, tokens)
+                    .map(|token| CommentMarker::Line(with_repeats(text, token)))
+                    .or_else(|| {
+                        let leader = leader_at(text, at)?;
+                        let opener = openers.opener(text, at)?;
+                        opens_block(text, opener, tokens).then_some(CommentMarker::Leader(leader))
+                    })
+            });
+            let line = tokens.and_then(CommentTokens::line).map(|line| {
+                line_tokens
+                    .iter()
+                    .position(|known| known == line)
+                    .unwrap_or_else(|| {
+                        line_tokens.push(line.clone());
+                        line_tokens.len() - 1
+                    })
+            });
+            resolved.push(Site { at, marker, line });
+        }
         SiteComments {
             version: self.version,
-            markers: self
-                .sites
-                .into_iter()
-                .map(|site| {
-                    let marker = tokens_at(site).and_then(|tokens| {
-                        line_comment_token(text, site, tokens)
-                            .map(|token| CommentMarker::Line(with_repeats(text, token)))
-                            .or_else(|| {
-                                let leader = leader_at(text, site)?;
-                                let opener = openers.opener(text, site)?;
-                                opens_block(text, opener, tokens)
-                                    .then_some(CommentMarker::Leader(leader))
-                            })
-                    });
-                    (site, marker)
-                })
-                .collect(),
+            sites: resolved,
+            line_tokens,
         }
     }
 
@@ -454,12 +465,32 @@ impl CommentMarker {
     pub(in crate::edit) fn same_text(self, other: Self, text: &BufferText) -> bool {
         text.slice(self.range().chars()) == text.slice(other.range().chars())
     }
+
+    /// Where the text of the line this marker starts begins: past the marker
+    /// and the blanks after it, or `line_break` when nothing else is there.
+    pub(in crate::edit) fn text_start(
+        self,
+        text: &BufferText,
+        line_break: ClusterStart,
+    ) -> ClusterStart {
+        next_nonblank(text, self.range().end(), line_break.into()).unwrap_or(line_break)
+    }
 }
 
-/// The comment marker at each of a planner's [`CommentSites`].
+/// The comment marker at each of a planner's [`CommentSites`], and the line
+/// comment tokens of the language there.
 pub struct SiteComments {
     version: TextVersion,
-    markers: Vec<(ClusterStart, Option<CommentMarker>)>,
+    sites: Vec<Site>,
+    /// Each set of line comment tokens a site has, once.
+    line_tokens: Vec<LineCommentTokens>,
+}
+
+struct Site {
+    at: ClusterStart,
+    marker: Option<CommentMarker>,
+    /// The index of its line comment tokens in `SiteComments::line_tokens`.
+    line: Option<usize>,
 }
 
 impl SiteComments {
@@ -477,13 +508,38 @@ impl SiteComments {
     /// # Panics
     /// Panics if `site` is not one of the sites these were resolved from.
     pub(in crate::edit) fn marker_at(&self, site: ClusterStart) -> Option<CommentMarker> {
+        self.site(site).marker
+    }
+
+    /// The line comment tokens of the language at `site`.
+    ///
+    /// # Panics
+    /// Panics if `site` is not one of the sites these were resolved from.
+    pub(in crate::edit) fn line_tokens_at(&self, site: ClusterStart) -> Option<&LineCommentTokens> {
+        self.site(site).line.map(|index| &self.line_tokens[index])
+    }
+
+    fn site(&self, site: ClusterStart) -> &Site {
         let index = self
-            .markers
-            .binary_search_by_key(&site.offset(), |(at, _)| at.offset())
+            .sites
+            .binary_search_by_key(&site.offset(), |resolved| resolved.at.offset())
             .unwrap_or_else(|_| {
                 panic!("no comment site was resolved at {}", site.offset().index())
             });
-        self.markers[index].1
+        &self.sites[index]
+    }
+
+    /// The comment marker that starts `line`.
+    ///
+    /// # Panics
+    /// Panics if `line`'s indent end is not one of the sites these were
+    /// resolved from.
+    pub(in crate::edit) fn line_marker(
+        &self,
+        text: &BufferText,
+        line: ContentLine,
+    ) -> Option<CommentMarker> {
+        self.marker_at(text.lines().indent_end(line))
     }
 }
 
@@ -582,6 +638,30 @@ pub(in crate::edit) fn line_comment_token(
         return None;
     }
     ClusterRange::between(text.full_slice(), start, token_end)
+}
+
+/// Whether a line whose text after its indent is `lead` then `word` may
+/// start with another line comment marker than a line holding `lead` alone:
+/// one of `tokens` longer than `lead` starts it, or `word` starts with
+/// `lead`'s last cluster, which a marker takes in as a repeat. A `lead`
+/// ending in a blank keeps its marker. A yes may be wrong; a no is not.
+pub(in crate::edit) fn may_read_another_marker(
+    lead: &str,
+    word: &str,
+    tokens: &LineCommentTokens,
+) -> bool {
+    let Some(last) = lead.graphemes(true).next_back() else {
+        return tokens.iter().any(|token| word.starts_with(token));
+    };
+    if last.starts_with(is_space_char) {
+        return false;
+    }
+    word.starts_with(last)
+        || tokens.iter().any(|token| {
+            token.len() > lead.len()
+                && token.starts_with(lead)
+                && word.starts_with(&token[lead.len()..])
+        })
 }
 
 /// The end of the cluster at `at` when it is one U+0020 ending by `limit`.

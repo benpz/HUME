@@ -4,24 +4,27 @@
 //! A line's prefix is its indent, then its comment marker (a line comment
 //! token, or the `*` leader of a line inside a block comment), any quote
 //! markers (runs of `>`) and at most one list marker (`-`, `*`, `+`, or one
-//! to nine digits then `.` or `)`), each with the blanks after it. These
-//! blanks are the ones indentation counts, no-break and ideographic spaces
-//! included. A paragraph is a run of lines that share one comment marker,
-//! or none, and one quote depth, and a list item starts a new one. A line
-//! with nothing after its prefix separates paragraphs and stays as it is.
+//! to nine digits then `.` or `)`) or heading marker (one to six `#`), each
+//! with the blanks after it. These blanks are the ones indentation counts,
+//! no-break and ideographic spaces included. A paragraph is a run of lines
+//! that share one comment marker, or none, and one quote depth, and a list
+//! item starts a new one. A line with nothing after its prefix, and a
+//! heading, separates paragraphs and stays as it is.
 //!
 //! A paragraph's words are its text after each line's prefix, split at
-//! spaces and tabs and filled greedily. A word that would read as a quote or
-//! list marker at the start of a line stays with the word before it. The
-//! first line keeps its own prefix and every later line takes the second
-//! line's, or on a one-line list item the first line's with its list marker
-//! turned to spaces, so a hanging indent survives. A word wider than the
-//! room after the prefix sits alone on its line, never broken.
+//! spaces and tabs and filled greedily. A word stays with the word before
+//! it when a wrapped line starting with it would read another prefix: a
+//! quote, list or heading marker, a line comment token, or a comment marker
+//! it lengthens. The first line keeps its own prefix and every later line
+//! takes the second line's. A one-line paragraph continues at its own
+//! prefix, with a list item's marker turned to spaces, so a hanging indent
+//! survives. A word wider than the room after the prefix sits alone on its
+//! line, never broken.
 
 use std::borrow::Cow;
 use std::num::NonZeroUsize;
 
-use hume_core::is_space_char;
+use hume_core::{LineCommentTokens, is_space_char};
 use hume_editing::edit::{Edited, Landing, Landings, edit};
 use hume_editing::selection::{EditView, Facing};
 use hume_editing::state::EditState;
@@ -30,10 +33,10 @@ use hume_rope::cluster::ClusterStart;
 use hume_rope::line::ContentLine;
 use hume_rope::offset::{ExclusiveRange, InclusiveRange};
 use hume_rope::width::str_width;
+use unicode_segmentation::UnicodeSegmentation;
 
-use super::comment::{CommentMarker, CommentSites, SiteComments};
+use super::comment::{CommentMarker, CommentSites, SiteComments, may_read_another_marker};
 use super::line_groups;
-use crate::word_unit::next_nonblank;
 
 /// How [`reflow_lines`] measures a line.
 #[derive(Debug, Clone, Copy)]
@@ -98,21 +101,30 @@ pub fn reflow_lines(state: EditState, comments: &SiteComments, opts: ReflowOpts)
 }
 
 /// A line split where its words start.
-struct LineParts {
-    /// The indent, the comment marker, the quote markers and the list
-    /// marker, each with the blanks after it.
+struct LineParts<'c> {
+    /// The indent, the comment marker, the quote markers and the list or
+    /// heading marker, each with the blanks after it.
     prefix: String,
     /// Where the list marker starts in `prefix`, on a list item.
     item_at: Option<usize>,
+    heading: bool,
     marker: Option<CommentMarker>,
+    /// The line comment tokens of the language at the line's indent end.
+    tokens: Option<&'c LineCommentTokens>,
     quote_depth: usize,
     /// The text after the prefix: empty on a blank line.
     body: String,
 }
 
-impl LineParts {
+impl LineParts<'_> {
+    /// Whether this line separates paragraphs and stays as it is: it holds
+    /// nothing after its prefix, or it is a heading.
+    fn stays(&self) -> bool {
+        self.body.is_empty() || self.heading
+    }
+
     /// Whether this line goes on with the paragraph `first` starts.
-    fn continues(&self, first: &LineParts, text: &BufferText) -> bool {
+    fn continues(&self, first: &LineParts<'_>, text: &BufferText) -> bool {
         let same_marker = match (self.marker, first.marker) {
             (Some(marker), Some(first)) => marker.same_text(first, text),
             (marker, first) => marker.is_none() && first.is_none(),
@@ -135,14 +147,16 @@ impl LineParts {
     }
 }
 
-fn line_parts(text: &BufferText, line: ContentLine, comments: &SiteComments) -> LineParts {
+fn line_parts<'c>(
+    text: &BufferText,
+    line: ContentLine,
+    comments: &'c SiteComments,
+) -> LineParts<'c> {
     let newline = text.lines().newline(line);
     let indent_end = text.lines().indent_end(line);
     let marker = comments.marker_at(indent_end);
     let body_start = match marker {
-        Some(marker) => {
-            next_nonblank(text, marker.range().end(), newline.into()).unwrap_or(newline)
-        }
+        Some(marker) => marker.text_start(text, newline),
         None => indent_end,
     };
     let piece = |from: ClusterStart, to: ClusterStart| {
@@ -157,51 +171,92 @@ fn line_parts(text: &BufferText, line: ContentLine, comments: &SiteComments) -> 
     LineParts {
         prefix,
         item_at,
+        heading: markers.heading,
         marker,
+        tokens: comments.line_tokens_at(indent_end),
         quote_depth: markers.quote_depth,
         body,
     }
 }
 
-/// The quote and list markers that start a line's text.
+/// The quote, list and heading markers that start a line's text.
 struct LeadingMarkers {
     quote_depth: usize,
     /// Where the list marker starts.
     item_at: Option<usize>,
+    /// A `#` to `######` marker starts the text after the quote markers.
+    heading: bool,
     /// Where the text after the markers and their blanks starts.
     body_at: usize,
 }
 
-/// The markers at the start of `text`, which starts with a non-blank or is
-/// empty.
+impl LeadingMarkers {
+    /// Whether a line starting this way reads a marker.
+    fn any(&self) -> bool {
+        self.quote_depth > 0 || self.item_at.is_some() || self.heading
+    }
+}
+
+/// The markers at the start of `text`. Text that starts with a blank has
+/// none.
 fn leading_markers(text: &str) -> LeadingMarkers {
     let mut quote_depth = 0;
     let mut at = 0;
     loop {
-        let word_end = text[at..]
-            .find(is_space_char)
-            .map_or(text.len(), |len| at + len);
+        let word_end = run_end(text, at, false);
         let word = &text[at..word_end];
-        let next = text[word_end..]
-            .find(|c| !is_space_char(c))
-            .map_or(text.len(), |len| word_end + len);
+        let next = run_end(text, word_end, true);
         if is_quote_marker(word) {
             quote_depth += word.len();
             at = next;
         } else {
             let item_at = is_list_marker(word).then_some(at);
-            let body_at = if item_at.is_some() { next } else { at };
+            let heading = is_heading_marker(word);
+            let body_at = if item_at.is_some() || heading {
+                next
+            } else {
+                at
+            };
             return LeadingMarkers {
                 quote_depth,
                 item_at,
+                heading,
                 body_at,
             };
         }
     }
 }
 
+/// Where the run of clusters from `at` that are blank, or not blank, ends.
+/// A cluster is blank when its first char is, the rule indentation uses.
+fn run_end(text: &str, at: usize, blank: bool) -> usize {
+    text[at..]
+        .grapheme_indices(true)
+        .find(|(_, cluster)| cluster.starts_with(is_space_char) != blank)
+        .map_or(text.len(), |(len, _)| at + len)
+}
+
+/// The words of `body`: the runs between clusters that are one space or one
+/// tab, so a space carrying a combining mark stays inside its word.
+fn words(body: &str) -> impl Iterator<Item = &str> {
+    let mut start = 0;
+    body.grapheme_indices(true)
+        .filter(|&(_, cluster)| matches!(cluster, " " | "\t"))
+        .map(|(at, cluster)| (at, at + cluster.len()))
+        .chain(std::iter::once((body.len(), body.len())))
+        .filter_map(move |(at, end)| {
+            let word = &body[start..at];
+            start = end;
+            (!word.is_empty()).then_some(word)
+        })
+}
+
 fn is_quote_marker(word: &str) -> bool {
     !word.is_empty() && word.bytes().all(|b| b == b'>')
+}
+
+fn is_heading_marker(word: &str) -> bool {
+    (1..=6).contains(&word.len()) && word.bytes().all(|b| b == b'#')
 }
 
 fn is_list_marker(word: &str) -> bool {
@@ -222,10 +277,11 @@ fn reflow_region(
     let mut paragraph: Vec<LineParts> = Vec::new();
     for line in lines.iter() {
         let parts = line_parts(text, line, comments);
-        if parts.body.is_empty() {
+        if parts.stays() {
             fill(&paragraph, opts, &mut out);
             paragraph.clear();
             out.push_str(&parts.prefix);
+            out.push_str(&parts.body);
             out.push('\n');
             continue;
         }
@@ -243,26 +299,31 @@ fn reflow_region(
 }
 
 /// Append `paragraph`'s words to `out`, filled greedily to `opts.width`.
-fn fill(paragraph: &[LineParts], opts: ReflowOpts, out: &mut String) {
+fn fill(paragraph: &[LineParts<'_>], opts: ReflowOpts, out: &mut String) {
     let Some(first) = paragraph.first() else {
         return;
     };
-    let later_prefix = paragraph.get(1).map_or_else(
-        || first.hanging(opts.tab_width),
-        |second| Cow::Borrowed(second.prefix.as_str()),
-    );
+    let (later, later_prefix) = match paragraph.get(1) {
+        Some(second) => (second, Cow::Borrowed(second.prefix.as_str())),
+        None => (first, first.hanging(opts.tab_width)),
+    };
+    let lead = &later_prefix[run_end(&later_prefix, 0, true)..];
     let words: Vec<&str> = paragraph
         .iter()
-        .flat_map(|line| line.body.split([' ', '\t']))
-        .filter(|word| !word.is_empty())
+        .flat_map(|line| words(&line.body))
         .collect();
     let width = opts.width.get();
     let later_width = str_width(&later_prefix, 0, opts.tab_width);
     out.push_str(&first.prefix);
     let mut col = str_width(&first.prefix, 0, opts.tab_width);
-    // A marker word joins the word before it, so no wrapped line starts with
-    // one and reads as a list item or a quote.
-    let groups = words.chunk_by(|_, word| is_quote_marker(word) || is_list_marker(word));
+    // A word joins the word before it when a wrapped line starting with it
+    // would read another prefix than `later_prefix`.
+    let groups = words.chunk_by(|_, word| {
+        leading_markers(word).any()
+            || later
+                .tokens
+                .is_some_and(|tokens| may_read_another_marker(lead, word, tokens))
+    });
     for (index, group) in groups.enumerate() {
         // A word holds no tab, so its width does not depend on its column.
         let group_width = group

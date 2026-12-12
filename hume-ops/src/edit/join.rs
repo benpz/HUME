@@ -6,12 +6,11 @@ use hume_editing::edit::{Landing, Landings, edit};
 use hume_editing::selection::{EditView, Facing};
 use hume_editing::state::EditState;
 use hume_editing::text::{BufferText, TextVersion};
-use hume_rope::cluster::{ClusterBound, ClusterRange};
+use hume_rope::cluster::ClusterRange;
 use hume_rope::line::ContentLine;
 use hume_rope::offset::{ExclusiveRange, InclusiveRange};
 
 use super::comment::{CommentMarker, CommentSites, SiteComments};
-use crate::word_unit::next_nonblank;
 
 /// The joins [`plan_join_lines`] computed, for the text it read: for each
 /// selection, the line pairs it joins.
@@ -57,18 +56,16 @@ pub fn plan_join_lines(view: EditView<'_>, comments: &SiteComments) -> JoinPlan 
             let Some(run) = run else {
                 return Vec::new();
             };
-            let mut marker = comment_marker(text, run.start, comments);
+            let mut marker = comments.line_marker(text, run.start);
             run.iter()
                 .map(|line| {
                     let next = line.advance(1);
-                    let next_marker = comment_marker(text, next, comments);
-                    let dropped = dropped_marker_end(text, marker, next_marker);
+                    let next_marker = comments.line_marker(text, next);
+                    let dropped = dropped_marker(text, marker, next_marker);
                     marker = next_marker;
                     let next_break = text.lines().newline(next);
                     let content_start = match dropped {
-                        Some(marker_end) => {
-                            next_nonblank(text, marker_end, next_break.into()).unwrap_or(next_break)
-                        }
+                        Some(dropped) => dropped.text_start(text, next_break),
                         None => text.lines().indent_end(next),
                     };
                     let joined = ClusterRange::between(
@@ -189,25 +186,16 @@ pub fn apply_join_plan(state: EditState, plan: JoinPlan) -> Edited {
     })
 }
 
-/// The comment marker that starts `line`.
-fn comment_marker(
-    text: &BufferText,
-    line: ContentLine,
-    comments: &SiteComments,
-) -> Option<CommentMarker> {
-    comments.marker_at(text.lines().indent_end(line))
-}
-
-/// The end of `next`, the next line's marker, when joining that line to one
-/// starting with `marker` drops it.
-fn dropped_marker_end(
+/// `next`, the next line's marker, when joining that line to one starting
+/// with `marker` drops it.
+fn dropped_marker(
     text: &BufferText,
     marker: Option<CommentMarker>,
     next: Option<CommentMarker>,
-) -> Option<ClusterBound> {
+) -> Option<CommentMarker> {
     let next = next?;
     match next {
-        CommentMarker::Leader(range) => Some(range.end()),
-        CommentMarker::Line(range) => marker?.same_text(next, text).then(|| range.end()),
+        CommentMarker::Leader(_) => Some(next),
+        CommentMarker::Line(_) => marker?.same_text(next, text).then_some(next),
     }
 }

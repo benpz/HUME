@@ -113,11 +113,13 @@ A single selection that spans several rows keeps its place in the buffer: the ro
 
 `:reflow` works on whole lines: every line a selection touches, so a cursor rewraps just its own line and `m i p` then `:reflow` rewraps a paragraph. Within those lines, a blank line separates paragraphs and stays where it is. Each paragraph's words are refilled to fit, and a word longer than the width gets a line of its own rather than being split.
 
-- The first line keeps its indentation, and the later lines take the second line's, so a hanging indent keeps its shape.
+- The first line keeps its indentation, and the later lines take the second line's, so a hanging indent keeps its shape. A paragraph of one line continues at its own indentation.
 - Each list item (`-`, `*`, `+`, `1.` or `1)`) is a paragraph of its own, and its later lines start under its text.
+- A heading (`#` to `######`) stays as it is and separates paragraphs.
 - Quoted lines (`>`) are refilled as a quote. A line holding only `>` separates paragraphs, and a change in quote depth starts a new one.
 - In a comment, each line keeps its comment marker (`//`, `#`, `--`, whatever the language uses). A line holding only the marker separates paragraphs, and a change from comment to code, or to another marker, starts a new one. The ` * ` that starts a line of a block comment is kept like a comment marker, in the comments where [Enter continues it](editing.md#comments).
-- Afterwards each rewrapped stretch is selected. When everything already fits, nothing changes and the message says so.
+- A word that would turn a wrapped line into a list item, a quote, a heading or a comment line stays at the end of the line before, even when that makes the line too long.
+- Afterwards each rewrapped stretch is selected. When the text is already wrapped this way, nothing changes and the message says so.
 
 `:earlier` and `:later` step through the undo history: back, then forward again along the path redo follows. A bare number counts revisions; a number with an `s`/`m`/`h`/`d` suffix names an age (`:earlier 90s`, `:later 2h`). Going past either end stops at the oldest or newest revision with a message.
 
