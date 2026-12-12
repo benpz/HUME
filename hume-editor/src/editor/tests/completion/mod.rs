@@ -15,7 +15,7 @@
 //!
 //! The real-server end-to-end flow (a fake `rust-analyzer` answering
 //! `textDocument/completion`, resolve, `additionalTextEdits`) lives in
-//! `tests/unix/lsp_completion_feature.rs`; the store's own unit tests in
+//! `tests/unix/lsp/completion_feature.rs`; the store's own unit tests in
 //! `completion/session/tests.rs`.
 
 use super::*;

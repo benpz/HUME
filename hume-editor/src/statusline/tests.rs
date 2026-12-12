@@ -466,7 +466,7 @@ fn readonly_element_renders_ro_label() {
 // (exact glyphs/spacing pinned via inline snapshots); data flow driven by a
 // live LSP server (the `Starting` → `Progress` → `Idle` transitions, and the
 // counts themselves) is covered as data assertions in
-// `editor::tests::lsp_statusline`.
+// `editor::tests::lsp::statusline`.
 
 use crate::editor::lsp::introspect::LspActivity;
 

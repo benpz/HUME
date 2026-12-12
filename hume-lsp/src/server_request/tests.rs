@@ -38,7 +38,7 @@ fn workspace_configuration_resolves_sections_from_settings() {
 }
 
 // workspace/applyEdit is answered separately (needs `&mut Editor`); see
-// hume-editor's `editor::tests::lsp_edits` for its coverage.
+// hume-editor's `editor::tests::lsp::edits` for its coverage.
 
 #[test]
 fn register_and_unregister_capability_and_progress_create_answer_null() {

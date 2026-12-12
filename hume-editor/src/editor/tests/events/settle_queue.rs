@@ -478,3 +478,53 @@ fn headless_step_then_settle_fires_a_queued_hook() {
         "settle() must fire the OnModeChange handler step() left queued"
     );
 }
+
+/// **Mouse input does not drain pending work itself; `Editor::run`'s loop
+/// does, once per iteration, via `settle()`.** The drain sits at the top of
+/// the run loop so it also covers async work that arrives without any input
+/// at all.
+///
+/// Setup: a hook is seeded directly into `pending_work` via `queue_event`.
+/// No scripting host is needed: `settle()` skips hooks with no registered
+/// handlers while still clearing the queue.
+#[test]
+fn mouse_click_leaves_hook_queued_until_the_next_settle() {
+    use crate::editor::event::EditorEvent;
+    use termina::event::Event as TerminalEvent;
+
+    let mut ed = Editor::for_testing(hume_editing::text::BufferText::from("hello\n"));
+
+    // Seed a pending hook (OnBufferSave, no handler registered, so
+    // settle() skips the script call but still removes it from the queue).
+    let bid = ed.focused_buffer_id();
+    let _pane = focused_pane(&ed);
+    ed.state
+        .queue_event(EditorEvent::OnBufferSave { buffer: bid });
+    assert!(
+        !ed.state.config.pending_work.is_empty(),
+        "pending_work must be non-empty before the event: drain has not run yet"
+    );
+
+    // Simulate a left-click at (0, 0). handle_input dispatches it but no
+    // longer drains, so the hook must still be queued right after.
+    let click = termina::event::MouseEvent {
+        kind: termina::event::MouseEventKind::Down(termina::event::MouseButton::Left),
+        column: 0,
+        row: 0,
+        modifiers: termina::event::Modifiers::NONE,
+    };
+    ed.handle_input(TerminalEvent::Mouse(click));
+    assert!(
+        !ed.state.config.pending_work.is_empty(),
+        "handle_input must not drain pending_work; that's settle()'s job now"
+    );
+
+    // The next `settle()` (what `Editor::run`'s loop calls once per
+    // iteration) is what actually clears it.
+    ed.settle();
+    assert!(
+        ed.state.config.pending_work.is_empty(),
+        "pending_work must be empty after settle(); got {:?}",
+        ed.state.config.pending_work
+    );
+}

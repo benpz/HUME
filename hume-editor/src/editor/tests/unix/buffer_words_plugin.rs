@@ -14,7 +14,7 @@ use super::*;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use crate::editor::tests::lsp_rig::{LspRig, RUST_ANALYZER, RigSpec};
+use crate::editor::tests::lsp::rig::{LspRig, RUST_ANALYZER, RigSpec};
 
 const BUFFER_WORDS_PLUGIN: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),

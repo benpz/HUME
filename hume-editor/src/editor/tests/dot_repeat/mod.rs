@@ -20,4 +20,5 @@ mod reads_and_menus;
 mod recipe_composition;
 mod replay_failures_and_accepts;
 mod script_and_insert_keys;
+mod script_commands;
 mod selection_recipe;

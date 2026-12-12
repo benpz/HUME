@@ -310,8 +310,8 @@ impl ReloadFixture {
 // plugin's `on-lsp-attach` and `on-diagnostics-changed` handlers are
 // installed by the time the attach and the first publish fire them.
 
-use super::lsp_rig::{LspRig, RUST_ANALYZER, RigSpec, file_uri};
 use crate::editor::lsp::LspState;
+use crate::editor::tests::lsp::rig::{LspRig, RUST_ANALYZER, RigSpec, file_uri};
 use hume_lsp::backend::ServerId;
 use hume_lsp::test_util::{RecordingLspBackend, RequestLog};
 
@@ -805,28 +805,11 @@ mod dot_repeat;
 mod dump_restore;
 mod editor_cwd;
 mod file_io;
+mod git_branch_element;
 mod git_diff_plugin;
 mod injections_editor;
 mod language_config;
-mod lsp_actions;
-mod lsp_batch;
-mod lsp_bridge;
-mod lsp_completion_feature;
-mod lsp_diagnostic_signs;
-mod lsp_diagnostics_ingest;
-mod lsp_diagnostics_inline;
-mod lsp_diagnostics_nav;
-mod lsp_format;
-mod lsp_goto;
-mod lsp_hover;
-mod lsp_inlay_feature;
-mod lsp_locations_refresh;
-mod lsp_multi_server;
-mod lsp_packaging;
-mod lsp_references;
-mod lsp_rename;
-mod lsp_sighelp;
-mod lsp_symbols;
+mod lsp;
 mod markdown_plugin;
 mod multi_pane;
 mod picker_source;
@@ -845,6 +828,8 @@ mod scripting_theme_install;
 mod search_path;
 mod session;
 mod shells;
+mod startup_files;
+mod symlinks;
 mod sync_dispatch;
 mod theme_dirs;
 mod tutor;

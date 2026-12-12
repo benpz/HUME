@@ -1,13 +1,9 @@
 use super::*;
 use crate::providers::DecorationSource;
-use crate::test_support::byte_range;
+use crate::test_support::{bc, byte_range};
 use crate::theme::ScopeRegistry;
 use crate::types::ScopeId;
 use hume_rope::column::ByteCol;
-
-fn bc(n: usize) -> ByteCol {
-    ByteCol::new(n)
-}
 
 fn span(start: usize, end: usize, scope: ScopeId) -> (ExclusiveRange<ByteCol>, ScopeId) {
     (byte_range(start, end), scope)

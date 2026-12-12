@@ -1,6 +1,6 @@
 //! Unit tests for `first_per_line`, the per-line fold the EOL text and line
 //! background bridges share. Full-`Editor` coverage for those bridges lives
-//! in `tests/lsp_diagnostics_inline.rs` and `tests/lsp_decorations.rs`.
+//! in `tests/lsp/diagnostics_inline.rs` and `tests/lsp/decorations.rs`.
 
 use hume_rope::line::ContentLine;
 

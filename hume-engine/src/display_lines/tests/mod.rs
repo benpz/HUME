@@ -7,10 +7,10 @@ use super::*;
 use crate::pane::{WhitespaceConfig, WrapMode};
 use crate::providers::{Conceal, DecorationSource};
 use crate::test_doubles::VirtualLineBlock;
-use crate::test_support::{at, co, hidden, inserted, replaced};
+use crate::test_support::{at, co, dc, hidden, inserted, replaced};
 use crate::types::{CellContent, ScopeId};
 use hume_core::Side;
-use hume_rope::column::{BufferLineCol, DisplayLineCol};
+use hume_rope::column::BufferLineCol;
 use hume_rope::line::{ContentLine, RopeyLine};
 use hume_rope::lines::content_line_count;
 use hume_rope::offset::{CharOffset, ExclusiveRange};
@@ -32,10 +32,6 @@ fn walk_forward(dlm: &mut DisplayLineMap<'_>) -> Vec<DisplayLinePos> {
         positions.push(next);
     }
     positions
-}
-
-fn dc(n: u32) -> DisplayLineCol {
-    DisplayLineCol::new(n)
 }
 
 fn ldc(n: u32) -> BufferLineCol {

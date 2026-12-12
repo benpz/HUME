@@ -20,7 +20,7 @@ use std::path::Path;
 use super::*;
 use hume_engine::types::Scope;
 
-use super::lsp_rig::{LspRig, RUST_ANALYZER, RigSpec};
+use super::lsp::rig::{LspRig, RUST_ANALYZER, RigSpec};
 use crate::editor::keymap::Keymap;
 use crate::editor::reload::ReloadSnapshot;
 use crate::statusline::StatusElement;

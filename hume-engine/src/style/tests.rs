@@ -1,22 +1,13 @@
 use super::*;
 use crate::providers::ProviderSet;
-use crate::test_support::{at, bg, fg, painted, theme_with};
+use crate::test_support::{at, bg, co, dc, fg, line_0_display_line, painted, theme_with};
 use crate::theme::Theme;
 use crate::types::{
     CellContent, DisplayLine, DisplayLineKind, Grapheme, PaintedSelections, ResolvedStyle,
 };
 use hume_grid::Rgb;
-use hume_rope::column::DisplayLineCol;
 use hume_rope::line::{ContentLine, RopeyLine};
-use hume_rope::offset::{CharOffset, ExclusiveRange};
-
-fn co(n: usize) -> CharOffset {
-    CharOffset::new(n)
-}
-
-fn dc(n: u32) -> DisplayLineCol {
-    DisplayLineCol::new(n)
-}
+use hume_rope::offset::ExclusiveRange;
 
 /// A selection by the chars of its anchor and head. [`apply_styles`] paints
 /// the first one it is given as the primary.
@@ -110,21 +101,12 @@ fn make_graphemes(rope: &ropey::Rope, count: usize) -> Vec<Grapheme> {
         .collect()
 }
 
-fn make_display_line(graphemes: std::ops::Range<usize>) -> DisplayLine {
-    DisplayLine {
-        kind: DisplayLineKind::LineStart {
-            line_idx: RopeyLine::new(0),
-        },
-        graphemes,
-    }
-}
-
 #[test]
 fn a_line_without_selections_keeps_the_default_style() {
     // The only cursor sits on line 1; line 0 is the one styled.
     let rope = ropey::Rope::from_str("abc\nd");
     let graphemes = make_graphemes(&rope, 3);
-    let lines = vec![make_display_line(0..3)];
+    let lines = vec![line_0_display_line(0..3)];
     let mut scratch = StyleScratch::new();
     apply_styles(
         &lines,
@@ -157,7 +139,7 @@ fn a_line_without_selections_keeps_the_default_style() {
 fn line_tint_applies_only_background_not_fg_or_modifiers() {
     let rope = ropey::Rope::from_str("abc\nd");
     let graphemes = make_graphemes(&rope, 3);
-    let lines = [make_display_line(0..3)];
+    let lines = [line_0_display_line(0..3)];
     let mut scratch = StyleScratch::new();
 
     let mut registry = crate::theme::ScopeRegistry::new();
@@ -216,7 +198,7 @@ fn line_tint_applies_only_background_not_fg_or_modifiers() {
 fn no_selection_paint_leaves_every_cell_at_the_base_style() {
     let rope = ropey::Rope::from_str("abcde\n");
     let graphemes = make_graphemes(&rope, 5);
-    let line = make_display_line(0..5);
+    let line = line_0_display_line(0..5);
     let line_chars = ExclusiveRange::new(co(0), co(6));
     let theme = theme_with([
         ("ui.cursor", fg(Rgb(255, 0, 0))),
@@ -268,7 +250,7 @@ fn no_selection_paint_leaves_every_cell_at_the_base_style() {
 fn selection_head_overrides_default() {
     let rope = ropey::Rope::from_str("abcde");
     let graphemes = make_graphemes(&rope, 5);
-    let lines = vec![make_display_line(0..5)];
+    let lines = vec![line_0_display_line(0..5)];
     let selections = vec![Sel { anchor: 2, head: 2 }];
 
     // Theme with a cursor style so we can detect the override.
@@ -324,7 +306,7 @@ fn make_graphemes_with_sentinel(rope: &ropey::Rope) -> Vec<Grapheme> {
 fn selection_head_on_newline_is_visible() {
     let rope = ropey::Rope::from_str("hello\n");
     let graphemes = make_graphemes_with_sentinel(&rope);
-    let lines = vec![make_display_line(0..6)]; // all 6 graphemes in one display line
+    let lines = vec![line_0_display_line(0..6)]; // all 6 graphemes in one display line
 
     let theme = theme_with([("ui.cursor", fg(Rgb(255, 0, 0)))]);
 
@@ -362,7 +344,7 @@ fn selection_range_highlighted() {
     // then the `\n`, which has no cell here).
     let rope = ropey::Rope::from_str("abc\n");
     let graphemes = make_graphemes(&rope, 3);
-    let lines = vec![make_display_line(0..3)];
+    let lines = vec![line_0_display_line(0..3)];
     let selections = vec![Sel { anchor: 1, head: 3 }];
 
     let theme = theme_with([("ui.selection", bg(Rgb(255, 0, 0)))]);
@@ -404,7 +386,7 @@ fn backward_selection_anchor_cell_highlighted() {
     // Expected: display_col 0 painted as cursor (head), cols 1 and 2 painted as selection.
     let rope = ropey::Rope::from_str("foo");
     let graphemes = make_graphemes(&rope, 3);
-    let lines = vec![make_display_line(0..3)];
+    let lines = vec![line_0_display_line(0..3)];
     let selections = vec![Sel { anchor: 2, head: 0 }];
 
     let theme = theme_with([
@@ -449,7 +431,7 @@ fn backward_selection_anchor_cell_highlighted() {
 fn insert_mode_collapsed_selection_not_highlighted() {
     let rope = ropey::Rope::from_str("foo");
     let graphemes = make_graphemes(&rope, 3);
-    let lines = vec![make_display_line(0..3)];
+    let lines = vec![line_0_display_line(0..3)];
     // Collapsed selection: head == anchor == char 1 (the 'o').
     let selections = vec![Sel { anchor: 1, head: 1 }];
 
@@ -581,7 +563,7 @@ fn cursorline_background_applied_to_cursor_line_only() {
 fn insert_mode_block_primary_head_never_uses_the_secondary_insert_scope() {
     let rope = ropey::Rope::from_str("ab");
     let graphemes = make_graphemes(&rope, 2);
-    let lines = vec![make_display_line(0..2)];
+    let lines = vec![line_0_display_line(0..2)];
     let selections = vec![Sel { anchor: 0, head: 0 }];
 
     let theme = theme_with([
@@ -615,7 +597,7 @@ fn insert_mode_block_primary_head_never_uses_the_secondary_insert_scope() {
 fn insert_bar_shape_hides_both_heads_and_keeps_selection_styling() {
     let rope = ropey::Rope::from_str("abcdefg");
     let graphemes = make_graphemes(&rope, 7);
-    let lines = vec![make_display_line(0..7)];
+    let lines = vec![line_0_display_line(0..7)];
     // head 0 = primary (collapsed), head 4 = secondary (ranged, anchor 2..4),
     // head 6 = secondary (collapsed).
     let selections = vec![
@@ -807,7 +789,7 @@ fn primary_head_gets_primary_style() {
     // selections slice (display_col 0). Theme has distinct styles for primary vs secondary.
     let rope = ropey::Rope::from_str("abcde");
     let graphemes = make_graphemes(&rope, 5);
-    let lines = vec![make_display_line(0..5)];
+    let lines = vec![line_0_display_line(0..5)];
     let selections = vec![
         Sel { anchor: 0, head: 0 }, // primary (display_col 0)
         Sel { anchor: 2, head: 2 }, // secondary (display_col 2)
@@ -849,7 +831,7 @@ fn primary_selection_gets_primary_style() {
     // bytes 3..5, its head on the `\n`, which has no cell here.
     let rope = ropey::Rope::from_str("abcde\n");
     let graphemes = make_graphemes(&rope, 5);
-    let lines = vec![make_display_line(0..5)];
+    let lines = vec![line_0_display_line(0..5)];
     let selections = vec![
         Sel { anchor: 0, head: 2 }, // primary
         Sel { anchor: 3, head: 5 }, // secondary
@@ -913,7 +895,7 @@ fn extend_mode_uses_select_cursor_scope() {
     // plain block scope.
     let rope = ropey::Rope::from_str("abcde");
     let graphemes = make_graphemes(&rope, 5);
-    let lines = vec![make_display_line(0..5)];
+    let lines = vec![line_0_display_line(0..5)];
     let selections = vec![
         Sel { anchor: 0, head: 0 }, // primary
         Sel { anchor: 2, head: 2 }, // secondary
@@ -957,7 +939,7 @@ fn extend_mode_uses_select_cursor_scope() {
 fn insert_mode_distinguishes_primary_from_secondary_head() {
     let rope = ropey::Rope::from_str("abcde");
     let graphemes = make_graphemes(&rope, 5);
-    let lines = vec![make_display_line(0..5)];
+    let lines = vec![line_0_display_line(0..5)];
     let selections = vec![
         Sel { anchor: 0, head: 0 }, // primary
         Sel { anchor: 2, head: 2 }, // secondary
@@ -1000,7 +982,7 @@ fn insert_mode_distinguishes_primary_from_secondary_head() {
 fn prompt_modes_use_the_normal_cursor_scope_for_document_heads() {
     let rope = ropey::Rope::from_str("ab");
     let graphemes = make_graphemes(&rope, 2);
-    let lines = vec![make_display_line(0..2)];
+    let lines = vec![line_0_display_line(0..2)];
     let selections = vec![Sel { anchor: 0, head: 0 }];
 
     let theme = theme_with([
@@ -1040,7 +1022,7 @@ fn insert_mode_bar_primary_head_geometry_depends_on_selection_direction() {
     let theme = theme_with([("ui.selection.primary", bg(Rgb(255, 0, 255)))]);
 
     // Forward: anchor 0, head 3. Head cell (col 3) is left bare.
-    let lines = vec![make_display_line(0..5)];
+    let lines = vec![line_0_display_line(0..5)];
     let selections = vec![Sel { anchor: 0, head: 3 }];
     let mut scratch = StyleScratch::new();
     apply_styles(
@@ -1088,7 +1070,7 @@ fn normal_mode_still_uses_plain_cursor_scope_not_select() {
     // Extend-mode select scopes must not leak into Normal mode.
     let rope = ropey::Rope::from_str("abcde");
     let graphemes = make_graphemes(&rope, 5);
-    let lines = vec![make_display_line(0..5)];
+    let lines = vec![line_0_display_line(0..5)];
     let selections = vec![Sel { anchor: 0, head: 0 }];
 
     let theme = theme_with([
@@ -1120,7 +1102,7 @@ fn primary_head_falls_back_when_no_primary_scope() {
     // Theme does not define ui.cursor.primary, so both heads should get ui.cursor.
     let rope = ropey::Rope::from_str("abcde");
     let graphemes = make_graphemes(&rope, 5);
-    let lines = vec![make_display_line(0..5)];
+    let lines = vec![line_0_display_line(0..5)];
     let selections = vec![
         Sel { anchor: 0, head: 0 }, // primary
         Sel { anchor: 2, head: 2 }, // secondary

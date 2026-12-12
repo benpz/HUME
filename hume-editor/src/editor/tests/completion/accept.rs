@@ -288,7 +288,7 @@ fn dismiss_clears_the_session_so_a_later_accept_errors() {
 #[test]
 fn a_buffer_edit_outside_the_token_does_not_invalidate_the_session() {
     let tmp = tempfile::tempdir().unwrap();
-    let rig = super::super::lsp_bridge::setup_with(tmp.path(), "-[a]>bcdef\n", |backend, _sid| {
+    let rig = super::super::lsp::bridge::setup_with(tmp.path(), "-[a]>bcdef\n", |backend, _sid| {
         // `apply-text-edits!` now only accepts a server-tagged wire edit
         // (via a real response). This canned response is what the
         // `:stash` dispatch below (run before `finish`, which reads it

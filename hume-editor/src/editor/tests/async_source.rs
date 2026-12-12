@@ -139,7 +139,7 @@ fn scripted_initialize_round_trip_through_editor() {
 /// while a client is `Starting` or reporting `$/progress`. These tests pin
 /// that rewrite directly against `wake_timeout`.
 mod next_wake_covers_client_state {
-    use super::super::lsp_rig::{LspRig, RigSpec, answering};
+    use super::super::lsp::rig::{LspRig, RigSpec, answering};
     use super::*;
     use hume_lsp::client::{ClientAction, RequestMeta};
     use hume_lsp::test_util::RecordingLspBackend;

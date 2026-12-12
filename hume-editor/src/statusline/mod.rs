@@ -559,8 +559,8 @@ fn render_statusline(
 
 /// Crate-wide, not `pub(in crate::statusline)`: two independent test
 /// suites call this directly by design (see the module doc split in
-/// `editor::tests::lsp_statusline`): `statusline::tests` pins exact
-/// glyphs/spacing with synthetic `Data`, `editor::tests::lsp_statusline`
+/// `editor::tests::lsp::statusline`): `statusline::tests` pins exact
+/// glyphs/spacing with synthetic `Data`, `editor::tests::lsp::statusline`
 /// checks that a live LSP diagnostics flow produces the right *counts*
 /// without re-asserting their rendering. Pure formatting function, no
 /// mutable state; the crossing carries no risk `pub(in ...)` would avoid.

@@ -1087,7 +1087,7 @@ fn reload_keeps_the_servers_a_language_plugin_registers() {
     let file = file_tmp.path().join("main.rs");
     std::fs::write(&file, "fn main() {}\n").unwrap();
 
-    let backend = super::super::lsp_rig::answering(2);
+    let backend = crate::editor::tests::lsp::rig::answering(2);
     let notifications = backend.server_notification_log();
     let mut ed = editor_from("-[a]>\n");
     ed.state.lsp = crate::editor::lsp::LspState::with_backend(Box::new(backend));

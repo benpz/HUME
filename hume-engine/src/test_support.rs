@@ -2,7 +2,8 @@
 //! shorthand for building a `Theme` from a literal list of scope styles,
 //! for building a `Grapheme::byte_range` from plain integers, for
 //! assembling a `RenderDisplayLine` by hand for a direct `compose_display_line` call,
-//! for a char offset literal (`co`), for the cluster at a char offset
+//! for a char offset, display column or byte column literal (`co`, `dc`,
+//! `bc`), for the display line starting line 0 (`line_0_display_line`), for the cluster at a char offset
 //! (`at`), for a painted selection (`painted`) and a pane's selection mirror
 //! (`mirror`, `cursor_mirror`), for a `DisplayLineMap` over a fixed
 //! `FormatKey` (`map`, or `map_hiding` with closed folds), for a pane's geometry with no header rows
@@ -20,8 +21,8 @@ use ropey::Rope;
 
 use hume_core::Side;
 use hume_rope::cluster::ClusterStart;
-use hume_rope::column::ByteCol;
-use hume_rope::line::ContentLine;
+use hume_rope::column::{ByteCol, DisplayLineCol};
+use hume_rope::line::{ContentLine, RopeyLine};
 use hume_rope::offset::{CharOffset, ExclusiveRange};
 
 use crate::display_lines::line_store::{FormatKey, PaneLineStore};
@@ -35,11 +36,30 @@ use crate::scope_headers::ScopeHeaderInputs;
 use crate::test_doubles::VirtualLineBlock;
 use crate::theme::Theme;
 use crate::types::{
-    DisplayLine, Grapheme, PaintedSelection, PaintedSelections, ResolvedStyle, ScopeId,
+    DisplayLine, DisplayLineKind, Grapheme, PaintedSelection, PaintedSelections, ResolvedStyle,
+    ScopeId,
 };
 
 pub(crate) fn co(n: usize) -> CharOffset {
     CharOffset::new(n)
+}
+
+pub(crate) fn dc(n: u32) -> DisplayLineCol {
+    DisplayLineCol::new(n)
+}
+
+pub(crate) fn bc(n: usize) -> ByteCol {
+    ByteCol::new(n)
+}
+
+/// The display line that starts buffer line 0, over `graphemes`.
+pub(crate) fn line_0_display_line(graphemes: std::ops::Range<usize>) -> DisplayLine {
+    DisplayLine {
+        kind: DisplayLineKind::LineStart {
+            line_idx: RopeyLine::new(0),
+        },
+        graphemes,
+    }
 }
 
 /// The cluster starting at char `n` of `rope`. Panics when `n` is not a

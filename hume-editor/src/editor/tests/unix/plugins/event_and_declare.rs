@@ -906,7 +906,7 @@ fn on_lsp_notification_event_trigger_activates_on_first_fire() {
     };
 
     let tmp = tempfile::tempdir().unwrap();
-    let mut rig = crate::editor::tests::lsp_bridge::setup_with(tmp.path(), "-[a]>b\n", |_, _| {});
+    let mut rig = crate::editor::tests::lsp::bridge::setup_with(tmp.path(), "-[a]>b\n", |_, _| {});
     rig.ed.scripting = lazy.scripting.take();
     let sid = rig.sid("rust-analyzer");
 
@@ -956,7 +956,7 @@ fn lazy_plugin_activated_by_unlisted_method_traces_unhandled() {
     };
 
     let tmp = tempfile::tempdir().unwrap();
-    let mut rig = crate::editor::tests::lsp_bridge::setup_with(tmp.path(), "-[a]>b\n", |_, _| {});
+    let mut rig = crate::editor::tests::lsp::bridge::setup_with(tmp.path(), "-[a]>b\n", |_, _| {});
     rig.ed.scripting = lazy.scripting.take();
     let sid = rig.sid("rust-analyzer");
 
