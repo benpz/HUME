@@ -367,6 +367,29 @@ fn o_continues_a_comment_in_a_fence_edited_since_the_last_parse() {
 }
 
 #[test]
+fn j_on_a_list_item_leaves_the_tree_unparsed() {
+    require_fixtures();
+    let (mut ed, bid) = edited_since_parse("x\n* a\n* b\n");
+    let parsed = |ed: &Editor| {
+        ed.state
+            .buffers
+            .get(bid)
+            .syntax
+            .as_ref()
+            .and_then(|syn| syn.tree_gen())
+    };
+    let before = parsed(&ed);
+
+    ed.feed_keys([key('j'), key('J')]);
+
+    assert_eq!(
+        ed.state.buffers.get(bid).text().to_string(),
+        "yx\n* a * b\n"
+    );
+    assert_eq!(parsed(&ed), before, "no comment can start a list item");
+}
+
+#[test]
 fn j_drops_the_token_of_a_comment_in_a_fence_edited_since_the_last_parse() {
     require_fixtures();
     let (mut ed, bid) = edited_since_parse("x\n```rust\n// a\n// b\n```\n");

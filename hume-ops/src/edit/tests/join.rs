@@ -1,5 +1,5 @@
 use super::super::*;
-use super::Comments;
+use super::{Comments, c_block_comments, html_comments};
 use hume_core::{BlockCommentTokens, CommentTokens, LineCommentTokens};
 use hume_editing::selection::{EditView, SelectionSet};
 use hume_editing::text::BufferText;
@@ -168,13 +168,13 @@ fn join_lines_on_an_empty_line_without_a_space_lands_on_that_lines_own_break() {
 /// Join in a language whose line comment tokens are `//` and `///`.
 fn join_in_comments(text: BufferText, sels: SelectionSet) -> Edited {
     let tokens = LineCommentTokens::from_strs(&["//", "///"]);
-    join(text, sels, Comments::Line(CommentTokens::Line(&tokens)))
+    join(text, sels, Comments::Tokens(CommentTokens::Line(&tokens)))
 }
 
 /// Join in a language whose one line comment token is `;`.
 fn join_in_semicolons(text: BufferText, sels: SelectionSet) -> Edited {
     let tokens = LineCommentTokens::from_strs(&[";"]);
-    join(text, sels, Comments::Line(CommentTokens::Line(&tokens)))
+    join(text, sels, Comments::Tokens(CommentTokens::Line(&tokens)))
 }
 
 #[test]
@@ -234,9 +234,9 @@ fn join_lines_keeps_a_token_repeated_another_number_of_times() {
 #[test]
 fn join_lines_drops_the_next_lines_block_comment_leader() {
     assert_state!(
-        " * -[a]>\n * b\n",
-        |(text, sels)| join(text, sels, Comments::InBlock),
-        " * a-[ ]>b\n"
+        "/*\n * -[a]>\n * b\n",
+        |(text, sels)| join(text, sels, c_block_comments()),
+        "/*\n * a-[ ]>b\n"
     );
 }
 
@@ -244,8 +244,35 @@ fn join_lines_drops_the_next_lines_block_comment_leader() {
 fn join_lines_drops_a_leader_after_a_block_comment_opener() {
     assert_state!(
         "/** -[a]>\n * b\n",
-        |(text, sels)| join(text, sels, Comments::InBlock),
+        |(text, sels)| join(text, sels, c_block_comments()),
         "/** a-[ ]>b\n"
+    );
+}
+
+#[test]
+fn join_lines_keeps_a_star_under_a_comment_closed_on_its_opening_line() {
+    assert_state!(
+        "/* a */\n * -[b]>\n * c\n",
+        |(text, sels)| join(text, sels, c_block_comments()),
+        "/* a */\n * b-[ ]>* c\n"
+    );
+}
+
+#[test]
+fn join_lines_keeps_a_star_after_a_comments_end_line() {
+    assert_state!(
+        "/*\n */\n * -[b]>\n * c\n",
+        |(text, sels)| join(text, sels, c_block_comments()),
+        "/*\n */\n * b-[ ]>* c\n"
+    );
+}
+
+#[test]
+fn join_lines_keeps_a_bullet_in_a_comment_whose_start_has_no_star() {
+    assert_state!(
+        "<!--\n* -[a]>\n* b\n",
+        |(text, sels)| join(text, sels, html_comments()),
+        "<!--\n* a-[ ]>* b\n"
     );
 }
 
@@ -294,7 +321,7 @@ fn join_lines_keeps_a_block_comment_opener_that_starts_with_the_line_token() {
         |(text, sels)| join(
             text,
             sels,
-            Comments::Line(CommentTokens::Both(&line, &block))
+            Comments::Tokens(CommentTokens::Both(&line, &block))
         ),
         "# a-[ ]>#[[ b\n"
     );
@@ -309,7 +336,7 @@ fn join_lines_keeps_a_julia_block_comment_opener() {
         |(text, sels)| join(
             text,
             sels,
-            Comments::Line(CommentTokens::Both(&line, &block))
+            Comments::Tokens(CommentTokens::Both(&line, &block))
         ),
         "# a-[ ]>#= b\n"
     );
@@ -320,7 +347,7 @@ fn join_lines_keeps_the_token_of_a_comment_after_a_shebang() {
     let line = LineCommentTokens::from_strs(&["#"]);
     assert_state!(
         "-[#]>!/bin/sh\n# x\n",
-        |(text, sels)| join(text, sels, Comments::Line(CommentTokens::Line(&line))),
+        |(text, sels)| join(text, sels, Comments::Tokens(CommentTokens::Line(&line))),
         "#!/bin/sh-[ ]># x\n"
     );
 }
@@ -361,8 +388,7 @@ fn a_cursor_on_the_line_a_selection_ends_on_reads_on_from_it() {
 #[should_panic(expected = "no comment site was resolved at 2")]
 fn a_join_planned_with_a_line_breaks_comments_panics_at_the_line_it_adds() {
     let (text, sels) = test_fixtures::testing::parse_state("-[a]>\nb\n");
-    let comments =
-        line_break_comment_sites(EditView::bind(&text, &sels)).resolve(&text, |_| None, |_| false);
+    let comments = line_break_comment_sites(EditView::bind(&text, &sels)).resolve(&text, |_| None);
     plan_join_lines(EditView::bind(&text, &sels), &comments);
 }
 
@@ -372,5 +398,5 @@ fn resolving_comment_sites_against_another_text_panics() {
     let (text, sels) = test_fixtures::testing::parse_state("-[a]>\nb\n");
     let sites = join_comment_sites(EditView::bind(&text, &sels));
     let (other, _) = test_fixtures::testing::parse_state("-[c]>\nd\n");
-    sites.resolve(&other, |_| None, |_| false);
+    sites.resolve(&other, |_| None);
 }

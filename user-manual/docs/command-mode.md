@@ -116,7 +116,7 @@ A single selection that spans several rows keeps its place in the buffer: the ro
 - The first line keeps its indentation, and the later lines take the second line's, so a hanging indent keeps its shape.
 - Each list item (`-`, `*`, `+`, `1.` or `1)`) is a paragraph of its own, and its later lines start under its text.
 - Quoted lines (`>`) are refilled as a quote. A line holding only `>` separates paragraphs, and a change in quote depth starts a new one.
-- In a comment, each line keeps its comment marker (`//`, `#`, `--`, whatever the language uses). A line holding only the marker separates paragraphs, and a change from comment to code, or to another marker, starts a new one. Inside a block comment, the ` * ` that starts a line is kept like a comment marker.
+- In a comment, each line keeps its comment marker (`//`, `#`, `--`, whatever the language uses). A line holding only the marker separates paragraphs, and a change from comment to code, or to another marker, starts a new one. The ` * ` that starts a line of a block comment is kept like a comment marker, in the comments where [Enter continues it](editing.md#comments).
 - Afterwards each rewrapped stretch is selected. When everything already fits, nothing changes and the message says so.
 
 `:earlier` and `:later` step through the undo history: back, then forward again along the path redo follows. A bare number counts revisions; a number with an `s`/`m`/`h`/`d` suffix names an age (`:earlier 90s`, `:later 2h`). Going past either end stops at the oldest or newest revision with a message.

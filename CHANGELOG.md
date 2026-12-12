@@ -5,7 +5,7 @@
 ### Editing
 - `:ro` (or the `read-only` buffer option) makes a file or scratch buffer read-only, refusing every edit and write, and makes it writable again.
 - `:reflow` rewraps the selected lines' paragraphs at the new `reflow-width` option, or at the width you give it (`:reflow 72`).
-- Enter, `o`, `O`, `J` and `:reflow` treat the ` * ` that starts a line inside a block comment like a comment marker.
+- Enter, `o`, `O`, `J` and `:reflow` treat the ` * ` that starts a line inside a `/* … */` or `(* … *)` comment like a comment marker.
 
 ### Fixes
 - Enter, `o`, `O` and `J` keep a repeated comment marker such as `;;` or `///` whole, rather than continuing or dropping only its first part.

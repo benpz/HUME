@@ -16,7 +16,7 @@ use hume_editing::text::{BufferText, TextVersion};
 use hume_editing::word::blank_class;
 use hume_rope::cluster::{ClusterBound, ClusterRange, ClusterStart};
 use hume_rope::line::ContentLine;
-use hume_rope::offset::{CharOffset, InclusiveRange};
+use hume_rope::offset::{CharOffset, ExclusiveRange, InclusiveRange};
 
 use super::line_groups;
 use crate::word_unit::{next_nonblank, prev_nonblank};
@@ -358,36 +358,37 @@ impl CommentSites {
         }
     }
 
-    /// Whether the line of any site starts with a block comment leader, which
-    /// only the editor's syntax tree can confirm: see [`Self::resolve`].
+    /// Whether the tokens of any of `languages` make the line of a site a
+    /// comment line, by the rules of [`Self::resolve`].
     ///
     /// # Panics
     /// Panics if the sites were computed for another text.
-    pub fn any_leader_candidate(&self, text: &BufferText) -> bool {
+    pub fn any_comment_line(&self, text: &BufferText, languages: &[CommentTokens<'_>]) -> bool {
         self.check_text(text);
-        self.sites
-            .iter()
-            .any(|&site| leader_at(text, site).is_some())
+        let mut openers = OpenerWalk::default();
+        self.sites.iter().any(|&site| {
+            languages
+                .iter()
+                .any(|&tokens| line_comment_token(text, site, tokens).is_some())
+                || leader_at(text, site).is_some_and(|_| {
+                    openers.opener(text, site).is_some_and(|opener| {
+                        languages
+                            .iter()
+                            .any(|&tokens| opens_block(text, opener, tokens))
+                    })
+                })
+        })
     }
 
-    /// Whether `tokens` make the line of any site a comment line.
-    ///
-    /// # Panics
-    /// Panics if the sites were computed for another text.
-    pub fn any_comment_line(&self, text: &BufferText, tokens: CommentTokens<'_>) -> bool {
-        self.check_text(text);
-        self.sites
-            .iter()
-            .any(|&site| line_comment_token(text, site, tokens).is_some())
-    }
-
-    /// The comment marker at each site. A line comment marker is the longest
-    /// line token of the language whose tokens `tokens_at` gives there,
-    /// through every repeat of its last character after it, so `;;` is one
-    /// marker for a `;` token and `///` one for a `//` token. Without one, a
-    /// block comment leader is a `*` and its repeats, followed by a blank or
-    /// the line's end, where `in_comment_at` confirms a comment. That is
-    /// asked only at such a site.
+    /// The comment marker at each site, under the tokens `tokens_at` gives
+    /// there. A line comment marker is the longest line token, through every
+    /// repeat of its last character after it, so `;;` is one marker for a
+    /// `;` token and `///` one for a `//` token. Without one, a block comment
+    /// leader is a `*` and its repeats followed by a blank or the line's end,
+    /// on a line that lines starting the same way lead up from a line
+    /// opening a block comment: one whose start ends in `*` (`/*`, `(*`),
+    /// at that line's indent end, and whose end does not close it on that
+    /// line.
     ///
     /// # Panics
     /// Panics if the sites were computed for another text.
@@ -395,23 +396,25 @@ impl CommentSites {
         self,
         text: &BufferText,
         mut tokens_at: impl FnMut(ClusterStart) -> Option<CommentTokens<'t>>,
-        mut in_comment_at: impl FnMut(ClusterStart) -> bool,
     ) -> SiteComments {
         self.check_text(text);
+        let mut openers = OpenerWalk::default();
         SiteComments {
             version: self.version,
             markers: self
                 .sites
                 .into_iter()
                 .map(|site| {
-                    let marker = tokens_at(site)
-                        .and_then(|tokens| line_comment_token(text, site, tokens))
-                        .map(|token| CommentMarker::Line(with_repeats(text, token)))
-                        .or_else(|| {
-                            leader_at(text, site)
-                                .filter(|_| in_comment_at(site))
-                                .map(CommentMarker::Leader)
-                        });
+                    let marker = tokens_at(site).and_then(|tokens| {
+                        line_comment_token(text, site, tokens)
+                            .map(|token| CommentMarker::Line(with_repeats(text, token)))
+                            .or_else(|| {
+                                let leader = leader_at(text, site)?;
+                                let opener = openers.opener(text, site)?;
+                                opens_block(text, opener, tokens)
+                                    .then_some(CommentMarker::Leader(leader))
+                            })
+                    });
                     (site, marker)
                 })
                 .collect(),
@@ -482,6 +485,48 @@ impl SiteComments {
             });
         self.markers[index].1
     }
+}
+
+/// Finds the line a run of lines starting with a block comment leader leads
+/// up from. Sites come in text order, so a site on the line after the last
+/// one asked about takes that one's answer instead of walking the run again.
+#[derive(Default)]
+struct OpenerWalk {
+    last: Option<(ContentLine, Option<ContentLine>)>,
+}
+
+impl OpenerWalk {
+    /// The nearest line above `site`'s that does not start with a leader,
+    /// `None` when every line above does. `site` starts a leader.
+    fn opener(&mut self, text: &BufferText, site: ClusterStart) -> Option<ContentLine> {
+        let line = text.char_to_line(site.offset());
+        let opener = match self.last {
+            Some((last, opener)) if last.advance(1) == line => opener,
+            _ => ExclusiveRange::new(ContentLine::default(), line)
+                .iter()
+                .rev()
+                .find(|&above| leader_at(text, text.lines().indent_end(above)).is_none()),
+        };
+        self.last = Some((line, opener));
+        opener
+    }
+}
+
+/// Whether `line` opens a block comment of `tokens` that leader lines can
+/// continue: the start of a pair ending in `*` at its indent end, with no
+/// end of that pair after it on the line.
+fn opens_block(text: &BufferText, line: ContentLine, tokens: CommentTokens<'_>) -> bool {
+    let start = text.lines().indent_end(line);
+    let line_end = text.lines().newline(line).into();
+    tokens.block().is_some_and(|block| {
+        block
+            .iter()
+            .filter(|pair| pair.start().ends_with('*'))
+            .any(|pair| {
+                match_forward(text, start, pair.start())
+                    .is_some_and(|open_end| !occurs_between(text, open_end, line_end, pair.end()))
+            })
+    })
 }
 
 /// The block comment leader a line would start with at `site`, its indent

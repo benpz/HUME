@@ -283,9 +283,8 @@ pub(in crate::editor) enum SyntaxUse<'a> {
     TextObjects,
     /// The language of each injected layer.
     InjectedLanguages,
-    /// The comment marker at each of these sites: the line comment tokens of
-    /// the language of the layer there, and whether a block comment leader
-    /// lies in a comment.
+    /// The comment marker at each of these sites, which the comment tokens
+    /// of the language of the layer there decide.
     CommentMarkers(&'a CommentSites),
     /// The indent of a new line.
     Indent,
@@ -330,11 +329,9 @@ pub(in crate::editor) enum SyntaxUse<'a> {
 /// - for [`SyntaxUse::Folds`], no layer has a fold query;
 /// - for [`SyntaxUse::InjectedLanguages`], the root grammar has no
 ///   injections query, so there is no layer but the root;
-/// - for [`SyntaxUse::CommentMarkers`], no site starts with a block comment
-///   leader, whose highlight scope only the tree knows, and either the root
-///   grammar has no injections query or no line comment token of any
-///   language starts at a site: no layer's language can make that line a
-///   comment line;
+/// - for [`SyntaxUse::CommentMarkers`], the root grammar has no injections
+///   query, or no language's tokens make the line of a site a comment line:
+///   no layer's language can make it one;
 /// - for [`SyntaxUse::Captures`]`(id)`, the root is not `id` and has no
 ///   injections query, so no layer of `id` exists or can appear.
 ///
@@ -378,13 +375,10 @@ pub(in crate::editor) fn ensure_syntax_current(
             SyntaxUse::Folds => layers.can_fold(),
             SyntaxUse::InjectedLanguages => syn.bundle().injections.is_some(),
             SyntaxUse::CommentMarkers(sites) => {
-                sites.any_leader_candidate(buf.text())
-                    || (syn.bundle().injections.is_some()
-                        && state
-                            .config
-                            .languages
-                            .all_comment_tokens()
-                            .any(|tokens| sites.any_comment_line(buf.text(), tokens)))
+                syn.bundle().injections.is_some() && {
+                    let languages: Vec<_> = state.config.languages.all_comment_tokens().collect();
+                    sites.any_comment_line(buf.text(), &languages)
+                }
             }
             SyntaxUse::Captures(id) => {
                 syn.bundle().language == id || syn.bundle().injections.is_some()

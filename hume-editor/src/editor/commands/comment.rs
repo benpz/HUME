@@ -4,15 +4,13 @@
 
 use hume_core::{BufferId, CommentTokens, Count};
 use hume_engine::pipeline::EngineView;
-use hume_engine::theme::{ScopeRegistry, fallback_chain};
+use hume_engine::theme::ScopeRegistry;
 use hume_ops::MotionMode;
 use hume_ops::edit::{
     CommentPlanError, CommentSites, MultiLineComments, SiteComments, apply_comment_plan,
     plan_comment_toggle,
 };
 use hume_rope::cluster::{ClusterRange, ClusterStart};
-use hume_rope::line::ContentLine;
-use hume_rope::lines::char_to_line_byte;
 use hume_treesitter::registry::LanguageRegistry;
 
 use super::{CommandPane, apply_pane_edit, ensure_writable, pane_view};
@@ -73,34 +71,9 @@ pub(super) fn site_comments(
 ) -> SiteComments {
     ensure_syntax_current(state, scopes, bid, SyntaxUse::CommentMarkers(&sites));
     let buf = state.buffers.get(bid);
-    sites.resolve(
-        buf.text(),
-        |at| comment_tokens_at_cluster(buf, &state.config.languages, at),
-        |at| in_comment_at(buf, scopes, at),
-    )
-}
-
-/// Whether the highlight scope at `at` is a comment in the current tree,
-/// `false` without one. Grammars name their comment nodes their own way,
-/// but their highlight queries agree on the `comment` scope.
-fn in_comment_at(buf: &Buffer, scopes: &ScopeRegistry, at: ClusterStart) -> bool {
-    // `spans_for_line` reads the committed layers, which `current_layers`
-    // confirms describe this text.
-    let (Some(_), Some(syntax)) = (buf.current_layers(), buf.syntax_source()) else {
-        return false;
-    };
-    let rope = buf.text().rope();
-    let (line, byte) = char_to_line_byte(rope, at.offset());
-    // A cluster start is never on the phantom trailing line.
-    let line = ContentLine::new(line.index());
-    let mut spans = Vec::new();
-    syntax.spans_for_line(line, rope, &mut spans);
-    spans
-        .iter()
-        .find(|(range, _)| range.contains(byte))
-        .is_some_and(|&(_, scope)| {
-            fallback_chain(scopes.name_of(scope)).any(|name| name == "comment")
-        })
+    sites.resolve(buf.text(), |at| {
+        comment_tokens_at_cluster(buf, &state.config.languages, at)
+    })
 }
 
 /// The comment tokens of the language at `at`, as [`comment_tokens_at`]

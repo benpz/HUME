@@ -327,6 +327,24 @@ fn j_keeps_a_star_that_starts_a_line_of_code() {
 }
 
 #[test]
+fn j_keeps_the_star_of_a_bullet_in_a_block_comment_without_leaders() {
+    let mut ed = rust_grammar_editor("/*\n   Notes-[:]>\n   * first\n*/\n");
+
+    ed.feed_key(key('J'));
+
+    assert_eq!(state(&ed), "/*\n   Notes:-[ ]>* first\n*/\n");
+}
+
+#[test]
+fn enter_continues_a_leader_in_a_buffer_without_a_grammar() {
+    let mut ed = rust_editor("/*\n * a-[b]>\n */\n");
+
+    ed.feed_keys([key('i'), key_enter()]);
+
+    assert_eq!(state(&ed), "/*\n * a\n * -[b]>\n */\n");
+}
+
+#[test]
 fn o_continues_a_leader_in_a_block_comment_edited_since_the_last_parse() {
     let mut ed = rust_grammar_editor("-[x]>\n/*\n * a\n */\n");
     ed.doc_mut().overrides.indent_smart = Some(false);

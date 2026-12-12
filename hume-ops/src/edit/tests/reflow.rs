@@ -1,5 +1,5 @@
 use super::super::*;
-use super::Comments;
+use super::{Comments, c_block_comments, html_comments};
 use hume_core::{CommentTokens, LineCommentTokens};
 use hume_editing::selection::{EditView, SelectionSet};
 use hume_editing::text::BufferText;
@@ -35,7 +35,7 @@ fn reflow_in_tokens(text: BufferText, sels: SelectionSet, width: usize, tokens: 
         text,
         sels,
         width,
-        Comments::Line(CommentTokens::Line(&tokens)),
+        Comments::Tokens(CommentTokens::Line(&tokens)),
     )
 }
 
@@ -212,36 +212,53 @@ fn a_token_with_its_last_character_repeated_is_kept_whole() {
     );
 }
 
-/// Reflow at `width` in a language without line comments, every line
-/// inside a block comment.
+/// Reflow at `width` in a language whose only comments are `/* */` blocks.
 fn reflow_in_block_comment(text: BufferText, sels: SelectionSet, width: usize) -> Edited {
-    reflow_with(text, sels, width, Comments::InBlock)
+    reflow_with(text, sels, width, c_block_comments())
 }
 
 #[test]
 fn block_comment_leader_lines_join_and_wrap_with_the_leader() {
     assert_state!(
-        "-[ * aa\n * bb cc]>\n",
+        "/*\n-[ * aa\n * bb cc]>\n",
         |(text, sels)| reflow_in_block_comment(text, sels, 8),
-        "-[ * aa bb\n * cc\n]>"
+        "/*\n-[ * aa bb\n * cc\n]>"
     );
 }
 
 #[test]
 fn a_line_holding_only_a_block_comment_leader_separates_paragraphs() {
     assert_state!(
-        "-[ * aa\n *\n * bb\n * cc]>\n",
+        "/*\n-[ * aa\n *\n * bb\n * cc]>\n",
         |(text, sels)| reflow_in_block_comment(text, sels, 20),
-        "-[ * aa\n *\n * bb cc\n]>"
+        "/*\n-[ * aa\n *\n * bb cc\n]>"
     );
 }
 
 #[test]
 fn a_list_item_after_a_block_comment_leader_wraps_under_its_text() {
     assert_state!(
-        "-[ * - aa bb]>\n",
+        "/*\n-[ * - aa bb]>\n",
         |(text, sels)| reflow_in_block_comment(text, sels, 8),
-        "-[ * - aa\n *   bb\n]>"
+        "/*\n-[ * - aa\n *   bb\n]>"
+    );
+}
+
+#[test]
+fn star_lines_under_a_line_of_text_in_a_comment_stay_list_items() {
+    assert_state!(
+        "/*\n   Notes:\n-[   * aa\n   * bb]>\n*/\n",
+        |(text, sels)| reflow_in_block_comment(text, sels, 20),
+        "/*\n   Notes:\n-[   * aa\n   * bb]>\n*/\n"
+    );
+}
+
+#[test]
+fn bullets_in_a_comment_whose_start_has_no_star_stay_list_items() {
+    assert_state!(
+        "<!--\n-[* aa\n* bb]>\n-->\n",
+        |(text, sels)| reflow_with(text, sels, 20, html_comments()),
+        "<!--\n-[* aa\n* bb]>\n-->\n"
     );
 }
 
@@ -409,22 +426,6 @@ fn reflow_sites(marked: &str) -> Vec<usize> {
 #[test]
 fn a_selection_reads_every_line_it_touches_at_its_indent_end() {
     assert_eq!(reflow_sites("-[a\n  b]>\nc\n"), [0, 4]);
-}
-
-#[test]
-fn only_a_leader_candidate_is_asked_whether_it_lies_in_a_comment() {
-    let (text, sels) = test_fixtures::testing::parse_state("-[aa\n * bb\n *x\n */\n// cc]>\n");
-    let tokens = LineCommentTokens::from_strs(&["//"]);
-    let mut asked = Vec::new();
-    reflow_comment_sites(EditView::bind(&text, &sels)).resolve(
-        &text,
-        |_| Some(CommentTokens::Line(&tokens)),
-        |site| {
-            asked.push(site.offset().index());
-            true
-        },
-    );
-    assert_eq!(asked, [4]);
 }
 
 #[test]
