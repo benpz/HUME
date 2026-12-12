@@ -128,6 +128,19 @@ fn read_line_ending(ed: &Editor) -> Option<u8> {
     }
 }
 
+const READ_ONLY: [&str; 2] = ["true", "false"];
+
+fn write_read_only(ed: &mut Editor, by: ConfigOrigin, label: u8) {
+    let bid = ed.focused_buffer_id();
+    let value = OptionInput::Text(READ_ONLY[label as usize - 1].to_string());
+    let target = BufferTarget::Intrinsic(hume_core::BufferIntrinsicOption::ReadOnly);
+    ops::apply_buffer_target(&mut ed.state, bid, target, &value, by).unwrap();
+}
+
+fn read_read_only(ed: &Editor) -> Option<u8> {
+    label_of(READ_ONLY, &ed.doc().is_read_only().to_string())
+}
+
 const LANGUAGES: [&str; 2] = ["la", "lb"];
 
 fn write_buffer_language(ed: &mut Editor, by: ConfigOrigin, label: u8) {
@@ -350,6 +363,13 @@ const STORES: &[Store] = &[
         prepare: nothing,
         write: write_line_ending,
         read: read_line_ending,
+    },
+    Store {
+        name: "read-only lock",
+        on_tie: OnTie::LaterWins,
+        prepare: nothing,
+        write: write_read_only,
+        read: read_read_only,
     },
     Store {
         name: "buffer language",

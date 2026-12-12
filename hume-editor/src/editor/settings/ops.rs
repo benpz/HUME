@@ -33,7 +33,7 @@ use hume_engine::pipeline::EngineView;
 
 #[cfg(any(test, feature = "test-util"))]
 use super::OptionAccess;
-use super::{BufferKey, BufferTarget, GlobalKey, ResyncKey, Shape, THEME, TableKey, kind};
+use super::{BufferTarget, GlobalKey, ResyncKey, Shape, THEME, TableKey, kind};
 use crate::editor::EditorState;
 use crate::editor::buffer::Buffer;
 use crate::editor::theme;
@@ -171,9 +171,15 @@ pub(in crate::editor) fn apply_pending_theme(state: &mut EditorState, view: &mut
 }
 
 /// Write `target` on `bid` from `by`: the one write path for `:set buffer`
-/// and `set-buffer-option!`. A `language` value is parsed and returned as
-/// the change it names, not written: the change activates plugins, so `:set`
-/// makes it and a script's write is queued, both ranked as `by` then.
+/// and `set-buffer-option!`. A write a higher origin's value shadows changes
+/// nothing and is reported at Trace. No buffer-scoped override has a
+/// derived-state effect (see [`super::write_buffer`]'s doc), so unlike
+/// [`apply_global`] there is nothing to resync. `line-ending` and
+/// `read-only` are not overrides: a line ending changes whether the buffer
+/// reads as unsaved and is refused on a read-only buffer, and a view refuses
+/// an unlock. A `language` value is parsed and returned as the change it
+/// names, not written: the change activates plugins, so `:set` makes it and
+/// a script's write is queued, both ranked as `by` then.
 pub(in crate::editor) fn apply_buffer_target(
     state: &mut EditorState,
     bid: BufferId,
@@ -181,22 +187,31 @@ pub(in crate::editor) fn apply_buffer_target(
     value: &OptionInput,
     by: ConfigOrigin,
 ) -> Result<BufferOptionWrite, String> {
-    match target {
-        BufferTarget::Override(key) => {
-            apply_buffer(state, bid, key, value, by).map(|()| BufferOptionWrite::Applied)
+    let buf = state.buffers.get_mut(bid);
+    let (key, applied) = match target {
+        BufferTarget::Override(key) => (
+            key.name(),
+            super::write_buffer(key, value, &mut buf.overrides, by)?,
+        ),
+        BufferTarget::Intrinsic(opt @ BufferIntrinsicOption::LineEnding) => {
+            let line_ending =
+                kind::parse_as::<super::LineEndingKind, LineEnding>(opt.name(), value)?;
+            (opt.name(), buf.set_line_ending(line_ending, by)?)
         }
-        BufferTarget::Intrinsic(BufferIntrinsicOption::LineEnding) => {
-            set_line_ending(state, bid, value, by).map(|()| BufferOptionWrite::Applied)
-        }
-        BufferTarget::Intrinsic(BufferIntrinsicOption::ReadOnly) => {
-            set_read_only(state, bid, value, by).map(|()| BufferOptionWrite::Applied)
+        BufferTarget::Intrinsic(opt @ BufferIntrinsicOption::ReadOnly) => {
+            let locked = kind::parse_as::<super::ReadOnlyKind, bool>(opt.name(), value)?;
+            (opt.name(), buf.set_read_only(locked, by)?)
         }
         BufferTarget::Intrinsic(opt @ BufferIntrinsicOption::Language) => {
             let text = kind::parse_as::<super::LanguageKind, String>(opt.name(), value)?;
             let language = LanguageOptionText::decode(&text).map(str::to_owned);
-            Ok(BufferOptionWrite::Language(language))
+            return Ok(BufferOptionWrite::Language(language));
         }
+    };
+    if !applied {
+        state.report_shadowed("option", format_args!("'{key}' value"));
     }
+    Ok(BufferOptionWrite::Applied)
 }
 
 /// `target`'s value on `buf`: the one reader for `:get buffer` and
@@ -210,61 +225,6 @@ pub(in crate::editor) fn read_buffer_target(
         BufferTarget::Override(key) => super::read_buffer(key, &state.settings, &buf.overrides),
         BufferTarget::Intrinsic(opt) => intrinsic_shape(state, buf, opt),
     }
-}
-
-/// Write a buffer-scoped setting override from `by`. No buffer-scoped key
-/// has a derived-state effect today (see [`super::write_buffer`]'s doc), so
-/// unlike [`apply_global`] there is nothing to resync here. A write a higher
-/// origin's override shadows changes nothing and is reported at Trace.
-fn apply_buffer(
-    state: &mut EditorState,
-    bid: BufferId,
-    key: BufferKey,
-    value: &OptionInput,
-    by: ConfigOrigin,
-) -> Result<(), String> {
-    if !super::write_buffer(key, value, &mut state.buffers.get_mut(bid).overrides, by)? {
-        state.report_shadowed("option", format_args!("'{}' value", key.name()));
-    }
-    Ok(())
-}
-
-/// Parse `value` as a line ending and set it on `bid`'s text from `by`. It
-/// is not an override: it changes whether the buffer reads as unsaved, and
-/// is refused on a read-only buffer. A write a higher origin's line ending
-/// shadows is reported at Trace.
-fn set_line_ending(
-    state: &mut EditorState,
-    bid: BufferId,
-    value: &OptionInput,
-    by: ConfigOrigin,
-) -> Result<(), String> {
-    let key = BufferIntrinsicOption::LineEnding.name();
-    let line_ending = kind::parse_as::<super::LineEndingKind, LineEnding>(key, value)?;
-    if !state
-        .buffers
-        .get_mut(bid)
-        .set_line_ending(line_ending, by)?
-    {
-        state.report_shadowed("option", format_args!("'{key}' value"));
-    }
-    Ok(())
-}
-
-/// Parse `value` as a bool and lock or unlock `bid` from `by`. Refused on a
-/// view. A write a higher origin's lock shadows is reported at Trace.
-fn set_read_only(
-    state: &mut EditorState,
-    bid: BufferId,
-    value: &OptionInput,
-    by: ConfigOrigin,
-) -> Result<(), String> {
-    let key = BufferIntrinsicOption::ReadOnly.name();
-    let locked = kind::parse_as::<super::ReadOnlyKind, bool>(key, value)?;
-    if !state.buffers.get_mut(bid).set_read_only(locked, by)? {
-        state.report_shadowed("option", format_args!("'{key}' value"));
-    }
-    Ok(())
 }
 
 /// `opt`'s value on `buf`, in the shape `:set buffer` takes back.

@@ -66,12 +66,7 @@ fn complete_set_value(
             theme_name_candidates(ctx.dirs).iter().map(String::as_str),
             value_prefix,
         ),
-        SettingKey::Intrinsic(
-            BufferIntrinsicOption::LineEnding | BufferIntrinsicOption::ReadOnly,
-        )
-        | SettingKey::Table(_) => {
-            prefix_completions(setting.value_names().iter().copied(), value_prefix)
-        }
+        _ => prefix_completions(setting.value_names().iter().copied(), value_prefix),
     }
 }
 

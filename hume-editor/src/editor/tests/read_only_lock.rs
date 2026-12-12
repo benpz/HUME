@@ -1,26 +1,20 @@
 use super::*;
 use pretty_assertions::assert_eq;
 
-/// The message the last command reported, or its error's.
-fn outcome(ed: &mut Editor, cmd: &str) -> String {
-    match ed.execute_typed(cmd, None) {
-        Ok(()) => status(ed),
-        Err(e) => e.message().to_owned(),
-    }
-}
-
 /// `:ro` locks a buffer against edits, and `:ro` again unlocks it.
 #[test]
 fn ro_toggles_whether_the_buffer_takes_edits() {
     let mut ed = editor_from("-[h]>ello\nworld\n");
-    insta::assert_snapshot!(outcome(&mut ed, "ro"), @"Read-only on");
+    type_cmd(&mut ed, ":ro");
+    insta::assert_snapshot!(status(&ed), @"Read-only on");
     assert!(ed.doc().is_read_only());
 
     ed.handle_key(key('J'));
     assert_eq!(ed.doc().text().to_string(), "hello\nworld\n");
     assert_eq!(status(&ed), read_only_refusal(&ed));
 
-    insta::assert_snapshot!(outcome(&mut ed, "read-only"), @"Read-only off");
+    type_cmd(&mut ed, ":read-only");
+    insta::assert_snapshot!(status(&ed), @"Read-only off");
     assert!(!ed.doc().is_read_only());
     ed.handle_key(key('J'));
     assert_eq!(ed.doc().text().to_string(), "hello world\n");
@@ -117,45 +111,20 @@ fn reloading_a_locked_file_keeps_the_lock() {
 /// refused on it and change nothing.
 #[test]
 fn a_view_cannot_be_unlocked() {
-    let mut ed = editor_from("-[h]>ello\n");
-    ed.report(Severity::Warning, "test message");
-    ed.execute_typed("messages", None).unwrap();
+    let mut ed = read_only_editor_from("-[h]>ello\n");
 
-    insta::assert_snapshot!(outcome(&mut ed, "ro"), @"[messages] is always read-only");
+    type_cmd(&mut ed, ":ro");
+    insta::assert_snapshot!(status(&ed), @"[view] is always read-only");
     let err = run_set(&mut ed, "buffer read-only=off").expect_err("the write is refused");
-    insta::assert_snapshot!(err.message(), @"[messages] is always read-only");
+    insta::assert_snapshot!(err.message(), @"[view] is always read-only");
     assert!(ed.doc().is_read_only());
 }
 
 /// A view is read-only already, so locking it succeeds and changes nothing.
 #[test]
 fn a_view_takes_read_only_on() {
-    let mut ed = editor_from("-[h]>ello\n");
-    ed.report(Severity::Warning, "test message");
-    ed.execute_typed("messages", None).unwrap();
+    let mut ed = read_only_editor_from("-[h]>ello\n");
 
     run_set(&mut ed, "buffer read-only=on").expect("the view takes the lock");
-    assert!(ed.doc().is_read_only());
-}
-
-/// A plugin's unlock does not undo the user's lock: the user's write
-/// outranks it.
-#[test]
-fn a_plugin_does_not_unlock_a_buffer_the_user_locked() {
-    use hume_scripting::host::EditorHost;
-
-    let mut ed = editor_from("-[h]>ello\n");
-    ed.execute_typed("ro", None).unwrap();
-    let bid = ed.focused_buffer_id();
-    let mut host = crate::editor::host_impl::EditorHostImpl::new(&mut ed.state, &mut ed.view);
-    host.settings()
-        .set_buffer_option(
-            "read-only",
-            hume_core::OptionInput::Text("off".to_string()),
-            bid,
-            hume_core::ConfigOrigin::Plugin,
-        )
-        .unwrap();
-
     assert!(ed.doc().is_read_only());
 }

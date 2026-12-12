@@ -293,7 +293,7 @@ fn on_focus_gained_fires_from_handle_input_and_settle_with_no_args() {
 /// the same raise reached through the real shipped plugin's own handler.
 ///
 /// The raise has to exist, sit after the write (and off the buffer-scoped
-/// `apply_buffer` path), use the right Scheme name, and pass the right pair
+/// `apply_buffer_target` path), use the right Scheme name, and pass the right pair
 /// through `into_script_args`.
 #[test]
 fn on_option_change_fires_key_and_value_after_a_set_global() {

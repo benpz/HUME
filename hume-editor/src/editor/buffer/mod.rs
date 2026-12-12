@@ -174,6 +174,16 @@ enum Origin {
     View(ViewLabel),
 }
 
+impl Origin {
+    /// A writable buffer kept in `backing`.
+    fn real(backing: Backing) -> Self {
+        Self::Real {
+            backing,
+            lock: Ranked::default(),
+        }
+    }
+}
+
 /// Where a real buffer's text is kept.
 enum Backing {
     /// Nothing: a scratch buffer, named by its number.
@@ -600,15 +610,11 @@ impl Buffer {
     /// The backing file, or `None` for scratch/synthetic buffers.
     pub(in crate::editor) fn file(&self) -> Option<&BufferFile> {
         match &self.origin {
-            Origin::Real {
-                backing: Backing::File(file),
-                ..
-            } => Some(file),
-            Origin::Real {
-                backing: Backing::Scratch(_),
-                ..
-            }
-            | Origin::View(_) => None,
+            Origin::Real { backing, .. } => match backing {
+                Backing::File(file) => Some(file),
+                Backing::Scratch(_) => None,
+            },
+            Origin::View(_) => None,
         }
     }
 
@@ -648,14 +654,10 @@ impl Buffer {
     /// buffers, `*scratch*` or `*scratch-N*` for scratch ones.
     pub(crate) fn display_name(&self) -> String {
         match &self.origin {
-            Origin::Real {
-                backing: Backing::Scratch(number),
-                ..
-            } => number.to_string(),
-            Origin::Real {
-                backing: Backing::File(file),
-                ..
-            } => file.file_name().to_string_lossy().into_owned(),
+            Origin::Real { backing, .. } => match backing {
+                Backing::Scratch(number) => number.to_string(),
+                Backing::File(file) => file.file_name().to_string_lossy().into_owned(),
+            },
             Origin::View(label) => label.to_string(),
         }
     }

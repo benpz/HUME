@@ -10,7 +10,7 @@ use std::fmt;
 
 use slotmap::SecondaryMap;
 
-use hume_core::{BufferId, Ranked};
+use hume_core::BufferId;
 use hume_editing::hunk::ChangeHunk;
 use hume_engine::pipeline::Cycle;
 use hume_platform::path::AbsolutePath;
@@ -92,22 +92,13 @@ impl BufferStore {
             NewBuffer::Scratch(text) => {
                 self.scratch_count += 1;
                 let number = ScratchNumber(self.scratch_count);
-                let backing = Backing::Scratch(number);
-                let lock = Ranked::default();
-                (text, Origin::Real { backing, lock }, None)
+                (text, Origin::real(Backing::Scratch(number)), None)
             }
             NewBuffer::File {
                 text,
                 file,
                 pending_dump,
-            } => (
-                text,
-                Origin::Real {
-                    backing: Backing::File(file),
-                    lock: Ranked::default(),
-                },
-                pending_dump,
-            ),
+            } => (text, Origin::real(Backing::File(file)), pending_dump),
             NewBuffer::View { text, label } => (text, Origin::View(label), None),
         };
         let buffer = Buffer::new(text, origin, pending_dump, self.clock.clone());

@@ -189,16 +189,12 @@ pub(in crate::editor) fn conclude_write(
         AfterWrite::Batch(batch) => return ed.record_batch_write(batch, bid, written),
         AfterWrite::Quit(handle) => handle,
     };
+    written?;
     let Ok(pane) = FocusedPane::resolve(&ed.state, &ed.view, handle) else {
-        if written.is_ok() {
-            ed.report(Severity::Info, "Written; quit cancelled (focus moved)");
-        }
-        return written.map_err(Into::into);
+        ed.report(Severity::Info, "Written; quit cancelled (focus moved)");
+        return Ok(());
     };
-    match written {
-        Ok(()) => typed_quit(ed, pane, force),
-        Err(e) => Err(e.into()),
-    }
+    typed_quit(ed, pane, force)
 }
 
 /// `:ro`: lock the focused buffer, or unlock it, through the write path of
@@ -217,8 +213,7 @@ pub(in crate::editor) fn typed_toggle_read_only(
         ConfigOrigin::User,
     )
     .map_err(CommandError::new)?;
-    let state = if locked { "on" } else { "off" };
-    ed.report(Severity::Info, format!("Read-only {state}"));
+    report_toggle(ed, "Read-only", locked);
     Ok(())
 }
 
@@ -227,9 +222,14 @@ pub(in crate::editor) fn typed_toggle_soft_wrap(
     fp: FocusedPane,
 ) -> Result<(), CommandError> {
     let now_wrapping = ed.toggle_wrap(fp);
-    let state = if now_wrapping { "on" } else { "off" };
-    ed.report(Severity::Info, format!("Soft wrap {state}"));
+    report_toggle(ed, "Soft wrap", now_wrapping);
     Ok(())
+}
+
+/// Report where a toggle command left `what`: `on` or `off`.
+fn report_toggle(ed: &mut Editor, what: &str, on: bool) {
+    let state = if on { "on" } else { "off" };
+    ed.report(Severity::Info, format!("{what} {state}"));
 }
 
 /// Writes `content` to the file at `target`, as it resolves now, creating it
@@ -277,19 +277,37 @@ pub(in crate::editor) enum WriteKind<'a> {
     /// the path, but the buffer's file and dirty state are left alone, since
     /// it did not become that file. A locked buffer is `Refused` instead.
     Export(&'a str),
-    /// No write happens; the message says why.
-    Refused(String),
+    /// No write happens.
+    Refused(WriteRefusal),
+}
+
+/// Why [`WriteKind::classify`] refuses a write.
+#[derive(Clone, Copy)]
+pub(in crate::editor) enum WriteRefusal {
+    /// A view written to no path, or a locked buffer.
+    ReadOnly,
+    /// A scratch buffer written to no path.
+    NoFileName,
+}
+
+impl WriteRefusal {
+    fn message(self, buf: &Buffer) -> String {
+        match self {
+            Self::ReadOnly => TextRefusal::ReadOnly.message(buf),
+            Self::NoFileName => "no file name".to_string(),
+        }
+    }
 }
 
 impl<'a> WriteKind<'a> {
     pub(in crate::editor) fn classify(buf: &'a Buffer, arg: Option<&'a str>) -> Self {
         match arg {
             Some(path) if buf.is_view() => Self::Export(path),
-            _ if buf.is_read_only() => Self::Refused(TextRefusal::ReadOnly.message(buf)),
+            _ if buf.is_read_only() => Self::Refused(WriteRefusal::ReadOnly),
             Some(path) => Self::SaveAs(path),
             None => buf
                 .file()
-                .map_or_else(|| Self::Refused("no file name".to_string()), Self::Save),
+                .map_or(Self::Refused(WriteRefusal::NoFileName), Self::Save),
         }
     }
 
@@ -320,7 +338,9 @@ fn write_file(
     let buf = ed.state.buffers.get(bid);
     let (content, line_count) = (buf.serialized(), buf.text().content_line_count());
     let (target, baseline, becomes_file) = match WriteKind::classify(buf, arg) {
-        WriteKind::Refused(msg) => return Err(CommandError::transient(msg).into()),
+        WriteKind::Refused(refusal) => {
+            return Err(CommandError::transient(refusal.message(buf)).into());
+        }
         WriteKind::Save(file) => (file.typed().clone(), Some(file), true),
         kind @ (WriteKind::SaveAs(path) | WriteKind::Export(path)) => {
             // A relative path resolves against editor.cwd, not the process
@@ -370,7 +390,9 @@ pub(in crate::editor) fn typed_write_all(
         }
         match WriteKind::classify(buf, None) {
             WriteKind::Save(_) => dirty_savable.push(id),
-            _ if buf.is_read_only() && buf.file().is_some() => read_only.push(id),
+            WriteKind::Refused(WriteRefusal::ReadOnly) if buf.file().is_some() => {
+                read_only.push(id);
+            }
             _ => {}
         }
     }

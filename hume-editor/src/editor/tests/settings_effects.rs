@@ -611,33 +611,12 @@ fn a_stored_buffer_option_refuses_a_value_of_another_type() {
 /// A script cannot unlock a view: `set-buffer-option!` refuses the write.
 #[test]
 fn set_buffer_option_does_not_unlock_a_view() {
-    let mut ed = editor_from("-[a]>b\n");
-    ed.report(Severity::Warning, "test message");
-    ed.execute_typed("messages", None).unwrap();
+    let mut ed = read_only_editor_from("-[a]>b\n");
 
     let err = set_buffer_option_error(&mut ed, "read-only", "#f");
 
     let refusal = err.lines().next().expect("the error has a message");
-    insta::assert_snapshot!(refusal, @"[messages] is always read-only");
-    assert!(ed.doc().is_read_only());
-}
-
-/// A script may lock a view, which is read-only already.
-#[test]
-fn set_buffer_option_locks_a_view() {
-    let mut ed = editor_from("-[a]>b\n");
-    ed.report(Severity::Warning, "test message");
-    ed.execute_typed("messages", None).unwrap();
-    let tmp = tempfile::tempdir().unwrap();
-    run(
-        &mut ed,
-        tmp.path(),
-        r#"(define-typed-command! "lock-it" "" (lambda (bid)
-             (set-buffer-option! bid "read-only" #t)))"#,
-    );
-
-    ed.execute_typed("lock-it", None)
-        .expect("the view takes the lock");
+    insta::assert_snapshot!(refusal, @"[view] is always read-only");
     assert!(ed.doc().is_read_only());
 }
 

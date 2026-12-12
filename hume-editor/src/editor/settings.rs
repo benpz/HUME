@@ -24,7 +24,8 @@
 //! (`OnLanguageSet` hook, registry lookup), so `ops::apply_buffer_target`
 //! parses its value and returns the change, which `typed_set` makes and the
 //! `set-buffer-option!` builtin queues. `ops::apply_buffer_target` writes
-//! `line-ending`, and `ops::read_buffer_target` reads either back.
+//! `line-ending` and `read-only`, and `ops::read_buffer_target` reads every
+//! intrinsic option back.
 
 use std::fmt;
 use std::hash::Hash;
@@ -705,10 +706,9 @@ macro_rules! define_settings {
         /// writing nothing, when a higher origin wrote the override
         /// ([`SettingOrigins`]).
         ///
-        /// `ops::apply_buffer`, behind [`ops::apply_buffer_target`], is the
-        /// only production caller. `testing::MockHost` models no buffers, so
-        /// it writes no override and needs no test entry point here, unlike
-        /// [`write_global`].
+        /// [`ops::apply_buffer_target`] is the only production caller.
+        /// `testing::MockHost` models no buffers, so it writes no override
+        /// and needs no test entry point here, unlike [`write_global`].
         pub(in crate::editor::settings) fn write_buffer(
             key: BufferKey,
             value: &OptionInput,
