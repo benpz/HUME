@@ -430,3 +430,199 @@ fn accepts_answers_for_extended_formals_as_binding_keyword_free_arguments_does()
         }
     }
 }
+
+#[test]
+fn a_native_is_callable_from_scheme_and_from_call() {
+    let mut interpreter = Interpreter::new();
+    let add1 = add1(&mut interpreter);
+    assert_eq!(as_fixnum(eval(&mut interpreter, "(add1 41)")), 42);
+    let value =
+        call_outcome(&mut interpreter, add1, &[Value::Fixnum(41)]).expect("add1 accepts a fixnum");
+    assert_eq!(as_fixnum(value), 42);
+
+    let source = "(define x 1) (add1 'a)";
+    let error = error_about_form(&mut interpreter, source, "not a fixnum", "a");
+    assert_eq!(error.backtrace(), [at(Some(span_of(source, "(add1 'a)")))]);
+}
+
+#[test]
+fn a_call_with_a_holder_of_another_interpreter_panics_and_leaves_the_vm_usable() {
+    let mut other = Interpreter::new();
+    let (_, foreign) = eval_rooted(&mut other, "(lambda (x) x)");
+    let mut interpreter = Interpreter::new();
+    let (_, own) = eval_rooted(&mut interpreter, "(lambda (x) x)");
+    let argument = interpreter.root(Value::Fixnum(1));
+    for (procedure, argument) in [(&foreign, &argument), (&own, &foreign)] {
+        let message = panic_message(|| {
+            let _ = interpreter.call(&mut (), procedure, &[argument]);
+        });
+        assert_eq!(
+            message,
+            "root read on another heap than the one that made it"
+        );
+        assert!(interpreter.vm.is_idle());
+        assert_values(&mut interpreter, &[("(+ 1 2)", "3")]);
+    }
+}
+
+#[test]
+fn a_native_that_returns_a_symbol_of_another_interpreter_panics() {
+    let foreign = eval(&mut Interpreter::new(), "'s");
+    assert_foreign_native_panics(
+        foreign,
+        "symbol given to a heap whose symbol table did not intern it",
+    );
+}
+
+#[test]
+fn a_native_that_returns_a_keyword_object_of_another_interpreter_panics() {
+    let foreign = eval(&mut Interpreter::new(), "#:s");
+    assert_foreign_native_panics(
+        foreign,
+        "symbol given to a heap whose symbol table did not intern it",
+    );
+}
+
+#[test]
+fn a_native_that_returns_an_object_of_another_interpreter_panics() {
+    let mut other = Interpreter::new();
+    let (foreign, _kept) = eval_rooted(&mut other, "(list 1)");
+    assert_foreign_native_panics(foreign, "access through a handle from another heap");
+}
+
+#[test]
+fn a_native_that_returns_a_comparator_of_another_interpreter_panics() {
+    let mut other = Interpreter::new();
+    let (foreign, _kept) = eval_rooted(
+        &mut other,
+        "(import (srfi 128)) (make-comparator string? string=? #f #f)",
+    );
+    assert_foreign_native_panics(foreign, "access through a handle from another heap");
+}
+
+#[test]
+fn operator_then_operands_left_to_right() {
+    let mut interpreter = Interpreter::new();
+    order_natives(&mut interpreter);
+    eval(&mut interpreter, "((begin (log 'op) f) (log 'a) (log 'b))");
+    let recorded = logged(&mut interpreter);
+    let names = symbol_names(&interpreter, &recorded);
+    assert_eq!(names, ["op", "a", "b"]);
+
+    let value = eval(&mut interpreter, "(f (set! f g))");
+    assert_eq!(as_fixnum(value), 1, "the operator was evaluated first");
+    assert_eq!(as_fixnum(eval(&mut interpreter, "(f)")), 2);
+}
+
+#[test]
+fn a_wrong_argument_count_to_a_native_is_an_error() {
+    let mut interpreter = Interpreter::new();
+    let add1 = add1(&mut interpreter);
+    let error = eval_error(&mut interpreter, "(add1)");
+    assert_eq!(error.message(), "wrong number of arguments");
+    let [Value::Native(procedure), Value::Fixnum(0)] = *error.irritants() else {
+        panic!("irritants {:?}", error.irritants());
+    };
+    let Value::Native(expected) = add1 else {
+        panic!("add1 is {add1:?}");
+    };
+    assert_eq!(procedure, expected);
+    assert_eq!(error.backtrace(), [at(Some(0..6))]);
+}
+
+#[test]
+fn a_native_with_a_bounded_arity_rejects_counts_outside_it() {
+    let mut interpreter = Interpreter::new();
+    import_natives(
+        &mut interpreter,
+        &mut (),
+        &[Native::new(
+            "count",
+            Arity::Between { min: 2, max: 3 },
+            |_, _, arguments| {
+                Ok(Value::Fixnum(
+                    arguments.len().try_into().expect("a small count"),
+                ))
+            },
+        )],
+    );
+    assert_eq!(as_fixnum(eval(&mut interpreter, "(count 1 2)")), 2);
+    assert_eq!(as_fixnum(eval(&mut interpreter, "(count 1 2 3)")), 3);
+    let Value::Native(count) = eval(&mut interpreter, "count") else {
+        panic!("count is a native");
+    };
+    for (source, argc) in [("(count 1)", 1), ("(count 1 2 3 4)", 4)] {
+        let error = eval_error(&mut interpreter, source);
+        assert_eq!(error.message(), "wrong number of arguments", "{source}");
+        let [Value::Native(procedure), Value::Fixnum(reported)] = *error.irritants() else {
+            panic!("{source}: irritants {:?}", error.irritants());
+        };
+        assert_eq!(procedure, count, "{source}");
+        assert_eq!(reported, argc, "{source}");
+    }
+}
+
+#[test]
+fn a_native_call_allocates_nothing() {
+    let mut interpreter = Interpreter::new();
+    let add1 = add1(&mut interpreter);
+    let before = interpreter.heap().census();
+    call_outcome(&mut interpreter, add1, &[Value::Fixnum(1)]).expect("add1 accepts a fixnum");
+    assert_eq!(interpreter.heap().census(), before);
+}
+
+#[test]
+fn a_native_prints_as_a_named_procedure() {
+    let mut interpreter = Interpreter::new();
+    let add1 = add1(&mut interpreter);
+    let mut text = Vec::new();
+    for mode in [PrintMode::Write, PrintMode::Display] {
+        text.push(printed(interpreter.heap(), add1, mode));
+    }
+    insta::assert_snapshot!(text.join("\n"), @r"
+    #<procedure add1>
+    #<procedure add1>
+    ");
+}
+
+#[test]
+fn a_native_called_with_the_wrong_count_names_itself() {
+    for (definitions, call, procedure, count) in [
+        ("(define (f v) (vector-ref v))", "(f 1)", "vector-ref", 1),
+        ("", "(vector->list (vector 1 2 3) 0 1 2)", "vector->list", 4),
+        ("", "(newline 1 2)", "newline", 2),
+        ("", "(error)", "error", 0),
+        ("", "(floor/ 1)", "floor/", 1),
+        ("", "(exact-integer-sqrt)", "exact-integer-sqrt", 0),
+        ("", "(max)", "max", 0),
+        ("", "(apply - '())", "-", 0),
+        (
+            "(define-record-type point (make-point x) point? (x point-x))",
+            "(point-x)",
+            "point-x",
+            0,
+        ),
+    ] {
+        let mut interpreter = Interpreter::new();
+        eval(&mut interpreter, definitions);
+        let Value::Native(native) = eval(&mut interpreter, procedure) else {
+            panic!("{procedure} is a native");
+        };
+        let error = eval_error(&mut interpreter, call);
+        assert_eq!(error.message(), "wrong number of arguments", "{call}");
+        let [Value::Native(reported), Value::Fixnum(reported_count)] = *error.irritants() else {
+            panic!("{call}: irritants {:?}", error.irritants());
+        };
+        assert_eq!((reported, reported_count), (native, count), "{call}");
+    }
+}
+
+#[test]
+fn a_compiled_direct_call_with_the_wrong_count_raises_at_the_call() {
+    let mut interpreter = Interpreter::new();
+    eval(&mut interpreter, "(define (f v) (vector-ref v))");
+    let before = interpreter.vm.stats.direct_calls;
+    let error = eval_error(&mut interpreter, "(f 1)");
+    assert_eq!(error.message(), "wrong number of arguments");
+    assert_eq!(interpreter.vm.stats.direct_calls, before + 1);
+}

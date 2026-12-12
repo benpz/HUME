@@ -1,4 +1,3 @@
-use super::libraries::assert_programs;
 use super::*;
 use crate::testing::{assert_messages, assert_raises, defined};
 

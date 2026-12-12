@@ -1,4 +1,3 @@
-use super::libraries::assert_programs;
 use super::*;
 use crate::heap::Collection;
 use crate::probes::{self, Probe};
