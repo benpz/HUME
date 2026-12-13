@@ -240,9 +240,19 @@ pub(crate) fn blank_advance(first: char, display_col: usize, tab_width: u8) -> O
 /// is `tab_width` display columns (a run of blank clusters or a tab stop).
 /// `tab_width < 1` is clamped to 1.
 pub fn indent_depth(line: &str, tab_width: u8) -> u8 {
+    leading_blank_depth(
+        line.graphemes(true)
+            .map(|g| g.chars().next().expect("a grapheme is never empty")),
+        tab_width,
+    )
+}
+
+/// The indent levels in the leading run of blank clusters among `firsts`,
+/// each cluster's first char in line order, capped at what an indent depth
+/// holds.
+pub(crate) fn leading_blank_depth(firsts: impl Iterator<Item = char>, tab_width: u8) -> u8 {
     let mut display_col = 0usize;
-    for g in line.graphemes(true) {
-        let first = g.chars().next().expect("a grapheme is never empty");
+    for first in firsts {
         let Some(advance) = blank_advance(first, display_col, tab_width) else {
             break;
         };

@@ -325,7 +325,7 @@ fn header_cells(
         .iter()
         .filter_map(|g| {
             let kind = match g.content {
-                CellContent::Grapheme => "text",
+                CellContent::Grapheme { .. } => "text",
                 CellContent::Replacement { .. } => "replacement",
                 CellContent::Virtual { .. } => "virtual",
                 _ => return None,

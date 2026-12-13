@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::ops::Range;
 
 use ropey::RopeSlice;
-use unicode_segmentation::UnicodeSegmentation;
+use unicode_segmentation::{GraphemeIndices, UnicodeSegmentation};
 
 use crate::cluster::{ClusterBound, ClusterRange, ClusterStart};
 use crate::column::{BufferLineCol, CharCol, GraphemeCol};
@@ -69,7 +69,10 @@ impl Cluster {
 /// keeps its place in the chunk sequence, so the rope is descended at most
 /// twice: once to open the walk, once on its first chunk crossing.
 pub fn graphemes_at(slice: RopeSlice<'_>, from: ClusterBound) -> Graphemes<'_> {
-    walk_from(slice, from.offset())
+    Graphemes {
+        on_boundary: true,
+        ..walk_from(slice, from.offset())
+    }
 }
 
 /// [`graphemes_at`] from any char offset up to the text end: a start inside
@@ -81,6 +84,8 @@ fn walk_from(slice: RopeSlice<'_>, pos: CharOffset) -> Graphemes<'_> {
         cur,
         byte,
         char: pos,
+        on_boundary: false,
+        within: None,
     }
 }
 
@@ -89,15 +94,136 @@ pub struct Graphemes<'a> {
     cur: ChunkCursor<'a>,
     byte: usize,
     char: CharOffset,
+    /// Whether `byte` is known to start a cluster: the walk was opened on
+    /// one, or has stepped to it. From such a byte the rest of its chunk
+    /// segments on its own, with no text before it.
+    on_boundary: bool,
+    /// The rest of the current chunk, segmented in one pass, and the byte
+    /// its next cluster starts at. Stale when that is not `byte`.
+    within: Option<(GraphemeIndices<'a>, usize)>,
 }
 
 impl<'a> Graphemes<'a> {
+    /// The walk from `byte` of `slice`, which must start a cluster.
+    pub(crate) fn at_byte(slice: RopeSlice<'a>, byte: usize) -> Self {
+        let cur = ChunkCursor::at_byte(slice, byte);
+        let char = CharOffset::new(cur.byte_to_char(byte));
+        Self {
+            cur,
+            byte,
+            char,
+            on_boundary: true,
+            within: None,
+        }
+    }
+
+    /// The byte the next cluster starts at.
+    #[inline]
+    pub(crate) fn byte(&self) -> usize {
+        self.byte
+    }
+
+    /// The char the next cluster starts at.
+    #[inline]
+    pub(crate) fn char(&self) -> CharOffset {
+        self.char
+    }
+
+    /// Steps over up to `max` clusters of plain text and returns how many:
+    /// printable ASCII bytes, each followed in its chunk by another ASCII
+    /// byte. Such a byte is a cluster of one char and one column: no
+    /// segmentation rule joins two ASCII chars but `\r\n`, and neither is
+    /// printable. 0 when the next cluster is anything else, or the chunk's
+    /// last byte, whose cluster the next chunk may extend.
+    pub(crate) fn skip_plain(&mut self, max: usize) -> usize {
+        let rest = &self.cur.chunk().as_bytes()[self.byte - self.cur.chunk_byte_start()..];
+        // One byte past `max`: the byte that says whether the last one taken
+        // ends its cluster.
+        let rest = &rest[..rest.len().min(max.saturating_add(1))];
+        let run = rest
+            .iter()
+            .position(|byte| !(0x20..=0x7E).contains(byte))
+            .unwrap_or(rest.len());
+        // A run that fills `rest` ends at the chunk's end or at `max`, and
+        // either way its last byte is not taken.
+        let skipped = match rest.get(run) {
+            Some(next) if next.is_ascii() => run,
+            _ => run.saturating_sub(1),
+        };
+        self.byte += skipped;
+        self.char = CharOffset::new(self.char.index() + skipped);
+        skipped
+    }
+
+    /// Steps over one cluster that ends inside the current chunk, read off
+    /// the chunk's own segmentation. `None` for the chunk's last cluster,
+    /// which the next chunk may extend, and before the walk stands on a
+    /// cluster start.
+    ///
+    /// One pass over a chunk costs far less per cluster than a cursor opened
+    /// at each: a line laid out whole walks every cluster of it.
+    #[inline]
+    fn step_within(&mut self) -> Option<(Cluster, Option<&'a str>)> {
+        if !self.on_boundary {
+            return None;
+        }
+        let (chunk, chunk_start) = (self.cur.chunk(), self.cur.chunk_byte_start());
+        let local = self.byte - chunk_start;
+        // An ASCII char followed by another is a cluster of its own, with no
+        // segmentation to run: no rule joins two ASCII chars but `\r\n`.
+        if let Some(&[first, next]) = chunk.as_bytes().get(local..local + 2)
+            && first.is_ascii()
+            && next.is_ascii()
+            && (first, next) != (b'\r', b'\n')
+        {
+            let cluster = Cluster {
+                start: self.char,
+                end: CharOffset::new(self.char.index() + 1),
+                first: char::from(first),
+            };
+            self.byte += 1;
+            self.char = cluster.end;
+            return Some((cluster, Some(&chunk[local..=local])));
+        }
+        if !matches!(self.within, Some((_, next)) if next == self.byte) {
+            self.within = Some((chunk[local..].grapheme_indices(true), self.byte));
+        }
+        let (clusters, next) = self.within.as_mut()?;
+        let (_, text) = clusters.next()?;
+        let end_byte = self.byte + text.len();
+        if end_byte == chunk_start + chunk.len() {
+            return None;
+        }
+        *next = end_byte;
+        let cluster = Cluster {
+            start: self.char,
+            // Trusted mint: this module is the grapheme-boundary authority.
+            end: CharOffset::new(self.char.index() + text.chars().count()),
+            first: text.chars().next()?,
+        };
+        self.byte = end_byte;
+        self.char = cluster.end;
+        Some((cluster, Some(text)))
+    }
+
     /// Steps over one cluster: the cluster, and its text when it lies inside
     /// one chunk.
+    #[inline]
     fn step(&mut self) -> Option<(Cluster, Option<&'a str>)> {
+        if let Some(stepped) = self.step_within() {
+            return Some(stepped);
+        }
+        self.step_across()
+    }
+
+    /// [`Self::step`] for a cluster the current chunk's own segmentation
+    /// cannot give: its last, or one the walk was opened inside.
+    fn step_across(&mut self) -> Option<(Cluster, Option<&'a str>)> {
         if self.byte == self.cur.slice().len_bytes() {
             return None;
         }
+        self.within = None;
+        self.on_boundary = true;
         let first = self.cur.char_at(self.byte);
         let (chunk, chunk_start) = (self.cur.chunk(), self.cur.chunk_byte_start());
         let end_byte = self.cur.next_boundary(self.byte);
@@ -122,7 +248,8 @@ impl<'a> Graphemes<'a> {
     /// mark folding into its base's width) need the whole cluster, not just
     /// its first char. Borrowed from the rope unless the cluster straddles a
     /// chunk boundary, which is rare: chunks run hundreds of bytes.
-    fn next_with_text(&mut self) -> Option<(Cluster, Cow<'a, str>)> {
+    #[inline]
+    pub(crate) fn next_with_text(&mut self) -> Option<(Cluster, Cow<'a, str>)> {
         let start = self.byte;
         let (cluster, text) = self.step()?;
         let text = match text {
@@ -411,9 +538,19 @@ pub(crate) fn grapheme_count(
     from_char: CharOffset,
     to_char: CharOffset,
 ) -> usize {
-    walk_from(slice, from_char)
-        .take_while(|cluster| cluster.end <= to_char)
-        .count()
+    let mut walk = walk_from(slice, from_char);
+    let mut count = 0;
+    while walk.char < to_char {
+        let skipped = walk.skip_plain(to_char.chars_since(walk.char));
+        count += skipped;
+        if skipped == 0 {
+            match walk.next() {
+                Some(cluster) if cluster.end <= to_char => count += 1,
+                _ => break,
+            }
+        }
+    }
+    count
 }
 
 /// 0-based grapheme column of char column `char_col` in `line`: the `&str`
@@ -450,7 +587,7 @@ pub fn grapheme_col_in_line(
 /// 0-based display column of `char_pos` within line `line_idx`, with `\t`
 /// expanded to tab stops of width `tab_width` and every other grapheme
 /// weighted by [`crate::width::grapheme_width`]. That is the same convention the
-/// renderer uses, so this and `hume_engine::format::grapheme_display` always
+/// renderer uses, so this and `hume_engine::format::format_buffer_line` always
 /// agree on where a given position lands on screen.
 ///
 /// Vertical motion uses
@@ -465,12 +602,19 @@ pub fn display_col_in_line(
     let line_start = crate::lines::slice_line_start_char(slice, line_idx.into());
     let mut display_col = BufferLineCol::new(0);
     let mut walk = walk_from(slice, line_start);
-    while let Some((cluster, text)) = walk.next_with_text() {
-        if cluster.end > char_pos {
-            break;
+    while walk.char < char_pos {
+        let skipped = walk.skip_plain(char_pos.chars_since(walk.char));
+        display_col = display_col.advance_saturating(skipped as u32);
+        if skipped == 0 {
+            let Some((cluster, text)) = walk.next_with_text() else {
+                break;
+            };
+            if cluster.end > char_pos {
+                break;
+            }
+            let w = crate::width::grapheme_width(&text, display_col.get() as usize, tab_width);
+            display_col = display_col.advance_saturating(w as u32);
         }
-        let w = crate::width::grapheme_width(&text, display_col.get() as usize, tab_width);
-        display_col = display_col.advance_saturating(w as u32);
     }
     display_col
 }
@@ -514,7 +658,17 @@ pub fn char_pos_at_display_col(
     let mut display_col = BufferLineCol::new(0);
     let mut pos = line_start;
     let mut walk = walk_from(slice, line_start);
-    while let Some((cluster, text)) = walk.next_with_text() {
+    while display_col < target_display_col {
+        // A plain cluster is one column, and none is a `\n`.
+        let skipped = walk.skip_plain(target_display_col.cells_since(display_col) as usize);
+        if skipped > 0 {
+            display_col = display_col.advance_saturating(skipped as u32);
+            pos = walk.char;
+            continue;
+        }
+        let Some((cluster, text)) = walk.next_with_text() else {
+            break;
+        };
         debug_assert!(
             cluster.first != '\r',
             "char_pos_at_display_col: text must be LF-normalized, found a '\\r'"
@@ -529,9 +683,6 @@ pub fn char_pos_at_display_col(
         }
         display_col = advanced;
         pos = cluster.end;
-        if display_col == target_display_col {
-            break;
-        }
     }
     // A cluster start: the line's start, or the end of a cluster before the
     // line's `\n`.

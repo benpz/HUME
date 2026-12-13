@@ -30,7 +30,6 @@ fn do_format(text: &str, wrap_mode: WrapMode) -> (Vec<DisplayLine>, Vec<Grapheme
                 whitespace: ws,
             },
             None,
-            FormatBound::Full,
             &inserts,
             &[],
             &mut scratch,
@@ -375,17 +374,12 @@ fn do_format_ws(text: &str, ws: WhitespaceConfig) -> (Vec<DisplayLine>, Vec<Grap
                 whitespace: ws,
             },
             None,
-            FormatBound::Full,
             &inserts,
             &[],
             &mut scratch,
         );
     }
-    (
-        scratch.display_lines,
-        scratch.graphemes,
-        scratch.virtual_texts,
-    )
+    (scratch.display_lines, scratch.graphemes, scratch.texts)
 }
 
 /// Slice the arena text backing a `Whitespace`/`Virtual`/`Replacement`
@@ -494,14 +488,14 @@ fn nbsp_indicator_all_mode() {
 
 #[test]
 fn nbsp_renders_as_itself_when_off() {
-    // With space rendering off, invisible spaces stay CellContent::Grapheme
+    // With space rendering off, invisible spaces stay CellContent::Grapheme { .. }
     // (rendered as themselves) and keep their unicode widths.
     let (_, graphemes, _) = do_format_ws("a\u{A0}b\u{3000}c\n", WhitespaceConfig::default());
     let nbsp_g = graphemes.iter().find(|g| g.display_col == dc(1)).unwrap();
-    assert!(matches!(nbsp_g.content, CellContent::Grapheme));
+    assert!(matches!(nbsp_g.content, CellContent::Grapheme { .. }));
     assert_eq!(nbsp_g.width, 1);
     let ideo_g = graphemes.iter().find(|g| g.display_col == dc(3)).unwrap();
-    assert!(matches!(ideo_g.content, CellContent::Grapheme));
+    assert!(matches!(ideo_g.content, CellContent::Grapheme { .. }));
     assert_eq!(ideo_g.width, 2);
 }
 
@@ -513,7 +507,7 @@ fn a_blank_with_a_combining_mark_renders_as_itself() {
     };
     let (_, graphemes, _) = do_format_ws("a\u{A0}\u{301}b\n", ws);
     let marked = graphemes.iter().find(|g| g.display_col == dc(1)).unwrap();
-    assert!(matches!(marked.content, CellContent::Grapheme));
+    assert!(matches!(marked.content, CellContent::Grapheme { .. }));
 }
 
 #[test]
@@ -769,7 +763,6 @@ fn do_format_windowed(
                 whitespace: ws,
             },
             h_window.clone(),
-            FormatBound::Full,
             &inserts,
             &[],
             &mut scratch,
@@ -840,7 +833,6 @@ fn display_line_positions_are_non_decreasing_with_inline_inserts() {
             whitespace: WhitespaceConfig::default(),
         },
         None,
-        FormatBound::Full,
         &inserts,
         &[],
         &mut scratch,
@@ -874,7 +866,6 @@ fn wide_inline_insert_emits_one_cell_per_grapheme_without_wraparound() {
             whitespace: WhitespaceConfig::default(),
         },
         None,
-        FormatBound::Full,
         &inserts,
         &[],
         &mut scratch,
@@ -909,7 +900,6 @@ fn format_with_insert(line: &str, byte_offset: usize, text: &str) -> LineFormat 
             whitespace: WhitespaceConfig::default(),
         },
         None,
-        FormatBound::Full,
         &inserts,
         &[],
         &mut scratch,
@@ -934,7 +924,7 @@ fn control_characters_in_an_inline_insert_render_as_their_codepoint() {
             // whitespace-indicator setting of their own; a tab is always
             // `TabFill`, drawn as a plain space with no arena entry.
             CellContent::Placeholder { start, len } | CellContent::Virtual { start, len } => {
-                scratch.virtual_texts[start as usize..start as usize + len as usize].to_string()
+                scratch.texts[start as usize..start as usize + len as usize].to_string()
             }
             CellContent::TabFill => " ".to_string(),
             _ => String::new(),
@@ -996,7 +986,6 @@ fn an_invisible_cluster_in_buffer_text_renders_as_its_codepoint() {
             whitespace: WhitespaceConfig::default(),
         },
         None,
-        FormatBound::Full,
         &[],
         &[],
         &mut scratch,
@@ -1011,7 +1000,7 @@ fn an_invisible_cluster_in_buffer_text_renders_as_its_codepoint() {
         );
     };
     assert_eq!(
-        &scratch.virtual_texts[start as usize..start as usize + len as usize],
+        &scratch.texts[start as usize..start as usize + len as usize],
         "<200b>"
     );
     assert_eq!(cells[1].display_col, dc(1));
@@ -1027,7 +1016,7 @@ fn an_invisible_cluster_in_buffer_text_renders_as_its_codepoint() {
 fn a_control_character_in_buffer_text_never_reaches_the_terminal() {
     // The hole a zero-measure test alone leaves open: `unicode-width` calls a
     // control character 1 column, so an ESC would have fallen through to
-    // `CellContent::Grapheme` and been written to the terminal verbatim,
+    // `CellContent::Grapheme { .. }` and been written to the terminal verbatim,
     // letting the contents of an opened file drive the editor's own display.
     let rope = Rope::from_str("a\u{1b}b");
     let mut scratch = LineFormat::new();
@@ -1040,7 +1029,6 @@ fn a_control_character_in_buffer_text_never_reaches_the_terminal() {
             whitespace: WhitespaceConfig::default(),
         },
         None,
-        FormatBound::Full,
         &[],
         &[],
         &mut scratch,
@@ -1054,7 +1042,7 @@ fn a_control_character_in_buffer_text_never_reaches_the_terminal() {
         );
     };
     assert_eq!(
-        &scratch.virtual_texts[start as usize..start as usize + len as usize],
+        &scratch.texts[start as usize..start as usize + len as usize],
         "<1b>"
     );
     assert_eq!(cells[2].display_col, dc(5), "'b' follows the placeholder");
@@ -1078,7 +1066,6 @@ fn a_bidi_override_is_distinguishable_from_a_zero_width_space() {
                 whitespace: WhitespaceConfig::default(),
             },
             None,
-            FormatBound::Full,
             &[],
             &[],
             &mut scratch,
@@ -1086,7 +1073,7 @@ fn a_bidi_override_is_distinguishable_from_a_zero_width_space() {
         let CellContent::Placeholder { start, len } = scratch.graphemes[0].content else {
             panic!("expected a placeholder cell");
         };
-        scratch.virtual_texts[start as usize..start as usize + len as usize].to_string()
+        scratch.texts[start as usize..start as usize + len as usize].to_string()
     };
     assert_eq!(placeholder_for("\u{202E}"), "<202e>");
     assert_eq!(placeholder_for("\u{200B}"), "<200b>");
@@ -1113,7 +1100,7 @@ fn an_invisible_cluster_in_an_inline_insert_renders_as_its_codepoint() {
         );
     };
     assert_eq!(
-        &scratch.virtual_texts[start as usize..start as usize + len as usize],
+        &scratch.texts[start as usize..start as usize + len as usize],
         "<200b>"
     );
     assert_eq!(insert_cells[2].display_col, dc(7));
@@ -1171,7 +1158,6 @@ fn trailing_insert_emits_one_cell_per_grapheme() {
             whitespace: WhitespaceConfig::default(),
         },
         None,
-        FormatBound::Full,
         &inserts,
         &[],
         &mut scratch,
@@ -1207,7 +1193,6 @@ fn trailing_insert_under_soft_wrap_does_not_wrap() {
             whitespace: WhitespaceConfig::default(),
         },
         None,
-        FormatBound::Full,
         &inserts,
         &[],
         &mut scratch,
@@ -1294,3 +1279,33 @@ fn inline_insert(at: usize, text: &str) -> InlineInsert {
 }
 
 mod conceals;
+mod probes;
+
+/// A cell's text length is a `u16`, so a base char under 40,000 combining
+/// marks (80 KB) keeps the base and the 32,767 marks that fit, and the next
+/// char still lands one column on.
+#[test]
+fn a_cluster_longer_than_a_cell_text_holds_is_cut_at_a_char_boundary() {
+    let rope = Rope::from_str(&format!("a{}b", "\u{301}".repeat(40_000)));
+    let mut format = LineFormat::new();
+    format_buffer_line(
+        &rope,
+        RopeyLine::new(0),
+        &crate::display_lines::line_store::FormatParams {
+            wrap: WrapMode::None.resolve(std::num::NonZeroU16::MIN),
+            tab_width: 4,
+            whitespace: WhitespaceConfig::default(),
+        },
+        None,
+        &[],
+        &[],
+        &mut format,
+    );
+    let CellContent::Grapheme { start, len } = format.graphemes[0].content else {
+        panic!("the first cell is the marked `a`");
+    };
+    let text = &format.texts[start as usize..start as usize + usize::from(len)];
+    assert_eq!(text, format!("a{}", "\u{301}".repeat(32_767)));
+    assert_eq!(format.graphemes[1].display_col, dc(1));
+    assert_eq!(off(&format.graphemes[1]), 40_001);
+}

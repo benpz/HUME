@@ -11,7 +11,6 @@ fn format_line0(
     text: &str,
     wrap_mode: WrapMode,
     h_window: Option<Range<DisplayLineCol>>,
-    bound: FormatBound,
     inserts: &[InlineInsert],
     conceals: &[Conceal],
 ) -> LineFormat {
@@ -26,7 +25,6 @@ fn format_line0(
             whitespace: WhitespaceConfig::default(),
         },
         h_window,
-        bound,
         inserts,
         conceals,
         &mut fmt,
@@ -72,7 +70,7 @@ fn do_format_with(
     inserts: &[InlineInsert],
     conceals: &[Conceal],
 ) -> LineFormat {
-    format_line0(text, wrap_mode, None, FormatBound::Full, inserts, conceals)
+    format_line0(text, wrap_mode, None, inserts, conceals)
 }
 
 /// What each cell of `fmt` draws, with its column: buffer text read from
@@ -100,9 +98,9 @@ fn drawn_by_display_line<'a>(fmt: &'a LineFormat, line: &'a str) -> Vec<Vec<(&'a
 
 fn drawn_cell<'a>(fmt: &'a LineFormat, line: &'a str, g: &Grapheme) -> (&'a str, u32) {
     let text = match g.content {
-        CellContent::Grapheme => &line[g.byte_range.as_byte_range()],
+        CellContent::Grapheme { .. } => &line[g.byte_range.as_byte_range()],
         CellContent::Empty | CellContent::WidthContinuation => "",
-        other => cell_text(&fmt.virtual_texts, &other),
+        other => cell_text(&fmt.texts, &other),
     };
     (text, g.display_col.get())
 }
@@ -335,7 +333,6 @@ fn h_window_clips_after_a_hidden_run() {
         "**abcdefgh\n",
         WrapMode::None,
         Some(dc(0)..dc(4)),
-        FormatBound::Full,
         &[],
         &[hidden(0, 2)],
     );
@@ -361,7 +358,6 @@ fn a_window_shows_the_unwindowed_cells_around_a_replacement_left_of_its_start() 
             text,
             WrapMode::None,
             Some(dc(window.start)..dc(window.end)),
-            FormatBound::Full,
             &[],
             &conceals,
         );
@@ -374,77 +370,6 @@ fn a_window_shows_the_unwindowed_cells_around_a_replacement_left_of_its_start() 
         assert_eq!(in_window(&fmt), expected, "window {window:?}");
         assert_eq!(in_window(&full), expected, "unwindowed, window {window:?}");
     }
-}
-
-/// The fields a bounded scan's prefix must share with the full scan's.
-fn cell_key(g: &Grapheme) -> (ExclusiveRange<ByteCol>, Option<usize>, DisplayLineCol, u8) {
-    (
-        g.byte_range,
-        g.pos.map(|p| p.offset().index()),
-        g.display_col,
-        g.width,
-    )
-}
-
-#[test]
-fn to_byte_bound_inside_a_hidden_run_stops_the_scan() {
-    let text = "ab**cd\n";
-    let conceals = [replaced(2, 4, "▉", None)];
-    let full = do_format_with(text, WrapMode::None, &[], &conceals);
-    let bounded = format_line0(
-        text,
-        WrapMode::None,
-        None,
-        FormatBound::ToByte(bc(3)),
-        &[],
-        &conceals,
-    );
-    let full: Vec<_> = full.graphemes.iter().map(cell_key).collect();
-    let bounded_cells: Vec<_> = bounded.graphemes.iter().map(cell_key).collect();
-    assert_eq!(
-        bounded_cells,
-        full[..3],
-        "`a`, `b`, then the replacement: the scan stops inside the hidden run"
-    );
-    assert!(matches!(
-        bounded.graphemes[2].content,
-        CellContent::Replacement { .. }
-    ));
-}
-
-#[test]
-fn to_byte_bound_inside_a_leading_hidden_run_leaves_zero_cells() {
-    let fmt = format_line0(
-        "**b\n",
-        WrapMode::None,
-        None,
-        FormatBound::ToByte(bc(1)),
-        &[],
-        &[hidden(0, 2)],
-    );
-    assert_eq!(fmt.display_lines.len(), 1);
-    assert!(fmt.graphemes.is_empty(), "{:?}", fmt.graphemes);
-}
-
-#[test]
-fn to_display_col_bound_past_a_hidden_run_emits_the_next_visible_cell() {
-    // The tab spans columns 0-3, `**` hides, `b` starts at column 4. A
-    // column-3 bound is decided by `b`, the first cell starting past it: a
-    // hidden cluster has no column of its own to decide it.
-    let fmt = format_line0(
-        "\t**b\n",
-        WrapMode::None,
-        None,
-        FormatBound::ToDisplayCol(dc(3)),
-        &[],
-        &[hidden(1, 3)],
-    );
-    let cells: Vec<(usize, DisplayLineCol)> = fmt
-        .graphemes
-        .iter()
-        .map(|g| (off(g), g.display_col))
-        .collect();
-    assert_eq!(cells, [(0, dc(0)), (3, dc(4))]);
 }
 
 #[test]

@@ -36,7 +36,7 @@ fn simple_grapheme(display_col: u32, byte_start: usize, ch_len: usize) -> Graphe
         pos: None,
         display_col: dc(display_col),
         width: 1,
-        content: CellContent::Grapheme,
+        content: crate::test_support::grapheme_content(byte_start, byte_start + ch_len),
         indent_depth: 0,
         scope: None,
     }
@@ -82,7 +82,7 @@ fn renders_simple_text() {
     };
     let mut canvas = Canvas::new(&mut buf, theme.ui().invisible, None);
     compose_display_line(
-        &render_display_line(&dls[0], &graphemes, "hi", ""),
+        &render_display_line(&dls[0], &graphemes, "hi"),
         &styles,
         0,
         &lane_widths,
@@ -93,69 +93,6 @@ fn renders_simple_text() {
 
     assert_eq!(buf.cell(0, 0).unwrap().text(), "h");
     assert_eq!(buf.cell(1, 0).unwrap().text(), "i");
-}
-
-#[test]
-#[should_panic(expected = "desynced")]
-fn grapheme_byte_range_past_line_str_asserts() {
-    // `byte_range` claims bytes 0..5, but `line_str` below is only 2 bytes:
-    // the desync `compose_display_line`'s fail-fast guard exists to catch,
-    // built directly through `test_support::byte_range` since the real
-    // `format.rs` constructors can't produce an inverted/out-of-range one.
-    let graphemes = vec![Grapheme {
-        byte_range: crate::test_support::byte_range(0, 5),
-        pos: None,
-        display_col: dc(0),
-        width: 1,
-        content: CellContent::Grapheme,
-        indent_depth: 0,
-        scope: None,
-    }];
-    let dls = [line_0_display_line(0..1)];
-    let styles = vec![ResolvedStyle::default(); 1];
-    let visible = PaneGeometry {
-        content_width: crate::pipeline::ContentWidth::for_test(20),
-        gutter_width: 0,
-        last_line_idx: RopeyLine::new(0),
-    };
-    let viewport = Viewport::default();
-    let pane_rect = Rect {
-        x: 0,
-        y: 0,
-        width: 20,
-        height: 5,
-    };
-    let mut buf = make_test_buf(20, 5);
-    let theme = Theme::default();
-    let lane_widths: Vec<u16> = Vec::new();
-    let rope = ropey::Rope::new();
-    let ctx = ComposeCtx {
-        gutter_columns: &[],
-        visible: &visible,
-        horizontal_offset: viewport.horizontal_offset,
-        mode: EditorMode::Normal,
-        row: crate::test_support::body_row_on_line_0(),
-        tab_width: 4,
-        tilde_style: ResolvedStyle::default(),
-        indent_guide_style: ResolvedStyle::default(),
-        indent_guides: true,
-        pane_rect,
-        theme: &theme,
-        rope: &rope,
-        default_gutter_scope: ScopeId(0),
-        gutter: crate::providers::GutterInputs::default(),
-        folds: None,
-    };
-    let mut canvas = Canvas::new(&mut buf, theme.ui().invisible, None);
-    compose_display_line(
-        &render_display_line(&dls[0], &graphemes, "hi", ""),
-        &styles,
-        0,
-        &lane_widths,
-        &ctx,
-        &mut canvas,
-        None,
-    );
 }
 
 #[test]
@@ -212,8 +149,7 @@ fn filler_rows_have_tilde() {
 /// orchestration) at screen row 0 and return the buffer.
 #[allow(clippy::too_many_arguments)]
 fn do_compose_display_line(
-    line_str: &str,
-    virtual_texts: &str,
+    texts: &str,
     display_line: &DisplayLine,
     graphemes: &[Grapheme],
     styles: &[ResolvedStyle],
@@ -252,7 +188,7 @@ fn do_compose_display_line(
     };
     let mut canvas = Canvas::new(&mut buf, theme.ui().invisible, None);
     compose_display_line(
-        &render_display_line(display_line, graphemes, line_str, virtual_texts),
+        &render_display_line(display_line, graphemes, texts),
         styles,
         0,
         &lane_widths,
@@ -271,7 +207,7 @@ fn horizontal_scroll_clips_left_columns() {
             pos: None,
             display_col: dc(i),
             width: 1,
-            content: CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(i as usize, i as usize + 1),
             indent_depth: 0,
             scope: None,
         })
@@ -289,7 +225,7 @@ fn horizontal_scroll_clips_left_columns() {
         ..Viewport::default()
     };
     let buf = do_compose_display_line(
-        "abcde", "", &dls[0], &graphemes, &styles, visible, viewport, 4, 20, 5,
+        "abcde", &dls[0], &graphemes, &styles, visible, viewport, 4, 20, 5,
     );
     // With h_offset=2, screen_x 0 shows 'c' (buf display_col 2).
     assert_eq!(buf.cell(0, 0).unwrap().text(), "c");
@@ -313,7 +249,7 @@ fn double_width_char_straddling_scroll_edge_renders_space_not_shifted_glyph() {
             pos: None,
             display_col: dc(0),
             width: 2,
-            content: CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(0, 3),
             indent_depth: 0,
             scope: None,
         },
@@ -331,7 +267,7 @@ fn double_width_char_straddling_scroll_edge_renders_space_not_shifted_glyph() {
             pos: None,
             display_col: dc(2),
             width: 1,
-            content: CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(3, 4),
             indent_depth: 0,
             scope: None,
         },
@@ -348,7 +284,7 @@ fn double_width_char_straddling_scroll_edge_renders_space_not_shifted_glyph() {
         ..Viewport::default()
     };
     let buf = do_compose_display_line(
-        "中X", "", &dls[0], &graphemes, &styles, visible, viewport, 4, 20, 5,
+        "中X", &dls[0], &graphemes, &styles, visible, viewport, 4, 20, 5,
     );
     assert_eq!(
         buf.cell(0, 0).unwrap().text(),
@@ -374,7 +310,7 @@ fn wide_grapheme_at_the_right_edge_does_not_bleed_past_the_pane() {
         pos: None,
         display_col: dc(4),
         width: 2,
-        content: CellContent::Grapheme,
+        content: crate::test_support::grapheme_content(0, 3),
         indent_depth: 0,
         scope: None,
     }];
@@ -387,7 +323,7 @@ fn wide_grapheme_at_the_right_edge_does_not_bleed_past_the_pane() {
     };
     let viewport = Viewport::default();
     let buf = do_compose_display_line(
-        "中", "", &dls[0], &graphemes, &styles, visible, viewport, 4, 5, 5,
+        "中", &dls[0], &graphemes, &styles, visible, viewport, 4, 5, 5,
     );
     assert_eq!(
         buf.cell(4, 0).unwrap().text(),
@@ -439,7 +375,7 @@ fn virtual_width_continuation_cell_is_styled_not_left_blank() {
     };
     let viewport = Viewport::default();
     let buf = do_compose_display_line(
-        "", arena, &dls[0], &graphemes, &styles, visible, viewport, 4, 20, 5,
+        arena, &dls[0], &graphemes, &styles, visible, viewport, 4, 20, 5,
     );
     assert_eq!(
         buf.cell(1, 0).unwrap().style().bg,
@@ -458,7 +394,7 @@ fn indent_guide_drawn_at_inner_tab_stops() {
             pos: None,
             display_col: dc(i),
             width: 1,
-            content: CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(i as usize, i as usize + 1),
             indent_depth: 2, // 8 spaces / 4 tab_width = depth 2
             scope: None,
         })
@@ -478,7 +414,6 @@ fn indent_guide_drawn_at_inner_tab_stops() {
     let viewport = Viewport::default();
     let buf = do_compose_display_line(
         "        foo", // 8 spaces + "foo"
-        "",
         &dls[0],
         &graphemes,
         &styles,
@@ -521,7 +456,7 @@ fn indent_guide_accounts_for_a_leading_inline_insert() {
         pos: None,
         display_col: dc(6 + i),
         width: 1,
-        content: CellContent::Grapheme,
+        content: crate::test_support::grapheme_content(6 + i as usize, 7 + i as usize),
         indent_depth: 2,
         scope: None,
     }));
@@ -534,8 +469,7 @@ fn indent_guide_accounts_for_a_leading_inline_insert() {
     };
     let viewport = Viewport::default();
     let buf = do_compose_display_line(
-        "  foo",
-        "abcdef",
+        "abcdef  foo",
         &display_line,
         &graphemes,
         &styles,
@@ -571,7 +505,7 @@ fn indent_guide_hidden_when_indent_guides_is_false() {
             pos: None,
             display_col: dc(i),
             width: 1,
-            content: CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(i as usize, i as usize + 1),
             indent_depth: 2,
             scope: None,
         })
@@ -618,7 +552,7 @@ fn indent_guide_hidden_when_indent_guides_is_false() {
     };
     let mut canvas = Canvas::new(&mut buf, theme.ui().invisible, None);
     compose_display_line(
-        &render_display_line(&dls[0], &graphemes, "        foo", ""),
+        &render_display_line(&dls[0], &graphemes, "        foo"),
         &styles,
         0,
         &lane_widths,
@@ -650,7 +584,7 @@ fn indent_guide_not_drawn_on_wrap_display_lines() {
             pos: None,
             display_col: dc(i),
             width: 1,
-            content: CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(i as usize, i as usize + 1),
             indent_depth: 1,
             scope: None,
         })
@@ -670,7 +604,7 @@ fn indent_guide_not_drawn_on_wrap_display_lines() {
     };
     let viewport = Viewport::default();
     let buf = do_compose_display_line(
-        "    text", "", &dls[0], &graphemes, &styles, visible, viewport, 4, 20, 5,
+        "    text", &dls[0], &graphemes, &styles, visible, viewport, 4, 20, 5,
     );
     assert_ne!(buf.cell(0, 0).unwrap().text(), INDENT_GUIDE_GLYPH);
 }
@@ -693,7 +627,7 @@ fn indent_guide_leaves_a_reversed_cursor_cell_visibly_distinct() {
             pos: None,
             display_col: dc(i),
             width: 1,
-            content: CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(i as usize, i as usize + 1),
             indent_depth: 2, // 8 spaces / 4 tab_width = depth 2
             scope: None,
         })
@@ -761,7 +695,7 @@ fn indent_guide_leaves_a_reversed_cursor_cell_visibly_distinct() {
     };
     let mut canvas = Canvas::new(&mut buf, theme.ui().invisible, None);
     compose_display_line(
-        &render_display_line(&display_line, &graphemes, "        foo", ""),
+        &render_display_line(&display_line, &graphemes, "        foo"),
         &styles,
         0,
         &lane_widths,
@@ -801,7 +735,7 @@ fn indicator_content_fills_tab_width() {
     };
     let viewport = Viewport::default();
     let buf = do_compose_display_line(
-        "\t", "→", &dls[0], &graphemes, &styles, visible, viewport, 4, 20, 5,
+        "→", &dls[0], &graphemes, &styles, visible, viewport, 4, 20, 5,
     );
     assert_eq!(buf.cell(0, 0).unwrap().text(), "→");
     assert_eq!(buf.cell(1, 0).unwrap().text(), " ");
@@ -833,7 +767,7 @@ fn tab_fill_blanks_its_whole_width() {
     };
     let viewport = Viewport::default();
     let buf = do_compose_display_line(
-        "\t", "", &dls[0], &graphemes, &styles, visible, viewport, 4, 20, 5,
+        "\t", &dls[0], &graphemes, &styles, visible, viewport, 4, 20, 5,
     );
     for x in 0..4 {
         assert_eq!(buf.cell(x, 0).unwrap().text(), " ");
@@ -848,7 +782,7 @@ fn virtual_cell_wider_than_one_column_renders_from_the_arena() {
     // 2) must round-trip through the arena correctly, and the following
     // real grapheme must land at the column the insert's width shifted
     // it to (display_col 2, not display_col 1).
-    let arena = "AB";
+    let arena = "ABc";
     let graphemes = vec![
         Grapheme {
             byte_range: crate::test_support::byte_range(0, 0),
@@ -859,7 +793,7 @@ fn virtual_cell_wider_than_one_column_renders_from_the_arena() {
             indent_depth: 0,
             scope: None,
         },
-        simple_grapheme(2, 0, 1), // real 'c', shifted right by the insert's width
+        simple_grapheme(2, 2, 1), // real 'c', shifted right by the insert's width
     ];
     let dls = [line_0_display_line(0..2)];
     let styles = vec![ResolvedStyle::default(); 2];
@@ -870,7 +804,7 @@ fn virtual_cell_wider_than_one_column_renders_from_the_arena() {
     };
     let viewport = Viewport::default();
     let buf = do_compose_display_line(
-        "c", arena, &dls[0], &graphemes, &styles, visible, viewport, 4, 20, 5,
+        arena, &dls[0], &graphemes, &styles, visible, viewport, 4, 20, 5,
     );
     assert_eq!(
         buf.cell(0, 0).unwrap().text(),
@@ -934,7 +868,7 @@ fn compose_display_line_dims_cells_inline() {
     };
     let mut canvas = Canvas::new(&mut buf, theme.ui().invisible, Some((Rgb(0, 0, 0), 0.5)));
     compose_display_line(
-        &render_display_line(&dls[0], &graphemes, "x", ""),
+        &render_display_line(&dls[0], &graphemes, "x"),
         &styles,
         0,
         &lane_widths,
@@ -991,7 +925,7 @@ fn compose_display_line_dim_leaves_an_uncoloured_cell_alone() {
     };
     let mut canvas = Canvas::new(&mut buf, theme.ui().invisible, Some((Rgb(0, 0, 0), 0.5)));
     compose_display_line(
-        &render_display_line(&dls[0], &graphemes, "x", ""),
+        &render_display_line(&dls[0], &graphemes, "x"),
         &styles,
         0,
         &lane_widths,

@@ -12,7 +12,7 @@ use crate::types::{CellContent, DisplayLine, Grapheme, ScopeId};
 
 use super::{WrapState, is_whitespace_grapheme};
 
-/// Push `text` into a per-frame text arena (`LineFormat::virtual_texts`
+/// Push `text` into a per-frame text arena (`LineFormat::texts`
 /// or `VirtualFormat::texts`), returning a `(start, len)` range cheap
 /// enough to store in a `Copy` `CellContent`. A single line's pushed text
 /// realistically never approaches the `u32`/`u16` bounds; `debug_assert`
@@ -67,10 +67,10 @@ pub(crate) struct VirtualRun<'a> {
 }
 
 impl VirtualRun<'_> {
-    /// The columns the run takes when it starts at `display_col`, capped at
-    /// a cell width's `u8`.
-    pub(super) fn width_at(&self, display_col: DisplayLineCol, tab_width: u8) -> u8 {
-        hume_rope::width::str_width(self.text, display_col.get() as usize, tab_width).min(255) as u8
+    /// The columns the run takes when it starts at `display_col`.
+    pub(super) fn width_at(&self, display_col: DisplayLineCol, tab_width: u8) -> u32 {
+        let width = hume_rope::width::str_width(self.text, display_col.get() as usize, tab_width);
+        u32::try_from(width).unwrap_or(u32::MAX)
     }
 }
 
@@ -177,7 +177,7 @@ impl<'a> VirtualCells<'a> {
         let width = classified.width() as u8;
 
         // A cluster the terminal must not be shown as itself renders as its
-        // codepoint, as buffer text does (`grapheme_display`), and occupies
+        // codepoint, as buffer text does (`cell_content`), and occupies
         // the columns `classify` sized for that placeholder. A tab keeps its
         // stop expansion, drawn blank like a buffer line's tab with the
         // indicator off: decoration providers have no per-line whitespace

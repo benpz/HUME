@@ -1013,35 +1013,38 @@ fn line_content_range_excludes_the_break_and_is_none_on_an_empty_line() {
     assert_eq!(line_content_range(&r, cl(1)), None);
 }
 
-// ── LineText ──────────────────────────────────────────────────────────────
+// ── LineWalk ──────────────────────────────────────────────────────────────
 
 #[test]
-fn line_text_strips_the_break_and_reports_it() {
+fn line_walk_excludes_the_break_and_reports_it() {
     let r = rope("ab\ncd");
-    let mut line = LineText::new();
-    line.load(&r, RopeyLine::new(0));
-    assert_eq!(line.as_str(), "ab");
-    assert_eq!(line.break_pos(), Some(line_break(&r, cl(0))));
-    line.load(&r, RopeyLine::new(2));
-    assert_eq!(line.as_str(), "");
-    assert_eq!(line.break_pos(), None);
+    let walk = LineWalk::new(&r, RopeyLine::new(0));
+    assert_eq!(walk.content_bytes(), ByteCol::new(2));
+    assert_eq!(walk.break_pos(), Some(line_break(&r, cl(0))));
+    let texts: Vec<_> = walk.map(|cluster| cluster.text.into_owned()).collect();
+    assert_eq!(texts, ["a", "b"]);
+    let walk = LineWalk::new(&r, RopeyLine::new(2));
+    assert_eq!(walk.content_bytes(), ByteCol::new(0));
+    assert_eq!(walk.break_pos(), None);
+    assert_eq!(walk.count(), 0);
 }
 
 #[test]
-fn line_text_clusters_match_rope_segmentation_over_the_corpus() {
+fn line_walk_clusters_match_rope_segmentation_over_the_corpus() {
     for sample in test_fixtures::unicode::ALL {
         let text = format!("{sample}a{sample}\n{sample}\u{301}\n\n{sample}");
         let r = rope(&text);
-        let mut line = LineText::new();
         let mut from_lines = Vec::new();
         for idx in 0..ropey_line_count(&r).get() {
-            line.load(&r, RopeyLine::new(idx));
-            for cluster in line.clusters() {
-                let bytes = &line.as_str()[cluster.bytes.start.index()..cluster.bytes.end.index()];
+            let line = String::from(r.line(idx));
+            let walk = LineWalk::new(&r, RopeyLine::new(idx));
+            let break_pos = walk.break_pos();
+            for cluster in walk {
+                let bytes = &line[cluster.bytes.start.index()..cluster.bytes.end.index()];
                 assert_eq!(cluster.text, bytes);
-                from_lines.push((cluster.start.offset(), cluster.text.to_owned()));
+                from_lines.push((cluster.start.offset(), cluster.text.into_owned()));
             }
-            if let Some(pos) = line.break_pos() {
+            if let Some(pos) = break_pos {
                 from_lines.push((pos.offset(), "\n".to_owned()));
             }
         }
@@ -1052,6 +1055,51 @@ fn line_text_clusters_match_rope_segmentation_over_the_corpus() {
             chars += g.chars().count();
         }
         assert_eq!(from_lines, whole, "{text:?}");
+    }
+}
+
+/// A line long enough to span rope chunks, so some cluster straddles two.
+#[test]
+fn line_walk_yields_a_cluster_that_straddles_two_chunks_whole() {
+    let line = test_fixtures::unicode::COMBINING.repeat(1_200);
+    let r = rope(&line);
+    let texts: Vec<_> = LineWalk::new(&r, RopeyLine::new(0))
+        .map(|cluster| cluster.text.into_owned())
+        .collect();
+    let whole: Vec<_> = line.graphemes(true).map(str::to_owned).collect();
+    assert_eq!(texts, whole);
+}
+
+#[test]
+fn trailing_whitespace_start_is_where_trim_end_cuts_the_line() {
+    for line in ["ab", "ab  ", "ab \t\u{a0}", " a b ", "   ", "", "é\u{3000}"] {
+        let r = rope(&format!("x\n{line}\ny"));
+        assert_eq!(
+            trailing_whitespace_start(&r, RopeyLine::new(1)),
+            ByteCol::new(line.trim_end().len()),
+            "{line:?}"
+        );
+    }
+}
+
+#[test]
+fn indent_depth_of_a_rope_line_is_that_of_its_text() {
+    for line in [
+        "foo",
+        "  foo",
+        "\t\tfoo",
+        "\t foo",
+        "   ",
+        "\u{a0}\u{a0}\u{a0}\u{a0}x",
+    ] {
+        let r = rope(&format!("x\n{line}\ny"));
+        for tab_width in [1, 2, 4] {
+            assert_eq!(
+                indent_depth(&r, RopeyLine::new(1), tab_width),
+                crate::width::indent_depth(line, tab_width),
+                "{line:?} at tab width {tab_width}"
+            );
+        }
     }
 }
 
@@ -1070,4 +1118,41 @@ fn truncate_line_break_no_newline_unchanged_and_reports_false() {
     let mut buf = "hello".to_string();
     assert!(!truncate_line_break(&mut buf));
     assert_eq!(buf, "hello");
+}
+
+#[test]
+fn line_walk_steps_over_a_plain_run_up_to_the_limit() {
+    let r = rope("x\nabcé\n");
+    let mut walk = LineWalk::new(&r, RopeyLine::new(1));
+    let run = walk.skip_plain(2).expect("`ab` is plain");
+    assert_eq!(
+        (run.first.offset(), run.last.offset(), run.count),
+        (co(2), co(3), 2)
+    );
+    assert_eq!(walk.byte(), ByteCol::new(2));
+    assert_eq!(walk.pos().map(|pos| pos.offset()), Some(co(4)));
+    // `c` is followed by a non-ASCII char, which could extend its cluster.
+    assert_eq!(walk.skip_plain(9), None);
+    let texts: Vec<_> = walk.map(|cluster| cluster.text.into_owned()).collect();
+    assert_eq!(texts, ["c", "é"]);
+}
+
+#[test]
+fn line_walk_seeks_to_the_first_cluster_at_or_after_a_byte() {
+    // `e` + combining acute is bytes 1..4 of the line, one cluster.
+    let r = rope("ae\u{301}b\n");
+    for (byte, next) in [(0, "a"), (1, "e\u{301}"), (2, "b"), (3, "b"), (4, "b")] {
+        let mut walk = LineWalk::new(&r, RopeyLine::new(0));
+        walk.seek_past(ByteCol::new(byte));
+        assert_eq!(
+            walk.next()
+                .map(|cluster| cluster.text.into_owned())
+                .as_deref(),
+            Some(next),
+            "from byte {byte}"
+        );
+    }
+    let mut walk = LineWalk::new(&r, RopeyLine::new(0));
+    walk.seek_past(ByteCol::new(9));
+    assert_eq!(walk.pos(), None);
 }

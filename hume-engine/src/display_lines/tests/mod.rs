@@ -16,7 +16,6 @@ use hume_rope::lines::content_line_count;
 use hume_rope::offset::{CharOffset, ExclusiveRange};
 
 mod block;
-mod bounded_format;
 mod buffer_line_col;
 mod conceal;
 mod folds;
@@ -24,6 +23,7 @@ mod locate;
 mod render;
 mod shared_store;
 mod stepping;
+mod unwrapped_queries;
 
 /// Walk the whole document forward from its first display line.
 fn walk_forward(dlm: &mut DisplayLineMap<'_>) -> Vec<DisplayLinePos> {
@@ -117,19 +117,17 @@ fn display_line_text(r: &RenderDisplayLine<'_>) -> String {
     r.graphemes[r.display_line.graphemes.clone()]
         .iter()
         .filter_map(|g| match g.content {
-            CellContent::Virtual { start, len }
+            CellContent::Grapheme { start, len }
+            | CellContent::Virtual { start, len }
             | CellContent::Replacement { start, len }
             | CellContent::Whitespace { start, len }
             | CellContent::Placeholder { start, len } => {
                 let start = start as usize;
-                Some(r.virtual_texts[start..start + len as usize].to_string())
+                Some(r.texts[start..start + len as usize].to_string())
             }
             // No arena entry: blank across its whole reserved width, same
             // as `render::compose_display_line`'s `TabFill` arm draws it on screen.
             CellContent::TabFill => Some(" ".repeat(g.width as usize)),
-            CellContent::Grapheme => {
-                Some(r.line_text[g.byte_range.start.index()..g.byte_range.end.index()].to_string())
-            }
             CellContent::WidthContinuation | CellContent::Empty => None,
         })
         .collect()

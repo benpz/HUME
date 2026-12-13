@@ -31,7 +31,7 @@ pub use hume_grid::{Modifiers, ResolvedStyle, UnderlineStyle};
 /// through Style into Render.
 #[derive(Copy, Clone, Debug)]
 pub struct Grapheme {
-    /// Byte range within the materialized line buffer: the concealed bytes
+    /// The bytes of its buffer line the cell stands for: the concealed bytes
     /// for a `Replacement`, empty for any other virtual content.
     pub byte_range: ExclusiveRange<ByteCol>,
     /// The buffer cluster this cell shows or stands at, so the style stage
@@ -61,14 +61,15 @@ pub struct Grapheme {
 
 /// What a grapheme cell displays.
 ///
-/// `Whitespace`, `Placeholder`, `Virtual` and `Replacement` hold a `(start, len)` range
-/// into a per-line text arena (`LineFormat::virtual_texts` or
+/// `Grapheme`, `Whitespace`, `Placeholder`, `Virtual` and `Replacement` hold
+/// a `(start, len)` range into a per-line text arena (`LineFormat::texts` or
 /// `VirtualFormat::texts`) rather than a string: their text is not
 /// `'static`, and `CellContent` must stay `Copy` on the per-cell hot path.
 #[derive(Copy, Clone, Debug)]
 pub enum CellContent {
-    /// A real grapheme cluster, read from the line text via `byte_range`.
-    Grapheme,
+    /// A real grapheme cluster. One longer than a `len` holds is cut at a
+    /// char boundary: the base char and the marks that fit.
+    Grapheme { start: u32, len: u16 },
     /// A whitespace indicator glyph (`·`, `→`, `⏎`, `⍽`) the user opted into
     /// seeing, styled `ui.virtual.whitespace`.
     Whitespace { start: u32, len: u16 },
@@ -111,7 +112,7 @@ impl Grapheme {
     /// An exhaustive match, so a new `CellContent` variant forces a decision.
     pub(crate) fn cursor_stop(&self) -> CursorStop {
         match self.content {
-            CellContent::Grapheme | CellContent::Replacement { .. } => CursorStop::Text,
+            CellContent::Grapheme { .. } | CellContent::Replacement { .. } => CursorStop::Text,
             CellContent::Empty => CursorStop::LineEnd,
             CellContent::Virtual { .. } | CellContent::WidthContinuation => CursorStop::Skip,
             // These stand for real text unless they decorate: decoration

@@ -1,9 +1,11 @@
 //! What a [`DisplayLineMap`](super::DisplayLineMap) knows about the lines it is walking.
 //!
 //! One [`LineEntry`] per visited line: its block shape and laid-out virtual
-//! lines from creation, and its [`LineFormat`] once something formats it.
-//! Under `WrapMode::None` the content shape is known without formatting;
-//! under wrapping the content format arrives with the shape.
+//! lines from creation, and its [`LineFormat`] once something lays it out.
+//! Under `WrapMode::None` the content shape is known without a layout, and
+//! the layout holds the cells of the map's horizontal window alone: a
+//! position on such a line is resolved by a scan that stores nothing. Under
+//! wrapping the whole line's layout arrives with the shape.
 //!
 //! A [`PaneLineStore`] lives on its [`Pane`](crate::pane::Pane), so the scroll
 //! pass, render pass and between-frame consumers (mouse, `z`-scroll) share
@@ -11,25 +13,20 @@
 //! panes on the same buffer and width can resolve an identical key. A
 //! pane's raw layout has a store of its own; see `Pane::raw_line_store`.
 //!
-//! A store drops its entries when its [`ResolvedFormatKey`] changes. The unwrapped
-//! render's `h_window` is not in the key because it doesn't affect block
+//! A store drops its entries when its [`ResolvedFormatKey`] changes. An
+//! unwrapped line's `h_window` is not in the key because it doesn't affect block
 //! shape; it lives on [`LineFormat`], where
-//! [`LineFormat::covers`](crate::format::LineFormat::covers) keeps windowed and
-//! unwindowed formats apart. The revealed lines and the decoration kinds
+//! [`LineFormat::covers`](crate::format::LineFormat::covers) keeps a layout
+//! cut to one window from serving another. The revealed lines and the decoration kinds
 //! the layout queries are in the key, since they decide which conceals and
 //! decorations a line formats with; the lines closed folds hide are not,
 //! since they decide which lines a walk visits, never how one formats.
 //!
 //! [`EngineView::begin_frame`](crate::pipeline::EngineView::begin_frame)
-//! rewinds both of every pane's stores, and correctness depends on it: inlay-hint and
+//! rewinds every store of every pane, and correctness depends on it: inlay-hint and
 //! EOL-text mirrors are rebuilt per frame for the visible viewport without
 //! bumping the decoration generation, so a line scrolling into view can change
-//! its wrap count under an unchanged key. The scope-header store needs no
-//! rewind: it formats with the conceal layer only, and the one format that
-//! can lag its key is a hit test's, laid out before the conceal mirror caught
-//! up. A hit test formats unwindowed and the render windowed, and
-//! [`LineFormat::covers`](crate::format::LineFormat::covers) requires an
-//! equal window, so the render never reuses it.
+//! its wrap count under an unchanged key.
 
 use rustc_hash::FxHashMap;
 
@@ -132,8 +129,7 @@ pub struct LineEntry {
     /// This line's virtual display lines, laid out under the store's wrap
     /// mode.
     pub virtual_format: VirtualFormat,
-    /// The line's content display lines. `format.extent` is `None` until
-    /// something formats them.
+    /// The line's content display lines, once something lays them out.
     pub format: LineFormat,
 }
 
@@ -173,6 +169,9 @@ pub struct PaneLineStore {
     live: usize,
     /// Buffer line -> index into `entries`.
     index: FxHashMap<ContentLine, usize>,
+    /// Where a scan that stores nothing stages the cells of the cluster it
+    /// is at. Belongs to no line.
+    scan: LineFormat,
 }
 
 impl PaneLineStore {
@@ -239,5 +238,10 @@ impl PaneLineStore {
 
     pub(super) fn entry_mut(&mut self, idx: usize) -> &mut LineEntry {
         &mut self.entries[idx]
+    }
+
+    /// The buffers a scan that stores nothing stages its cells in.
+    pub(super) fn scan_scratch(&mut self) -> &mut LineFormat {
+        &mut self.scan
     }
 }

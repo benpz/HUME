@@ -1,14 +1,14 @@
 //! Cluster position <-> display line conversions. Internally self-contained past
 //! the map's own private fields and its
-//! `content_line_of`/`ensure_formatted`/`format_at` (all defined in the
+//! `content_line_of`/`ensure_layout`/`scan`/`format_at` (all defined in the
 //! parent, reachable here as a descendant of `display_lines`).
 
 use hume_rope::cluster::{ClusterBound, ClusterRange, ClusterStart};
 use hume_rope::column::{BufferLineCol, ByteCol, DisplayLineCol};
 use hume_rope::line::{ContentLine, RopeyLine};
 
-use crate::format::FormatBound;
-use crate::types::{CursorStop, DisplayLine};
+use crate::format::probe::{ByteProbe, ColProbe};
+use crate::types::DisplayLine;
 
 use super::DisplayLineMap;
 use super::pos::{DisplayColTarget, DisplayLinePos};
@@ -29,10 +29,7 @@ impl<'a> DisplayLineMap<'a> {
             );
         }
         let before = self.block(line).before;
-        // Only up to the target: everything past it is irrelevant to where
-        // this one position sits.
-        let idx = self.ensure_formatted(line, FormatBound::ToByte(target_byte));
-        let (sub, display_col) = self.locate_in_line(idx, target_byte, pos);
+        let (sub, display_col) = self.locate_in_line(line, target_byte, pos);
         (DisplayLinePos::new(line, before + sub), display_col)
     }
 
@@ -47,10 +44,8 @@ impl<'a> DisplayLineMap<'a> {
         );
     }
 
-    /// Which content display line of `idx`'s line holds `target_byte`
-    /// (line-relative, resolved by the caller), and at what column. `idx` must
-    /// come from an [`DisplayLineMap::ensure_formatted`] bounded at least as far as
-    /// `ToByte(target_byte)`.
+    /// Which content display line of `line` holds `pos`, at line byte
+    /// `target_byte`, and at what column.
     ///
     /// A display line holds the bytes from its first cell's up to the next
     /// display line's first cell's; the first starts at byte 0 and the last
@@ -58,13 +53,24 @@ impl<'a> DisplayLineMap<'a> {
     /// the display line whose cells precede it (the first one when it opens
     /// the line), and sits at the column of the first cell after it there, or
     /// at that display line's end.
+    ///
+    /// Unwrapped, the line is one display line and its layout holds a
+    /// window's cells alone, so the column is read off a scan from the line's
+    /// start, which stores nothing.
     fn locate_in_line(
-        &self,
-        idx: usize,
+        &mut self,
+        line: ContentLine,
         target_byte: ByteCol,
         pos: ClusterStart,
     ) -> (usize, DisplayLineCol) {
-        let format = &self.store.entry(idx).format;
+        let targets = [pos];
+        let mut probe = ByteProbe::new(&targets);
+        if !self.key.params.wrap.is_wrapping() {
+            let end = self.scan(line, &mut probe);
+            return (0, probe.finish(end)[0]);
+        }
+        let idx = self.ensure_layout(line);
+        let format = self.format_at(idx);
         let lines = &format.display_lines;
         let graphemes = &format.graphemes;
         let first_cell = |dline: &DisplayLine| graphemes[dline.graphemes.clone()].first();
@@ -77,29 +83,14 @@ impl<'a> DisplayLineMap<'a> {
             .iter()
             .position(|next| first_cell(next).is_some_and(|g| target_byte < g.byte_range.start))
             .unwrap_or(last_sub);
-        let dline = &lines[sub];
-        let Some(first) = first_cell(dline) else {
-            // A bounded scan stopped before the first cell: the target is
-            // inside a concealed run at the line's start.
-            return (sub, DisplayLineCol::new(0));
-        };
-        if first.pos.is_some_and(|first_pos| pos < first_pos) {
-            return (sub, first.display_col);
+        let cells = &graphemes[lines[sub].graphemes.clone()];
+        for cell in cells {
+            probe.feed(cell);
         }
-        // The real grapheme, not a decoration sharing its `pos`:
-        // `style::resolve_grapheme_display_col` skips forward past those, the
-        // same rule selection styling applies.
-        let display_col =
-            crate::style::resolve_grapheme_display_col(pos, graphemes, &dline.graphemes)
-                .map_or_else(
-                    // Past every cell on the display line (end of line).
-                    || {
-                        let last = &graphemes[dline.graphemes.end - 1];
-                        last.display_col.advance_saturating(last.width as u32)
-                    },
-                    |(display_col, _)| display_col,
-                );
-        (sub, display_col)
+        let end = cells.last().map_or(DisplayLineCol::new(0), |last| {
+            last.display_col.advance_saturating(last.width as u32)
+        });
+        (sub, probe.finish(end)[0])
     }
 
     /// The display line `pos` sits on, without resolving its column.
@@ -148,68 +139,36 @@ impl<'a> DisplayLineMap<'a> {
             .slot
             .saturating_sub(b.before)
             .min(b.content.saturating_sub(1));
-        // Only up to the target column: no cell further right can be the one
-        // this column resolves to, under any policy.
-        let idx = self.ensure_formatted(pos.line, FormatBound::ToDisplayCol(target_display_col));
-        self.resolve_in_display_line(idx, sub, target_display_col, target)
+        self.resolve_in_display_line(pos.line, sub, target_display_col, target)
     }
 
-    /// Which cluster on content display line `sub` of `idx`'s line resolves
-    /// to `target_display_col`, under `target`'s policy. `idx` must come
-    /// from an [`DisplayLineMap::ensure_formatted`] bounded at least up to
-    /// `target_display_col`.
+    /// Which cluster on content display line `sub` of `line` resolves to
+    /// `target_display_col`, under `target`'s policy. Unwrapped, the answer
+    /// is read off a scan from the line's start, as
+    /// [`DisplayLineMap::locate_in_line`]'s is.
     fn resolve_in_display_line(
-        &self,
-        idx: usize,
+        &mut self,
+        line: ContentLine,
         sub: usize,
         target_display_col: DisplayLineCol,
         target: DisplayColTarget,
     ) -> ClusterStart {
-        let entry = self.store.entry(idx);
-        let line_start = hume_rope::lines::line_start(self.rope, entry.line);
-        let format = &entry.format;
-        let Some(dline) = format.display_lines.get(sub) else {
-            return line_start;
-        };
-        let graphemes = &format.graphemes[dline.graphemes.clone()];
-        if graphemes.is_empty() {
-            return line_start;
-        }
-
-        match target {
-            DisplayColTarget::Cell => graphemes
-                .iter()
-                .find(|g| target_display_col < g.display_col.advance_saturating(g.width as u32))
-                .unwrap_or_else(|| graphemes.last().expect("non-empty checked above"))
-                .pos
-                .expect("a content display line's cells carry a position"),
-            DisplayColTarget::NearestContent | DisplayColTarget::NearestInsertionPoint => {
-                // `NearestContent` takes the EOL sentinel only when nothing
-                // else can answer; `NearestInsertionPoint` admits it as one
-                // more candidate, and since it follows every content cell on
-                // its display line, a tie goes to content.
-                let nearest = |admit_eol: bool| {
-                    graphemes
-                        .iter()
-                        // Virtual display line cells (laid out separately
-                        // by `format_virtual_lines`) have no buffer position
-                        // at all; unreachable from `char_at`, which only
-                        // ever formats content display lines, but guarded
-                        // defensively.
-                        .filter(|g| g.pos.is_some())
-                        .filter(|g| match g.cursor_stop() {
-                            CursorStop::Text => true,
-                            CursorStop::LineEnd => admit_eol,
-                            CursorStop::Skip => false,
-                        })
-                        .min_by_key(|g| target_display_col.abs_diff(g.display_col))
-                        .and_then(|g| g.pos)
-                };
-                nearest(target == DisplayColTarget::NearestInsertionPoint)
-                    .or_else(|| nearest(true))
-                    .unwrap_or(line_start)
+        let line_start = hume_rope::lines::line_start(self.rope, line);
+        let targets = [target_display_col];
+        let mut probe = ColProbe::new(&targets, target);
+        if self.key.params.wrap.is_wrapping() {
+            let idx = self.ensure_layout(line);
+            let format = self.format_at(idx);
+            let Some(dline) = format.display_lines.get(sub) else {
+                return line_start;
+            };
+            for cell in &format.graphemes[dline.graphemes.clone()] {
+                probe.feed(cell);
             }
+        } else {
+            self.scan(line, &mut probe);
         }
+        probe.finish(line_start)[0]
     }
 
     /// `(indent, span)` for content display line `sub` of `idx`'s line.
@@ -256,8 +215,12 @@ impl<'a> DisplayLineMap<'a> {
         let (ropey_line, target_byte) =
             hume_rope::lines::char_to_line_byte(self.rope, pos.offset());
         let line = self.content_line_of(ropey_line);
-        let idx = self.ensure_formatted(line, FormatBound::ToByte(target_byte));
-        let (sub, dline_display_col) = self.locate_in_line(idx, target_byte, pos);
+        let (sub, dline_display_col) = self.locate_in_line(line, target_byte, pos);
+        if !self.key.params.wrap.is_wrapping() {
+            // One display line, from the buffer line's own start.
+            return BufferLineCol::new(dline_display_col.get());
+        }
+        let idx = self.ensure_layout(line);
         let (dline_indent, _) = self.display_line_shape(idx, sub);
         let preceding: u32 = (0..sub).map(|j| self.display_line_shape(idx, j).1).sum();
         BufferLineCol::new(preceding + dline_display_col.cells_since(dline_indent))
@@ -278,17 +241,14 @@ impl<'a> DisplayLineMap<'a> {
         target_line_display_col: BufferLineCol,
         target: DisplayColTarget,
     ) -> ClusterStart {
+        if !self.key.params.wrap.is_wrapping() {
+            // One display line, so the two columns coincide (see
+            // `BufferLineCol::as_display_line_unwrapped`'s own doc).
+            let col = target_line_display_col.as_display_line_unwrapped();
+            return self.resolve_in_display_line(line, 0, col, target);
+        }
         let content_display_lines = self.block(line).content;
-        // Only up to the target column: while wrapping, `ensure_formatted`
-        // promotes this to `Full` regardless (a display-line-relative bound
-        // can't usefully clip a line-relative target), and without wrapping
-        // `content_display_lines == 1` so the two columns coincide. It's sound
-        // to read as display-line-relative here for exactly that reason
-        // (see `BufferLineCol::as_display_line_unwrapped`'s own doc).
-        let idx = self.ensure_formatted(
-            line,
-            FormatBound::ToDisplayCol(target_line_display_col.as_display_line_unwrapped()),
-        );
+        let idx = self.ensure_layout(line);
         let mut remaining = target_line_display_col.get();
         let mut sub = 0;
         let mut dline_indent = DisplayLineCol::new(0);
@@ -301,7 +261,12 @@ impl<'a> DisplayLineMap<'a> {
             }
             remaining -= span;
         }
-        self.resolve_in_display_line(idx, sub, dline_indent.advance_saturating(remaining), target)
+        self.resolve_in_display_line(
+            line,
+            sub,
+            dline_indent.advance_saturating(remaining),
+            target,
+        )
     }
 
     /// The clusters one content display line covers. `None` when `pos` is
@@ -315,9 +280,14 @@ impl<'a> DisplayLineMap<'a> {
         if sub >= b.content {
             return None;
         }
-        // `Full`: this reads the *next* display line's first cluster to bound
-        // the current one, so it needs every display line the line produces.
-        let idx = self.ensure_formatted(pos.line, FormatBound::Full);
+        let line_end =
+            hume_rope::lines::ropey_line_start(self.rope, RopeyLine::from(pos.line).advance(1));
+        if !self.key.params.wrap.is_wrapping() {
+            // One display line: the whole line.
+            let start = hume_rope::lines::line_start(self.rope, pos.line);
+            return ClusterRange::between(self.rope.slice(..), start, line_end);
+        }
+        let idx = self.ensure_layout(pos.line);
 
         let format = self.format_at(idx);
         let lines = &format.display_lines;
@@ -334,9 +304,7 @@ impl<'a> DisplayLineMap<'a> {
             .get(sub + 1)
             .and_then(first_of)
             .map(ClusterBound::from)
-            .unwrap_or_else(|| {
-                hume_rope::lines::ropey_line_start(self.rope, RopeyLine::from(pos.line).advance(1))
-            });
+            .unwrap_or(line_end);
         ClusterRange::between(self.rope.slice(..), start, end)
     }
 }

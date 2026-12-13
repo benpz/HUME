@@ -1,24 +1,22 @@
-//! Bounded-formatting tests (`FormatBound` scan-stop behavior).
+//! Position queries on an unwrapped line, which scan it and store nothing.
 
 use super::*;
 
-/// How many graphemes the formatter actually emitted for `line`, read from
-/// the store after the map that filled it is gone.
+/// How many cells the store holds for `line`, read after the map that
+/// filled it is gone.
 fn stored_graphemes(store: &PaneLineStore, line: ContentLine) -> usize {
     store
         .find(line)
         .map_or(0, |i| store.entry(i).format.graphemes.len())
 }
 
-/// Whether `line` has an entry that was never formatted: the state a no-wrap
+/// Whether `line` has an entry that was never laid out: the state a no-wrap
 /// line sits in when only its block shape was ever asked for.
 fn is_unformatted(store: &PaneLineStore, line: ContentLine) -> bool {
     store
         .find(line)
-        .is_some_and(|i| store.entry(i).format.extent.is_none())
+        .is_some_and(|i| !store.entry(i).format.laid_out)
 }
-
-// Bounded formatting
 
 /// One unwrapped line far longer than any query needs to scan. Pure ASCII, so
 /// column == char offset and the expected answers are plain arithmetic.
@@ -27,31 +25,27 @@ fn long_unwrapped_line() -> Rope {
 }
 
 #[test]
-fn locate_formats_only_as_far_as_the_target_offset() {
+fn locate_on_an_unwrapped_line_stores_no_cells() {
     let rope = long_unwrapped_line();
     let providers = ProviderSet::new();
     let mut s = PaneLineStore::new();
     let mut dlm = map(&rope, WrapMode::None, &providers, &mut s);
 
     assert_eq!(
-        dlm.locate(at(&rope, 5)).1,
-        dc(5),
+        dlm.locate(at(&rope, 60_000)).1,
+        dc(60_000),
         "pure ASCII: column equals char offset"
     );
 
     // Dropping the map releases its borrow of the store, letting the test
-    // read what the formatter actually emitted, rather than anything
-    // `DisplayLineMap` reports about itself.
+    // read what the store holds, rather than anything `DisplayLineMap`
+    // reports about itself.
     drop(dlm);
-    assert_eq!(
-        stored_graphemes(&s, ContentLine::new(0)),
-        6,
-        "the target grapheme and the five before it, not all 70k"
-    );
+    assert_eq!(stored_graphemes(&s, ContentLine::new(0)), 0);
 }
 
 #[test]
-fn char_at_formats_only_as_far_as_the_target_column() {
+fn char_at_on_an_unwrapped_line_stores_no_cells() {
     let rope = long_unwrapped_line();
     let providers = ProviderSet::new();
     let mut s = PaneLineStore::new();
@@ -60,46 +54,51 @@ fn char_at_formats_only_as_far_as_the_target_column() {
     assert_eq!(
         dlm.char_at(
             DisplayLinePos::new(ContentLine::new(0), 0),
-            dc(5),
+            dc(60_000),
             DisplayColTarget::Cell
         ),
+        at(&rope, 60_000)
+    );
+
+    drop(dlm);
+    assert_eq!(stored_graphemes(&s, ContentLine::new(0)), 0);
+}
+
+/// A position query leaves the window's layout as the render pass cut it.
+#[test]
+fn a_query_outside_the_window_keeps_the_windowed_layout() {
+    let rope = long_unwrapped_line();
+    let providers = ProviderSet::new();
+    let mut s = PaneLineStore::new();
+    let mut dlm =
+        map(&rope, WrapMode::None, &providers, &mut s).with_h_window(Some(dc(100)..dc(180)));
+    let pos = DisplayLinePos::new(ContentLine::new(0), 0);
+    let rendered = dlm.render_display_line(pos);
+    let window: Vec<u32> = rendered.graphemes[rendered.display_line.graphemes.clone()]
+        .iter()
+        .map(|g| g.display_col.get())
+        .collect();
+    assert_eq!(window, (100..180).collect::<Vec<_>>());
+
+    assert_eq!(dlm.locate(at(&rope, 60_000)).1, dc(60_000));
+    assert_eq!(
+        dlm.char_at(pos, dc(5), DisplayColTarget::Cell),
         at(&rope, 5)
     );
 
     drop(dlm);
-    assert_eq!(
-        stored_graphemes(&s, ContentLine::new(0)),
-        7,
-        "through the first cell past column 5, not all 70k"
-    );
+    assert_eq!(stored_graphemes(&s, ContentLine::new(0)), 80);
 }
 
 #[test]
-fn a_wider_offset_on_a_cached_line_reformats() {
-    // The narrower scan left everything past its target unformatted, so the
-    // cached extent must not be treated as answering the wider one.
+fn queries_at_different_offsets_and_columns_each_scan_afresh() {
     let rope = long_unwrapped_line();
     let providers = ProviderSet::new();
     let mut s = PaneLineStore::new();
     let mut dlm = map(&rope, WrapMode::None, &providers, &mut s);
 
     assert_eq!(dlm.locate(at(&rope, 3)).1, dc(3));
-    assert_eq!(
-        dlm.locate(at(&rope, 50)).1,
-        dc(50),
-        "the second query must rescan"
-    );
-}
-
-#[test]
-fn a_column_query_after_an_offset_query_reformats() {
-    // A byte-bounded scan says nothing about how far the columns reached, so
-    // the two bound kinds can never satisfy each other.
-    let rope = long_unwrapped_line();
-    let providers = ProviderSet::new();
-    let mut s = PaneLineStore::new();
-    let mut dlm = map(&rope, WrapMode::None, &providers, &mut s);
-
+    assert_eq!(dlm.locate(at(&rope, 50)).1, dc(50));
     let (pos, _) = dlm.locate(at(&rope, 3));
     assert_eq!(
         dlm.char_at(pos, dc(40), DisplayColTarget::Cell),

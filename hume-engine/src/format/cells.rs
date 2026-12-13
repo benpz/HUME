@@ -1,38 +1,37 @@
-//! Per-grapheme display width/content classification.
+//! Per-grapheme cell content.
 
-use hume_rope::column::DisplayLineCol;
+use hume_rope::width::Cluster;
 
 use crate::pane::{WhitespaceConfig, WhitespaceRender};
 use crate::types::CellContent;
 
 use super::virtual_cells::push_arena_text;
 
-/// Compute the display `width` and `CellContent` for one grapheme cluster.
-///
-/// Width and rendering kind both come from one `hume_rope::width::classify`
-/// call (tab, space, NBSP/ideographic space, and regular graphemes alike),
-/// so this and every other column computation in the workspace (editing
-/// ops, Scheme decorations, UI chrome) agree on where a given cluster lands,
-/// and the tab-before-placeholder ordering (a tab is also a control
-/// character) is decided once instead of re-tested here.
-pub(super) fn grapheme_display(
+/// What the cell of one real grapheme cluster displays, with the text it
+/// draws pushed onto `texts`, or for the cluster's own text read at
+/// `loaded` when the line's text is already there. `class` is the cluster's
+/// `hume_rope::width::classify`, which also gives its width, so this and
+/// every other column computation in the workspace (editing ops, Scheme
+/// decorations, UI chrome) agree on where a given cluster lands, and the
+/// tab-before-placeholder ordering (a tab is also a control character) is
+/// decided once instead of re-tested here.
+pub(super) fn cell_content(
     grapheme_str: &str,
-    current_display_col: DisplayLineCol,
-    tab_width: u8,
+    class: &Cluster,
     whitespace: &WhitespaceConfig,
     is_trailing: bool,
-    virtual_texts: &mut String,
-) -> (u8, CellContent) {
-    match hume_rope::width::classify(grapheme_str, current_display_col.get() as usize, tab_width) {
-        hume_rope::width::Cluster::Tab { width } => {
-            let content = if should_render_whitespace(whitespace.tab, is_trailing) {
-                let (start, len) = push_arena_text(virtual_texts, whitespace.tab_char);
+    loaded: Option<u32>,
+    texts: &mut String,
+) -> CellContent {
+    match class {
+        Cluster::Tab { .. } => {
+            if should_render_whitespace(whitespace.tab, is_trailing) {
+                let (start, len) = push_arena_text(texts, whitespace.tab_char);
                 CellContent::Whitespace { start, len }
             } else {
                 // Tabs render as spaces when the indicator is off.
                 CellContent::TabFill
-            };
-            (width as u8, content)
+            }
         }
 
         // A cluster the terminal must not be shown as itself: a control
@@ -45,12 +44,12 @@ pub(super) fn grapheme_display(
         // review what they do. Same substitution `push_virtual_cells` and
         // `render::write_text_run` make, so the whole frame answers this
         // the same way.
-        hume_rope::width::Cluster::Placeholder(p) => {
-            let (start, len) = push_arena_text(virtual_texts, p.as_str());
-            (len as u8, CellContent::Placeholder { start, len })
+        Cluster::Placeholder(p) => {
+            let (start, len) = push_arena_text(texts, p.as_str());
+            CellContent::Placeholder { start, len }
         }
 
-        hume_rope::width::Cluster::Plain { width, .. } => {
+        Cluster::Plain { .. } => {
             // A one-char blank cluster (`hume_core::is_space_char`; a tab is
             // `Cluster::Tab`) is gated by the `space` render mode, and every
             // blank but a space gets the nbsp glyph so a stray one stands out
@@ -61,20 +60,24 @@ pub(super) fn grapheme_display(
                 (chars.next(), chars.next()),
                 (Some(ch), None) if hume_core::is_space_char(ch)
             );
-            let content = if blank && should_render_whitespace(whitespace.space, is_trailing) {
+            if blank && should_render_whitespace(whitespace.space, is_trailing) {
                 let glyph = if grapheme_str == " " {
                     whitespace.space_char
                 } else {
                     whitespace.nbsp_char
                 };
-                let (start, len) = push_arena_text(virtual_texts, glyph);
+                let (start, len) = push_arena_text(texts, glyph);
                 CellContent::Whitespace { start, len }
             } else {
                 // Regular grapheme (or a space-family one with the
                 // indicator off).
-                CellContent::Grapheme
-            };
-            (width as u8, content)
+                let fits = &grapheme_str[..grapheme_str.floor_char_boundary(usize::from(u16::MAX))];
+                let (start, len) = match loaded {
+                    Some(start) => (start, fits.len() as u16),
+                    None => push_arena_text(texts, fits),
+                };
+                CellContent::Grapheme { start, len }
+            }
         }
     }
 }

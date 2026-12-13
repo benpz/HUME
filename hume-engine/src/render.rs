@@ -217,8 +217,7 @@ fn compose_gutter(
 /// Render a single display line at `screen_row` into the frame grid.
 ///
 /// `rendered` bundles the display line and its graphemes with the text they
-/// index into (`line_text`/`virtual_texts`); see [`RenderDisplayLine`]'s own
-/// field docs for what each covers and why they're kept apart.
+/// index into (`texts`).
 ///
 /// `styles` holds one style per grapheme of `rendered.display_line`, indexed
 /// from the display line's own first grapheme.
@@ -243,8 +242,7 @@ pub(crate) fn compose_display_line(
     let RenderDisplayLine {
         display_line,
         graphemes,
-        line_text,
-        virtual_texts,
+        texts,
         ..
     } = *rendered;
     let y = compose_ctx.pane_rect.y + screen_row;
@@ -281,7 +279,7 @@ pub(crate) fn compose_display_line(
     let line_graphemes = &graphemes[display_line.graphemes.start..display_line.graphemes.end];
 
     for (g, style) in line_graphemes.iter().zip(styles) {
-        let Some(draw) = cell_draw(g, line_text, virtual_texts) else {
+        let Some(draw) = cell_draw(g, texts) else {
             continue;
         };
 
@@ -418,36 +416,13 @@ pub(crate) enum CellDraw<'t> {
     Run(&'t str),
 }
 
-/// What `g`, a cell of a display line formatted from `line_text` with its
-/// virtual text in `arena`, draws. `None` for the right half of a wide
-/// cluster, which its left half draws, and for a grapheme whose range does
-/// not slice `line_text`.
-pub(crate) fn cell_draw<'t>(
-    g: &Grapheme,
-    line_text: &'t str,
-    arena: &'t str,
-) -> Option<CellDraw<'t>> {
+/// What `g`, a cell of a display line whose text is in `arena`, draws.
+/// `None` for the right half of a wide cluster, which its left half draws.
+pub(crate) fn cell_draw<'t>(g: &Grapheme, arena: &'t str) -> Option<CellDraw<'t>> {
     match g.content {
-        CellContent::Grapheme => {
-            // `format.rs` cuts every `byte_range` out of this same line with
-            // `grapheme_indices`, so a range that won't slice means the
-            // formatted line and `line_text` have desynced: a
-            // `PaneLineStore` entry walked against another line's text.
-            // `.get()` because the bounds pair alone says nothing about char
-            // boundaries: a desynced range can still land mid-cluster. In a
-            // release build the cell is left as the row's fill painted it.
-            let text = line_text.get(g.byte_range.as_byte_range());
-            debug_assert!(
-                text.is_some(),
-                "grapheme byte range {}..{} does not slice the {}-byte line: \
-                 formatted line and line text have desynced",
-                g.byte_range.start.index(),
-                g.byte_range.end.index(),
-                line_text.len()
-            );
-            text.map(CellDraw::Glyph)
-        }
-        CellContent::Virtual { start, len } | CellContent::Replacement { start, len } => {
+        CellContent::Grapheme { start, len }
+        | CellContent::Virtual { start, len }
+        | CellContent::Replacement { start, len } => {
             Some(CellDraw::Glyph(resolve_arena_text(arena, start, len)))
         }
         // An indicator can be wider than one cell (an unrenderable cluster's

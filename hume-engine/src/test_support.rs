@@ -36,8 +36,8 @@ use crate::scope_headers::ScopeHeaderInputs;
 use crate::test_doubles::VirtualLineBlock;
 use crate::theme::Theme;
 use crate::types::{
-    DisplayLine, DisplayLineKind, Grapheme, PaintedSelection, PaintedSelections, ResolvedStyle,
-    ScopeId,
+    CellContent, DisplayLine, DisplayLineKind, Grapheme, PaintedSelection, PaintedSelections,
+    ResolvedStyle, ScopeId,
 };
 
 pub(crate) fn co(n: usize) -> CharOffset {
@@ -236,20 +236,27 @@ pub(crate) fn inserted(at: usize, text: &str) -> Conceal {
     }
 }
 
+/// The content of a hand-built cell drawing bytes `start..end` of the text
+/// arena its display line is rendered with.
+pub(crate) fn grapheme_content(start: usize, end: usize) -> CellContent {
+    CellContent::Grapheme {
+        start: start as u32,
+        len: (end - start) as u16,
+    }
+}
+
 /// Build a `RenderDisplayLine` for a direct `compose_display_line` call.
 /// Every test site has no provider-owned background, so `base_scope` is
 /// always `None` here rather than a parameter.
 pub(crate) fn render_display_line<'m>(
     display_line: &'m DisplayLine,
     graphemes: &'m [Grapheme],
-    line_text: &'m str,
-    virtual_texts: &'m str,
+    texts: &'m str,
 ) -> RenderDisplayLine<'m> {
     RenderDisplayLine {
         display_line,
         graphemes,
-        line_text,
-        virtual_texts,
+        texts,
         base_scope: None,
     }
 }

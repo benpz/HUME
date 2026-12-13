@@ -3,7 +3,7 @@
 use super::*;
 
 /// A LINE_BG-kind source that counts every `decorations_for_line` call,
-/// used to prove the layout stage (`block`/`ensure_formatted`) never queries a
+/// used to prove the layout stage (`block`/`ensure_layout`) never queries a
 /// kind it has no use for, even when the same line is both counted and
 /// formatted.
 struct CountingLineBg(Rc<Cell<usize>>);
@@ -186,7 +186,7 @@ fn block_ignores_virtual_lines_anchored_to_other_lines() {
 #[test]
 fn layout_stage_never_queries_a_paint_only_kind() {
     // block() drives both the VIRTUAL_LINE query and, under wrapping,
-    // ensure_formatted()'s INLINE query. A LINE_BG-kind source (paint-only)
+    // ensure_layout()'s INLINE query. A LINE_BG-kind source (paint-only)
     // must be invisible to both.
     let calls = Rc::new(Cell::new(0));
     let mut providers = ProviderSet::new();

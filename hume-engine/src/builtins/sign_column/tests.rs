@@ -171,7 +171,7 @@ fn sign_text_truncates_to_column_width_end_to_end() {
         pos: None,
         display_col: DisplayLineCol::new(0),
         width: 1,
-        content: crate::types::CellContent::Grapheme,
+        content: crate::test_support::grapheme_content(0, 1),
         indent_depth: 0,
         scope: None,
     }];
@@ -218,7 +218,7 @@ fn sign_text_truncates_to_column_width_end_to_end() {
     };
     let mut canvas = crate::render::Canvas::new(&mut buf, theme.ui().invisible, None);
     crate::render::compose_display_line(
-        &render_display_line(&dls[0], &graphemes, "x", ""),
+        &render_display_line(&dls[0], &graphemes, "x"),
         &styles,
         0,
         &lane_widths,
@@ -253,7 +253,7 @@ fn zero_width_sign_column_leaves_the_next_column_untouched() {
         pos: None,
         display_col: DisplayLineCol::new(0),
         width: 1,
-        content: crate::types::CellContent::Grapheme,
+        content: crate::test_support::grapheme_content(0, 1),
         indent_depth: 0,
         scope: None,
     }];
@@ -301,7 +301,7 @@ fn zero_width_sign_column_leaves_the_next_column_untouched() {
     };
     let mut canvas = crate::render::Canvas::new(&mut buf, theme.ui().invisible, None);
     crate::render::compose_display_line(
-        &render_display_line(&dls[0], &graphemes, "x", ""),
+        &render_display_line(&dls[0], &graphemes, "x"),
         &styles,
         0,
         &lane_widths,
@@ -481,7 +481,7 @@ fn multi_slot_column_renders_through_compose_gutter() {
         pos: None,
         display_col: DisplayLineCol::new(0),
         width: 1,
-        content: crate::types::CellContent::Grapheme,
+        content: crate::test_support::grapheme_content(0, 1),
         indent_depth: 0,
         scope: None,
     }];
@@ -528,7 +528,7 @@ fn multi_slot_column_renders_through_compose_gutter() {
     };
     let mut canvas = crate::render::Canvas::new(&mut buf, theme.ui().invisible, None);
     crate::render::compose_display_line(
-        &render_display_line(&dls[0], &graphemes, "x", ""),
+        &render_display_line(&dls[0], &graphemes, "x"),
         &styles,
         0,
         &lane_widths,

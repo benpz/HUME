@@ -1,7 +1,5 @@
 //! Render-stage access (`render_display_line`).
 
-use crate::format::FormatBound;
-
 use super::pos::{BlockSlot, DisplayLinePos};
 use super::{DisplayLineMap, RenderDisplayLine};
 
@@ -19,16 +17,12 @@ impl<'a> DisplayLineMap<'a> {
         let (idx, slot) = self.resolve(pos);
         match slot {
             BlockSlot::Content(sub) => {
-                // `Full`: the render stage emits whole display lines, and
-                // its own clipping is the map's `h_window`, applied inside
-                // the format.
-                self.ensure_format_at(idx, FormatBound::Full);
+                self.ensure_layout_at(idx);
                 let format = self.format_at(idx);
                 RenderDisplayLine {
                     display_line: &format.display_lines[sub],
                     graphemes: &format.graphemes,
-                    line_text: format.line_text.as_str(),
-                    virtual_texts: &format.virtual_texts,
+                    texts: &format.texts,
                     base_scope: None,
                 }
             }
@@ -54,12 +48,7 @@ impl<'a> DisplayLineMap<'a> {
         RenderDisplayLine {
             display_line: &vf.display_lines[vi],
             graphemes: &vf.graphemes,
-            // A virtual display line has no buffer text: every cell resolves out of
-            // `virtual_texts` instead: `Virtual` text itself, or the
-            // `Placeholder` a control character becomes. A tab needs no
-            // arena lookup at all; it's `TabFill`, drawn as blanks directly.
-            line_text: "",
-            virtual_texts: &vf.texts,
+            texts: &vf.texts,
             base_scope: vf.base_scopes[vi],
         }
     }

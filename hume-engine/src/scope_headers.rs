@@ -264,8 +264,14 @@ pub struct HeaderLayout {
 }
 
 impl HeaderLayout {
-    /// The map a header row is laid out through, whole lines, for a hit
-    /// test: the pane's `inputs` with wrapping off, so a long header line is
+    /// Drop the header lines laid out, as the frame boundary drops a pane's
+    /// own.
+    pub(crate) fn rewind(&mut self) {
+        self.store.rewind();
+    }
+
+    /// The map a header row's line is read through, for a hit test: the
+    /// pane's `inputs` with wrapping off, so a long header line is
     /// cut at the pane's edge in every wrap mode, and with no line hidden,
     /// since each row lays out one line on its own. The pane's revealed
     /// lines stay, so a revealed heading draws raw.
@@ -295,9 +301,6 @@ impl HeaderLayout {
 
     /// [`Self::display_map`] clipped to the columns the header rows draw,
     /// which start at column 0 whatever the pane's horizontal scroll.
-    ///
-    /// The clip is a render-only bound: a map with a window answers no
-    /// bounded query, so a hit test reads [`Self::display_map`].
     pub(crate) fn render_map<'a>(
         &'a mut self,
         rope: &'a Rope,

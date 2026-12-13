@@ -8,7 +8,8 @@
 use std::borrow::Cow;
 
 use ropey::{Rope, RopeSlice};
-use unicode_segmentation::UnicodeSegmentation;
+
+use crate::grapheme::Graphemes;
 
 use crate::cluster::{ClusterBound, ClusterRange, ClusterStart};
 use crate::column::{BufferLineCol, ByteCol, CharCol, GraphemeCol};
@@ -588,93 +589,154 @@ pub fn place_grapheme_column(
     pos
 }
 
-/// One buffer line's text in a reusable buffer, its `\n` stripped, with the
-/// line's clusters yielded as typed positions. Segmenting a line alone gives
-/// the same clusters as segmenting the whole text, because segmentation
-/// always breaks around a `\n` and the text is LF-normalized.
-pub struct LineText {
-    buf: String,
-    start: ClusterBound,
-    break_pos: Option<ClusterStart>,
-}
-
-/// One cluster of a [`LineText`]: its position in the text, its bytes within
-/// the line, and its text.
-#[derive(Clone, Copy, Debug)]
+/// One cluster of a line: its position in the text, its bytes within the
+/// line, and its text, borrowed from the rope unless the cluster straddles
+/// two of its chunks.
+#[derive(Clone, Debug)]
 pub struct LineCluster<'a> {
     pub start: ClusterStart,
     pub bytes: ExclusiveRange<ByteCol>,
-    pub text: &'a str,
+    pub text: Cow<'a, str>,
 }
 
-impl LineText {
-    pub fn new() -> Self {
-        Self {
-            buf: String::new(),
-            start: ClusterBound::TEXT_START,
-            break_pos: None,
-        }
-    }
+/// One buffer line's clusters in order, its `\n` excluded, read from the
+/// rope's chunks in place. Segmenting a line alone gives the same clusters
+/// as segmenting the whole text, because segmentation always breaks around a
+/// `\n` and the text is LF-normalized.
+pub struct LineWalk<'a> {
+    line: RopeSlice<'a>,
+    walk: Graphemes<'a>,
+    /// The line's first char in the text.
+    start: CharOffset,
+    content_bytes: usize,
+    break_pos: Option<ClusterStart>,
+}
 
-    /// Replace the held text with `line`'s.
-    pub fn load(&mut self, rope: &Rope, line: RopeyLine) {
-        self.buf.clear();
+/// A run of plain clusters a [`LineWalk`] stepped over, each one char, one
+/// byte and one display column.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PlainRun {
+    pub first: ClusterStart,
+    pub last: ClusterStart,
+    pub count: usize,
+}
+
+impl<'a> LineWalk<'a> {
+    pub fn new(rope: &'a Rope, line: RopeyLine) -> Self {
         let slice = rope.line(line.index());
-        self.buf.reserve(slice.len_bytes());
-        for chunk in slice.chunks() {
-            self.buf.push_str(chunk);
+        let (content_bytes, had_break) = content_bytes(slice);
+        let start = ropey_line_start(rope, line).offset();
+        Self {
+            line: slice,
+            walk: Graphemes::at_byte(slice, 0),
+            start,
+            content_bytes,
+            break_pos: had_break.then(|| {
+                ClusterStart::mint(CharOffset::new(start.index() + slice.len_chars() - 1))
+            }),
         }
-        let had_break = truncate_line_break(&mut self.buf);
-        self.start = ropey_line_start(rope, line);
-        self.break_pos = had_break.then(|| {
-            let content_chars = slice.len_chars() - 1;
-            ClusterStart::mint(CharOffset::new(self.start.offset().index() + content_chars))
-        });
     }
 
-    pub fn as_str(&self) -> &str {
-        &self.buf
+    /// The line's length in bytes, its `\n` excluded.
+    pub fn content_bytes(&self) -> ByteCol {
+        ByteCol::new(self.content_bytes)
     }
 
-    /// The loaded line's `\n`, when it has one.
+    /// The line's `\n`, when it has one.
     pub fn break_pos(&self) -> Option<ClusterStart> {
         self.break_pos
     }
 
-    /// The loaded line's clusters, `\n` excluded, in order.
-    pub fn clusters(&self) -> impl Iterator<Item = LineCluster<'_>> {
-        let base = self.start.offset().index();
-        self.buf
-            .grapheme_indices(true)
-            .scan(0usize, move |chars, (byte, text)| {
-                let start = ClusterStart::mint(CharOffset::new(base + *chars));
-                *chars += text.chars().count();
-                let bytes =
-                    ExclusiveRange::new(ByteCol::new(byte), ByteCol::new(byte + text.len()));
-                Some(LineCluster { start, bytes, text })
-            })
+    /// The line byte the next cluster starts at.
+    #[inline]
+    pub fn byte(&self) -> ByteCol {
+        ByteCol::new(self.walk.byte())
     }
 
-    pub fn clear(&mut self) {
-        self.buf.clear();
-        self.break_pos = None;
+    /// The cluster the walk yields next, `None` at the line's end.
+    #[inline]
+    pub fn pos(&self) -> Option<ClusterStart> {
+        (self.walk.byte() < self.content_bytes).then(|| self.in_text(self.walk.char()))
     }
 
-    /// Bytes the held buffer can grow to without reallocating.
-    pub fn capacity(&self) -> usize {
-        self.buf.capacity()
+    /// `char`, an offset in the line that starts a cluster, as a position
+    /// in the text.
+    fn in_text(&self, char: CharOffset) -> ClusterStart {
+        ClusterStart::mint(CharOffset::new(self.start.index() + char.index()))
     }
 
-    /// Release capacity beyond `cap` bytes.
-    pub fn shrink_to(&mut self, cap: usize) {
-        self.buf.shrink_to(cap);
+    /// Steps over up to `max` plain clusters, printable ASCII each followed
+    /// by more ASCII, as one run. `None` when the next cluster is not one.
+    pub fn skip_plain(&mut self, max: usize) -> Option<PlainRun> {
+        let first = self.walk.char();
+        let count = self.walk.skip_plain(max);
+        (count > 0).then(|| PlainRun {
+            first: self.in_text(first),
+            last: self.in_text(CharOffset::new(first.index() + count - 1)),
+            count,
+        })
+    }
+
+    /// Moves the walk to the first cluster that starts at or after line
+    /// byte `byte`, or to the line's end.
+    pub fn seek_past(&mut self, byte: ByteCol) {
+        let byte = byte.index().min(self.content_bytes);
+        let char = self.line.byte_to_char(byte);
+        // A byte inside a char belongs to it, and the next char is the first
+        // to start after it.
+        let char = char + usize::from(self.line.char_to_byte(char) < byte);
+        let bound = crate::grapheme::ceil_boundary(self.line, CharOffset::new(char));
+        self.walk = Graphemes::at_byte(self.line, self.line.char_to_byte(bound.offset().index()));
     }
 }
 
-impl Default for LineText {
-    fn default() -> Self {
-        Self::new()
+impl<'a> Iterator for LineWalk<'a> {
+    type Item = LineCluster<'a>;
+
+    #[inline]
+    fn next(&mut self) -> Option<LineCluster<'a>> {
+        let from = self.walk.byte();
+        if from == self.content_bytes {
+            return None;
+        }
+        let (cluster, text) = self.walk.next_with_text()?;
+        Some(LineCluster {
+            start: ClusterStart::mint(CharOffset::new(
+                self.start.index() + cluster.start().offset().index(),
+            )),
+            bytes: ExclusiveRange::new(ByteCol::new(from), ByteCol::new(self.walk.byte())),
+            text,
+        })
     }
+}
+
+/// How many bytes of `line`, one line of a rope, come before its `\n`, and
+/// whether it has one.
+fn content_bytes(line: RopeSlice<'_>) -> (usize, bool) {
+    let bytes = line.len_bytes();
+    let had_break = bytes > 0 && line.byte(bytes - 1) == b'\n';
+    (bytes - usize::from(had_break), had_break)
+}
+
+/// The line byte where `line`'s trailing run of whitespace starts: the
+/// line's content length when it ends in none, 0 when it holds nothing else.
+pub fn trailing_whitespace_start(rope: &Rope, line: RopeyLine) -> ByteCol {
+    let slice = rope.line(line.index());
+    let (mut start, had_break) = content_bytes(slice);
+    let mut chars = slice.chars_at(slice.len_chars() - usize::from(had_break));
+    while let Some(ch) = chars.prev()
+        && ch.is_whitespace()
+    {
+        start -= ch.len_utf8();
+    }
+    ByteCol::new(start)
+}
+
+/// Number of indent levels in `line`'s leading whitespace:
+/// [`crate::width::indent_depth`] for a line of a rope.
+pub fn indent_depth(rope: &Rope, line: RopeyLine, tab_width: u8) -> u8 {
+    let clusters = crate::grapheme::graphemes_at(rope.line(line.index()), ClusterBound::TEXT_START);
+    crate::width::leading_blank_depth(clusters.map(|cluster| cluster.first()), tab_width)
 }
 
 /// Convert a char-offset position to a line-relative byte offset.

@@ -12,9 +12,7 @@ use hume_rope::offset::{CharOffset, ExclusiveRange};
 use crate::display_lines::{DisplayLineMap, RenderDisplayLine};
 use crate::providers::{Decoration, ProviderSet, SyntaxSource};
 use crate::theme::Theme;
-use crate::types::{
-    CursorStop, DisplayLine, EditorMode, Grapheme, PaintedSelections, ResolvedStyle,
-};
+use crate::types::{DisplayLine, EditorMode, Grapheme, PaintedSelections, ResolvedStyle};
 
 // Scratch storage
 
@@ -246,7 +244,7 @@ pub(crate) fn style_display_line(
             crate::types::CellContent::Whitespace { .. } => {
                 style = style.layer(theme.ui().whitespace);
             }
-            crate::types::CellContent::Grapheme
+            crate::types::CellContent::Grapheme { .. }
             | crate::types::CellContent::TabFill
             | crate::types::CellContent::WidthContinuation
             | crate::types::CellContent::Empty
@@ -473,6 +471,7 @@ pub(crate) fn resolve_grapheme_display_col(
     graphemes: &[Grapheme],
     grapheme_range: &std::ops::Range<usize>,
 ) -> Option<(DisplayLineCol, u32)> {
+    let target = pos;
     let pos = Some(pos);
     let gs = &graphemes[grapheme_range.clone()];
     let idx = gs.partition_point(|g| g.pos < pos);
@@ -484,14 +483,10 @@ pub(crate) fn resolve_grapheme_display_col(
     }
     // The cursor/selection must land on the real character, not a decoration
     // sharing its cluster.
-    let mut idx = idx;
-    while gs
-        .get(idx)
-        .is_some_and(|g| g.pos == pos && g.cursor_stop() == CursorStop::Skip)
-    {
-        idx += 1;
-    }
-    gs.get(idx).map(|g| (g.display_col, g.width as u32))
+    gs[idx..]
+        .iter()
+        .find(|g| crate::format::probe::shows(g, target))
+        .map(|g| (g.display_col, g.width as u32))
 }
 
 /// Left edge (`g.display_col`) of the grapheme at `pos` in this display line.

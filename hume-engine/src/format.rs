@@ -1,48 +1,38 @@
 use std::ops::{ControlFlow, Range};
 
 use hume_rope::column::{ByteCol, DisplayLineCol};
+use hume_rope::lines::LineWalk;
 use hume_rope::offset::ExclusiveRange;
 use ropey::Rope;
 
 use crate::display_lines::line_store::FormatParams;
-use crate::pane::ResolvedWrap;
+use crate::pane::{ResolvedWrap, WhitespaceRender};
 use crate::providers::{Conceal, ConcealSpan, InlineInsert, ProviderId, conceal_ranges_overlap};
 use crate::types::{CellContent, DisplayLine, DisplayLineKind, Grapheme, ScopeId};
 
 mod cells;
+pub(crate) mod probe;
 mod scratch;
 mod virtual_cells;
 mod virtual_lines;
 
-pub use scratch::{FormatBound, LineFormat, VirtualFormat};
+pub use scratch::{LineFormat, VirtualFormat};
 pub(crate) use virtual_cells::{VirtualRun, push_arena_text, push_virtual_cells};
 pub(crate) use virtual_lines::format_virtual_lines;
 
-use cells::grapheme_display;
+use cells::cell_content;
+use probe::{ScanSink, Window};
 
 // Buffer line formatting
 
 /// Format one buffer line, appending zero or more `DisplayLine`s.
 ///
-/// `h_window` clips emitted graphemes to a horizontal column range. It is used only
-/// by the fused render pipeline in `WrapMode::None`, where a single line can be
-/// arbitrarily long (a 1MB minified-JS line is a real case). Once the scan
-/// passes `h_window.end`, formatting stops early (bounding CPU cost to the
-/// visible prefix instead of the whole line); graphemes left of `h_window.start`
-/// are scanned (needed for tab-stop column arithmetic) but not pushed, since the
-/// compose stage would discard them anyway. Pass `None` for wrapping modes
-/// (already bounded by `wrap_width`) and for editor-side callers, which bound
-/// themselves by target position through `bound` instead. The window is a
-/// *viewport* clip, and their targets are routinely outside it (secondary
-/// selection heads are never tracked horizontally; the primary's own target
-/// is off-window until `Viewport::reveal_horizontal` scrolls to it
-/// afterwards). Reusing `h_window` for these queries was tried and reverted:
-/// a clipped-out target silently resolves to the wrong column instead of
-/// erroring.
-///
-/// `bound` stops the scan once the requesting query's answer is determined;
-/// see [`FormatBound`]. Pass [`FormatBound::Full`] whenever the display line
-/// count or the line's tail matters.
+/// `h_window` clips the cells kept to a horizontal column range, under
+/// `WrapMode::None` only, where a single line can be arbitrarily long (a 1MB
+/// minified-JS line is a real case). The scan stops once it passes
+/// `h_window.end`; clusters left of `h_window.start` are stepped over for
+/// their columns and leave no cell. Pass `None` for wrapping modes, which lay
+/// the whole line out.
 ///
 /// `conceals` is sorted by `(bytes().start, bytes().end)` with no two
 /// overlapping under [`conceal_ranges_overlap`]. A cluster whose start byte
@@ -51,18 +41,46 @@ use cells::grapheme_display;
 /// The runs drawn before one cluster come in a fixed order: inline inserts,
 /// then an `Inserted` conceal, then a replacement. An inline insert strictly
 /// inside a hidden run is dropped: the cluster it would precede has no cell.
-// Each argument is a separate input to the line's layout, none derived from another.
-#[allow(clippy::too_many_arguments)]
 pub fn format_buffer_line(
     rope: &Rope,
     line_idx: hume_rope::line::RopeyLine,
     params: &FormatParams,
     h_window: Option<Range<DisplayLineCol>>,
-    bound: FormatBound,
     inline_inserts: &[InlineInsert],
     conceals: &[Conceal],
     out: &mut LineFormat,
 ) {
+    let mut window = Window(h_window.as_ref());
+    scan_line(
+        rope,
+        line_idx,
+        params,
+        inline_inserts,
+        conceals,
+        &mut window,
+        out,
+    );
+}
+
+/// Scan one buffer line from its start, laying its cells out into `out` and
+/// handing them to `sink`, which decides which are kept, how much of the
+/// line is scanned, and what is read off the cells on the way. Returns the
+/// display column the scan ended at.
+///
+/// The one implementation of a line's column arithmetic: a layout
+/// ([`format_buffer_line`]) and a position query (a [`probe`]) differ only
+/// in their sink, so they cannot disagree on where a cluster lands.
+// Each argument is a separate input to the line's layout, none derived from another.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn scan_line<S: ScanSink>(
+    rope: &Rope,
+    line_idx: hume_rope::line::RopeyLine,
+    params: &FormatParams,
+    inline_inserts: &[InlineInsert],
+    conceals: &[Conceal],
+    sink: &mut S,
+    out: &mut LineFormat,
+) -> DisplayLineCol {
     let &FormatParams {
         wrap,
         tab_width,
@@ -75,32 +93,48 @@ pub fn format_buffer_line(
         }),
         "conceals must be sorted by range and must not overlap"
     );
-    out.line_text.load(rope, line_idx);
-    let had_newline = out.line_text.break_pos().is_some();
-    let line_str = out.line_text.as_str();
+    let mut walk = LineWalk::new(rope, line_idx);
+    let break_pos = walk.break_pos();
+    let had_newline = break_pos.is_some();
+    // Both the EOL sentinel and the newline indicator sit at the line's own
+    // end byte: an empty span, since neither is real line content.
+    let eol_bytes = ExclusiveRange::new(walk.content_bytes(), walk.content_bytes());
 
     // Byte offset where trailing whitespace begins. A ws grapheme is
     // "trailing" iff its byte offset is at/after this point, which excludes
     // leading and interior whitespace in one check. On an all-whitespace line
-    // `trim_end()` yields `""` (offset 0), so every ws char counts as trailing.
-    let trailing_ws_start = line_str.trim_end().len();
-    let indent_depth = hume_rope::width::indent_depth(line_str, tab_width);
+    // it is 0, so every ws char counts as trailing. Only a `Trailing`
+    // indicator reads it.
+    let trailing_ws_start = [whitespace.space, whitespace.tab]
+        .contains(&WhitespaceRender::Trailing)
+        .then(|| hume_rope::lines::trailing_whitespace_start(rope, line_idx));
+    let indent_depth = hume_rope::lines::indent_depth(rope, line_idx, tab_width);
 
     // ── Display line / column state ─────────────────────────────────────
     // Short aliases into the output buffers for the rest of the function.
     let lines_out = &mut out.display_lines;
     let graphemes_out = &mut out.graphemes;
-    let virtual_texts_out = &mut out.virtual_texts;
+    let texts_out = &mut out.texts;
+
+    // Where the line's text starts in the arena, for a sink keeping a cell
+    // of every cluster: one copy of the line costs less than a push per
+    // cell.
+    let line_text = sink.keeps_every_cell().then(|| {
+        let start = texts_out.len();
+        let line = rope.line(line_idx.index());
+        texts_out.reserve(line.len_bytes());
+        for chunk in line.chunks() {
+            texts_out.push_str(chunk);
+        }
+        start
+    });
 
     let mut insert_idx = 0usize;
     let mut conceal_idx = 0usize;
     // End of the hidden run the scan is inside: a cluster starting before
     // it is hidden.
     let mut hidden_until = ByteCol::new(0);
-    let emitter = RunEmitter {
-        tab_width,
-        h_window: h_window.as_ref(),
-    };
+    let emitter = RunEmitter { tab_width };
     let mut state = WrapState::start(
         WrapOwner::Buffer(line_idx),
         wrap,
@@ -110,21 +144,17 @@ pub fn format_buffer_line(
         graphemes_out.len(),
     );
 
-    // Set when the scan stopped early: either `h_window` reached its right
-    // edge, or `bound` was satisfied. Everything past that point (the EOL
-    // sentinel, trailing inserts, the newline indicator) sits at or beyond
-    // the true end of line, so it is skipped rather than emitted at a column
-    // the truncated scan never reached.
+    // Set when the scan stopped before the line's end, the sink having all
+    // it needs. Everything past that point (the EOL sentinel, trailing
+    // inserts, the newline indicator) sits at or beyond the true end of
+    // line, so it is skipped rather than emitted at a column the truncated
+    // scan never reached.
     let mut clipped = false;
 
-    'lines: for cluster in out.line_text.clusters() {
-        let at = cluster.bytes.start;
-        let byte_offset = at.index();
-        let grapheme_str = cluster.text;
+    'lines: while let Some(pos) = walk.pos() {
+        let at = walk.byte();
         // ── Inject inline inserts before this byte offset ─────────────────
-        while insert_idx < inline_inserts.len()
-            && inline_inserts[insert_idx].byte_offset.index() <= byte_offset
-        {
+        while insert_idx < inline_inserts.len() && inline_inserts[insert_idx].byte_offset <= at {
             let ins = &inline_inserts[insert_idx];
             insert_idx += 1;
             if strictly_hidden(conceals, ins.byte_offset) {
@@ -133,7 +163,7 @@ pub fn format_buffer_line(
             let run = VirtualRun {
                 text: &ins.text,
                 bytes: ExclusiveRange::new(at, at),
-                pos: Some(cluster.start),
+                pos: Some(pos),
                 indent_depth,
             };
             if emitter
@@ -141,9 +171,10 @@ pub fn format_buffer_line(
                     &run,
                     Some(ins.scope),
                     &mut state,
+                    sink,
                     lines_out,
                     graphemes_out,
-                    virtual_texts_out,
+                    texts_out,
                 )
                 .is_break()
             {
@@ -173,7 +204,7 @@ pub fn format_buffer_line(
             let run = VirtualRun {
                 text: &text.text,
                 bytes,
-                pos: Some(cluster.start),
+                pos: Some(pos),
                 indent_depth,
             };
             if emitter
@@ -181,9 +212,10 @@ pub fn format_buffer_line(
                     &run,
                     text.scope,
                     &mut state,
+                    sink,
                     lines_out,
                     graphemes_out,
-                    virtual_texts_out,
+                    texts_out,
                 )
                 .is_break()
             {
@@ -192,47 +224,66 @@ pub fn format_buffer_line(
             }
         }
 
-        if h_window
-            .as_ref()
-            .is_some_and(|w| state.current_display_col >= w.end)
-        {
+        sink.cells(graphemes_out, texts_out);
+        if sink.done(state.current_display_col) {
             clipped = true;
             break 'lines;
         }
 
         if at < hidden_until {
-            if bound.reached_hidden(cluster.bytes) {
-                clipped = true;
-                break 'lines;
-            }
+            walk.seek_past(hidden_until);
             continue;
         }
 
-        // ── Skip newlines (line_str is already stripped; this guards edge cases) ──
+        // ── Step over plain clusters the sink keeps no cell of ────────────
+        // Up to the next insert or conceal, which the top of the loop draws
+        // before the cluster at its byte.
+        let next_decoration = [
+            inline_inserts.get(insert_idx).map(|ins| ins.byte_offset),
+            conceals.get(conceal_idx).map(|c| c.bytes().start),
+        ]
+        .into_iter()
+        .flatten()
+        .min();
+        let limit = sink
+            .plain_limit(pos, state.current_display_col)
+            .min(next_decoration.map_or(usize::MAX, |next| next.index() - at.index()));
+        if limit > 0
+            && let Some(run) = walk.skip_plain(limit)
+        {
+            sink.plain(&run, state.current_display_col);
+            state.current_display_col = state
+                .current_display_col
+                .advance_saturating(run.count as u32);
+            continue;
+        }
+
+        let cluster = walk.next().expect("a walk with a position has a cluster");
+        let grapheme_str = &*cluster.text;
+
+        // ── Skip newlines (the walk stops before the line's own; this guards edge cases) ──
         if grapheme_str == "\n" {
             continue;
         }
         // NOTE: newline indicator is emitted after the main loop, below.
 
         let is_ws = is_whitespace_grapheme(grapheme_str);
-        let is_trailing = byte_offset >= trailing_ws_start;
+        let is_trailing = trailing_ws_start.is_some_and(|start| at >= start);
 
-        // ── Compute display width and content ─────────────────────────────
-        let (width, content) = grapheme_display(
+        // ── Compute display width ─────────────────────────────────────────
+        let class = hume_rope::width::classify(
             grapheme_str,
-            state.current_display_col,
+            state.current_display_col.get() as usize,
             tab_width,
-            whitespace,
-            is_trailing,
-            virtual_texts_out,
         );
+        let width = class.width() as u8;
 
         // ── Wrap if necessary ─────────────────────────────────────────────
         state.maybe_wrap(width, indent_depth, lines_out, graphemes_out);
 
         // A tab deferred whole to a continuation display line expands from its new
-        // (post-wrap) column, not the one `grapheme_display` computed it at:
-        // tab width is column-dependent, unlike every other grapheme's.
+        // (post-wrap) column, not the one it was classified at: tab width is
+        // column-dependent, unlike every other grapheme's.
         let width = if grapheme_str == "\t" {
             hume_rope::width::grapheme_width(
                 "\t",
@@ -245,20 +296,24 @@ pub fn format_buffer_line(
 
         // ── Emit grapheme ─────────────────────────────────────────────────
         // Read after `maybe_wrap`, which rewrites `current_display_col` when it moves
-        // this grapheme to a continuation display line. Shared by the pushed cell and
-        // the `bound` check below so the two cannot disagree.
+        // this grapheme to a continuation display line.
         let start_display_col = state.current_display_col;
         let byte_range = cluster.bytes;
-        let visible = h_window
-            .as_ref()
-            .is_none_or(|w| start_display_col.advance_saturating(width as u32) > w.start);
-        if visible {
+        let kept = sink.keeps(start_display_col, width as u32);
+        if kept {
             graphemes_out.push(Grapheme {
                 byte_range,
                 pos: Some(cluster.start),
                 display_col: start_display_col,
                 width,
-                content,
+                content: cell_content(
+                    grapheme_str,
+                    &class,
+                    whitespace,
+                    is_trailing,
+                    line_text.map(|start| (start + at.index()) as u32),
+                    texts_out,
+                ),
                 indent_depth,
                 scope: None,
             });
@@ -267,7 +322,7 @@ pub fn format_buffer_line(
 
         // For CJK (width == 2): emit a WidthContinuation placeholder so the
         // render stage knows not to write anything to the second cell.
-        if width == 2 && visible {
+        if width == 2 && kept {
             // Both cells of a double-wide char always stay on the same display line.
             // Backing up the primary to avoid overflow is not yet implemented.
             graphemes_out.push(Grapheme {
@@ -294,30 +349,17 @@ pub fn format_buffer_line(
         // previous display line.
         state.note_ws(is_ws, graphemes_out.len());
 
-        // Checked here, at the very end of the iteration, so the grapheme that
-        // satisfies the bound is emitted whole, with any inline inserts that
-        // precede it and its own width-continuation cell. Stopping earlier
-        // (inside the insert-injection loop) could leave a run of `Virtual`
-        // cells as the last thing on the display line, and `NearestContent` excludes
-        // those, so the real grapheme they decorate would go missing.
-        if bound.reached(byte_range, start_display_col) {
-            clipped = true;
-            break 'lines;
-        }
+        // Handed over only here, the cluster's cell whole and after any
+        // inline inserts that precede it: a sink reading the cells one
+        // cluster at a time never sees a run of `Virtual` cells without the
+        // real grapheme they decorate.
+        sink.cells(graphemes_out, texts_out);
     }
 
     // ── End-of-line sentinel, trailing inserts, newline indicator ──────────
-    // Skipped entirely when the h_window scan stopped early (`clipped`): all
-    // three sit at or past the true end of line, which is off-screen by
-    // definition once the window's right edge has been passed.
+    // Skipped entirely when the scan stopped early (`clipped`): all three
+    // sit at or past the true end of line.
     if !clipped {
-        let break_pos = out.line_text.break_pos();
-        // Both the EOL sentinel and the newline indicator below sit at the
-        // line's own end byte: an empty span, since neither is real line
-        // content.
-        let eol_bytes =
-            ExclusiveRange::new(ByteCol::new(line_str.len()), ByteCol::new(line_str.len()));
-
         // An `Inserted` conceal past the last cluster start (at the line's
         // `\n`, or anywhere on an empty line) draws before the sentinel. A
         // `Hidden` left here has no cluster start inside it, so it hides
@@ -335,9 +377,10 @@ pub fn format_buffer_line(
                         &run,
                         text.scope,
                         &mut state,
+                        sink,
                         lines_out,
                         graphemes_out,
-                        virtual_texts_out,
+                        texts_out,
                     )
                     .is_break()
                 {
@@ -380,7 +423,7 @@ pub fn format_buffer_line(
             .filter(|ins| !strictly_hidden(conceals, ins.byte_offset))
         {
             push_virtual_cells(
-                virtual_texts_out,
+                texts_out,
                 graphemes_out,
                 &VirtualRun {
                     text: &ins.text,
@@ -399,7 +442,7 @@ pub fn format_buffer_line(
         // on the last wrap display line. A newline is inherently always at end-of-line,
         // so there's no "trailing vs interior" distinction here, just on/off.
         if had_newline && whitespace.newline {
-            let (start, len) = push_arena_text(virtual_texts_out, whitespace.newline_char);
+            let (start, len) = push_arena_text(texts_out, whitespace.newline_char);
             graphemes_out.push(Grapheme {
                 byte_range: eol_bytes,
                 // Same cluster as the EOL sentinel (the `\n`). Style-stage
@@ -419,6 +462,8 @@ pub fn format_buffer_line(
 
     // Close the last display line.
     close_display_line_at(lines_out, state.line_g_start, graphemes_out.len());
+    sink.cells(graphemes_out, texts_out);
+    state.current_display_col
 }
 
 /// Whether `at` lies inside one of `conceals`' hidden runs, past its start.
@@ -430,64 +475,50 @@ fn strictly_hidden(conceals: &[Conceal], at: ByteCol) -> bool {
         .is_some_and(|c| matches!(c.span, ConcealSpan::Hidden { .. }) && c.bytes().start < at)
 }
 
-/// The per-call constants of [`format_buffer_line`]'s cluster loop that
-/// emitting a run of virtual text reads.
-struct RunEmitter<'a> {
+/// The per-call constants of [`scan_line`]'s cluster loop that emitting a
+/// run of virtual text reads.
+struct RunEmitter {
     tab_width: u8,
-    h_window: Option<&'a Range<DisplayLineCol>>,
 }
 
-impl RunEmitter<'_> {
+impl RunEmitter {
     /// Emit `run` before the cluster or line end the loop is at, as one
-    /// unit: wrap first if it overflows, push its cells if any column of it
-    /// is inside `h_window`, and advance the column past it either way.
-    /// Returns `Break` without emitting when the column is already at the
-    /// window's right edge, which ends the scan.
-    fn emit(
+    /// unit: wrap first if it overflows, push its cells if `sink` keeps any
+    /// column of it, and advance the column past it either way. Returns
+    /// `Break` without emitting when `sink` already has all it needs, which
+    /// ends the scan.
+    // Each argument is a separate piece of the scan's state.
+    #[allow(clippy::too_many_arguments)]
+    fn emit<S: ScanSink>(
         &self,
         run: &VirtualRun<'_>,
         scope: Option<ScopeId>,
         state: &mut WrapState,
+        sink: &S,
         lines_out: &mut Vec<DisplayLine>,
         graphemes_out: &mut Vec<Grapheme>,
-        virtual_texts_out: &mut String,
+        texts_out: &mut String,
     ) -> ControlFlow<()> {
-        if self
-            .h_window
-            .is_some_and(|w| state.current_display_col >= w.end)
-        {
+        if sink.done(state.current_display_col) {
             return ControlFlow::Break(());
         }
-        if state.wrap_width.is_none() && self.h_window.is_none() {
-            // Neither wrapping nor a window: the run's width would be read by
-            // nothing, so only emptiness is asked.
-            if !run.text.is_empty() {
-                push_virtual_cells(
-                    virtual_texts_out,
-                    graphemes_out,
-                    run,
-                    self.tab_width,
-                    &mut state.current_display_col,
-                    |_| scope,
-                );
-            }
-            return ControlFlow::Continue(());
-        }
-        // `wrap_width` and `h_window` are never both set (`DisplayLineMap::with_h_window`
-        // asserts a window is `WrapMode::None`-only), so `maybe_wrap` moves the
-        // column only when wrapping and the visibility check reads the width
-        // only under a window: the width is measured at the column it is used at.
         let width = run.width_at(state.current_display_col, self.tab_width);
         if width == 0 {
             return ControlFlow::Continue(());
         }
-        state.maybe_wrap(width, run.indent_depth, lines_out, graphemes_out);
-        let visible = self
-            .h_window
-            .is_none_or(|w| state.current_display_col.advance_saturating(width as u32) > w.start);
-        if visible {
+        // A wrap moves the column and a window reads the width, and the two
+        // never meet (`DisplayLineMap::with_h_window` asserts a window is
+        // `WrapMode::None`-only), so the width is measured at the column it
+        // is used at.
+        state.maybe_wrap(
+            width.min(u32::from(u8::MAX)) as u8,
+            run.indent_depth,
+            lines_out,
+            graphemes_out,
+        );
+        if sink.keeps(state.current_display_col, width) {
             push_virtual_cells(
-                virtual_texts_out,
+                texts_out,
                 graphemes_out,
                 run,
                 self.tab_width,
@@ -495,7 +526,7 @@ impl RunEmitter<'_> {
                 |_| scope,
             );
         } else {
-            state.current_display_col = state.current_display_col.advance_saturating(width as u32);
+            state.current_display_col = state.current_display_col.advance_saturating(width);
         }
         ControlFlow::Continue(())
     }

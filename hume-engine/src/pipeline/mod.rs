@@ -498,6 +498,7 @@ impl EngineView {
             let pane = &mut self.panes[pid];
             pane.line_store.rewind();
             pane.raw_line_store.rewind();
+            pane.header_layout.rewind();
         }
     }
 

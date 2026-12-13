@@ -33,7 +33,8 @@ use std::ops::Range;
 use ropey::Rope;
 
 use crate::folds::HiddenLines;
-use crate::format::{FormatBound, LineFormat, format_buffer_line, format_virtual_lines};
+use crate::format::probe::ScanSink;
+use crate::format::{LineFormat, format_buffer_line, format_virtual_lines, scan_line};
 use crate::pane::WrapMode;
 use crate::pipeline::ContentWidth;
 use crate::providers::{
@@ -70,8 +71,8 @@ const H_WINDOW_SLACK: u16 = 4;
 /// shows it from `h_offset`, `None` under wrapping.
 ///
 /// A single unwrapped line can be arbitrarily long (a minified JS file is a
-/// real case), so scanning past the right edge would cost O(line_length)
-/// per frame. Wrapping modes are already bounded by `wrap_width`.
+/// real case), so its layout keeps the cells of these columns alone and
+/// stops at their right edge. A wrapping mode lays the whole line out.
 pub(crate) fn h_window(
     wrap_mode: WrapMode,
     h_offset: DisplayLineCol,
@@ -90,11 +91,8 @@ pub struct RenderDisplayLine<'m> {
     pub display_line: &'m DisplayLine,
     /// The graphemes `display_line.graphemes` indexes into.
     pub graphemes: &'m [Grapheme],
-    /// Buffer-line text that the display line's real graphemes index by byte
-    /// range. Empty for virtual display lines, which have no buffer text.
-    pub line_text: &'m str,
-    /// Arena backing `Whitespace`/`Placeholder`/`Virtual` cell text.
-    pub virtual_texts: &'m str,
+    /// Arena backing the cells' text.
+    pub texts: &'m str,
     /// The display line's own background scope (`VirtualLine::base_scope`):
     /// `None` for content display lines, which get their background from
     /// `Decoration::LineBg`/cursorline instead (`pane_render.rs`'s
@@ -132,6 +130,9 @@ pub struct DisplayLineMap<'a> {
     /// pane's own store, so every other walk of that pane this frame shares
     /// what this one formats. See [`line_store`]'s module doc.
     store: &'a mut PaneLineStore,
+    /// The line whose inline inserts and conceals the two lists below hold,
+    /// so a layout and the scans of one line query its providers once.
+    decorated: Option<ContentLine>,
     /// Inline inserts for the line currently being formatted. Reused across
     /// the lines one map visits.
     inline_inserts: Vec<InlineInsert>,
@@ -200,6 +201,7 @@ impl<'a> DisplayLineMap<'a> {
             content_width,
             h_window: None,
             store,
+            decorated: None,
             inline_inserts: Vec::new(),
             conceals: Vec::new(),
             virtual_lines: Vec::new(),
@@ -210,31 +212,29 @@ impl<'a> DisplayLineMap<'a> {
     /// The format of a named entry.
     ///
     /// Every format read goes through here on an index its caller was handed
-    /// by [`DisplayLineMap::ensure_formatted`], so "the caller ensured this line" is
+    /// by [`DisplayLineMap::ensure_layout`], so "the caller ensured this line" is
     /// carried by a value rather than by the two calls happening in order.
     fn format_at(&self, idx: usize) -> &LineFormat {
         &self.store.entry(idx).format
     }
 
-    /// Clip `WrapMode::None` formatting to a horizontal column window, the
-    /// render path's bound on arbitrarily long unwrapped lines.
+    /// Clip `WrapMode::None` layouts to a horizontal column window, the
+    /// bound on arbitrarily long unwrapped lines.
     ///
     /// Display-line counts are unaffected (no-wrap is one content display
     /// line however wide the line is), so this changes only which graphemes
-    /// the render accessors emit. Editor-side consumers want whole lines and
-    /// leave it `None`.
+    /// the render accessors emit. A position query reads no layout on an
+    /// unwrapped line, so it answers the same with a window or without.
     ///
     /// Does not re-scope the store: `h_window` is not part of [`FormatKey`],
-    /// only recorded on the [`LineFormat`] a later `ensure_format_at` produces,
-    /// so an entry's block shape and virtual display lines survive this call
-    /// and only its format is subject to being recut. That is also what keeps the
-    /// frame's two passes from sharing a *format* in `WrapMode::None`, where
-    /// only the render pass clips; they still share the block shape.
+    /// only recorded on the [`LineFormat`] a later layout produces, so an
+    /// entry's block shape and virtual display lines survive this call and
+    /// only its layout is subject to being recut.
     pub fn with_h_window(mut self, h_window: Option<Range<DisplayLineCol>>) -> Self {
         debug_assert!(
             h_window.is_none() || !self.key.params.wrap.is_wrapping(),
             "with_h_window is a WrapMode::None-only clip: a wrapping DisplayLineMap \
-             would silently under-count content display lines, since ensure_format_at \
+             would silently under-count content display lines, since ensure_layout_at \
              passes h_window through to the formatter even while wrapping"
         );
         self.h_window = h_window;
@@ -370,8 +370,7 @@ impl<'a> DisplayLineMap<'a> {
         if !self.key.params.wrap.is_wrapping() {
             return 1;
         }
-        // `Full`: the display-line count is the output, so nothing may be clipped.
-        self.ensure_format_at(idx, FormatBound::Full);
+        self.ensure_layout_at(idx);
         let entry = self.store.entry(idx);
         let content = entry.format.display_lines.len();
         debug_assert!(
@@ -441,51 +440,77 @@ impl<'a> DisplayLineMap<'a> {
 
     // ── Formatting ───────────────────────────────────────────────────────
 
-    /// Guarantee `line`'s entry holds its content display lines, formatted
-    /// at least as far as `bound` reaches. Returns the entry it resolved,
-    /// so a read accessor can be handed the line by value.
-    fn ensure_formatted(&mut self, line: ContentLine, bound: FormatBound) -> usize {
+    /// Guarantee `line`'s entry holds its content display lines: the whole
+    /// line under a wrapping mode, the map's `h_window` of it otherwise.
+    /// Returns the entry it resolved, so a read accessor can be handed the
+    /// line by value.
+    fn ensure_layout(&mut self, line: ContentLine) -> usize {
         let idx = self.block_entry(line);
-        self.ensure_format_at(idx, bound);
+        self.ensure_layout_at(idx);
         idx
     }
 
-    /// [`DisplayLineMap::ensure_formatted`] for an entry already in hand.
+    /// [`DisplayLineMap::ensure_layout`] for an entry already in hand.
     ///
     /// Split out so [`DisplayLineMap::content_display_lines`] can format while counting
     /// without re-finding the entry it is already holding.
-    fn ensure_format_at(&mut self, idx: usize, bound: FormatBound) {
-        debug_assert!(
-            self.h_window.is_none() || matches!(bound, FormatBound::Full),
-            "a bounded query on an h_window map would clip twice: the render \
-             path bounds its own formats by window and never asks for one"
-        );
-        let line = self.store.entry(idx).line;
-        // Any wrapping mode needs the whole line: a clipped scan would emit
-        // fewer display lines than the count `block` already committed to.
-        // Applied before the check *and* the record below, so a wrapping
-        // query never stores a bound narrower than what it actually ran.
-        let bound = if self.key.params.wrap.is_wrapping() {
-            FormatBound::Full
-        } else {
-            bound
-        };
-        // Already formatted far enough, cut to the same window (by an
-        // earlier query on this map, or by the frame's other pass over this
-        // pane).
-        if self
-            .store
-            .entry(idx)
-            .format
-            .covers(bound, self.h_window.as_ref())
-        {
+    fn ensure_layout_at(&mut self, idx: usize) {
+        // Already laid out for the same window (by an earlier query on this
+        // map, or by the frame's other pass over this pane).
+        if self.store.entry(idx).format.covers(self.h_window.as_ref()) {
             return;
         }
+        let line = self.store.entry(idx).line;
+        self.load_layout_decorations(line);
+        let format = &mut self.store.entry_mut(idx).format;
+        format.reset();
+        format_buffer_line(
+            self.rope,
+            line.into(),
+            &self.key.params,
+            self.h_window.clone(),
+            &self.inline_inserts,
+            &self.conceals,
+            format,
+        );
+        format.laid_out = true;
+        format.h_window = self.h_window.clone();
+    }
 
-        // Inline inserts and conceals are queried here, not just at render
-        // time: they change a line's width, so counting display lines without
-        // them makes the display-line list disagree with what the renderer
-        // emits the moment an inlay hint pushes a line past the wrap column.
+    /// Scan `line` from its start into `sink`, storing nothing: how a
+    /// position on an unwrapped line is resolved, whose layout holds the
+    /// cells of a window alone. Returns the column the scan ended at.
+    fn scan<S: ScanSink>(&mut self, line: ContentLine, sink: &mut S) -> DisplayLineCol {
+        debug_assert!(
+            !self.key.params.wrap.is_wrapping(),
+            "a wrapped line is laid out whole, and its positions are read off that layout"
+        );
+        self.load_layout_decorations(line);
+        let scratch = self.store.scan_scratch();
+        scratch.reset();
+        scan_line(
+            self.rope,
+            line.into(),
+            &self.key.params,
+            &self.inline_inserts,
+            &self.conceals,
+            sink,
+            scratch,
+        )
+    }
+
+    /// Fill `inline_inserts` and `conceals` with `line`'s, as its layout
+    /// reads them.
+    ///
+    /// Inline inserts and conceals are queried for every layout and scan,
+    /// not just at render time: they change a line's width, so counting
+    /// display lines without them makes the display-line list disagree with
+    /// what the renderer emits the moment an inlay hint pushes a line past
+    /// the wrap column.
+    fn load_layout_decorations(&mut self, line: ContentLine) {
+        if self.decorated.replace(line) == Some(line) {
+            return;
+        }
         let revealed = &self.key.revealed;
         let line_revealed = revealed.reveals(line);
         let kinds = if line_revealed {
@@ -523,21 +548,6 @@ impl<'a> DisplayLineMap<'a> {
         }
         self.inline_inserts.sort_by_key(|i| i.byte_offset);
         self.conceals.sort_by_key(Conceal::format_order);
-
-        let format = &mut self.store.entry_mut(idx).format;
-        format.reset();
-        format_buffer_line(
-            self.rope,
-            line.into(),
-            &self.key.params,
-            self.h_window.clone(),
-            bound,
-            &self.inline_inserts,
-            &self.conceals,
-            format,
-        );
-        format.extent = Some(bound);
-        format.h_window = self.h_window.clone();
     }
 }
 

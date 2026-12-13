@@ -159,11 +159,12 @@ pub(super) fn drawn(line: usize, shown: std::ops::Range<usize>) -> DrawnRow {
 fn read_row(line: ContentLine, row: hume_engine::display_lines::RenderDisplayLine<'_>) -> DrawnRow {
     let mut shown: Vec<std::ops::Range<usize>> = Vec::new();
     for cell in &row.graphemes[row.display_line.graphemes.clone()] {
-        let (CellContent::Grapheme, Some(pos)) = (cell.content, cell.pos) else {
+        let (CellContent::Grapheme { start: text, len }, Some(pos)) = (cell.content, cell.pos)
+        else {
             continue;
         };
         let start = pos.offset().index();
-        let len = row.line_text[cell.byte_range.as_byte_range()]
+        let len = row.texts[text as usize..text as usize + usize::from(len)]
             .chars()
             .count();
         match shown.last_mut() {

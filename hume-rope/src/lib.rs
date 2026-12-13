@@ -20,7 +20,7 @@
 //! terminator logic here is therefore single-char. `BufferText` normalizes
 //! every line ending to `\n`, so a `\r` never reaches the functions that
 //! name a line's terminator or walk a line's clusters up to it
-//! (`line_break`, `lines_range`, `LineText`, `char_pos_at_display_col`): a
+//! (`line_break`, `lines_range`, `LineWalk`, `char_pos_at_display_col`): a
 //! `\r\n` cluster would straddle the terminator, and
 //! `char_pos_at_display_col` debug-asserts against it.
 

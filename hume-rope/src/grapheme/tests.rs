@@ -1002,3 +1002,89 @@ fn str_grapheme_col_counts_clusters_before_a_char_column() {
         );
     }
 }
+
+// ── Plain runs ────────────────────────────────────────────────────────────
+
+/// A line mixing plain runs with everything a run must stop at: a tab, a
+/// control and a DEL, a wide char, a combining mark on a non-ASCII and on an
+/// ASCII base, a ZWJ sequence and a prepend char joined to an ASCII one.
+fn mixed_line() -> String {
+    let unit = "ab cd\te\u{301}f\u{1}g\u{7f}漢h👨\u{200d}👩\u{200d}👧i\u{600}jk a\u{301} ";
+    format!("{}{}\u{301}tail", unit.repeat(8), "x".repeat(2_100))
+}
+
+/// `(end char, columns)` after each cluster of `text` up to its `\n`, by
+/// `unicode-segmentation` over the whole string.
+fn cluster_ends(text: &str, tab_width: u8) -> Vec<(usize, u32)> {
+    let (mut chars, mut col) = (0, 0u32);
+    text.graphemes(true)
+        .take_while(|g| *g != "\n")
+        .map(|g| {
+            chars += g.chars().count();
+            col += crate::width::grapheme_width(g, col as usize, tab_width) as u32;
+            (chars, col)
+        })
+        .collect()
+}
+
+#[test]
+fn counts_and_columns_at_every_prefix_match_the_whole_string_segmentation() {
+    let text = mixed_line();
+    let buf = rope(&text);
+    let ends = cluster_ends(&text, 4);
+    for to in 0..=text.chars().count() {
+        let before = ends.iter().take_while(|&&(end, _)| end <= to);
+        let (count, col) = before.fold((0, 0), |(count, _), &(_, col)| (count + 1, col));
+        assert_eq!(
+            grapheme_col_in_line(buf.slice(..), ContentLine::new(0), co(to)),
+            gc(count),
+            "clusters before char {to}"
+        );
+        assert_eq!(
+            display_col_in_line(buf.slice(..), ContentLine::new(0), co(to), 4),
+            dc(col),
+            "column of char {to}"
+        );
+    }
+}
+
+#[test]
+fn the_position_at_every_column_matches_the_whole_string_segmentation() {
+    let text = mixed_line();
+    let buf = rope(&text);
+    let ends = cluster_ends(&text, 4);
+    let width = ends.last().expect("the line has clusters").1;
+    for target in 0..=width + 2 {
+        // The last cluster whose end column does not pass the target, the
+        // walk stopping at the first that does.
+        let pos = ends
+            .iter()
+            .take_while(|&&(_, col)| col <= target)
+            .last()
+            .map_or(0, |&(end, _)| end);
+        assert_eq!(
+            char_pos_at_display_col(buf.slice(..), ContentLine::new(0), dc(target), 4).offset(),
+            co(pos),
+            "position at column {target}"
+        );
+    }
+}
+
+/// A combining mark after a run of every length around ropey's chunk size,
+/// so some run ends a chunk with its mark opening the next.
+#[test]
+fn a_mark_after_a_plain_run_joins_its_last_char_at_every_run_length() {
+    for run in 900..1_100 {
+        let text = format!("{}\u{301}yz", "x".repeat(run));
+        let buf = rope(&text);
+        let boundaries = segmentation_boundaries(&text);
+        for to in run - 2..=run + 3 {
+            let count = boundaries[1..].iter().filter(|&&end| end <= to).count();
+            assert_eq!(
+                grapheme_col_in_line(buf.slice(..), ContentLine::new(0), co(to)),
+                gc(count),
+                "run of {run}, clusters before char {to}"
+            );
+        }
+    }
+}

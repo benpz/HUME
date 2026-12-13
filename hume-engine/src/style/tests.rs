@@ -94,7 +94,7 @@ fn make_graphemes(rope: &ropey::Rope, count: usize) -> Vec<Grapheme> {
             pos: Some(at(rope, i)),
             display_col: dc(i as u32),
             width: 1,
-            content: CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(i, i + 1),
             indent_depth: 0,
             scope: None,
         })
@@ -282,7 +282,7 @@ fn make_graphemes_with_sentinel(rope: &ropey::Rope) -> Vec<Grapheme> {
             pos: Some(at(rope, i)),
             display_col: dc(i as u32),
             width: 1,
-            content: CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(i, i + 1),
             indent_depth: 0,
             scope: None,
         })
@@ -478,7 +478,7 @@ fn cursorline_background_applied_to_cursor_line_only() {
         pos: Some(at(&rope, 0)),
         display_col: dc(0),
         width: 1,
-        content: crate::types::CellContent::Grapheme,
+        content: crate::test_support::grapheme_content(0, 1),
         indent_depth: 0,
         scope: None,
     };
@@ -487,7 +487,7 @@ fn cursorline_background_applied_to_cursor_line_only() {
         pos: Some(at(&rope, 1)),
         display_col: dc(1),
         width: 1,
-        content: crate::types::CellContent::Grapheme,
+        content: crate::test_support::grapheme_content(1, 2),
         indent_depth: 0,
         scope: None,
     };
@@ -496,7 +496,7 @@ fn cursorline_background_applied_to_cursor_line_only() {
         pos: Some(at(&rope, 3)),
         display_col: dc(0),
         width: 1,
-        content: crate::types::CellContent::Grapheme,
+        content: crate::test_support::grapheme_content(0, 1),
         indent_depth: 0,
         scope: None,
     };
@@ -505,7 +505,7 @@ fn cursorline_background_applied_to_cursor_line_only() {
         pos: Some(at(&rope, 4)),
         display_col: dc(1),
         width: 1,
-        content: crate::types::CellContent::Grapheme,
+        content: crate::test_support::grapheme_content(1, 2),
         indent_depth: 0,
         scope: None,
     };
@@ -650,7 +650,7 @@ fn cursorline_applies_only_to_primary_head_line() {
             pos: Some(at(&rope, 0)),
             display_col: dc(0),
             width: 1,
-            content: crate::types::CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(0, 1),
             indent_depth: 0,
             scope: None,
         },
@@ -659,7 +659,7 @@ fn cursorline_applies_only_to_primary_head_line() {
             pos: Some(at(&rope, 2)),
             display_col: dc(0),
             width: 1,
-            content: crate::types::CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(0, 1),
             indent_depth: 0,
             scope: None,
         },
@@ -668,7 +668,7 @@ fn cursorline_applies_only_to_primary_head_line() {
             pos: Some(at(&rope, 4)),
             display_col: dc(0),
             width: 1,
-            content: crate::types::CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(0, 1),
             indent_depth: 0,
             scope: None,
         },
@@ -732,7 +732,7 @@ fn virtual_display_lines_keep_default_style() {
             pos: Some(at(&rope, 0)),
             display_col: dc(0),
             width: 1,
-            content: crate::types::CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(0, 1),
             indent_depth: 0,
             scope: None,
         },
@@ -1149,7 +1149,7 @@ fn head_on_wrapped_line_only_on_correct_segment() {
             pos: Some(at(&rope, 0)),
             display_col: dc(0),
             width: 1,
-            content: CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(0, 1),
             indent_depth: 0,
             scope: None,
         },
@@ -1158,7 +1158,7 @@ fn head_on_wrapped_line_only_on_correct_segment() {
             pos: Some(at(&rope, 1)),
             display_col: dc(1),
             width: 1,
-            content: CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(1, 2),
             indent_depth: 0,
             scope: None,
         },
@@ -1167,7 +1167,7 @@ fn head_on_wrapped_line_only_on_correct_segment() {
             pos: Some(at(&rope, 2)),
             display_col: dc(2),
             width: 1,
-            content: CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(2, 3),
             indent_depth: 0,
             scope: None,
         },
@@ -1176,7 +1176,7 @@ fn head_on_wrapped_line_only_on_correct_segment() {
             pos: Some(at(&rope, 3)),
             display_col: dc(0),
             width: 1,
-            content: CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(3, 4),
             indent_depth: 0,
             scope: None,
         }, // wrap segment
@@ -1185,7 +1185,7 @@ fn head_on_wrapped_line_only_on_correct_segment() {
             pos: Some(at(&rope, 4)),
             display_col: dc(1),
             width: 1,
-            content: CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(4, 5),
             indent_depth: 0,
             scope: None,
         },
@@ -1250,7 +1250,7 @@ fn selection_on_wrapped_line_does_not_highlight_other_segments() {
             pos: Some(at(&rope, 0)),
             display_col: dc(0),
             width: 1,
-            content: CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(0, 1),
             indent_depth: 0,
             scope: None,
         },
@@ -1259,7 +1259,7 @@ fn selection_on_wrapped_line_does_not_highlight_other_segments() {
             pos: Some(at(&rope, 1)),
             display_col: dc(1),
             width: 1,
-            content: CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(1, 2),
             indent_depth: 0,
             scope: None,
         },
@@ -1268,7 +1268,7 @@ fn selection_on_wrapped_line_does_not_highlight_other_segments() {
             pos: Some(at(&rope, 2)),
             display_col: dc(2),
             width: 1,
-            content: CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(2, 3),
             indent_depth: 0,
             scope: None,
         },
@@ -1277,7 +1277,7 @@ fn selection_on_wrapped_line_does_not_highlight_other_segments() {
             pos: Some(at(&rope, 3)),
             display_col: dc(0),
             width: 1,
-            content: CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(3, 4),
             indent_depth: 0,
             scope: None,
         },
@@ -1286,7 +1286,7 @@ fn selection_on_wrapped_line_does_not_highlight_other_segments() {
             pos: Some(at(&rope, 4)),
             display_col: dc(1),
             width: 1,
-            content: CellContent::Grapheme,
+            content: crate::test_support::grapheme_content(4, 5),
             indent_depth: 0,
             scope: None,
         },
@@ -1417,7 +1417,6 @@ fn inline_insert_scope_is_layered_but_neighbour_is_not() {
             whitespace: crate::pane::WhitespaceConfig::default(),
         },
         None,
-        crate::format::FormatBound::Full,
         &inserts,
         &[],
         &mut fmt,
@@ -1446,7 +1445,9 @@ fn inline_insert_scope_is_layered_but_neighbour_is_not() {
     let a_idx = fmt
         .graphemes
         .iter()
-        .position(|g| g.pos == Some(at(&rope, 0)) && matches!(g.content, CellContent::Grapheme))
+        .position(|g| {
+            g.pos == Some(at(&rope, 0)) && matches!(g.content, CellContent::Grapheme { .. })
+        })
         .expect("'a' grapheme present");
 
     assert_eq!(
@@ -1480,7 +1481,6 @@ fn a_selection_ending_on_the_line_break_leaves_end_of_line_inserts_unselected() 
             whitespace: crate::pane::WhitespaceConfig::default(),
         },
         None,
-        crate::format::FormatBound::Full,
         &inserts,
         &[],
         &mut fmt,
@@ -1520,7 +1520,9 @@ fn a_selection_ending_on_the_line_break_leaves_end_of_line_inserts_unselected() 
     let a_idx = fmt
         .graphemes
         .iter()
-        .position(|g| g.pos == Some(at(&rope, 0)) && matches!(g.content, CellContent::Grapheme))
+        .position(|g| {
+            g.pos == Some(at(&rope, 0)) && matches!(g.content, CellContent::Grapheme { .. })
+        })
         .expect("'a' grapheme present");
     assert_eq!(scratch.styles[a_idx].bg, Some(Rgb(255, 0, 0)));
 }
@@ -1544,7 +1546,6 @@ fn an_invisible_cluster_is_styled_by_its_own_scope_not_the_text_around_it() {
             whitespace: crate::pane::WhitespaceConfig::default(),
         },
         None,
-        crate::format::FormatBound::Full,
         &[],
         &[],
         &mut fmt,
@@ -1578,7 +1579,9 @@ fn an_invisible_cluster_is_styled_by_its_own_scope_not_the_text_around_it() {
     let a_idx = fmt
         .graphemes
         .iter()
-        .position(|g| g.pos == Some(at(&rope, 0)) && matches!(g.content, CellContent::Grapheme))
+        .position(|g| {
+            g.pos == Some(at(&rope, 0)) && matches!(g.content, CellContent::Grapheme { .. })
+        })
         .expect("'a' grapheme present");
     assert_eq!(
         scratch.styles[a_idx].fg, None,
@@ -1607,7 +1610,6 @@ fn a_whitespace_indicator_is_styled_by_its_own_scope_not_the_text_around_it() {
             whitespace: ws,
         },
         None,
-        crate::format::FormatBound::Full,
         &[],
         &[],
         &mut fmt,
@@ -1641,7 +1643,9 @@ fn a_whitespace_indicator_is_styled_by_its_own_scope_not_the_text_around_it() {
     let a_idx = fmt
         .graphemes
         .iter()
-        .position(|g| g.pos == Some(at(&rope, 0)) && matches!(g.content, CellContent::Grapheme))
+        .position(|g| {
+            g.pos == Some(at(&rope, 0)) && matches!(g.content, CellContent::Grapheme { .. })
+        })
         .expect("'a' grapheme present");
     assert_eq!(
         scratch.styles[a_idx].fg, None,
@@ -1670,7 +1674,6 @@ fn tab_fill_does_not_carry_the_whitespace_scope_when_its_indicator_is_off() {
             whitespace: ws,
         },
         None,
-        crate::format::FormatBound::Full,
         &[],
         &[],
         &mut fmt,
@@ -1733,7 +1736,6 @@ fn insert_mid_display_line_head_resolves_to_real_grapheme_col() {
             whitespace: crate::pane::WhitespaceConfig::default(),
         },
         None,
-        crate::format::FormatBound::Full,
         &inserts,
         &[],
         &mut fmt,
@@ -1757,7 +1759,9 @@ fn insert_mid_display_line_head_resolves_to_real_grapheme_col() {
     let c_idx = fmt
         .graphemes
         .iter()
-        .position(|g| g.pos == Some(at(&rope, 2)) && matches!(g.content, CellContent::Grapheme))
+        .position(|g| {
+            g.pos == Some(at(&rope, 2)) && matches!(g.content, CellContent::Grapheme { .. })
+        })
         .expect("'c' grapheme present");
     assert_eq!(
         fmt.graphemes[c_idx].display_col,
@@ -1803,7 +1807,6 @@ fn cursor_cells(
             whitespace: crate::pane::WhitespaceConfig::default(),
         },
         None,
-        crate::format::FormatBound::Full,
         inserts,
         conceals,
         &mut fmt,
@@ -1841,7 +1844,7 @@ fn insert_at_byte_2(text: &str) -> Vec<crate::providers::InlineInsert> {
 fn cursor_skips_the_tab_fill_of_an_insert_sharing_its_cluster() {
     let cells = cursor_cells("abcdef", &insert_at_byte_2("\tX"), &[], 2);
     assert!(
-        matches!(cells.as_slice(), [CellContent::Grapheme]),
+        matches!(cells.as_slice(), [CellContent::Grapheme { .. }]),
         "the cursor styles only 'c': {cells:?}"
     );
 }
@@ -1850,7 +1853,7 @@ fn cursor_skips_the_tab_fill_of_an_insert_sharing_its_cluster() {
 fn cursor_skips_the_placeholder_of_an_insert_sharing_its_cluster() {
     let cells = cursor_cells("abcdef", &insert_at_byte_2("\u{1}"), &[], 2);
     assert!(
-        matches!(cells.as_slice(), [CellContent::Grapheme]),
+        matches!(cells.as_slice(), [CellContent::Grapheme { .. }]),
         "the cursor styles only 'c': {cells:?}"
     );
 }
@@ -1888,7 +1891,6 @@ fn selection_spanning_display_line_start_insert_begins_at_first_real_grapheme() 
             whitespace: crate::pane::WhitespaceConfig::default(),
         },
         None,
-        crate::format::FormatBound::Full,
         &inserts,
         &[],
         &mut fmt,
@@ -1923,12 +1925,16 @@ fn selection_spanning_display_line_start_insert_begins_at_first_real_grapheme() 
     let a_idx = fmt
         .graphemes
         .iter()
-        .position(|g| g.pos == Some(at(&rope, 0)) && matches!(g.content, CellContent::Grapheme))
+        .position(|g| {
+            g.pos == Some(at(&rope, 0)) && matches!(g.content, CellContent::Grapheme { .. })
+        })
         .expect("'a' grapheme present");
     let b_idx = fmt
         .graphemes
         .iter()
-        .position(|g| g.pos == Some(at(&rope, 1)) && matches!(g.content, CellContent::Grapheme))
+        .position(|g| {
+            g.pos == Some(at(&rope, 1)) && matches!(g.content, CellContent::Grapheme { .. })
+        })
         .expect("'b' grapheme present");
     assert_eq!(fmt.graphemes[a_idx].display_col, dc(1));
     assert_eq!(
@@ -2002,7 +2008,6 @@ fn concealed_heading_style(conceal_scope: Option<&'static str>) -> ResolvedStyle
             whitespace: crate::pane::WhitespaceConfig::default(),
         },
         None,
-        crate::format::FormatBound::Full,
         &[],
         &[conceal],
         &mut fmt,

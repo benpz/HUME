@@ -85,7 +85,7 @@ pub fn styled_lines(
             if matches!(g.content, CellContent::Empty) {
                 continue;
             }
-            match cell_draw(g, rendered.line_text, rendered.virtual_texts) {
+            match cell_draw(g, rendered.texts) {
                 Some(CellDraw::Glyph(text)) => push_run(&mut runs, text, style),
                 Some(CellDraw::Run(text)) => {
                     push_run(&mut runs, text, style);
