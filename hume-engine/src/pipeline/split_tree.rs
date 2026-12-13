@@ -5,6 +5,9 @@ use hume_grid::{Position, Rect};
 use super::UnattachedPane;
 use hume_core::PaneId;
 
+mod zoom;
+use zoom::Zoom;
+
 // Layout tree
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1000,27 +1003,38 @@ impl LayoutTree {
 /// the focused pane answers without a miss case.
 ///
 /// A zoomed layout shows its focused pane over the whole area and hides the
-/// others, leaving the tree as it is. Every change to the tree or the focus
-/// that goes through unzooms first, so the zoom only lasts while the tiled
-/// layout under it stays the one it hides; a refused change keeps it.
-/// Navigation and changes work on the tiled layout, and everything drawn or
-/// sized reads the shown one: `rect_of`, `shown_rects_into`,
-/// `shown_seams_into`, `shown_panes` and `shows`.
+/// others, leaving the tree as it is. The tiled layout is written only
+/// through `Zoom`, and every change that goes through ends the zoom, so
+/// the zoom only lasts while the tiled layout under it stays the one it
+/// hides; a refused change keeps it. Navigation and changes work on the
+/// tiled layout, and everything drawn or sized reads the shown one:
+/// `rect_of`, `shown_rects_into`, `shown_seams_into`, `shown_panes` and
+/// `shows`.
 #[derive(Debug, PartialEq)]
 pub struct FocusedLayout {
+    zoom: Zoom,
+}
+
+/// A tab's tree and its focused leaf, which [`FocusedLayout`] reads freely
+/// and writes only through [`Zoom`].
+#[derive(Debug, PartialEq)]
+struct TiledLayout {
     tree: LayoutTree,
     focus: PaneId,
-    zoomed: bool,
 }
 
 impl FocusedLayout {
     /// A freshly inserted pane as the sole, focused leaf of a new layout.
     pub fn new(pane: UnattachedPane) -> Self {
-        let id = pane.pane_id();
+        Self::of_sole(pane.pane_id())
+    }
+
+    fn of_sole(id: PaneId) -> Self {
         Self {
-            tree: LayoutTree::Leaf(id),
-            focus: id,
-            zoomed: false,
+            zoom: Zoom::new(TiledLayout {
+                tree: LayoutTree::Leaf(id),
+                focus: id,
+            }),
         }
     }
 
@@ -1029,51 +1043,45 @@ impl FocusedLayout {
     pub(crate) fn from_parts(tree: LayoutTree, focus: PaneId) -> Self {
         assert!(tree.contains_leaf(focus), "focus is a leaf of the tree");
         Self {
-            tree,
-            focus,
-            zoomed: false,
+            zoom: Zoom::new(TiledLayout { tree, focus }),
         }
     }
 
     /// The layout `EngineView::new` holds until the editor installs the
     /// first real one: the null pane id, focused.
     pub(super) fn placeholder() -> Self {
-        Self {
-            tree: LayoutTree::Leaf(PaneId::default()),
-            focus: PaneId::default(),
-            zoomed: false,
-        }
+        Self::of_sole(PaneId::default())
     }
 
     /// Whether the focused pane fills the area, hiding the others.
     pub fn is_zoomed(&self) -> bool {
-        self.zoomed
+        self.zoom.is_zoomed()
     }
 
     /// Zoom onto the focused pane, or show the tiled layout again. A sole
     /// pane already fills the area, so it refuses.
     pub(crate) fn toggle_zoom(&mut self) -> Result<(), SinglePane> {
         self.refuse_single_pane()?;
-        self.zoomed = !self.zoomed;
+        self.zoom.toggle();
         Ok(())
     }
 
     /// The panes drawn: only the focused one while zoomed, otherwise every
     /// leaf in leaf order.
     pub(crate) fn shown_panes(&self) -> Vec<PaneId> {
-        if self.zoomed {
-            vec![self.focus]
+        if self.is_zoomed() {
+            vec![self.focused()]
         } else {
-            self.tree.leaves()
+            self.tree().leaves()
         }
     }
 
     /// Whether `pid` is one of [`Self::shown_panes`].
     pub(crate) fn shows(&self, pid: PaneId) -> bool {
-        if self.zoomed {
-            pid == self.focus
+        if self.is_zoomed() {
+            pid == self.focused()
         } else {
-            self.tree.contains_leaf(pid)
+            self.tree().contains_leaf(pid)
         }
     }
 
@@ -1082,10 +1090,10 @@ impl FocusedLayout {
     /// the size it is drawn at again once the zoom ends. `None` when `pid`
     /// is not a leaf of the tree.
     pub(crate) fn rect_of(&self, pid: PaneId, area: Rect, reserve_seam: bool) -> Option<Rect> {
-        if self.zoomed && pid == self.focus {
+        if self.is_zoomed() && pid == self.focused() {
             Some(area)
         } else {
-            self.tree.find_rect(pid, area, reserve_seam)
+            self.tree().find_rect(pid, area, reserve_seam)
         }
     }
 
@@ -1097,62 +1105,61 @@ impl FocusedLayout {
         reserve_seam: bool,
         out: &mut Vec<(PaneId, Rect)>,
     ) {
-        if self.zoomed {
-            out.push((self.focus, area));
+        if self.is_zoomed() {
+            out.push((self.focused(), area));
         } else {
-            self.tree.collect_rects_into(area, reserve_seam, out);
+            self.tree().collect_rects_into(area, reserve_seam, out);
         }
     }
 
     /// Append the dividers drawn between the shown panes within `area` to
     /// `out`: none while zoomed (see [`LayoutTree::collect_seams_into`]).
     pub(crate) fn shown_seams_into(&self, area: Rect, out: &mut Vec<Seam>) {
-        if !self.zoomed {
-            self.tree.collect_seams_into(area, out);
+        if !self.is_zoomed() {
+            self.tree().collect_seams_into(area, out);
         }
     }
 
     pub fn tree(&self) -> &LayoutTree {
-        &self.tree
+        &self.zoom.tiled().tree
     }
 
     pub fn focused(&self) -> PaneId {
-        self.focus
+        self.zoom.tiled().focus
     }
 
     /// Consume the layout, detaching every pane its tree reaches: one token
     /// per leaf.
     pub fn into_detached(self) -> Vec<DetachedPane> {
-        self.tree.into_detached()
+        self.zoom.into_tiled().tree.into_detached()
     }
 
     /// Focus `pid`, which must be a leaf of the tree. Focusing another pane
     /// unzooms.
     pub(crate) fn focus(&mut self, pid: PaneId) {
         assert!(
-            self.tree.contains_leaf(pid),
+            self.tree().contains_leaf(pid),
             "a focus target is a leaf of the tree"
         );
-        if pid != self.focus {
-            self.zoomed = false;
-            self.focus = pid;
+        if pid != self.focused() {
+            self.zoom.change(|tiled| tiled.focus = pid);
         }
     }
 
     /// The focused pane's rect within `area`, as drawn.
     pub(crate) fn focused_rect(&self, area: Rect, reserve_seam: bool) -> Rect {
-        self.rect_of(self.focus, area, reserve_seam)
+        self.rect_of(self.focused(), area, reserve_seam)
             .expect("the focused pane is a leaf of the tree")
     }
 
     /// The pane one step from the focused one in leaf order, wrapping at
     /// either end; `None` when the focused pane is the only one.
     pub(crate) fn pane_cycled_from_focused(&self, cycle: Cycle) -> Option<PaneId> {
-        let leaves = self.tree.leaves();
+        let leaves = self.tree().leaves();
         let len = leaves.len();
         let idx = leaves
             .iter()
-            .position(|&p| p == self.focus)
+            .position(|&p| p == self.focused())
             .expect("the focused pane is a leaf of the tree");
         (len > 1).then(|| leaves[cycle.step(idx, len)])
     }
@@ -1171,11 +1178,13 @@ impl FocusedLayout {
         reserve_seam: bool,
         side: Side,
     ) -> Option<PaneId> {
+        let focus = self.focused();
         let mut rects = Vec::new();
-        self.tree.collect_rects_into(area, reserve_seam, &mut rects);
+        self.tree()
+            .collect_rects_into(area, reserve_seam, &mut rects);
         let &(_, cur) = rects
             .iter()
-            .find(|(p, _)| *p == self.focus)
+            .find(|(p, _)| *p == focus)
             .expect("the focused pane is a leaf of the tree");
         let cur_cx = cur.x + cur.width / 2;
         let cur_cy = cur.y + cur.height / 2;
@@ -1184,7 +1193,7 @@ impl FocusedLayout {
         // neither can spill into the other.
         rects
             .into_iter()
-            .filter(|&(p, _)| p != self.focus)
+            .filter(|&(p, _)| p != focus)
             .filter_map(|(pid, r)| {
                 let overlaps_v = r.top() < cur.bottom() && cur.top() < r.bottom();
                 let overlaps_h = r.left() < cur.right() && cur.left() < r.right();
@@ -1222,7 +1231,7 @@ impl FocusedLayout {
         direction: Direction,
         share: Option<SplitShare>,
     ) -> bool {
-        self.tree
+        self.tree()
             .split_fits(&self.split_site(direction), share, area, reserve_seam)
     }
 
@@ -1240,16 +1249,16 @@ impl FocusedLayout {
     ) -> PaneId {
         let new_id = pane.pane_id();
         let site = self.split_site(direction);
-        self.tree.insert_split(&site, new_id, share);
-        self.zoomed = false;
+        self.zoom
+            .change(|tiled| tiled.tree.insert_split(&site, new_id, share));
         new_id
     }
 
     /// Where a new pane after the focused one along `direction` goes (see
     /// [`LayoutTree::split_site`]).
     fn split_site(&self, direction: Direction) -> SplitSite {
-        self.tree
-            .split_site(self.focus, direction)
+        self.tree()
+            .split_site(self.focused(), direction)
             .expect("the focused pane is a leaf of the tree")
     }
 
@@ -1264,9 +1273,10 @@ impl FocusedLayout {
         steps: usize,
     ) -> Result<(), SinglePane> {
         self.refuse_single_pane()?;
-        let rotated = self.tree.rotate_run(self.focus, rotation, steps);
+        let rotated = self
+            .zoom
+            .change(|tiled| tiled.tree.rotate_run(tiled.focus, rotation, steps));
         assert!(rotated, "the focused pane is a leaf of the tree");
-        self.zoomed = false;
         Ok(())
     }
 
@@ -1276,16 +1286,17 @@ impl FocusedLayout {
     /// unzooms.
     pub(crate) fn close_focused(&mut self) -> Result<DetachedPane, SinglePane> {
         self.refuse_single_pane()?;
-        let survivor = self
-            .tree
-            .prune_leaf(self.focus)
-            .expect("the focused pane is a leaf of the tree");
-        self.zoomed = false;
-        Ok(DetachedPane(std::mem::replace(&mut self.focus, survivor)))
+        Ok(self.zoom.change(|tiled| {
+            let survivor = tiled
+                .tree
+                .prune_leaf(tiled.focus)
+                .expect("the focused pane is a leaf of the tree");
+            DetachedPane(std::mem::replace(&mut tiled.focus, survivor))
+        }))
     }
 
     pub(crate) fn refuse_single_pane(&self) -> Result<(), SinglePane> {
-        match self.tree {
+        match self.tree() {
             LayoutTree::Leaf(_) => Err(SinglePane),
             LayoutTree::Split(_) => Ok(()),
         }
@@ -1309,17 +1320,16 @@ impl FocusedLayout {
             Resize::Grow => i64::from(cells),
             Resize::Shrink => -i64::from(cells),
         };
-        match self
-            .tree
-            .resize_along(self.focus, area, reserve_seam, axis, by)
-        {
-            None => Err(ResizeRefused::NoNeighbor),
-            Some(false) => Err(ResizeRefused::AtLimit),
-            Some(true) => {
-                self.zoomed = false;
-                Ok(())
+        self.zoom.try_change(|tiled| {
+            match tiled
+                .tree
+                .resize_along(tiled.focus, area, reserve_seam, axis, by)
+            {
+                None => Err(ResizeRefused::NoNeighbor),
+                Some(false) => Err(ResizeRefused::AtLimit),
+                Some(true) => Ok(()),
             }
-        }
+        })
     }
 
     /// Move the seam `handle` names so it lands on `to`'s cell along its
@@ -1336,15 +1346,13 @@ impl FocusedLayout {
             Direction::Horizontal => to.x,
             Direction::Vertical => to.y,
         };
-        self.tree.move_seam(handle, area, reserve_seam, cell)?;
-        self.zoomed = false;
-        Ok(())
+        self.zoom
+            .try_change(|tiled| tiled.tree.move_seam(handle, area, reserve_seam, cell))
     }
 
     /// Set every seam of the tree equal, and unzoom.
     pub(crate) fn equalize(&mut self) {
-        self.tree.equalize();
-        self.zoomed = false;
+        self.zoom.change(|tiled| tiled.tree.equalize());
     }
 }
 
