@@ -384,8 +384,6 @@ fn typed_cmd(name: &str, aliases: &'static [&'static str], body: TypedBody) -> T
         doc: Cow::Borrowed(""),
         aliases,
         body,
-        completer: None,
-        arg_expansion: ArgExpansion::Paths,
     }
 }
 
@@ -408,8 +406,6 @@ fn runtime_register_typed_and_lookup() {
             native: NativeTyped::Bare(dummy_typed),
             jump: None,
         },
-        completer: None,
-        arg_expansion: ArgExpansion::Paths,
     })
     .expect("a valid typed command name");
 
@@ -608,6 +604,8 @@ fn unregister_registered_in_removes_only_the_entrys_script_commands() {
                 arity: 0,
                 is_variadic: false,
                 inline_output: false,
+                usage: None,
+                completer: None,
                 proc,
             }),
         )

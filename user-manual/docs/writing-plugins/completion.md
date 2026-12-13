@@ -74,14 +74,14 @@ A source can also complete the argument of a `:` command. A `'minibuf` source is
   #:target 'minibuf #:match 'string)
 
 (define-typed-command! "checkout"
-  "Switch to a git branch: :checkout <branch>."
+  "Switch to a git branch."
   (lambda (pane arg)
     (when (string? arg)
       (spawn-async! "git" (list "checkout" arg)
         (lambda (result)
           (unless (equal? (hashmap-ref result 'exit) 0)
             (log! 'error (hashmap-ref result 'stderr)))))))
-  #:complete "git-branches")
+  #:complete "git-branches" #:usage "<branch>")
 ```
 
 If the user keeps typing or closes the menu before `git` answers, the request is out of date: `completion-emit!` drops the answer and returns `#f`. To stop `git` as well, register the source with `#:cancel`.

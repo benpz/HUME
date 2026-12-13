@@ -11,7 +11,9 @@ Most typed commands have a short alias; the tables list both. Command names igno
 
 A name ends at the first character that is not a letter, digit, `-` or `_`, so put a space before an argument: `:e 1.txt`, not `:e1.txt`. `:b2` is the one exception: `:b` followed only by digits switches to that buffer.
 
-Press `Tab` at any point to complete names and, where it makes sense, arguments. When several candidates match, the first `Tab` completes the text they share and opens the candidate list; another `Tab` picks the first candidate and `Shift-Tab` the last. `:set global command-completion=first-candidate` makes the first `Tab` fill in the first candidate at once instead.
+As you type a command name, a menu above the prompt lists the commands it could be, each with its aliases and a one-line description. An alias counts only when typed in full: `:ls` lists `list-buffers`. Once the name is followed by a space or a `!`, the menu gives way to that command's help: how to type it, what it does and its aliases. In that help, `[!]` means the command takes a `!`, square brackets mark an optional argument, and `|` separates alternatives: `:write[!] [<path>]`, `:edit [<path>] | :edit!`.
+
+Press `Tab` at any point to complete names and, where it makes sense, arguments. On a command name whose matches the menu already lists, the first `Tab` fills in the first of them, and each further `Tab` the next. Elsewhere, when several candidates match, the first `Tab` completes the text they share and opens the candidate list; another `Tab` picks the first candidate and `Shift-Tab` the last. `:set global command-completion=first-candidate` makes that first `Tab` fill in the first candidate at once instead.
 
 For running HUME from a shell instead, see [Command-line Flags](cli.md).
 
@@ -190,4 +192,4 @@ None of these plugins is loaded until you ask for it in `init.scm`. See [Core Pl
 
 ## Finding a command
 
-There is no listing command. Press `:`, then `Tab`: completion shows every registered typed name and alias, including those of plugins that haven't started yet. It never shows editor commands; see [Editor Commands](editor-commands.md) for those.
+There is no listing command. Type the first letters of a name to see the commands that start with them, or press `:`, then `Tab`, to list every typed command, including those of plugins that haven't started yet. Such a command shows its plugin in place of a description; type its name and a space to start the plugin and see the command's help. Neither list shows editor commands; see [Editor Commands](editor-commands.md) for those.

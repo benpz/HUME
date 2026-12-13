@@ -3,9 +3,9 @@ use std::borrow::Cow;
 use crate::editor::commands::NativeBody;
 use crate::editor::jump_list::JumpRule;
 use crate::editor::registry::{
-    ArgExpansion, CommandRegistry, EditorCmdBody, FocusedCmdFn, MappableCommand, NativeCommand,
-    NativeTyped, PaneCharCmdFn, PaneCmdFn, PaneTextCmdFn, PasteCmdFn, SelectionEffect,
-    SelectionRole, TextPrompt, TypedBody, TypedCommand,
+    CommandRegistry, EditorCmdBody, FocusedCmdFn, MappableCommand, NativeCommand, NativeTyped,
+    PaneCharCmdFn, PaneCmdFn, PaneTextCmdFn, PasteCmdFn, SelectionEffect, SelectionRole,
+    TextPrompt, TypedBody, TypedCommand,
 };
 
 // Builder for EditorCmd registration. Each method sets one field, except the
@@ -188,28 +188,17 @@ pub(super) fn ecmd_pane_text(
 }
 
 // Builder for a built-in typed command's registration, the `:` counterpart
-// of `EditorCmdBuilder`: an argument completer, verbatim arguments and a jump
-// are each one method, and .reg(registry) terminates the chain.
+// of `EditorCmdBuilder`: a jump is one method, and .reg(registry) terminates
+// the chain. How the argument is completed and expanded is the
+// `NativeArg` of its `NativeTyped` shape.
 pub(super) struct TypedCmdBuilder {
     name: &'static str,
     doc: &'static str,
     aliases: &'static [&'static str],
     native: NativeTyped,
-    completer: Option<&'static str>,
-    arg_expansion: ArgExpansion,
     jump: Option<JumpRule>,
 }
 impl TypedCmdBuilder {
-    /// Complete this command's argument from the source named `source`.
-    pub(super) fn completer(mut self, source: &'static str) -> Self {
-        self.completer = Some(source);
-        self
-    }
-    /// Pass the argument as typed, without `%`/`#` path expansion.
-    pub(super) fn verbatim(mut self) -> Self {
-        self.arg_expansion = ArgExpansion::Verbatim;
-        self
-    }
     /// Record `rule`'s jump in the focused pane's jump list when the
     /// command moves it.
     pub(super) fn jump(mut self, rule: JumpRule) -> Self {
@@ -225,8 +214,6 @@ impl TypedCmdBuilder {
                 native: self.native,
                 jump: self.jump,
             },
-            completer: self.completer.map(Cow::Borrowed),
-            arg_expansion: self.arg_expansion,
         });
     }
 }
@@ -243,8 +230,6 @@ pub(super) fn typed(
         doc,
         aliases,
         native,
-        completer: None,
-        arg_expansion: ArgExpansion::Paths,
         jump: None,
     }
 }

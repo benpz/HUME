@@ -1,13 +1,17 @@
 //! The `Command` layer: the `:`-prompt minibuffer mode.
 
+use std::ops::Range;
+
 use hume_engine::pipeline::ScreenLayout;
 use hume_engine::types::EditorMode;
+use hume_ui::menu::MenuRow;
 
+use super::super::completion::CommandLineHelp;
 use super::super::dispatch::unknown_command_text;
 use super::super::error::CommandError;
 use super::super::minibuf::history::HistoryKind;
 use super::super::minibuf::{self, MiniBuffer, MiniBufferEvent, MinibufView, PromptCompletion};
-use super::super::registry::{ArgExpansion, Takes, TypedBody};
+use super::super::registry::{Takes, TypedBody};
 use super::super::replay::WaitingInput;
 use super::super::{Editor, commands};
 use super::stack::{InputEvent, Layer, LayerHandler, LayerRef, PasteHandler};
@@ -54,55 +58,103 @@ impl Layer for CommandLayer {
 }
 
 impl Editor {
-    /// Write the open minibuffer completion session into the shared
-    /// `MenuState` slot: same widget as [`Self::sync_menu_view`]/
-    /// [`Self::sync_completion_menu_view`] (unwrapped rows, selected-row
-    /// styling), but anchored at the command line in the statusline row
-    /// rather than a buffer cursor, over any bottom band. `Minibuf`-target
-    /// only; a `Buffer`-target session renders through
+    /// Write what sits above the command line into its shared slots: the
+    /// open minibuffer completion session's menu, or while no session shows
+    /// one (none is open, or its source has not answered), the `:` line's
+    /// live help ([`EditorState::command_line_help`]), either a
+    /// menu or a command's help box. The menu is the same widget as
+    /// [`Self::sync_menu_view`]/[`Self::sync_completion_menu_view`]
+    /// (unwrapped rows, selected-row styling), but anchored at the command
+    /// line in the statusline row rather than a buffer cursor, over any
+    /// bottom band. A `Buffer`-target session renders through
     /// [`Self::sync_completion_menu_view`] instead, into its own slot.
     ///
     /// Called from `prepare_frame`'s overlay-sync step with the frame's
     /// layout and the minibuffer view it resolved, unlike its
     /// cursor-anchored siblings, which need the current frame's scroll
     /// result.
-    pub(in crate::editor) fn sync_minibuf_completion_view(
+    ///
+    /// [`EditorState::command_line_help`]: super::super::EditorState::command_line_help
+    pub(in crate::editor) fn sync_command_line_views(
         &self,
         screen: &ScreenLayout,
         minibuf: Option<&MinibufView>,
     ) {
-        let is_open = self.state.input.minibuf_completion().is_some();
-        // Skip the write-lock when both sides are already None: common case
-        // while no popup is open.
-        if !is_open && self.state.views.minibuf_completion.read().is_none() {
-            return;
-        }
         let area = screen.area_above_statusline();
-        let view = (|| -> Option<hume_ui::menu::MenuState> {
-            let session = self.state.input.minibuf_completion()?;
-            let anchor_byte = session.menu_anchor_byte()?;
-            let selected = session.selected();
-            let anchor_x = minibuf?.x_at(anchor_byte);
-            let window = hume_ui::menu::menu_window(session.len(), selected, area);
-            let rows = session.rows_in(window.range.clone());
-            // Anchoring at the statusline row, one past `area`'s bottom, is
-            // what drives `resolve_popup_geometry` into its flip-above
-            // branch (`space_below` saturates to 0 there), landing the box on
-            // the rows just above the command line. The -1 pulls the frame
-            // left so the first label column sits under the token in the
-            // input.
+        let border = self.state.settings.popup_border;
+        // Anchoring at the statusline row, one past `area`'s bottom, is what
+        // drives `resolve_popup_geometry` into its flip-above branch
+        // (`space_below` saturates to 0 there), landing the box on the rows
+        // just above the command line. The -1 pulls the frame left so the
+        // box's first text column sits under the line's byte `anchor`.
+        let placement = |anchor: usize| {
+            Some(hume_ui::popup::PopupPlacement {
+                anchor: (minibuf?.x_at(anchor).saturating_sub(1), area.bottom()),
+                pane_rect: area,
+                content_width: area.width,
+            })
+        };
+        // A menu of `total` rows with `selected` picked, under the byte
+        // `anchor` of the line, built from the rows of its visible window.
+        let menu = |anchor: usize,
+                    total: usize,
+                    selected: Option<usize>,
+                    rows_in: &dyn Fn(Range<usize>) -> Vec<MenuRow>| {
+            let placement = placement(anchor)?;
+            let window = hume_ui::menu::menu_window(total, selected, area);
+            let rows = rows_in(window.range.clone());
             Some(hume_ui::menu::resolve_menu(
-                &rows,
-                window,
-                hume_ui::popup::PopupPlacement {
-                    anchor: (anchor_x.saturating_sub(1), area.bottom()),
-                    pane_rect: area,
-                    content_width: area.width,
-                },
-                self.state.settings.popup_border,
+                &rows, window, placement, border,
             ))
-        })();
-        self.state.views.minibuf_completion.set(view);
+        };
+        let session_menu = self.state.input.minibuf_completion().and_then(|session| {
+            let anchor = session.menu_anchor_byte()?;
+            Some(menu(anchor, session.len(), session.selected(), &|range| {
+                session.rows_in(range)
+            }))
+        });
+        let (menu_view, help_view) = match session_menu {
+            Some(view) => (view, None),
+            None => match self.state.command_line_help() {
+                Some(CommandLineHelp::Menu { anchor, rows }) => {
+                    let view = menu(anchor, rows.len(), None, &|range| rows[range].to_vec());
+                    (view, None)
+                }
+                Some(CommandLineHelp::Command {
+                    usage,
+                    doc,
+                    aliases,
+                }) => {
+                    let aliases =
+                        (!aliases.is_empty()).then(|| format!("Aliases: {}", aliases.join(", ")));
+                    let rest: Vec<&str> = [Some(doc.as_str()), aliases.as_deref()]
+                        .into_iter()
+                        .flatten()
+                        .filter(|line| !line.is_empty())
+                        .collect();
+                    let mut text = usage;
+                    if !rest.is_empty() {
+                        text.push_str("\n\n");
+                        text.push_str(&rest.join("\n"));
+                    }
+                    let content = hume_ui::popup::PopupContent::plain(&text);
+                    let view = placement(0).map(|placement| {
+                        hume_ui::popup::resolve_popup(&content, placement, 0, border)
+                    });
+                    (None, view)
+                }
+                None => (None, None),
+            },
+        };
+        let views = &self.state.views;
+        // A slot is written only when it holds a view or is about to, so a
+        // frame with nothing open takes no write-lock.
+        if menu_view.is_some() || views.minibuf_completion.read().is_some() {
+            views.minibuf_completion.set(menu_view);
+        }
+        if help_view.is_some() || views.command_help.read().is_some() {
+            views.command_help.set(help_view);
+        }
     }
 }
 
@@ -186,18 +238,13 @@ fn run_command_line(ed: &mut Editor, input: &str) -> Result<(), CommandError> {
         return Err(ed.unknown_command(cmd, unknown_command_text(cmd)));
     };
     let name = tc.name.clone();
-    let expansion = tc.arg_expansion;
-    let expand = |ed: &Editor, a: &str| match expansion {
-        ArgExpansion::Paths => expand_command_arg(ed, a),
-        ArgExpansion::Verbatim => Ok(a.to_owned()),
-    };
 
     let body = match &tc.body {
         TypedBody::Native { native, jump } => {
             let (native, jump) = (*native, *jump);
             let input = native
                 .takes()
-                .accept(&name, arg, force, |a| expand(ed, a))?;
+                .accept(&name, arg, force, |a| expand_command_arg(ed, a))?;
             let fp = commands::FocusedPane::current(&ed.view);
             let run = |ed: &mut Editor| native.run(&name, ed, fp, &input);
             return match jump {
@@ -212,7 +259,7 @@ fn run_command_line(ed: &mut Editor, input: &str) -> Result<(), CommandError> {
             ed.resolve_lazy_typed(&plugin, &name)?
         }
     };
-    let input = Takes::of_script(&body).accept(&name, arg, force, |a| expand(ed, a))?;
+    let input = Takes::of_script(&body).accept(&name, arg, force, |a| expand_command_arg(ed, a))?;
     ed.run_typed_script_command(&name, body, &input)
 }
 

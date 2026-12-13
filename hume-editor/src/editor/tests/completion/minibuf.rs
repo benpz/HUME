@@ -10,14 +10,6 @@ use crate::editor::tests::before_save::warning_texts;
 use hume_editing::text::BufferText;
 use pretty_assertions::assert_eq;
 
-/// `:` then `input`, through `handle_key`.
-fn command_line(ed: &mut Editor, input: &str) {
-    ed.handle_key(key(':'));
-    for ch in input.chars() {
-        ed.handle_key(key(ch));
-    }
-}
-
 /// An editor whose `:` line applies the first candidate on Tab.
 fn first_candidate_editor(input: &str) -> Editor {
     let mut ed = editor_from(input);
@@ -65,12 +57,57 @@ fn tab_no_match_is_noop() {
     assert!(ed.state.input.minibuf_completion().is_none());
 }
 
+/// An alias that is no prefix of its command's name still finds it.
+#[test]
+fn tab_on_an_alias_completes_its_command() {
+    let mut ed = editor_from("-[h]>ello\n");
+    command_line(&mut ed, "ls");
+    ed.handle_key(key_tab());
+    assert_eq!(minibuf_input(&ed), "list-buffers");
+}
+
+/// The command an alias names whole comes before the names the typed
+/// text only starts.
+#[test]
+fn the_command_an_alias_names_comes_first() {
+    let mut ed = editor_from("-[h]>ello\n");
+    command_line(&mut ed, "e");
+    ed.handle_key(key_tab());
+    assert_eq!(minibuf_candidates(&ed), ["edit", "earlier"]);
+}
+
+/// An alias matches only whole: `w` does not list `toggle-soft-wrap` for
+/// its alias `wrap`.
+#[test]
+fn an_alias_the_typed_text_only_starts_does_not_match() {
+    let mut ed = editor_from("-[h]>ello\n");
+    command_line(&mut ed, "w");
+    ed.handle_key(key_tab());
+    assert_eq!(
+        minibuf_candidates(&ed),
+        ["write", "write-all", "write-quit"]
+    );
+}
+
+/// A row shows the command's aliases beside its name and its doc on the
+/// right.
+#[test]
+fn a_command_row_shows_its_aliases_and_its_doc() {
+    let mut ed = editor_from("-[h]>ello\n");
+    command_line(&mut ed, "wri");
+    ed.handle_key(key_tab());
+    insta::assert_snapshot!(rows_text(minibuf_rows(&ed)), @r"
+    write (w) | Write changes to disk.
+    write-all (wa) | Write all modified buffers to disk.
+    write-quit (wq) | Write changes and quit.
+    ");
+}
+
 // Expected values for the three tests below: "w" matches exactly three
-// canonical command names, alphabetically (tied score, sortText-ascending
-// tiebreak, since `complete_command`'s own sort_text is the name itself):
-// write, write-all, write-quit. `complete_command` omits aliases and the
-// exact-prefix match, so this candidate set is stable against new commands
-// (see `render.rs`'s own use of the same fact).
+// canonical command names: write, which its alias names, first, then
+// write-all and write-quit by name. An alias matches only whole, so this
+// candidate set is stable against new commands (see `render.rs`'s own use
+// of the same fact).
 
 #[test]
 fn tab_multiple_matches_opens_popup_with_first_candidate_applied() {
@@ -182,15 +219,63 @@ fn ctrl_w_dismisses_the_open_popup() {
     assert!(ed.state.input.minibuf_completion().is_none());
 }
 
+// ── A command name's first Tab ───────────────────────────────────────────────
+
+/// The commands a name could be are on screen as it is typed, so the first
+/// Tab picks the first of them, where an argument's first Tab would fill in
+/// the text its candidates share.
+#[test]
+fn the_first_tab_on_a_listed_name_picks_the_first_command() {
+    let mut ed = editor_from("-[h]>ello\n");
+    command_line(&mut ed, "write-");
+    ed.handle_key(key_tab());
+    assert_eq!(picked_row(&ed), Some(0));
+    assert_eq!(minibuf_input(&ed), "write-all");
+}
+
+/// A name typed whole is the first row the menu lists, so the first Tab
+/// picks it and leaves the line as typed; the next Tab steps to the
+/// commands that extend it.
+#[test]
+fn the_first_tab_on_a_name_typed_whole_picks_that_name() {
+    let mut ed = editor_from("-[h]>ello\n");
+    command_line(&mut ed, "write");
+    ed.handle_key(key_tab());
+    assert_eq!(picked_row(&ed), Some(0));
+    assert_eq!(minibuf_input(&ed), "write");
+    ed.handle_key(key_tab());
+    assert_eq!(minibuf_input(&ed), "write-all");
+}
+
+/// A bare `:` lists nothing as it opens, so its first Tab opens the list
+/// and picks nothing.
+#[test]
+fn the_first_tab_on_a_bare_colon_picks_nothing() {
+    let mut ed = editor_from("-[h]>ello\n");
+    command_line(&mut ed, "");
+    ed.handle_key(key_tab());
+    assert!(ed.state.input.minibuf_completion().is_some(), "popup open");
+    assert_eq!(picked_row(&ed), None);
+    assert_eq!(minibuf_input(&ed), "");
+}
+
 // ── Common-prefix completion (the default) ───────────────────────────────────
+
+/// `:greet ` with a source answering "write", "write-all" and "write-quit",
+/// which share "write", and `w` typed.
+fn greet_w_tab() -> Editor {
+    greet_tab(
+        "w",
+        "string",
+        r#"(list "write" "write-all" "write-quit")"#,
+        "",
+    )
+}
 
 #[test]
 fn tab_extends_the_token_to_the_common_prefix_and_picks_nothing() {
-    // "write", "write-all", "write-quit" share "write".
-    let mut ed = editor_from("-[h]>ello\n");
-    command_line(&mut ed, "w");
-    ed.handle_key(key_tab());
-    assert_eq!(minibuf_input(&ed), "write");
+    let ed = greet_w_tab();
+    assert_eq!(minibuf_input(&ed), "greet write");
     assert_eq!(
         minibuf_candidates(&ed),
         vec!["write", "write-all", "write-quit"]
@@ -210,35 +295,30 @@ fn tab_leaves_the_input_alone_when_the_prefix_adds_nothing() {
 
 #[test]
 fn tab_after_the_prefix_picks_the_first_candidate_then_cycles() {
-    let mut ed = editor_from("-[h]>ello\n");
-    command_line(&mut ed, "w");
-    ed.handle_key(key_tab());
+    let mut ed = greet_w_tab();
     ed.handle_key(key_tab());
     assert_eq!(picked_row(&ed), Some(0));
-    assert_eq!(minibuf_input(&ed), "write");
+    assert_eq!(minibuf_input(&ed), "greet write");
     ed.handle_key(key_tab());
     assert_eq!(picked_row(&ed), Some(1));
-    assert_eq!(minibuf_input(&ed), "write-all");
+    assert_eq!(minibuf_input(&ed), "greet write-all");
 }
 
 #[test]
 fn shift_tab_after_the_prefix_picks_the_last_candidate() {
-    let mut ed = editor_from("-[h]>ello\n");
-    command_line(&mut ed, "w");
-    ed.handle_key(key_tab());
+    let mut ed = greet_w_tab();
     ed.handle_key(key_shift_tab());
     assert_eq!(picked_row(&ed), Some(2));
-    assert_eq!(minibuf_input(&ed), "write-quit");
+    assert_eq!(minibuf_input(&ed), "greet write-quit");
 }
 
 #[test]
 fn enter_after_a_prefix_only_tab_runs_the_typed_line() {
-    let mut ed = editor_from("-[h]>ello\n");
-    command_line(&mut ed, "w");
-    ed.handle_key(key_tab());
+    let mut ed = greet_w_tab();
     ed.handle_key(key_enter());
     assert!(ed.state.minibuf().is_none());
     assert!(ed.state.input.minibuf_completion().is_none());
+    assert_eq!(status(&ed), "write", "`:greet write` ran");
 }
 
 #[test]
@@ -313,13 +393,17 @@ fn a_later_answer_drops_the_pick_and_proposes_the_common_prefix() {
 
 #[test]
 fn a_mid_token_tab_with_several_candidates_leaves_the_line_alone() {
-    let mut ed = editor_from("-[h]>ello\n");
-    command_line(&mut ed, "write-all");
+    let mut ed = greet_line(
+        "write-all",
+        "string",
+        r#"(list "write" "write-all" "write-quit")"#,
+        "",
+    );
     for _ in 0.."rite-all".len() {
         ed.handle_key(key_left());
     }
-    ed.handle_key(key_tab());
-    assert_eq!(minibuf_input(&ed), "write-all");
+    let ed = tab(ed);
+    assert_eq!(minibuf_input(&ed), "greet write-all");
 }
 
 // ── Mid-token Tab: the replaced span is the token, not up to the cursor ─────
@@ -383,6 +467,26 @@ fn tab_on_edit_arg_completes_path() {
         format!("e {}/hello.txt", dir.path().display())
     );
     assert!(ed.state.input.minibuf_completion().is_none());
+}
+
+/// A file name typed whole stays as typed when a longer name also
+/// matches: both are listed and nothing is picked.
+#[test]
+fn tab_on_a_path_typed_whole_keeps_it_and_lists_the_longer_match() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("a.txt"), b"").unwrap();
+    std::fs::write(dir.path().join("a.txt.bak"), b"").unwrap();
+    let mut ed = editor_from("-[h]>ello\n");
+    let typed = format!("e {}/a.txt", dir.path().display());
+    command_line(&mut ed, &typed);
+    ed.handle_key(key_tab());
+    assert_eq!(minibuf_input(&ed), typed);
+    let labels: Vec<String> = minibuf_rows(&ed)
+        .into_iter()
+        .map(|(label, _)| label)
+        .collect();
+    assert_eq!(labels, ["a.txt", "a.txt.bak"]);
+    assert_eq!(picked_row(&ed), None);
 }
 
 #[test]
@@ -746,10 +850,13 @@ fn a_span_in_an_answer_after_the_line_closed_is_dropped_unchecked() {
 
 // ── What the first Tab inserts ───────────────────────────────────────────────
 
+/// The typed text is one of the candidates, so the text they share adds
+/// nothing and the line stays as typed.
 #[test]
-fn the_common_prefix_is_taken_after_an_exact_match_drops_out() {
+fn a_candidate_typed_whole_stays_listed_and_keeps_the_line() {
     let ed = greet_tab("foo", "delegated", r#"(list "foo" "foobar" "foobaz")"#, "");
-    assert_eq!(minibuf_input(&ed), "greet fooba");
+    assert_eq!(minibuf_input(&ed), "greet foo");
+    assert_eq!(minibuf_candidates(&ed), ["foo", "foobar", "foobaz"]);
 }
 
 /// The insert texts share `'dir/a b`, which does not start with the typed
@@ -1067,6 +1174,24 @@ fn greet_answered_by(typed: &str, answers: &[(&str, &str, &str)]) -> Editor {
         "(set! captured-id id)",
         "#:match 'string",
     ))
+}
+
+/// While the argument's source has not answered, the command's help stays
+/// above the line; the menu takes its place once the answer lands.
+#[test]
+fn the_help_stays_while_the_arguments_source_has_not_answered() {
+    let mut ed = greet_answered_by("", &[("answer", r#"(list "alice" "bob")"#, "")]);
+    frame(&mut ed, 60, 12);
+    assert!(
+        ed.state.views.command_help.read().is_some(),
+        "help shown while pending"
+    );
+    assert!(ed.state.views.minibuf_completion.read().is_none());
+
+    call(&mut ed, "answer");
+    frame(&mut ed, 60, 12);
+    assert!(ed.state.views.minibuf_completion.read().is_some());
+    assert!(ed.state.views.command_help.read().is_none());
 }
 
 #[test]

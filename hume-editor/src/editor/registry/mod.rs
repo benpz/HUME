@@ -31,7 +31,7 @@ mod command;
 mod defaults;
 
 pub(in crate::editor) use command::{
-    Accepted, ArgError, ArgExpansion, ArgOrForceInput, CmdMeta, EditFn, FocusedCmdFn, NativeTyped,
+    Accepted, ArgError, ArgOrForceInput, CmdMeta, EditFn, FocusedCmdFn, NativeArg, NativeTyped,
     PaneCharCmdFn, PaneCmdFn, PaneTextCmdFn, PasteCmdFn, SelectionEffect, SelectionRole, Takes,
     TextPrompt, TypedBody, TypedCommand,
 };
@@ -231,18 +231,11 @@ impl CommandRegistry {
         }
     }
 
-    /// The name of the typed command [`Self::get_typed`] resolves `name` to,
-    /// spelled as it was registered, for an alias or any casing of the name.
-    pub(in crate::editor) fn typed_canonical_name(&self, name: &str) -> Option<&str> {
-        self.get_typed(name).map(|tc| tc.name.as_ref())
-    }
-
-    /// Iterate over the canonical names of every registered typed command
-    /// (not aliases), each spelled as it was registered. Feeds `:` Tab
-    /// completion (`complete_command`).
-    pub(in crate::editor) fn typed_names(&self) -> impl Iterator<Item = &str> {
+    /// Every registered typed command, once each (aliases are not entries),
+    /// in no particular order.
+    pub(in crate::editor) fn typed_commands(&self) -> impl Iterator<Item = &TypedCommand> {
         self.commands.values().filter_map(|v| match v {
-            Command::Typed(cmd) => Some(cmd.name.as_ref()),
+            Command::Typed(cmd) => Some(cmd),
             _ => None,
         })
     }

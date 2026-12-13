@@ -16,6 +16,17 @@ pub(super) fn submit(ed: &mut Editor, cmd: &str) {
     ed.handle_key(key_enter());
 }
 
+/// Every built-in typed command's name, in no particular order.
+fn native_typed_names(ed: &Editor) -> Vec<String> {
+    ed.state
+        .config
+        .registry
+        .typed_commands()
+        .filter(|tc| matches!(tc.body, crate::editor::registry::TypedBody::Native { .. }))
+        .map(|tc| tc.name.to_string())
+        .collect()
+}
+
 /// Evaluates `source` against a fresh `SchemeHost` and returns the error
 /// it raised.
 fn eval_err(ed: &mut Editor, source: &str) -> String {
@@ -34,3 +45,4 @@ mod history_and_names;
 mod quit_and_write;
 mod reflow;
 mod typed_refusals;
+mod usage;

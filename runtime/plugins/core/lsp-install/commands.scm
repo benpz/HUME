@@ -48,7 +48,7 @@
   #:target 'minibuf #:match 'string)
 
 (define-typed-command! "lsp-install"
-  "Download and verify a language server, then register it: :lsp-install [language|server] (default: the current buffer's language)."
+  "Download and verify a language server, then register it (default: the current buffer's language)."
   (lambda (pane arg)
     (if (and (string? arg) (lsp-install/seeded-server? arg))
         (lsp-install/install-or-report! arg)
@@ -59,7 +59,7 @@
              (log! 'error (string-append "lsp-install: no language or server named \"" lang "\" is seeded")))
             (else
              (lsp-install/install-or-report! (lsp-install/primary lang)))))))
-  #:inline-output #t #:complete "lsp:install-targets")
+  #:inline-output #t #:complete "lsp:install-targets" #:usage "[<language>|<server>]")
 
 (register-completion-source! "lsp:servers"
   (lambda (id input cursor)
@@ -91,7 +91,7 @@
                                    (lambda () (remove-dir! dir)))
                              (log! 'info (string-append "LSP: removed " name))))))
               (log! 'info (string-append "LSP: nothing to uninstall for " name)))))))
-  #:complete "lsp:servers")
+  #:complete "lsp:servers" #:usage "<server>")
 
 (define-typed-command! "lsp-catalog"
   "Show the LSP server catalog: languages, seeded version, and install status."

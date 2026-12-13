@@ -1,0 +1,14 @@
+---
+source: hume-editor/src/editor/tests/completion/command_line_help.rs
+expression: snap
+---
+<fg=#665c54,bg=#3c3836>  </><fg=#fabd2f,bg=#3c3836>1</>
+<fg=#928374,bg=#282828>~</>
+<fg=#928374,bg=#282828>~</>
+<fg=#928374,bg=#282828>~</>
+<fg=#ebdbb2,bg=#504945>┌──────────────────────────────────────┐</>
+<fg=#ebdbb2,bg=#504945>│write (w)        Write changes to dis…│</>
+<fg=#ebdbb2,bg=#504945>│write-all (wa)   Write all modified b…│</>
+<fg=#ebdbb2,bg=#504945>│write-quit (wq)  Write changes and qu…│</>
+<fg=#ebdbb2,bg=#504945>└──────────────────────────────────────┘</>
+<fg=#3c3836,bg=#b8bb26,bold> :w                               </><fg=#665c54,bg=#b8bb26>│</><fg=#3c3836,bg=#b8bb26,bold> CMD</>

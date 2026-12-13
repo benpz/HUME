@@ -2,7 +2,7 @@ use super::builder::typed;
 use crate::editor::commands::*;
 use crate::editor::completion;
 use crate::editor::jump_list::JumpRule;
-use crate::editor::registry::{CommandRegistry, NativeTyped};
+use crate::editor::registry::{CommandRegistry, NativeArg, NativeTyped};
 
 impl CommandRegistry {
     pub(super) fn register_typed_commands(&mut self) {
@@ -26,17 +26,21 @@ impl CommandRegistry {
             "write",
             "Write changes to disk.",
             &["w"],
-            NativeTyped::ArgForce(typed_write),
+            NativeTyped::ArgForce(
+                typed_write,
+                NativeArg::new("[<path>]").completer(completion::PATH_SOURCE),
+            ),
         )
-        .completer(completion::PATH_SOURCE)
         .reg(self);
         typed(
             "write-quit",
             "Write changes and quit.",
             &["wq"],
-            NativeTyped::ArgForce(typed_write_quit),
+            NativeTyped::ArgForce(
+                typed_write_quit,
+                NativeArg::new("[<path>]").completer(completion::PATH_SOURCE),
+            ),
         )
-        .completer(completion::PATH_SOURCE)
         .reg(self);
         typed(
             "write-all",
@@ -61,19 +65,23 @@ impl CommandRegistry {
         .reg(self);
         typed(
             "set",
-            "Set a configuration value: :set global|buffer|pane key=value.",
+            "Set a configuration value.",
             &[],
-            NativeTyped::ArgRequired(typed_set, "global|buffer|pane key=value"),
+            NativeTyped::ArgRequired(
+                typed_set,
+                NativeArg::new("global|buffer|pane key=value").completer(completion::SET_SOURCE),
+            ),
         )
-        .completer(completion::SET_SOURCE)
         .reg(self);
         typed(
             "get",
-            "Show a configuration value: :get global|buffer|pane key.",
+            "Show a configuration value.",
             &[],
-            NativeTyped::ArgRequired(typed_get, "global|buffer|pane key"),
+            NativeTyped::ArgRequired(
+                typed_get,
+                NativeArg::new("global|buffer|pane key").completer(completion::GET_SOURCE),
+            ),
         )
-        .completer(completion::GET_SOURCE)
         .reg(self);
         typed(
             "messages",
@@ -100,9 +108,11 @@ impl CommandRegistry {
             "edit",
             "Open a file or reload current file.",
             &["e"],
-            NativeTyped::ArgOrForce(typed_edit),
+            NativeTyped::ArgOrForce(
+                typed_edit,
+                NativeArg::new("[<path>]").completer(completion::PATH_SOURCE),
+            ),
         )
-        .completer(completion::PATH_SOURCE)
         .jump(JumpRule::Selections)
         .reg(self);
         typed(
@@ -147,23 +157,25 @@ impl CommandRegistry {
             "split",
             "Split the focused pane, stacking the new pane below it.",
             &["sp"],
-            NativeTyped::Arg(typed_split),
+            NativeTyped::Arg(typed_split, NativeArg::new("[<path>]")),
         )
         .reg(self);
         typed(
             "vsplit",
             "Split the focused pane side by side.",
             &["vsp"],
-            NativeTyped::Arg(typed_vsplit),
+            NativeTyped::Arg(typed_vsplit, NativeArg::new("[<path>]")),
         )
         .reg(self);
         typed(
             "tabnew",
             "Open a new tab.",
             &["tabe"],
-            NativeTyped::Arg(typed_tabnew),
+            NativeTyped::Arg(
+                typed_tabnew,
+                NativeArg::new("[<path>]").completer(completion::PATH_SOURCE),
+            ),
         )
-        .completer(completion::PATH_SOURCE)
         .reg(self);
         typed(
             "tabclose",
@@ -188,11 +200,13 @@ impl CommandRegistry {
         .reg(self);
         typed(
             "theme",
-            "Load a theme by name: :theme <name>. No arg shows current theme.",
+            "Load a theme by name, or show the current one.",
             &[],
-            NativeTyped::Arg(typed_theme),
+            NativeTyped::Arg(
+                typed_theme,
+                NativeArg::new("[<name>]").completer(completion::THEME_SOURCE),
+            ),
         )
-        .completer(completion::THEME_SOURCE)
         .reg(self);
         typed(
             "theme-debug",
@@ -205,9 +219,11 @@ impl CommandRegistry {
             "change-directory",
             "Change the working directory.",
             &["cd"],
-            NativeTyped::Arg(typed_cd),
+            NativeTyped::Arg(
+                typed_cd,
+                NativeArg::new("[<dir>]").completer(completion::PATH_DIRS_ONLY_SOURCE),
+            ),
         )
-        .completer(completion::PATH_DIRS_ONLY_SOURCE)
         .reg(self);
         typed(
             "print-working-directory",
@@ -237,10 +253,13 @@ impl CommandRegistry {
             "buffer",
             "Switch to an open buffer.",
             &["b"],
-            NativeTyped::ArgRequired(typed_buffer, "<name|#|index>"),
+            NativeTyped::ArgRequired(
+                typed_buffer,
+                NativeArg::new("<name|#|index>")
+                    .completer(completion::BUFFER_NAME_SOURCE)
+                    .verbatim(),
+            ),
         )
-        .completer(completion::BUFFER_NAME_SOURCE)
-        .verbatim()
         .jump(JumpRule::Selections)
         .reg(self);
         typed(
@@ -260,38 +279,38 @@ impl CommandRegistry {
         .reg(self);
         typed(
             "goto",
-            "Jump to a 1-based line number: :goto 42.",
+            "Jump to a 1-based line number.",
             &[],
-            NativeTyped::ArgRequired(typed_goto_line, "<line>"),
+            NativeTyped::ArgRequired(typed_goto_line, NativeArg::new("<line>")),
         )
         .jump(JumpRule::Selections)
         .reg(self);
         typed(
             "sort",
-            "Sort adjacent rows by their selected text. Flags: -r, -i.",
+            "Sort adjacent rows by their selected text, reversed with -r, ignoring case with -i.",
             &[],
-            NativeTyped::Arg(typed_sort),
+            NativeTyped::Arg(typed_sort, NativeArg::new("[-r] [-i]")),
         )
         .reg(self);
         typed(
             "reflow",
-            "Rewrap the selected lines' paragraphs at reflow-width, or at N: :reflow 72.",
+            "Rewrap the selected lines' paragraphs at the given width, or at reflow-width.",
             &[],
-            NativeTyped::Arg(typed_reflow),
+            NativeTyped::Arg(typed_reflow, NativeArg::new("[<width>]")),
         )
         .reg(self);
         typed(
             "earlier",
-            "Step back N revisions (:earlier 3) or to the state as of an age ago (:earlier 5m).",
+            "Step back a number of revisions, or to the state as of an age ago such as 5m.",
             &[],
-            NativeTyped::Arg(typed_earlier),
+            NativeTyped::Arg(typed_earlier, NativeArg::new("[<n>|<age>]")),
         )
         .reg(self);
         typed(
             "later",
-            "Step forward N revisions (:later 3) or to the state as of an age ago (:later 5m).",
+            "Step forward a number of revisions, or to the state as of an age ago such as 5m.",
             &[],
-            NativeTyped::Arg(typed_later),
+            NativeTyped::Arg(typed_later, NativeArg::new("[<n>|<age>]")),
         )
         .reg(self);
     }

@@ -18,13 +18,15 @@ const INLINE_OUTPUT: NamedParameter = keyword("inline-output");
 
 const COMPLETE: NamedParameter = keyword("complete");
 
+const USAGE: NamedParameter = keyword("usage");
+
 const DEFINE_COMMAND: Keyed<3, 2> = Keyed {
     named: &[REPEATABLE, INLINE_OUTPUT],
     function: config!(define_command),
 };
 
-const DEFINE_TYPED_COMMAND: Keyed<3, 2> = Keyed {
-    named: &[INLINE_OUTPUT, COMPLETE],
+const DEFINE_TYPED_COMMAND: Keyed<3, 3> = Keyed {
+    named: &[INLINE_OUTPUT, COMPLETE, USAGE],
     function: config!(define_typed_command),
 };
 
@@ -76,26 +78,32 @@ fn define_command(
     Ok(Value::Unspecified)
 }
 
-/// `(define-typed-command! name doc proc #:inline-output #f #:complete #f)`:
-/// see [`commands::define_typed_command`]. `#:complete` is the name of the
-/// completion source of the command's argument.
+/// `(define-typed-command! name doc proc #:inline-output #f #:complete #f
+/// #:usage #f)`: see [`commands::define_typed_command`]. `#:complete` is the
+/// name of the completion source of the command's argument, `#:usage` the
+/// argument's notation.
 fn define_typed_command(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     Arguments {
         required: [name, doc, proc],
-        named: [inline_output, complete],
+        named: [inline_output, complete, usage],
         ..
-    }: Arguments<3, 0, 2>,
+    }: Arguments<3, 0, 3>,
 ) -> Result<Value, Error> {
     let name = command_name(heap, name)?;
     let doc = decode::string(heap, doc, "doc")?.into_owned();
     let shape = decode::command_shape(heap, proc, "proc")?;
     let inline_output = decode::boolean(or_false(inline_output), "#:inline-output")?;
     let completer = decode::optional_string(heap, or_false(complete), "#:complete")?;
+    let usage = decode::optional_string(heap, or_false(usage), "#:usage")?;
     let proc = keep(heap, proc);
-    commands::define_typed_command(ctx, name, doc, proc, shape, inline_output, completer)
-        .map_err(raise)?;
+    let options = commands::TypedOptions {
+        inline_output,
+        completer,
+        usage,
+    };
+    commands::define_typed_command(ctx, name, doc, proc, shape, options).map_err(raise)?;
     Ok(Value::Unspecified)
 }
 

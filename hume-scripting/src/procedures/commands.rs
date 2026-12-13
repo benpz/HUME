@@ -76,20 +76,32 @@ pub(crate) fn define_command(
     })
 }
 
+/// The keyword options of `define-typed-command!`.
+pub(crate) struct TypedOptions {
+    pub(crate) inline_output: bool,
+    /// The completion source of the command's argument.
+    pub(crate) completer: Option<String>,
+    /// The argument's notation.
+    pub(crate) usage: Option<String>,
+}
+
 /// Registers `proc` as the typed command `name`, invocable from the `:`
 /// command line: [`define_command`]'s counterpart. It takes no `repeatable`:
 /// dot-repeat is meaningless for a `:` command. The editor refuses a name
 /// the `:` line can't read back whole ([`crate::command_name::check_typed`])
-/// rather than one that is not lowercase. `completer` names the completion
-/// source of its argument.
+/// rather than one that is not lowercase, and a usage on a procedure that
+/// takes no argument.
 pub(crate) fn define_typed_command(
     run: &mut RunState<'_>,
     name: String,
     doc: String,
     proc: Rooted,
     shape: (u16, bool),
-    inline_output: bool,
-    completer: Option<String>,
+    TypedOptions {
+        inline_output,
+        completer,
+        usage,
+    }: TypedOptions,
 ) -> Result<(), String> {
     let (arity, is_variadic) = shape;
     let proc = TypedProc::new(proc, Rc::clone(run.owner()), run.activation());
@@ -99,11 +111,12 @@ pub(crate) fn define_typed_command(
         .register_typed_command(ScriptTypedCmdDef {
             name,
             doc,
-            completer,
             body: ScriptTypedCmdBody {
                 arity,
                 is_variadic,
                 inline_output,
+                usage: usage.map(Rc::from),
+                completer: completer.map(Rc::from),
                 proc,
             },
         })

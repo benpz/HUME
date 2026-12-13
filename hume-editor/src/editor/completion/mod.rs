@@ -30,7 +30,7 @@ mod set;
 mod simple;
 
 pub(in crate::editor) use item::{CompletionItem, Documentation};
-pub(in crate::editor) use orchestrate::Trigger;
+pub(in crate::editor) use orchestrate::{CommandLineHelp, Trigger};
 pub(in crate::editor) use path::{PATH_DIRS_ONLY_SOURCE, PATH_SOURCE};
 pub(in crate::editor) use registry::{
     BufferSourceEntry, BufferSourceId, MinibufBody, MinibufSourceEntry, RegisterOutcome,
@@ -138,6 +138,18 @@ impl<'a> ArgSplit<'a> for MinibufArg<'a> {
 
     fn trim_start(self) -> Self {
         self.narrowed_to(self.prefix().trim_start())
+    }
+}
+
+/// Whether `haystack` starts with `prefix`. A `prefix.len()` that lands off
+/// a char boundary or past `haystack`'s end is no match, never a panic.
+fn prefix_matches(haystack: &str, prefix: &str, case_sensitive: bool) -> bool {
+    if case_sensitive {
+        haystack.starts_with(prefix)
+    } else {
+        haystack
+            .get(..prefix.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
     }
 }
 

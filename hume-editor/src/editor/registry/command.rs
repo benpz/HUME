@@ -584,27 +584,30 @@ impl Dispatchable {
 pub(in crate::editor) struct TypedCommand {
     /// Canonical name, e.g. `"write"`; the registry key.
     pub name: Cow<'static, str>,
-    /// Nothing in the editor displays a command's doc; only tests read it.
-    #[allow(dead_code)]
+    /// One line, shown beside the name in the `:` menu and under the usage
+    /// in the command's help. Empty for a lazy stub.
     pub doc: Cow<'static, str>,
     /// Short aliases, e.g. `&["w"]`, each indexed for lookup. A
     /// script-registered typed command has none.
     pub aliases: &'static [&'static str],
     pub body: TypedBody,
-    /// The name of this command's `:` argument-completion source in
-    /// `completion::SourceRegistry`, looked up at completion time so a Scheme
-    /// typed command's `#:complete` can name a native or script-registered
-    /// source. A name with no source logs only a `Severity::Trace` line; a
-    /// built-in names its source through the constant beside that source's
-    /// registration (`completion::THEME_SOURCE` and siblings).
-    pub completer: Option<Cow<'static, str>>,
-    /// What `%` and `#` in this command's `:` argument mean.
-    pub arg_expansion: ArgExpansion,
+}
+
+impl TypedCommand {
+    /// What the command takes on the `:` line; `None` for a lazy stub, whose
+    /// procedure is not known until its plugin loads.
+    pub(in crate::editor) fn takes(&self) -> Option<Takes<'_>> {
+        match &self.body {
+            TypedBody::Native { native, .. } => Some(native.takes()),
+            TypedBody::Script(body) => Some(Takes::of_script(body)),
+            TypedBody::Lazy(_) => None,
+        }
+    }
 }
 
 /// What `%` and `#` mean in a typed command's `:` argument.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::editor) enum ArgExpansion {
+enum ArgExpansion {
     /// A whole-token `%` becomes the current file's path and `#` the
     /// alternate file's.
     Paths,
@@ -638,23 +641,44 @@ pub(in crate::editor) enum TypedBody {
     Lazy(hume_scripting::attribution::EntryId),
 }
 
-/// Whether a typed command takes an argument and a `!`. The `:` line
-/// refuses either one the command does not take.
+/// Whether a typed command takes an argument and a `!`, and how its usage
+/// reads. The `:` line refuses either one the command does not take.
 #[derive(Debug, Clone, Copy)]
-pub(in crate::editor) struct Takes {
-    arg: ArgTaken,
+pub(in crate::editor) struct Takes<'a> {
+    arg: ArgTaken<'a>,
     force: ForceTaken,
 }
 
-/// Whether a typed command takes an argument.
+/// Whether a typed command takes an argument. A `usage` is the argument's
+/// notation as the help box and a usage refusal show it after the name,
+/// optional brackets included (`[<path>]`).
 #[derive(Debug, Clone, Copy)]
-enum ArgTaken {
+enum ArgTaken<'a> {
     Never,
-    Optional,
-    /// It cannot run without one; `usage` says what to type.
-    Required {
-        usage: &'static str,
+    /// A script command declares no usage unless `#:usage` gives one.
+    Optional {
+        usage: Option<&'a str>,
+        input: ArgInput<'a>,
     },
+    /// It cannot run without one.
+    Required {
+        usage: &'a str,
+        input: ArgInput<'a>,
+    },
+}
+
+/// How a typed command's argument is completed and expanded.
+#[derive(Debug, Clone, Copy)]
+struct ArgInput<'a> {
+    /// The name of the argument's completion source in
+    /// `completion::SourceRegistry`, looked up at completion time so a
+    /// Scheme typed command's `#:complete` can name a native or
+    /// script-registered source. A name with no source logs only a
+    /// `Severity::Trace` line; a built-in names its source through the
+    /// constant beside that source's registration
+    /// (`completion::THEME_SOURCE` and siblings).
+    completer: Option<&'a str>,
+    expansion: ArgExpansion,
 }
 
 /// When a typed command takes a `!`.
@@ -666,14 +690,22 @@ enum ForceTaken {
     WithoutArg,
 }
 
-impl Takes {
+impl<'a> Takes<'a> {
     /// What a script typed command's lambda takes: an argument when it has a
-    /// second injected parameter, a `!` when it has a third.
-    pub(in crate::editor) fn of_script(body: &hume_scripting::ScriptTypedCmdBody) -> Self {
+    /// second injected parameter, a `!` when it has a third. Its usage and
+    /// completer are `#:usage` and `#:complete`, which registration refuses
+    /// on a lambda that takes no argument, and its `%`/`#` expand to paths.
+    pub(in crate::editor) fn of_script(body: &'a hume_scripting::ScriptTypedCmdBody) -> Self {
         let params = super::super::dispatch::injected_params(body.arity, body.is_variadic);
         Self {
             arg: if params >= 2 {
-                ArgTaken::Optional
+                ArgTaken::Optional {
+                    usage: body.usage.as_deref(),
+                    input: ArgInput {
+                        completer: body.completer.as_deref(),
+                        expansion: ArgExpansion::Paths,
+                    },
+                }
             } else {
                 ArgTaken::Never
             },
@@ -685,16 +717,62 @@ impl Takes {
         }
     }
 
+    /// Whether the command reads an argument.
+    pub(in crate::editor) fn takes_arg(&self) -> bool {
+        self.input().is_some()
+    }
+
+    /// The name of the completion source of the command's argument.
+    pub(in crate::editor) fn completer(&self) -> Option<&'a str> {
+        self.input()?.completer
+    }
+
+    fn input(&self) -> Option<ArgInput<'a>> {
+        match self.arg {
+            ArgTaken::Never => None,
+            ArgTaken::Optional { input, .. } | ArgTaken::Required { input, .. } => Some(input),
+        }
+    }
+
+    /// How the typed command `name` is typed: `:name`, then `[!]` when it
+    /// takes a `!`, then its argument's usage. A command that takes a `!`
+    /// only with no argument shows the two forms apart, `:name <usage> |
+    /// :name!`.
+    pub(in crate::editor) fn usage_line(&self, name: &str) -> String {
+        let usage = match self.arg {
+            ArgTaken::Optional {
+                usage: Some(usage), ..
+            }
+            | ArgTaken::Required { usage, .. } => Some(usage),
+            ArgTaken::Never | ArgTaken::Optional { usage: None, .. } => None,
+        };
+        match (self.force, usage) {
+            (ForceTaken::Never, Some(usage)) => format!(":{name} {usage}"),
+            (ForceTaken::Never, None) => format!(":{name}"),
+            (ForceTaken::Always, Some(usage)) => format!(":{name}[!] {usage}"),
+            (ForceTaken::Always | ForceTaken::WithoutArg, None) => format!(":{name}[!]"),
+            (ForceTaken::WithoutArg, Some(usage)) => format!(":{name} {usage} | :{name}!"),
+        }
+    }
+
+    /// The error for the typed command `name` given no argument, or one not
+    /// in the shape its usage gives: a typo to correct, shown and not
+    /// logged.
+    fn usage_refusal(&self, name: &str) -> CommandError {
+        CommandError::transient(format!("Usage: {}", self.usage_line(name)))
+    }
+
     /// `arg` and `force` for the typed command `name`, refusing either one
-    /// it does not take, and a missing argument it requires. `expand` runs
-    /// on an accepted argument only, so a refusal is what the user sees, not
-    /// an expansion error.
+    /// it does not take, and a missing argument it requires. `expand_paths`
+    /// expands `%` and `#` in an accepted argument whose command declares
+    /// that expansion, so a refusal is what the user sees, not an expansion
+    /// error.
     pub(in crate::editor) fn accept(
         self,
         name: &str,
         arg: Option<&str>,
         force: bool,
-        expand: impl FnOnce(&str) -> Result<String, CommandError>,
+        expand_paths: impl FnOnce(&str) -> Result<String, CommandError>,
     ) -> Result<Accepted, CommandError> {
         if arg.is_some() && matches!(self.arg, ArgTaken::Never) {
             return Err(refusal(name, "takes no argument"));
@@ -706,13 +784,17 @@ impl Takes {
             }
             _ => {}
         }
-        if let (None, ArgTaken::Required { usage }) = (arg, self.arg) {
-            return Err(usage_refusal(name, usage));
+        if let (None, ArgTaken::Required { .. }) = (arg, self.arg) {
+            return Err(self.usage_refusal(name));
         }
-        Ok(Accepted {
-            arg: arg.map(expand).transpose()?,
-            force,
-        })
+        let arg = arg
+            .zip(self.input())
+            .map(|(arg, input)| match input.expansion {
+                ArgExpansion::Paths => expand_paths(arg),
+                ArgExpansion::Verbatim => Ok(arg.to_owned()),
+            })
+            .transpose()?;
+        Ok(Accepted { arg, force })
     }
 }
 
@@ -721,12 +803,6 @@ impl Takes {
 /// drop.
 fn refusal(name: &str, reason: &str) -> CommandError {
     CommandError::new(format!("`:{name}` {reason}"))
-}
-
-/// The error for a typed command `name` given no argument, or one not in
-/// the shape `usage` gives: a typo to correct, shown and not logged.
-fn usage_refusal(name: &str, usage: &str) -> CommandError {
-    CommandError::transient(format!("Usage: :{name} {usage}"))
 }
 
 /// What a typed command was given on the `:` line. Only [`Takes::accept`]
@@ -775,31 +851,88 @@ impl From<CommandError> for ArgError {
 /// A native typed command's body, by the inputs it takes. The shape is the
 /// declaration [`Takes`] reads, so a body cannot read an input the `:`
 /// line would refuse.
+///
+/// Every shape that reads an argument carries its [`NativeArg`], so a
+/// built-in command cannot take an argument without saying how it is
+/// written, and cannot complete or expand one it does not take.
 #[derive(Clone, Copy)]
 pub(in crate::editor) enum NativeTyped {
     Bare(fn(&mut super::super::Editor, FocusedPane) -> NativeResult),
-    Arg(fn(&mut super::super::Editor, FocusedPane, Option<&str>) -> NativeResult),
-    /// An argument the body cannot run without, and the usage a line
-    /// without one, or with one the body finds malformed, is refused with.
+    Arg(
+        fn(&mut super::super::Editor, FocusedPane, Option<&str>) -> NativeResult,
+        NativeArg,
+    ),
+    /// An argument the body cannot run without. A line without one, or with
+    /// one the body finds malformed, is refused with the usage.
     ArgRequired(
         fn(&mut super::super::Editor, FocusedPane, &str) -> Result<(), ArgError>,
-        &'static str,
+        NativeArg,
     ),
     Force(fn(&mut super::super::Editor, FocusedPane, bool) -> NativeResult),
-    ArgForce(fn(&mut super::super::Editor, FocusedPane, Option<&str>, bool) -> NativeResult),
+    ArgForce(
+        fn(&mut super::super::Editor, FocusedPane, Option<&str>, bool) -> NativeResult,
+        NativeArg,
+    ),
     /// An argument, or a `!` on a line with none.
-    ArgOrForce(fn(&mut super::super::Editor, FocusedPane, ArgOrForceInput<'_>) -> NativeResult),
+    ArgOrForce(
+        fn(&mut super::super::Editor, FocusedPane, ArgOrForceInput<'_>) -> NativeResult,
+        NativeArg,
+    ),
+}
+
+/// A built-in typed command's argument: how it is written, completed and
+/// expanded.
+#[derive(Clone, Copy)]
+pub(in crate::editor) struct NativeArg {
+    usage: &'static str,
+    input: ArgInput<'static>,
+}
+
+impl NativeArg {
+    /// An argument written as `usage`, with no completer, whose `%` and `#`
+    /// expand to paths.
+    pub(in crate::editor) const fn new(usage: &'static str) -> Self {
+        Self {
+            usage,
+            input: ArgInput {
+                completer: None,
+                expansion: ArgExpansion::Paths,
+            },
+        }
+    }
+
+    /// Completed from the source named `source`.
+    pub(in crate::editor) const fn completer(mut self, source: &'static str) -> Self {
+        self.input.completer = Some(source);
+        self
+    }
+
+    /// Passed as typed, without `%`/`#` path expansion.
+    pub(in crate::editor) const fn verbatim(mut self) -> Self {
+        self.input.expansion = ArgExpansion::Verbatim;
+        self
+    }
 }
 
 impl NativeTyped {
-    pub(in crate::editor) fn takes(self) -> Takes {
+    pub(in crate::editor) fn takes(self) -> Takes<'static> {
+        let optional = |arg: NativeArg| ArgTaken::Optional {
+            usage: Some(arg.usage),
+            input: arg.input,
+        };
         let (arg, force) = match self {
             Self::Bare(_) => (ArgTaken::Never, ForceTaken::Never),
-            Self::Arg(_) => (ArgTaken::Optional, ForceTaken::Never),
-            Self::ArgRequired(_, usage) => (ArgTaken::Required { usage }, ForceTaken::Never),
+            Self::Arg(_, arg) => (optional(arg), ForceTaken::Never),
+            Self::ArgRequired(_, arg) => (
+                ArgTaken::Required {
+                    usage: arg.usage,
+                    input: arg.input,
+                },
+                ForceTaken::Never,
+            ),
             Self::Force(_) => (ArgTaken::Never, ForceTaken::Always),
-            Self::ArgForce(_) => (ArgTaken::Optional, ForceTaken::Always),
-            Self::ArgOrForce(_) => (ArgTaken::Optional, ForceTaken::WithoutArg),
+            Self::ArgForce(_, arg) => (optional(arg), ForceTaken::Always),
+            Self::ArgOrForce(_, arg) => (optional(arg), ForceTaken::WithoutArg),
         };
         Takes { arg, force }
     }
@@ -816,15 +949,15 @@ impl NativeTyped {
         let (arg, force) = (input.arg(), input.force());
         match self {
             Self::Bare(f) => f(ed, fp),
-            Self::Arg(f) => f(ed, fp, arg),
-            Self::ArgRequired(f, usage) => f(ed, fp, arg.expect("a missing argument is refused"))
+            Self::Arg(f, _) => f(ed, fp, arg),
+            Self::ArgRequired(f, _) => f(ed, fp, arg.expect("a missing argument is refused"))
                 .map_err(|e| match e {
-                    ArgError::Usage => usage_refusal(name, usage),
+                    ArgError::Usage => self.takes().usage_refusal(name),
                     ArgError::Failed(e) => e,
                 }),
             Self::Force(f) => f(ed, fp, force),
-            Self::ArgForce(f) => f(ed, fp, arg, force),
-            Self::ArgOrForce(f) => {
+            Self::ArgForce(f, _) => f(ed, fp, arg, force),
+            Self::ArgOrForce(f, _) => {
                 debug_assert!(arg.is_none() || !force, "`!` with an argument is refused");
                 f(
                     ed,

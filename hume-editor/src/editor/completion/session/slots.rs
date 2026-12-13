@@ -3,9 +3,8 @@
 //! matcher, and the menu's selected row, bundled as [`SlotSet`], generic
 //! over a target's own id type (`BufferSourceId`/`MinibufSourceId`) and
 //! span shape (`BufferSpan`/`MinibufSpan`). [`super::BufferSession`]/
-//! [`super::MinibufSession`] each hold one, plus whatever is
-//! their own (cross-source dedup is `Buffer`-only, since `Minibuf` invokes
-//! exactly one source).
+//! [`super::MinibufSession`] each hold one and rank it by their own rules
+//! through [`SlotSet::rerank`]; [`TokenFilter`] is the matching they share.
 
 use hume_scripting::{ScriptCall, ScriptValue};
 
@@ -174,20 +173,19 @@ impl<Id: Copy + PartialEq, S> SourceSlot<Id, S> {
     }
 }
 
-/// Looks up a source id's static facts in the registry, implemented once
-/// per id type so [`SlotSet`]'s generic methods (`rank_with`, `top`) don't
-/// need a per-target match to find the right registry half.
+/// Looks up a source id's registry entry, implemented once per id type so
+/// [`SlotSet`]'s generic methods (`top`, `take_cancels`) don't need a
+/// per-target match to find the right registry half.
 pub(super) trait SourceId: Copy + PartialEq {
-    fn facts(self, sources: &SourceRegistry) -> (&str, MatchKind, i64);
+    fn name(self, sources: &SourceRegistry) -> &str;
 
     /// The source's `#:cancel`, if it registered one.
     fn cancel(self, sources: &SourceRegistry) -> Option<&hume_scripting::Callback>;
 }
 
 impl SourceId for BufferSourceId {
-    fn facts(self, sources: &SourceRegistry) -> (&str, MatchKind, i64) {
-        let e = sources.buffer_get(self);
-        (&e.name, e.match_kind, e.priority)
+    fn name(self, sources: &SourceRegistry) -> &str {
+        &sources.buffer_get(self).name
     }
 
     fn cancel(self, sources: &SourceRegistry) -> Option<&hume_scripting::Callback> {
@@ -196,10 +194,8 @@ impl SourceId for BufferSourceId {
 }
 
 impl SourceId for MinibufSourceId {
-    /// A minibuffer session runs one source, so every row ties on priority.
-    fn facts(self, sources: &SourceRegistry) -> (&str, MatchKind, i64) {
-        let e = sources.minibuf_get(self);
-        (&e.name, e.match_kind, 0)
+    fn name(self, sources: &SourceRegistry) -> &str {
+        &sources.minibuf_get(self).name
     }
 
     fn cancel(self, sources: &SourceRegistry) -> Option<&hume_scripting::Callback> {
@@ -210,105 +206,52 @@ impl SourceId for MinibufSourceId {
     }
 }
 
-/// [`SlotSet::rank_with`]'s own scratch state, reborrowed disjointly from
-/// `self` and threaded through [`score_slot`] as one bundle rather than
-/// three separate parameters: every one of the three is reused across
-/// every slot. `dedup_hidden` is `None` for a target with no cross-source
-/// dedup concept (`Minibuf` invokes exactly one source, so there is never a
-/// second slot to dedup against) rather than an always-empty set a session
-/// with nothing to hide would otherwise have to carry.
-struct ScoreCtx<'a> {
-    matcher: &'a mut FuzzyMatcher,
-    rank_scratch: &'a mut Vec<(u32, i64, u32, u32)>,
-    dedup_hidden: Option<&'a rustc_hash::FxHashSet<(u32, u32)>>,
+/// A token's text and its fuzzy pattern, parsed once and scored against
+/// every item of a slot: the matching both targets' rankings share.
+pub(super) struct TokenFilter<'t> {
+    text: &'t str,
+    pattern: FuzzyPattern,
 }
 
-/// The filter texts one slot's items are scored against, each with the
-/// "anchor" value (the live token start, in whatever unit the caller's `A`
-/// is) that folds into the menu anchor when an item scored against it
-/// survives.
-pub(super) struct SlotTokens<A> {
-    /// For an item with no token of its own. `None` skips those items (an
-    /// out-of-range token against the live document, say).
-    pub(super) base: Option<(String, A)>,
-    /// One per invocation edit-range start, indexed by an item's
-    /// `token_group`. `None` skips that group's items.
-    pub(super) groups: Vec<Option<(String, A)>>,
-}
-
-impl<A> SlotTokens<A> {
-    /// A slot whose items all share one token.
-    pub(super) fn single(filter: String, anchor: A) -> Self {
+impl<'t> TokenFilter<'t> {
+    pub(super) fn new(matcher: &FuzzyMatcher, text: &'t str) -> Self {
         Self {
-            base: Some((filter, anchor)),
-            groups: Vec::new(),
+            text,
+            pattern: matcher.parse(text),
         }
     }
-}
 
-/// A token's filter text, its parsed pattern and its anchor.
-fn parse_token<'t, A: Copy>(
-    matcher: &mut FuzzyMatcher,
-    token: &'t Option<(String, A)>,
-) -> Option<(&'t str, FuzzyPattern, A)> {
-    let (filter, anchor) = token.as_ref()?;
-    Some((filter.as_str(), matcher.parse(filter), *anchor))
-}
+    pub(super) fn text(&self) -> &'t str {
+        self.text
+    }
 
-/// Scores every item in `items` against its own token's filter per
-/// `match_kind`, dropping a no-op item first, and pushes `(score, priority,
-/// s, i)` into `ctx.rank_scratch` for each survivor. Returns the leftmost
-/// anchor among the surviving items: [`SlotSet::rank_with`]'s own signal to
-/// fold this slot's token start into the menu anchor.
-fn score_slot<A: Ord + Copy>(
-    ctx: &mut ScoreCtx<'_>,
-    s: u32,
-    items: &[CompletionItem],
-    tokens: &SlotTokens<A>,
-    match_kind: MatchKind,
-    priority: i64,
-) -> Option<A> {
-    let base = parse_token(ctx.matcher, &tokens.base);
-    let groups: Vec<_> = tokens
-        .groups
-        .iter()
-        .map(|token| parse_token(ctx.matcher, token))
-        .collect();
-    let mut anchor: Option<A> = None;
-    for (i, item) in items.iter().enumerate() {
-        let token = match item.token_group {
-            Some(g) => groups.get(g as usize).and_then(Option::as_ref),
-            None => base.as_ref(),
-        };
-        let Some((filter, pattern, item_anchor)) = token else {
-            continue;
-        };
-        if item.is_noop_for(filter) {
-            continue;
-        }
-        if ctx
-            .dedup_hidden
-            .is_some_and(|hidden| hidden.contains(&(s, i as u32)))
-        {
-            continue;
-        }
-        let score = match match_kind {
-            MatchKind::Fuzzy => ctx.matcher.score(pattern, &item.filter_text),
+    /// `item`'s score against this token under its source's `match_kind`,
+    /// `None` when it does not match. A `Delegated` source already filtered
+    /// and ordered its items, so each scores `0` and, with no [`sort_text`],
+    /// keeps its place.
+    pub(super) fn score(
+        &self,
+        matcher: &mut FuzzyMatcher,
+        match_kind: MatchKind,
+        item: &CompletionItem,
+    ) -> Option<u32> {
+        match match_kind {
+            MatchKind::Fuzzy => matcher.score(&self.pattern, &item.filter_text),
             MatchKind::String { case_sensitive } => {
-                super::prefix_matches(&item.filter_text, filter, case_sensitive).then_some(0)
+                super::prefix_matches(&item.filter_text, self.text, case_sensitive).then_some(0)
             }
-            // The source already produced a finished, ordered result:
-            // never excluded here; the rank key's tiebreak chain (skipping
-            // sortText for a `Delegated` slot; see `rank_with`'s own sort
-            // key) preserves that order via the final index-ascending key.
             MatchKind::Delegated => Some(0),
-        };
-        if let Some(score) = score {
-            ctx.rank_scratch.push((score, priority, s, i as u32));
-            anchor = Some(anchor.map_or(*item_anchor, |cur| cur.min(*item_anchor)));
         }
     }
-    anchor
+}
+
+/// The sortText `item` ranks by after its score: none for a `Delegated`
+/// source, so the source's own order stands.
+pub(super) fn sort_text(match_kind: MatchKind, item: &CompletionItem) -> &str {
+    match match_kind {
+        MatchKind::Delegated => "",
+        MatchKind::Fuzzy | MatchKind::String { .. } => &item.sort_text,
+    }
 }
 
 /// The generic core both completion targets share: every participating
@@ -317,20 +260,16 @@ fn score_slot<A: Ord + Copy>(
 /// types by whichever session type holds this.
 pub(super) struct SlotSet<Id, S> {
     slots: Vec<SourceSlot<Id, S>>,
-    /// `(score, priority, slot, item)` for every surviving candidate,
-    /// rebuilt and sorted by every [`Self::rank_with`] call. This *is* the
-    /// set's own ranked list (`len`/`ranked_indices`/`rows_in` all read it
+    /// `(slot, item)` for every candidate in menu order, rebuilt by every
+    /// [`Self::rerank`] call (`len`/`ranked_indices`/`rows_in` all read it
     /// directly). Retained across calls so per-keystroke filtering doesn't
-    /// allocate a fresh `Vec` every time. `priority` is
-    /// `BufferSourceEntry`/`MinibufSourceEntry`'s own `i64`, not narrowed:
-    /// this tuple is sorted, never used as a lookup key, so there's no
-    /// reason to risk a truncating cast.
-    ranked: Vec<(u32, i64, u32, u32)>,
+    /// allocate a fresh `Vec` every time.
+    ranked: Vec<(u32, u32)>,
     /// Reusable scoring engine. `FuzzyProfile::Autocomplete` (see its doc)
     /// distinguishes this from the picker's own instance. One instance per
     /// session, consulted only for a `MatchKind::Fuzzy` slot.
     matcher: FuzzyMatcher,
-    /// The menu's selected row. Reset to `0` by every [`Self::rank_with`]
+    /// The menu's selected row. Reset to `0` by every [`Self::rerank`]
     /// call, not by a separate step a caller might forget: every path that
     /// re-ranks the list changes what row `0` even means, so resetting it
     /// anywhere but at the one place the list itself is rebuilt would leave
@@ -509,6 +448,18 @@ impl<Id: Copy + PartialEq, S> SlotSet<Id, S> {
         &mut self.slots
     }
 
+    /// Rebuilds the ranked list: `rank` reads the slots and pushes
+    /// `(slot, item)` for each candidate, in menu order, into the emptied
+    /// list. Resets [`Self::selected`] to `0`.
+    pub(super) fn rerank(
+        &mut self,
+        rank: impl FnOnce(&[SourceSlot<Id, S>], &mut FuzzyMatcher, &mut Vec<(u32, u32)>),
+    ) {
+        self.ranked.clear();
+        rank(&self.slots, &mut self.matcher, &mut self.ranked);
+        self.selected = 0;
+    }
+
     /// Number of candidates surviving the current ranking.
     pub(super) fn len(&self) -> usize {
         self.ranked.len()
@@ -521,8 +472,7 @@ impl<Id: Copy + PartialEq, S> SlotSet<Id, S> {
     /// The raw `(slot, item)` indices behind ranked position `idx`. Every
     /// other reader resolves `idx` through this first.
     fn ranked_indices(&self, idx: usize) -> Option<(u32, u32)> {
-        let &(_, _, s, i) = self.ranked.get(idx)?;
-        Some((s, i))
+        self.ranked.get(idx).copied()
     }
 
     fn item(&self, s: u32, i: u32) -> &CompletionItem {
@@ -645,86 +595,8 @@ impl<Id: SourceId, S> SlotSet<Id, S> {
             .filter_map(|idx| {
                 let (s, i) = self.ranked_indices(idx)?;
                 let slot = &self.slots[s as usize];
-                let (name, ..) = slot.source.facts(sources);
-                Some(slot.item(i as usize).to_json(name))
+                Some(slot.item(i as usize).to_json(slot.source.name(sources)))
             })
             .collect()
-    }
-
-    /// Re-scores every shown item against its own slot's token text, with
-    /// its source's `MatchKind`, dropping any item that's a no-op against
-    /// that text first (`CompletionItem::is_noop_for`) regardless of
-    /// `MatchKind`, and any item `hidden` already marked as a
-    /// lower-priority duplicate. Rank key: score descending, then source
-    /// priority descending (a tiebreaker only, match quality stays king,
-    /// applied before sortText so a higher-priority source's item wins a
-    /// tie regardless of how its label sorts; direction matches
-    /// `register_sign_source`'s own `(priority desc, name asc)`), then
-    /// sortText ascending (the server's own ordering hint, the *only*
-    /// signal left on an empty filter: nucleo scores every haystack `0`
-    /// for an empty pattern), skipped for a `Delegated` slot, which
-    /// contributes no distinguishing sortText regardless of what its own
-    /// items' `sort_text` field holds; then slot and item index (sortText
-    /// is very often duplicated across a server's items).
-    ///
-    /// `token_of` returns the filter texts and anchors this invocation's
-    /// items are scored against ([`SlotTokens`]), or `None` to skip the
-    /// whole slot (no live document to read a token from). Resets
-    /// [`Self::selected`] to `0` and returns the leftmost anchor among
-    /// contributing slots, or `None` with nothing ranked.
-    pub(super) fn rank_with<A: Ord + Copy>(
-        &mut self,
-        sources: &SourceRegistry,
-        hidden: Option<&rustc_hash::FxHashSet<(u32, u32)>>,
-        mut token_of: impl FnMut(&Invocation<S>) -> Option<SlotTokens<A>>,
-    ) -> Option<A> {
-        let Self {
-            slots,
-            ranked,
-            matcher,
-            selected,
-            ended: _,
-        } = self;
-        ranked.clear();
-        let mut ctx = ScoreCtx {
-            matcher,
-            rank_scratch: ranked,
-            dedup_hidden: hidden,
-        };
-        let mut anchor: Option<A> = None;
-        for (s, slot) in slots.iter().enumerate() {
-            let Some(inv) = &slot.shown else { continue };
-            let Some(tokens) = token_of(inv) else {
-                continue;
-            };
-            let (_, match_kind, priority) = slot.source.facts(sources);
-            let contributed = score_slot(
-                &mut ctx,
-                s as u32,
-                inv.items(),
-                &tokens,
-                match_kind,
-                priority,
-            );
-            if let Some(a) = contributed {
-                anchor = Some(anchor.map_or(a, |cur: A| cur.min(a)));
-            }
-        }
-        let sort_key_of = |s: u32, i: u32| -> &str {
-            let slot = &slots[s as usize];
-            if slot.source.facts(sources).1 == MatchKind::Delegated {
-                ""
-            } else {
-                &slot.item(i as usize).sort_text
-            }
-        };
-        ctx.rank_scratch.sort_unstable_by(|a, b| {
-            b.0.cmp(&a.0)
-                .then_with(|| b.1.cmp(&a.1))
-                .then_with(|| sort_key_of(a.2, a.3).cmp(sort_key_of(b.2, b.3)))
-                .then((a.2, a.3).cmp(&(b.2, b.3)))
-        });
-        *selected = 0;
-        anchor
     }
 }

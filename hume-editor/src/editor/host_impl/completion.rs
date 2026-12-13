@@ -20,8 +20,8 @@ impl crate::editor::Editor {
     /// replaces it (a plugin swapping in its own `path` source is a
     /// feature) and says so in the log; the same name in the *other*
     /// namespace is simply a second, unrelated source, since a `Buffer`
-    /// trigger and a `TypedCommand.completer` each only ever look in their
-    /// own namespace.
+    /// trigger and a typed command's argument completer each only ever look
+    /// in their own namespace.
     pub(in crate::editor) fn register_completion_source(
         &mut self,
         reg: hume_scripting::PendingCompletionSource,

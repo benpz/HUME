@@ -32,6 +32,19 @@ A command's lambda declares the leading arguments it wants, `pane` always first:
 
 Declare only as many leading arguments as the command uses: one that only touches selections takes `(pane)`, not `(pane count extend)`.
 
+The doc is one line: the `:` prompt shows it beside the command's name as you type. A typed command that takes `arg` says how to write it with `#:usage`, shown after its name once the name is typed, with square brackets around an optional argument. This one takes both an argument and `!`:
+
+```scheme
+(define-typed-command! "greet"
+  "Print a greeting, in capitals with !."
+  (lambda (pane arg force)
+    (let ((text (string-append "Hello, " (or arg "world"))))
+      (log! 'info (if force (string-upcase text) text))))
+  #:usage "[<name>]")
+```
+
+`:greet` prints `Hello, world`, `:greet Ada` prints `Hello, Ada` and `:greet! Ada` prints `HELLO, ADA`. The prompt shows its usage as `:greet[!] [<name>]`: `[!]` because the lambda takes `force`, then the `#:usage` text. With `(lambda (pane arg) ...)` it would read `:greet [<name>]`. `#:usage` or `#:complete` on a lambda without `arg` raises.
+
 A command that writes to the terminal (an installer, a git operation) takes `#:inline-output #t`, with either verb:
 
 - The first time the command prints something, the editor's screen gives way to its output. A run that prints nothing (an up-to-date check, a validation error) never shows an empty screen.

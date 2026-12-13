@@ -3,6 +3,8 @@ use hume_core::{
     TriggerListener,
 };
 
+use std::rc::Rc;
+
 use hume_rope::spanned::SpannedText;
 
 use crate::command_procs::{MappableProc, TypedProc};
@@ -52,11 +54,6 @@ pub struct ScriptCmdBody {
 pub struct ScriptTypedCmdDef {
     pub name: String,
     pub doc: String,
-    /// `#:complete`: the name of the completion source (one
-    /// `register-completion-source!` registered, or a native one such as
-    /// `"path"`) that completes this command's `:` argument on Tab, resolved
-    /// by name at completion time.
-    pub completer: Option<String>,
     /// What the editor stores on the registry entry and dispatches from.
     pub body: ScriptTypedCmdBody,
 }
@@ -74,6 +71,14 @@ pub struct ScriptTypedCmdBody {
     /// `true` if dispatch should bracket this command with an alt-screen exit
     /// so subprocess output streams live to the terminal.
     pub inline_output: bool,
+    /// `#:usage`: the argument's notation, shown after the name in the
+    /// command's help.
+    pub usage: Option<Rc<str>>,
+    /// `#:complete`: the name of the completion source (one
+    /// `register-completion-source!` registered, or a native one such as
+    /// `"path"`) that completes the argument on Tab, resolved by name at
+    /// completion time.
+    pub completer: Option<Rc<str>>,
     /// The lambda and the owner it was defined under.
     pub proc: TypedProc,
 }

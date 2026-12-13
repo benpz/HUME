@@ -1,5 +1,4 @@
 use super::*;
-use crate::editor::registry::TypedBody;
 
 /// Every native typed command that reads its argument.
 const TAKES_ARG: &[&str] = &[
@@ -41,20 +40,6 @@ const TAKES_FORCE: &[&str] = &[
     "write-quit",
     "edit",
 ];
-
-fn native_typed_names(ed: &Editor) -> Vec<String> {
-    let registry = &ed.state.config.registry;
-    registry
-        .typed_names()
-        .filter(|name| {
-            matches!(
-                registry.get_typed(name).map(|tc| &tc.body),
-                Some(TypedBody::Native { .. })
-            )
-        })
-        .map(str::to_owned)
-        .collect()
-}
 
 fn assert_refused(ed: &mut Editor, line: &str, arg: Option<&str>, expected: &str) {
     let err = ed

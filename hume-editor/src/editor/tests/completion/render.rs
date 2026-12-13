@@ -1,5 +1,5 @@
 //! The menu's geometry (`sync_completion_menu_view`/
-//! `sync_minibuf_completion_view` through `hume_ui::menu::menu_window` +
+//! `sync_command_line_views` through `hume_ui::menu::menu_window` +
 //! `resolve_menu`), the documentation box beside it, and the three
 //! full-frame snapshots.
 
@@ -103,8 +103,8 @@ fn minibuf_completion_popup_renders_above_the_statusline() {
     ed.view.theme = crate::testing::build_snapshot_theme();
 
     // "w" matches exactly three canonical command names: write, write-all,
-    // write-quit. `complete_command` omits aliases and the exact-prefix
-    // match, so this candidate set is stable against new commands.
+    // write-quit. An alias matches only whole, so this candidate set is
+    // stable against new commands.
     ed.feed_key(key(':'));
     ed.feed_key(key('w'));
     ed.feed_key(key_tab());

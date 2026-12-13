@@ -4,23 +4,25 @@ use hume_platform::path::AbsolutePath;
 
 // ── complete_command ────────────────────────────────────────────────────
 //
-// `complete_command` is a `MatchKind::String` source: it returns the whole
-// universe of canonical command names, unfiltered. Prefix filtering,
-// non-ASCII boundary safety, and dropping a fully-typed exact match are all
-// the session's own job (`CompletionSession::rank`'s `MatchKind::String`
-// arm and its `CompletionItem::is_noop_for` check), exercised end-to-end by
-// the `:` Tab integration tests in `editor/tests/completion/minibuf.rs`.
+// `complete_command` is a `MatchKind::Delegated` source: it filters and
+// orders its own candidates, and the `:` line's session keeps that order.
 
-#[test]
-fn command_completer_returns_every_canonical_name() {
+/// The insert texts `complete_command` answers for a command name typed as
+/// `typed`, with the span it replaces.
+fn command_names(typed: &str) -> (std::ops::Range<usize>, Vec<String>) {
     let (reg, store, dir) = make_ctx_parts();
     let cwd = AbsolutePath::rooted(dir.path());
     let ctx = ctx(&reg, &store, &cwd);
-    let items = complete_command(&ctx);
-    assert!(!items.is_empty());
-    let names: Vec<&str> = items.iter().map(|c| c.insert_text.as_str()).collect();
-    assert!(names.contains(&"quit"));
-    assert!(names.contains(&"write"));
+    let (span, items) = complete_command(&MinibufArg::new(typed, 0, typed.len()), &ctx);
+    (span, items.into_iter().map(|c| c.insert_text).collect())
+}
+
+#[test]
+fn command_completer_on_an_empty_name_returns_every_canonical_name() {
+    let (span, names) = command_names("");
+    assert_eq!(span, 0..0);
+    assert!(names.iter().any(|n| n == "quit"));
+    assert!(names.iter().any(|n| n == "write"));
 }
 
 /// `:` Tab completion offers only typed commands: an editor (key-bindable)
@@ -28,59 +30,43 @@ fn command_completer_returns_every_canonical_name() {
 /// name. See `registry/mod.rs`'s module doc.
 #[test]
 fn command_completer_excludes_editor_commands() {
-    let (reg, store, dir) = make_ctx_parts();
-    let cwd = AbsolutePath::rooted(dir.path());
-    let ctx = ctx(&reg, &store, &cwd);
-    let items = complete_command(&ctx);
-    let names: Vec<&str> = items.iter().map(|c| c.insert_text.as_str()).collect();
+    let (_, names) = command_names("");
     for editor_cmd in ["select-next-word", "move-left", "clear-search"] {
         assert!(
-            !names.contains(&editor_cmd),
+            !names.iter().any(|n| n == editor_cmd),
             "{editor_cmd} is an editor command and must not appear in : completion"
         );
     }
 }
 
 #[test]
-fn command_completer_sorted_ascending_and_deduped() {
-    let (reg, store, dir) = make_ctx_parts();
-    let cwd = AbsolutePath::rooted(dir.path());
-    let ctx = ctx(&reg, &store, &cwd);
-    let items = complete_command(&ctx);
-    let names: Vec<&str> = items.iter().map(|c| c.insert_text.as_str()).collect();
+fn command_completer_sorted_ascending_without_duplicates() {
+    let (_, names) = command_names("");
     let mut sorted = names.clone();
     sorted.sort_unstable();
     sorted.dedup();
     assert_eq!(names, sorted, "must be sorted ascending with no duplicates");
 }
 
+/// An alias finds its command but is never a candidate of its own.
 #[test]
-fn command_completer_excludes_aliases() {
-    let (reg, store, dir) = make_ctx_parts();
-    let cwd = AbsolutePath::rooted(dir.path());
-    let ctx = ctx(&reg, &store, &cwd);
-    let items = complete_command(&ctx);
-    let names: Vec<&str> = items.iter().map(|c| c.insert_text.as_str()).collect();
-    assert!(names.contains(&"write"), "canonical 'write' should appear");
-    assert!(
-        names.contains(&"write-quit"),
-        "canonical 'write-quit' should appear"
-    );
-    // Aliases ("w", "wq") must not surface as their own candidates.
-    assert!(
-        !names.contains(&"wq"),
-        "'wq' alias must not appear in completions"
-    );
-    assert!(
-        !names.contains(&"w"),
-        "'w' alias must not appear in completions"
-    );
+fn command_completer_inserts_canonical_names_only() {
+    let (span, names) = command_names("w");
+    assert_eq!(span, 0..1);
+    assert_eq!(names, ["write", "write-all", "write-quit"]);
+}
+
+/// A prefix in another case matches, and the name keeps its own spelling.
+#[test]
+fn command_completer_ignores_the_case_of_the_typed_name() {
+    let (_, names) = command_names("RELO");
+    assert_eq!(names, ["reload-config"]);
 }
 
 // ── complete_buffer_name ───────────────────────────────────────────────
 //
-// Also a `MatchKind::String` source, with the same "returns the whole universe"
-// contract as `complete_command` above.
+// A `MatchKind::String` source: it returns the whole universe of open
+// buffers, and the session filters it.
 
 #[test]
 fn buffer_name_completer_lists_open_buffers_by_basename_full_path_insert_text() {

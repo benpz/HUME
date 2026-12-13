@@ -118,6 +118,97 @@ fn a_lazy_typed_commands_completer_works_under_a_differently_cased_name() {
     );
 }
 
+/// Typing past a lazy typed command's name loads its plugin, so its help
+/// shows the doc and usage the plugin defines.
+#[test]
+fn typing_past_a_lazy_typed_commands_name_loads_its_plugin_for_its_help() {
+    use crate::editor::completion::CommandLineHelp;
+    let (mut ed, _dir) = setup_lazy_editor(
+        r#"(declare-plugin! "user/tp" #:typed-commands '("barx"))"#,
+        r#"(define-typed-command! "barx" "Do the bar thing." (lambda (pane arg) #t) #:usage "<x>")"#,
+    );
+    ed.handle_key(key(':'));
+    for ch in "barx ".chars() {
+        ed.handle_key(key(ch));
+    }
+    ed.settle();
+
+    assert!(
+        matches!(
+            ed.state
+                .config
+                .registry
+                .get_typed("barx")
+                .map(|tc| &tc.body),
+            Some(TypedBody::Script(_))
+        ),
+        "the plugin must be loaded"
+    );
+    match ed.state.command_line_help() {
+        Some(CommandLineHelp::Command { usage, doc, .. }) => {
+            insta::assert_snapshot!(usage, @":barx <x>");
+            assert_eq!(doc, "Do the bar thing.");
+        }
+        _ => panic!("the line must show `:barx`'s help"),
+    }
+}
+
+/// A command declared under another entry than `plugin.scm` names its
+/// plugin alone: which file defines it is no concern of the `:` line.
+#[test]
+fn a_lazy_typed_commands_row_names_its_plugin_without_its_entry_file() {
+    use crate::editor::completion::CommandLineHelp;
+    let runtime_dir = repo_runtime_dir();
+    let (mut ed, _dirs) = setup_editor_with_init_scripting(
+        r#"(load-plugin! "core:stdlib")
+           (load-plugin! "core:lsp-install")"#,
+        Some(&runtime_dir),
+    );
+    ed.handle_key(key(':'));
+    for ch in "lsp-insta".chars() {
+        ed.handle_key(key(ch));
+    }
+    match ed.state.command_line_help() {
+        Some(CommandLineHelp::Menu { rows, .. }) => insta::assert_snapshot!(
+            rows_text(row_pairs(rows)),
+            @"lsp-install | (core:lsp-install, not loaded)"
+        ),
+        _ => panic!("`:lsp-insta` must show the command menu"),
+    }
+}
+
+/// A lazy typed command's doc is not known until its plugin loads, so its
+/// row names the plugin instead, and completing the name loads nothing.
+#[test]
+fn a_lazy_typed_commands_row_names_its_plugin() {
+    let (mut ed, _dir) = setup_lazy_editor(
+        r#"(declare-plugin! "user/tp" #:typed-commands '("barx" "bary"))"#,
+        r#"(define-typed-command! "barx" "doc" (lambda () #t))
+           (define-typed-command! "bary" "doc" (lambda () #t))"#,
+    );
+    ed.handle_key(key(':'));
+    for ch in "bar".chars() {
+        ed.handle_key(key(ch));
+    }
+    ed.handle_key(key_tab());
+
+    insta::assert_snapshot!(rows_text(minibuf_rows(&ed)), @r"
+    barx | (user/tp, not loaded)
+    bary | (user/tp, not loaded)
+    ");
+    assert!(
+        matches!(
+            ed.state
+                .config
+                .registry
+                .get_typed("barx")
+                .map(|tc| &tc.body),
+            Some(TypedBody::Lazy(_))
+        ),
+        "completing a name must not load its plugin"
+    );
+}
+
 /// `call!` resolves a name among the mappable commands only, so a typed-only
 /// lazy stub must not be activatable through `call!`: activating a plugin for
 /// a lookup that will miss again right after is a permanent side effect for a

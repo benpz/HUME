@@ -132,8 +132,8 @@ pub(crate) struct ConfigState {
     /// every `define-command!`/`declare-plugin!` dynamic and lazy entry.
     pub(in crate::editor) registry: CommandRegistry,
     /// Every completion source, native or script-registered, keyed by name.
-    /// `TypedCommand.completer` names a `Minibuf` entry here, and an
-    /// Insert-mode trigger invokes the `Buffer` ones.
+    /// A typed command's argument completer names a `Minibuf` entry here,
+    /// and an Insert-mode trigger invokes the `Buffer` ones.
     pub(in crate::editor) completion_sources: completion::SourceRegistry,
     /// Registry of configured language identities.
     pub(crate) languages: LanguageRegistry,

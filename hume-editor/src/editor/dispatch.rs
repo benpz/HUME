@@ -7,7 +7,7 @@
 //! timer bridge: fields only reachable through `&mut Editor`.
 
 use super::error::CommandError;
-use super::registry::{Dispatchable, MappableCommand, ScriptCommand};
+use super::registry::{Dispatchable, MappableCommand, ScriptCommand, TypedBody};
 use super::{Editor, commands, replay};
 use hume_core::Count;
 use hume_scripting::ScriptValue;
@@ -206,23 +206,26 @@ impl Editor {
     }
 
     /// Activates the `:` line's current target command's owning plugin, if
-    /// it is still a `TypedBody::Lazy` stub. Runs before
-    /// `EditorState::trigger_minibuf_completion`, so
-    /// a lazily-declared typed command's `#:complete` completer is visible
-    /// on the command's very first use. Without this, `register_lazy_typed_
-    /// command` (`host_impl/commands.rs`) hardcodes the stub's `completer`
-    /// to `None`, and nothing before dispatch itself would otherwise
-    /// activate the plugin to replace it. A no-op when there is no pending
-    /// activation (a real command, an unresolvable name, or no `:` line).
-    pub(in crate::editor) fn activate_minibuf_completion_target(&mut self) {
-        let Some(target) = self.state.minibuf_target_command() else {
-            return;
-        };
-        let registry = &self.state.config.registry;
-        let Some(name) = registry.typed_canonical_name(&target).map(str::to_owned) else {
-            return;
-        };
-        let Some(plugin) = registry.lazy_owner(&name).cloned() else {
+    /// it is still a `TypedBody::Lazy` stub: the command named before the
+    /// cursor once the cursor is past the name. A stub carries no doc, usage
+    /// or `#:complete` completer (`register_lazy_commands`,
+    /// `host_impl/commands.rs`), so the command's help
+    /// (`EditorState::command_line_help`) and its argument's completion
+    /// need the plugin loaded before dispatch would load it. The settle
+    /// pass runs this after every event, and Tab before
+    /// `EditorState::trigger_minibuf_completion` too. A no-op when there is
+    /// no pending activation (a real command, an unresolvable name, or no
+    /// `:` line).
+    pub(in crate::editor) fn activate_command_line_target(&mut self) {
+        let state = &self.state;
+        let Some((plugin, name)) = state
+            .minibuf_target_command()
+            .and_then(|cmd| state.config.registry.get_typed(cmd))
+            .and_then(|tc| match &tc.body {
+                TypedBody::Lazy(plugin) => Some((plugin.clone(), tc.name.to_string())),
+                TypedBody::Native { .. } | TypedBody::Script(_) => None,
+            })
+        else {
             return;
         };
         if let Err(e) = self.activate_lazy(&plugin, &name) {
@@ -230,14 +233,13 @@ impl Editor {
         }
     }
 
-    /// A minibuffer line's Tab, end to end: [`Self::activate_minibuf_completion_
-    /// target`] then `EditorState::trigger_minibuf_completion`, in one call so
-    /// the two can't be split at a call site that forgets the first, which
-    /// would silently leave a lazily-declared command's `#:complete`
-    /// unresolved on its very first use (see `activate_minibuf_completion_
-    /// target`'s own doc).
+    /// A minibuffer line's Tab, end to end: [`Self::activate_command_line_target`]
+    /// then `EditorState::trigger_minibuf_completion`, in one call so the
+    /// two can't be split at a call site that forgets the first, which would
+    /// leave a lazily-declared command's `#:complete` unresolved on its very
+    /// first use when no settle pass ran between the edit and the Tab.
     pub(in crate::editor) fn start_minibuf_completion(&mut self) {
-        self.activate_minibuf_completion_target();
+        self.activate_command_line_target();
         self.state.trigger_minibuf_completion(&self.view);
     }
 

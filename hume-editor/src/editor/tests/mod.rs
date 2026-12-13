@@ -638,6 +638,29 @@ fn minibuf_candidates(ed: &Editor) -> Vec<String> {
         .collect()
 }
 
+/// Each menu row's label, then the text in its right-hand column.
+fn row_pairs(rows: Vec<hume_ui::menu::MenuRow>) -> Vec<(String, Option<String>)> {
+    rows.into_iter()
+        .map(|row| (row.main.text().to_owned(), row.trailing))
+        .collect()
+}
+
+/// Every row of the open minibuffer completion popup, in ranked order, as
+/// [`row_pairs`].
+fn minibuf_rows(ed: &Editor) -> Vec<(String, Option<String>)> {
+    let session = ed.state.input.minibuf_completion().expect("popup open");
+    row_pairs(session.rows_in(0..session.len()))
+}
+
+/// Menu rows as text for a snapshot, one row per line: the label, then the
+/// text of its right-hand column after ` | `.
+fn rows_text(rows: Vec<(String, Option<String>)>) -> String {
+    rows.into_iter()
+        .map(|(label, trailing)| format!("{label} | {}", trailing.unwrap_or_default()))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// The last status-line message, `""` when none is set.
 fn status(ed: &Editor) -> String {
     ed.state.status_msg.text().unwrap_or_default().to_owned()

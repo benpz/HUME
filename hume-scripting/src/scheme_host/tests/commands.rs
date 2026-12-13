@@ -200,8 +200,8 @@ fn a_typed_command_takes_inline_output_and_the_name_of_its_completer() {
         &mut store,
         r#"(define-typed-command! "plain" "the doc" (lambda () 1))
            (define-typed-command! "inline" "d" (lambda () 1) #:inline-output #t)
-           (define-typed-command! "completes" "d" (lambda () 1) #:complete "path")
-           (define-typed-command! "no-completer" "d" (lambda () 1) #:complete #f)"#,
+           (define-typed-command! "completes" "d" (lambda (pane arg) 1) #:complete "path")
+           (define-typed-command! "no-completer" "d" (lambda (pane arg) 1) #:complete #f)"#,
     );
     let defined: Vec<(&str, &str, bool, Option<&str>)> = store
         .registered_typed
@@ -211,7 +211,7 @@ fn a_typed_command_takes_inline_output_and_the_name_of_its_completer() {
                 def.name.as_str(),
                 def.doc.as_str(),
                 def.body.inline_output,
-                def.completer.as_deref(),
+                def.body.completer.as_deref(),
             )
         })
         .collect();
@@ -222,6 +222,32 @@ fn a_typed_command_takes_inline_output_and_the_name_of_its_completer() {
             ("inline", "d", true, None),
             ("completes", "d", false, Some("path")),
             ("no-completer", "d", false, None),
+        ]
+    );
+}
+
+#[test]
+fn a_typed_command_takes_the_usage_of_its_argument() {
+    let mut host = editor_host();
+    let mut store = CommandStoreHost::default();
+    define(
+        &mut host,
+        &mut store,
+        r#"(define-typed-command! "plain" "d" (lambda (pane arg) 1))
+           (define-typed-command! "usage" "d" (lambda (pane arg) 1) #:usage "[<ref>]")
+           (define-typed-command! "no-usage" "d" (lambda (pane arg) 1) #:usage #f)"#,
+    );
+    let defined: Vec<(&str, Option<&str>)> = store
+        .registered_typed
+        .iter()
+        .map(|def| (def.name.as_str(), def.body.usage.as_deref()))
+        .collect();
+    assert_eq!(
+        defined,
+        [
+            ("plain", None),
+            ("usage", Some("[<ref>]")),
+            ("no-usage", None)
         ]
     );
 }

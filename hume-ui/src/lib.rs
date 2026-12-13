@@ -46,6 +46,7 @@ use popup::PopupOverlay;
 #[derive(Default)]
 pub struct OverlayViews {
     pub minibuf_completion: SharedSlot<Option<menu::MenuState>>,
+    pub command_help: SharedSlot<Option<popup::PopupState>>,
     pub popup: SharedSlot<Option<popup::PopupState>>,
     pub popup_band: SharedSlot<Option<popup::PopupRows>>,
     pub menu: SharedSlot<Option<menu::MenuState>>,
@@ -89,8 +90,9 @@ impl OverlayViews {
     /// `EngineView::overlays`. **Call once**: a second call paints each
     /// overlay twice.
     ///
-    /// List order is z-order (last paints on top): minibuffer completion,
-    /// then the hover/signature-help popup, then the selection menu, then
+    /// List order is z-order (last paints on top): the menu above the
+    /// command line and the command's help in its place (never both at
+    /// once), then the hover/signature-help popup, then the selection menu, then
     /// the LSP completion menu (an in-progress completion is the most
     /// action-relevant overlay when more than one could theoretically be
     /// visible) and the box beside it with the selected candidate's
@@ -103,6 +105,9 @@ impl OverlayViews {
         vec![
             Box::new(MenuOverlay {
                 data: self.minibuf_completion.clone(),
+            }),
+            Box::new(PopupOverlay {
+                data: self.command_help.clone(),
             }),
             Box::new(PopupOverlay {
                 data: self.popup.clone(),

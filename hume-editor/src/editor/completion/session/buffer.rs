@@ -18,7 +18,7 @@ use hume_scripting::ScriptCall;
 
 use super::super::item::CompletionItem;
 use super::super::registry::{BufferSourceId, SourceRegistry};
-use super::slots::{Invocation, ItemKey, SlotSet, SlotTokens};
+use super::slots::{Invocation, ItemKey, SlotSet, TokenFilter, sort_text};
 use crate::editor::lsp::edits;
 
 /// The coordinate system one invocation's answer was computed in: the rope
@@ -200,6 +200,12 @@ pub(in crate::editor) struct BufferSession {
     /// changes (an answer lands, a slot is dropped), not every keystroke;
     /// [`Self::rank`] only ever reads it.
     dedup_hidden: rustc_hash::FxHashSet<(u32, u32)>,
+    /// `(score, priority, slot, item)` for every candidate [`Self::rank`]
+    /// keeps, sorted into the ranked list's order. Retained across calls so
+    /// per-keystroke filtering doesn't allocate a fresh `Vec` every time.
+    /// `priority` is `BufferSourceEntry`'s own `i64`, not narrowed: it is
+    /// sorted, never used as a lookup key.
+    scored: Vec<(u32, i64, u32, u32)>,
     /// The selected item [`Self::doc_request`] last considered. It is not
     /// considered again until the selection leaves it: a request that failed
     /// or never called back is retried on the next visit, not on every
@@ -228,6 +234,7 @@ impl BufferSession {
             explicit: false,
             menu_anchor: None,
             dedup_hidden: rustc_hash::FxHashSet::default(),
+            scored: Vec::new(),
             doc_asked: None,
             core: SlotSet::new(),
         }
@@ -450,27 +457,92 @@ impl BufferSession {
     // ── Ranking ──────────────────────────────────────────────────────────────
 
     /// Re-scores every shown item against its own slot's live token text
-    /// (`live[start..head]`), with `live` supplying the document to read
-    /// that token against, or `None` when the session's buffer isn't
-    /// focused in any pane (`rerank_open_session`): nothing scores, the
-    /// ranked list empties, and `menu_anchor` becomes `None`, same as if
-    /// every slot's token had fallen out of range.
+    /// (`live[start..head]`), with its source's `MatchKind`, dropping any
+    /// item that's a no-op against that text first
+    /// (`CompletionItem::is_noop_for`) regardless of `MatchKind`, and any
+    /// item [`Self::dedup_hidden`] marks as a lower-priority duplicate.
+    /// `live` is `None` when the session's buffer isn't focused in any pane
+    /// (`rerank_open_session`): nothing scores, the ranked list empties, and
+    /// `menu_anchor` becomes `None`, same as if every slot's token had
+    /// fallen out of range.
+    ///
+    /// Rank key: score descending, then source priority descending (a
+    /// tiebreaker only, match quality stays king, applied before sortText
+    /// so a higher-priority source's item wins a tie regardless of how its
+    /// label sorts; direction matches `register_sign_source`'s own
+    /// `(priority desc, name asc)`), then sortText ascending (the server's
+    /// own ordering hint, the *only* signal left on an empty filter: nucleo
+    /// scores every haystack `0` for an empty pattern), skipped for a
+    /// `Delegated` slot, which contributes no distinguishing sortText
+    /// regardless of what its own items' `sort_text` field holds; then slot
+    /// and item index (sortText is very often duplicated across a server's
+    /// items).
     pub(in crate::editor) fn rank(&mut self, sources: &SourceRegistry, live: Option<LiveDoc<'_>>) {
-        let anchor = self
-            .core
-            .rank_with(sources, Some(&self.dedup_hidden), |inv| {
-                let doc = live.as_ref()?;
-                // An answer that landed since the last reconcile may start
-                // after the cursor; its items are skipped rather than
-                // sliced until the next reconcile drops it.
-                let token = |start: CharOffset| {
-                    (start <= doc.head).then(|| (token_text(doc.text, start, doc.head), start))
-                };
-                Some(SlotTokens {
-                    base: token(inv.span.start),
-                    groups: inv.span.starts.iter().map(|&start| token(start)).collect(),
-                })
+        let Self {
+            dedup_hidden,
+            scored,
+            core,
+            ..
+        } = self;
+        let mut anchor: Option<CharOffset> = None;
+        core.rerank(|slots, matcher, ranked| {
+            scored.clear();
+            let Some(doc) = live.as_ref() else {
+                return;
+            };
+            // An answer that landed since the last reconcile may start
+            // after the cursor; its items are skipped rather than sliced
+            // until the next reconcile drops it.
+            let token = |start: CharOffset| {
+                (start <= doc.head).then(|| (token_text(doc.text, start, doc.head), start))
+            };
+            for (s, slot) in slots.iter().enumerate() {
+                let Some(inv) = &slot.shown else { continue };
+                let entry = sources.buffer_get(slot.source);
+                // Index 0 is the token of an item with no `token_group`;
+                // group `g` is at `g + 1`. `None` skips that token's items.
+                let texts: Vec<_> = std::iter::once(inv.span.start)
+                    .chain(inv.span.starts.iter().copied())
+                    .map(&token)
+                    .collect();
+                let filters: Vec<_> = texts
+                    .iter()
+                    .map(|t| {
+                        let (text, start) = t.as_ref()?;
+                        Some((TokenFilter::new(matcher, text), *start))
+                    })
+                    .collect();
+                for (i, item) in inv.items().iter().enumerate() {
+                    let group = item.token_group.map_or(0, |g| g as usize + 1);
+                    let Some(Some((filter, start))) = filters.get(group) else {
+                        continue;
+                    };
+                    if item.is_noop_for(filter.text())
+                        || dedup_hidden.contains(&(s as u32, i as u32))
+                    {
+                        continue;
+                    }
+                    if let Some(score) = filter.score(matcher, entry.match_kind, item) {
+                        scored.push((score, entry.priority, s as u32, i as u32));
+                        anchor = Some(anchor.map_or(*start, |cur| cur.min(*start)));
+                    }
+                }
+            }
+            let sort_key_of = |s: u32, i: u32| -> &str {
+                let slot = &slots[s as usize];
+                sort_text(
+                    sources.buffer_get(slot.source).match_kind,
+                    slot.item(i as usize),
+                )
+            };
+            scored.sort_unstable_by(|a, b| {
+                b.0.cmp(&a.0)
+                    .then_with(|| b.1.cmp(&a.1))
+                    .then_with(|| sort_key_of(a.2, a.3).cmp(sort_key_of(b.2, b.3)))
+                    .then((a.2, a.3).cmp(&(b.2, b.3)))
             });
+            ranked.extend(scored.iter().map(|&(_, _, s, i)| (s, i)));
+        });
         self.menu_anchor = anchor
             .zip(live)
             .map(|(start, doc)| Tracked::new(doc.text.snap(start), doc.text));

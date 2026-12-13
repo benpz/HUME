@@ -18,7 +18,7 @@ use hume_scripting::host::EmittedWord;
 use super::super::super::line_input::LineInput;
 use super::super::item::{CandidateKey, CompletionItem};
 use super::super::registry::{MinibufSourceId, SourceRegistry};
-use super::slots::{Invocation, SlotSet, SlotTokens};
+use super::slots::{Invocation, SlotSet, TokenFilter, sort_text};
 use hume_core::{AnswerEnd, FirstTab, HostToken, MatchKind};
 
 /// Byte range in [`MinibufSession`]'s own line that a `Minibuf`
@@ -220,11 +220,14 @@ impl MinibufSession {
 
     // ── Ranking ──────────────────────────────────────────────────────────────
 
-    /// Re-scores every shown item against the line's text from each span's
-    /// start to the cursor; see `SlotSet::rank_with`'s own doc for the
-    /// shared rank key. No `dedup` argument: this target has none. Nothing
-    /// is picked afterwards except a pick kept across the parts of an
-    /// answer whose candidate still ranks.
+    /// Re-scores every shown item against the line's text from its span's
+    /// start to the cursor, with its source's `MatchKind`. An item equal to
+    /// the typed text stays: it is a candidate the line can hold, and the
+    /// `:` line's menu lists a name typed whole before the names that
+    /// extend it. Rank key: score descending, then sortText ascending
+    /// unless the source is `Delegated` (its own order stands), then item
+    /// index. Nothing is picked afterwards except a pick kept across the
+    /// parts of an answer whose candidate still ranks.
     pub(in crate::editor) fn rank(&mut self, sources: &SourceRegistry) {
         let Self {
             line,
@@ -233,13 +236,32 @@ impl MinibufSession {
             kept_pick,
             core,
         } = self;
-        *menu_anchor = core.rank_with(sources, None, |inv| {
-            let start = inv.span.bytes.start;
-            Some(SlotTokens::single(
-                line.text()[start..line.cursor()].to_owned(),
-                start,
-            ))
+        let mut anchor: Option<usize> = None;
+        core.rerank(|slots, matcher, ranked| {
+            let mut scored: Vec<(u32, &str, u32, u32)> = Vec::new();
+            for (s, slot) in slots.iter().enumerate() {
+                let Some(inv) = &slot.shown else { continue };
+                let start = inv.span.bytes.start;
+                let filter = TokenFilter::new(matcher, &line.text()[start..line.cursor()]);
+                let match_kind = sources.minibuf_get(slot.source).match_kind;
+                let before = scored.len();
+                for (i, item) in inv.items().iter().enumerate() {
+                    if let Some(score) = filter.score(matcher, match_kind, item) {
+                        scored.push((score, sort_text(match_kind, item), s as u32, i as u32));
+                    }
+                }
+                if scored.len() > before {
+                    anchor = Some(anchor.map_or(start, |cur| cur.min(start)));
+                }
+            }
+            scored.sort_unstable_by(|a, b| {
+                b.0.cmp(&a.0)
+                    .then_with(|| a.1.cmp(b.1))
+                    .then((a.2, a.3).cmp(&(b.2, b.3)))
+            });
+            ranked.extend(scored.iter().map(|&(_, _, s, i)| (s, i)));
         });
+        *menu_anchor = anchor;
         *picked = kept_pick
             .take()
             .is_some_and(|key| core.select_where(|item| key.matches(item)));

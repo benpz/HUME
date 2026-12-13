@@ -320,8 +320,9 @@ impl CompletionItem {
     }
 
     /// Whether accepting this item would change nothing beyond leaving
-    /// `typed` in place. `rank` drops these before scoring, so no source
-    /// has to filter its own already-typed token back out by hand.
+    /// `typed` in place. `BufferSession::rank` drops these before scoring,
+    /// so no source has to filter its own already-typed token back out by
+    /// hand.
     ///
     /// An LSP item needs no exemption from this: HUME
     /// advertises no `completionItem.resolveSupport`

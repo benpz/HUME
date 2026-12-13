@@ -126,6 +126,9 @@ impl Editor {
             // it is reconciled on every pass, like `detect_buffer_enter`'s
             // focus check. A `Minibuf` session watches no buffer.
             self.state.reconcile_completion(&self.view);
+            // Inside the fixpoint: loading the plugin of the command the `:`
+            // line names queues work of its own.
+            self.activate_command_line_target();
             self.state.queue_completion_cancels();
             self.state.request_selected_completion_doc();
             // After the session is reconciled, so the box's text is the

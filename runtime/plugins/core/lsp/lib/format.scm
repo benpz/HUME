@@ -103,5 +103,5 @@
     (lsp/format-document! pane (if (null? ranges) #f (lambda () (car ranges))) done #t)))
 
 (define-typed-command! "format-source"
-  ":format-source — format the buffer via LSP from the command line."
+  "Format the buffer through its language server."
   (lambda (pane) (lsp/format-source! pane)))

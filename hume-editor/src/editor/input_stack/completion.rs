@@ -213,7 +213,7 @@ impl Editor {
     /// token's start rather than the live cursor (which drifts as the user
     /// types further into the token). `Buffer`-target only; a
     /// `Minibuf`-target session renders through
-    /// [`Editor::sync_minibuf_completion_view`] instead, into its own slot.
+    /// [`Editor::sync_command_line_views`] instead, into its own slot.
     ///
     /// Called every frame from `prepare_frame`'s overlay sync after its
     /// scroll step, with the frame's layout and the cursor cell that step

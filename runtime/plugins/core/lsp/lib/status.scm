@@ -5,9 +5,11 @@
   (lambda (pane) (lsp-show-status! pane)))
 
 (define-typed-command! "lsp-stop"
-  "Stop an LSP server: :lsp-stop [name] (default: every server on this buffer)."
-  (lambda (pane arg) (lsp-stop! (if (string? arg) arg pane))))
+  "Stop an LSP server, or every server on this buffer."
+  (lambda (pane arg) (lsp-stop! (if (string? arg) arg pane)))
+  #:usage "[<server>]")
 
 (define-typed-command! "lsp-restart"
-  "Restart an LSP server: :lsp-restart [name] (default: every server on this buffer)."
-  (lambda (pane arg) (lsp-restart! (if (string? arg) arg pane))))
+  "Restart an LSP server, or every server on this buffer."
+  (lambda (pane arg) (lsp-restart! (if (string? arg) arg pane)))
+  #:usage "[<server>]")

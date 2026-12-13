@@ -13,9 +13,8 @@ pub(in crate::editor) const GET_SOURCE: &str = "get";
 /// Prefix-filter `items` and wrap each into a `CompletionItem`, sorted
 /// alphabetically. A `Delegated` source's own order is what the session's
 /// rank key preserves (see `MatchKind::Delegated`'s doc), so the order is
-/// established right here rather than left to a tiebreak. A fully-typed
-/// value is filtered out later, by `SlotSet::rank_with`'s own no-op
-/// check, not here.
+/// established right here rather than left to a tiebreak. A fully typed
+/// value stays a candidate.
 fn prefix_completions<'a>(
     items: impl Iterator<Item = &'a str>,
     prefix: &str,

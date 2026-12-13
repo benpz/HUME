@@ -3,7 +3,7 @@ use std::borrow::Cow;
 use super::builder::ecmd_pane;
 use crate::editor::commands::{cmd_undo_selection_change, typed_quit};
 use crate::editor::registry::{
-    ArgExpansion, CommandRegistry, NativeTyped, SelectionEffect, TypedBody, TypedCommand,
+    CommandRegistry, NativeTyped, SelectionEffect, TypedBody, TypedCommand,
 };
 
 fn typed(name: &'static str, aliases: &'static [&'static str]) -> TypedCommand {
@@ -15,8 +15,6 @@ fn typed(name: &'static str, aliases: &'static [&'static str]) -> TypedCommand {
             native: NativeTyped::Force(typed_quit),
             jump: None,
         },
-        completer: None,
-        arg_expansion: ArgExpansion::Paths,
     }
 }
 

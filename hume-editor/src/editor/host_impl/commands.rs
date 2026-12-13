@@ -1,9 +1,7 @@
 //! `EditorHostImpl`'s command registry queries, synchronous native
 //! dispatch, and script command registration.
 
-use crate::editor::registry::{
-    ArgExpansion, MappableCommand, ScriptCommand, TypedBody, TypedCommand,
-};
+use crate::editor::registry::{MappableCommand, ScriptCommand, Takes, TypedBody, TypedCommand};
 
 use super::EditorHostImpl;
 use hume_scripting::CommandProc;
@@ -57,6 +55,31 @@ impl<'a> CommandWrites for EditorHostImpl<'a> {
     ) -> Result<(), String> {
         CommandProc::Typed(def.body.proc.clone())
             .check_define(&def.name, self.state.config.registry.holder(&def.name))?;
+        if def
+            .body
+            .usage
+            .as_deref()
+            .is_some_and(|u| u.trim().is_empty())
+        {
+            return Err(format!(
+                "`#:usage` of '{}' is blank: give the argument's notation, or #f",
+                def.name
+            ));
+        }
+        let arg_keyword = [
+            ("#:usage", def.body.usage.is_some()),
+            ("#:complete", def.body.completer.is_some()),
+        ]
+        .into_iter()
+        .find_map(|(keyword, given)| given.then_some(keyword));
+        if let Some(keyword) = arg_keyword
+            && !Takes::of_script(&def.body).takes_arg()
+        {
+            return Err(format!(
+                "`{keyword}` is for an argument, but the procedure of '{}' takes none",
+                def.name
+            ));
+        }
         self.state
             .config
             .registry
@@ -65,8 +88,6 @@ impl<'a> CommandWrites for EditorHostImpl<'a> {
                 doc: def.doc.into(),
                 aliases: &[],
                 body: TypedBody::Script(def.body),
-                completer: def.completer.map(std::borrow::Cow::Owned),
-                arg_expansion: ArgExpansion::Paths,
             })
             .map_err(|reason| reason.to_string())
     }
@@ -114,8 +135,6 @@ impl<'a> CommandWrites for EditorHostImpl<'a> {
                 doc: std::borrow::Cow::Borrowed(""),
                 aliases: &[],
                 body: TypedBody::Lazy(plugin.clone()),
-                completer: None,
-                arg_expansion: ArgExpansion::Paths,
             })?;
         }
         Ok(())

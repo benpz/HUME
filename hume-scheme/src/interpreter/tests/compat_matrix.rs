@@ -119,7 +119,11 @@ const DEFINITIONS: &[Definition] = &[
     definition(
         "define-typed-command!",
         &["name", "doc", "proc"],
-        &[named("inline-output", FALSE), named("complete", FALSE)],
+        &[
+            named("inline-output", FALSE),
+            named("complete", FALSE),
+            named("usage", FALSE),
+        ],
     ),
     definition(
         "register-lsp-server!",

@@ -103,7 +103,7 @@
 ;; ── Commands ──────────────────────────────────────────────────────────────────
 
 (define-typed-command! "plum-install-theme"
-  "Install (or reinstall) a theme repo's themes/*.toml by \"user/repo\" GitHub slug, always from a clean re-clone."
+  "Install (or reinstall) a theme repo's themes/*.toml by GitHub slug, always from a clean re-clone."
   (lambda (pane arg)
     (plum/report-failure! "install"
       (lambda ()
@@ -116,7 +116,7 @@
               (let ((names (plum/sync-theme-files! slug old-names)))
                 (plum/write-line (plum/msg "installed " slug ": " (string-join names ", ")))
                 (log! 'info (plum/msg "run :theme " (car names) " to try it")))))))))
-  #:inline-output #t)
+  #:inline-output #t #:usage "<user/repo>")
 
 (define-typed-command! "plum-update-themes"
   "Bring every installed theme repo to its latest commit and re-sync its themes/*.toml."
@@ -153,7 +153,7 @@
   #:target 'minibuf #:match 'string)
 
 (define-typed-command! "plum-remove-theme"
-  "Remove an installed theme repo's themes/*.toml and its clone, by \"user/repo\" GitHub slug."
+  "Remove an installed theme repo's themes/*.toml and its clone, by GitHub slug."
   (lambda (pane arg)
     (plum/report-failure! "remove"
       (lambda ()
@@ -168,4 +168,4 @@
                     (plum/drop-theme-names! names (plum/other-theme-repos slug))
                     (remove-dir! src-dir)
                     (log! 'info (plum/msg "removed " slug ": " (string-join names ", ")))))))))))
-  #:complete "plum:themes")
+  #:complete "plum:themes" #:usage "<user/repo>")

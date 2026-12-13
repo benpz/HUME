@@ -10,6 +10,8 @@
 //! - `accept.rs`: what accepting a candidate writes, single- and
 //!   multi-cursor, with and without server edits.
 //! - `minibuf.rs`: the `:` line's Tab completion.
+//! - `command_line_help.rs`: the menu and help the `:` line shows as it is
+//!   typed.
 //! - `render.rs`: the menu's geometry, its documentation box, and the
 //!   three render snapshots.
 //!
@@ -21,10 +23,19 @@
 use super::*;
 
 mod accept;
+mod command_line_help;
 mod menu_keys;
 mod minibuf;
 mod render;
 mod sources;
+
+/// `:` then `input`, through `handle_key`, with no Tab.
+fn command_line(ed: &mut Editor, input: &str) {
+    ed.handle_key(key(':'));
+    for ch in input.chars() {
+        ed.handle_key(key(ch));
+    }
+}
 
 /// The completion popup's picked row, `None` while a `:` line popup has
 /// nothing picked.

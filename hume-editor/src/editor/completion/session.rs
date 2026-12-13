@@ -5,11 +5,11 @@
 //! reconciles the buffer session with its text; this module knows only what
 //! a source said and where.
 //!
-//! Ranking and menu bookkeeping are shared in [`slots::SlotSet`], generic over
-//! each target's id and span types. What differs (accepting as a buffer edit
-//! vs. a splice into the minibuffer, further-typing behavior, cross-source
-//! dedup) belongs to each session type, so the type itself says which target
-//! a caller holds.
+//! Menu bookkeeping is shared in [`slots::SlotSet`], generic over each
+//! target's id and span types. What differs (ranking, accepting as a buffer
+//! edit vs. a splice into the minibuffer, further-typing behavior,
+//! cross-source dedup) belongs to each session type, so the type itself says
+//! which target a caller holds.
 //!
 //! Every fact about a source's answer (document snapshot, token span, items,
 //! `isIncomplete`) is per-[`slots::Invocation`], not session-wide, so
@@ -28,6 +28,7 @@ pub(in crate::editor) use buffer::{BufferSession, LiveDoc, Reconciled};
 pub(in crate::editor) use minibuf::MinibufSession;
 pub(in crate::editor) use slots::{Invocation, ItemKey};
 
+use super::prefix_matches;
 use super::registry::SourceRegistry;
 
 /// A completion session as it ends, of either target.
@@ -46,19 +47,6 @@ pub(in crate::editor) trait EndingSession {
 /// here).
 fn contains_cursor<T: PartialOrd>(range: &Range<T>, pos: T) -> bool {
     range.start <= pos && pos <= range.end
-}
-
-/// Boundary-safe prefix check: `str::get` returns `None` (never a panic)
-/// when `prefix.len()` lands off a char boundary or past `haystack`'s end,
-/// matching `complete_command`'s own original safety for non-ASCII names.
-fn prefix_matches(haystack: &str, prefix: &str, case_sensitive: bool) -> bool {
-    if case_sensitive {
-        haystack.starts_with(prefix)
-    } else {
-        haystack
-            .get(..prefix.len())
-            .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
-    }
 }
 
 #[cfg(test)]

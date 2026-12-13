@@ -121,6 +121,9 @@ numbers directly.
   one, name the production path that reaches its state; if none does, a
   behaviour-preserving change gets no red run, not an invented scenario.
   A mouse test draws a frame (`draw`), not just `frame`.
+- **L47** — Two targets whose policies differ get their own path over shared
+  bookkeeping. A shared function growing `Option` parameters and per-target
+  stand-in values is the sign that one policy is being bent to fit the other.
 
 ---
 
@@ -1470,3 +1473,25 @@ primitive instead of another workaround around the wrong tool.
 **Files:** `hume-scripting/src/builtins/edits.rs` (`edit_text`),
 `hume-editor/src/editor/host_impl/edits.rs`,
 `user-manual/docs/writing-plugins/text.md` (Example: Markdown headings).
+
+## L47 — Two completion targets shared one ranking, with exceptions (2026-12-13)
+
+**Root cause:** Insert-mode and `:` line completion ranked through one
+function. The Insert menu's rules (drop the word already typed, hide
+duplicates across sources, break ties by source priority) reached the `:`
+line as an `Option` parameter it passed `None` and a priority it faked as
+`0`. The drop applied to both: when the `:` line started listing commands
+as they are typed, with a name typed whole first, its Tab ranked a different
+list from the menu on screen, and `:write` Tab picked `write-all`. The first
+proposed fix was one more exception for command names.
+
+**Prevention rule:** When two callers of a shared function need different
+policies, give each its own path and share only what both mean the same way
+(here the slot bookkeeping and the per-kind matching). Before adding a
+parameter, flag or stand-in value that one caller passes only to switch the
+other caller's rule off, count those already there: each one is the same
+signal.
+
+**Files:** `hume-editor/src/editor/completion/session/slots.rs`
+(`SlotSet::rerank`, `TokenFilter`), `session/buffer.rs` (`BufferSession::rank`),
+`session/minibuf.rs` (`MinibufSession::rank`).

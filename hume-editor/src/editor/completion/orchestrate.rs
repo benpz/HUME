@@ -320,19 +320,58 @@ impl EditorState {
 
     // ── Minibuffer target ────────────────────────────────────────────────────
 
+    /// Which part of the open `:` line the cursor is in; `None` when the open
+    /// minibuffer is not the `:` line.
+    fn open_command_line_part(&self) -> Option<CommandLinePart<'_>> {
+        let mb = self.input.minibuf()?;
+        (mb.completion == Some(PromptCompletion::CommandLine))
+            .then(|| command_line_part(mb.line().text(), mb.line().cursor()))
+    }
+
     /// The `:` line's current target command name, if the open minibuffer
     /// is the `:` line and the cursor sits past it (in its argument).
-    /// `Editor::activate_minibuf_completion_target` reads this before
-    /// calling [`Self::trigger_minibuf_completion`], to activate a still-
-    /// `TypedBody::Lazy` owner (see that method's own doc) before the
-    /// resolve below runs.
-    pub(in crate::editor) fn minibuf_target_command(&self) -> Option<String> {
-        let mb = self.input.minibuf()?;
-        if mb.completion != Some(PromptCompletion::CommandLine) {
-            return None;
+    /// `Editor::activate_command_line_target` reads this to activate a
+    /// still-`TypedBody::Lazy` owner.
+    pub(in crate::editor) fn minibuf_target_command(&self) -> Option<&str> {
+        match self.open_command_line_part()? {
+            CommandLinePart::Argument { cmd, .. } => Some(cmd),
+            CommandLinePart::Name(_) => None,
         }
-        let (name, _) = target_command_name(mb.line().text(), mb.line().cursor())?;
-        Some(name.to_owned())
+    }
+
+    /// What the `:` line shows as it is typed, without a Tab: while the
+    /// cursor is in a command name of at least one character, the menu of
+    /// the commands it could be, from the same candidates Tab completes
+    /// ([`super::simple::command_candidates`]); past the name of a command,
+    /// that command's help. Read from the live line on every frame, so it
+    /// never outlives the text it describes.
+    pub(in crate::editor) fn command_line_help(&self) -> Option<CommandLineHelp> {
+        let part = self.open_command_line_part()?;
+        match part {
+            CommandLinePart::Name(_) => {
+                let name = part.listed_name()?;
+                let rows: Vec<_> =
+                    super::simple::command_candidates(&self.config.registry, name.prefix())
+                        .iter()
+                        .map(|item| item.menu_row(true))
+                        .collect();
+                (!rows.is_empty()).then(|| CommandLineHelp::Menu {
+                    anchor: name.last_word_span().start,
+                    rows,
+                })
+            }
+            CommandLinePart::Argument { cmd, .. } => {
+                let tc = self.config.registry.get_typed(cmd)?;
+                Some(CommandLineHelp::Command {
+                    usage: tc.takes().map_or_else(
+                        || format!(":{}", tc.name),
+                        |takes| takes.usage_line(&tc.name),
+                    ),
+                    doc: super::simple::shown_doc(tc),
+                    aliases: tc.aliases,
+                })
+            }
+        }
     }
 
     /// The first Tab on a minibuffer line that completes: resolves the one
@@ -391,15 +430,24 @@ impl EditorState {
     /// full: nothing → the popup never shows; one candidate → applied,
     /// popup gone; two or more → under `CommonPrefix` the
     /// candidates' common prefix is applied and nothing is picked, under
-    /// `FirstCandidate` the first is picked and applied. The popup stays for
-    /// Tab to cycle. Runs at open (native sources answer inline) and again
-    /// when a pending script source's answer or part of one lands, so the
-    /// re-rank always runs first: a previous selection index has no meaning
-    /// against the new order. While a source still owes an answer the popup
-    /// shows what has landed. A pick kept across the parts of an answer
-    /// skips the policy: the line already holds that candidate.
+    /// `FirstCandidate` the first is picked and applied. A command name
+    /// whose candidates were already on screen as it was typed
+    /// ([`CommandLinePart::listed_name`]) gets its first one picked under
+    /// either setting: the list is open before the Tab, so the Tab steps
+    /// into it.
+    /// The popup stays for Tab to cycle. Runs at open (native sources answer
+    /// inline) and again when a pending script source's answer or part of
+    /// one lands, so the re-rank always runs first: a previous selection
+    /// index has no meaning against the new order. While a source still
+    /// owes an answer the popup shows what has landed. A pick kept across
+    /// the parts of an answer skips the policy: the line already holds that
+    /// candidate.
     fn settle_minibuf_session(&mut self, view: &EngineView, r: LayerRef) {
-        let first_candidate = self.settings.command_completion == CommandCompletion::FirstCandidate;
+        let first_candidate = self.settings.command_completion == CommandCompletion::FirstCandidate
+            || self
+                .open_command_line_part()
+                .and_then(CommandLinePart::listed_name)
+                .is_some();
         let Some(layer) = self.input.at_mut::<MinibufCompletionLayer>(r) else {
             return;
         };
@@ -659,15 +707,60 @@ fn invoke_minibuf_source(
     }
 }
 
-/// The `:` line's own command name and the byte offset one past it (and
-/// its optional trailing `!`). `None` if the cursor hasn't moved past the
-/// name yet, still typing it. Uses the same name-shape rule
+/// What the `:` line shows as it is typed, before any Tab.
+pub(in crate::editor) enum CommandLineHelp {
+    /// The commands the name typed so far could be, and the byte offset of
+    /// the name, which the menu sits under.
+    Menu {
+        anchor: usize,
+        rows: Vec<hume_ui::menu::MenuRow>,
+    },
+    /// The help of the command the name before the cursor names: how it is
+    /// typed, its doc and its aliases.
+    Command {
+        usage: String,
+        doc: String,
+        aliases: &'static [&'static str],
+    },
+}
+
+/// Which part of the `:` line the cursor is in.
+#[derive(Clone, Copy)]
+enum CommandLinePart<'a> {
+    /// The command name, typed so far: the whole line up to the cursor.
+    Name(MinibufArg<'a>),
+    /// Past the name `cmd` (and its optional `!`): the argument, from where
+    /// the name ends. `cmd` is empty when the line starts with no name.
+    Argument { cmd: &'a str, arg: MinibufArg<'a> },
+}
+
+impl<'a> CommandLinePart<'a> {
+    /// The command name the `:` line lists the candidates of as it is
+    /// typed: a name of at least one character.
+    fn listed_name(self) -> Option<MinibufArg<'a>> {
+        match self {
+            Self::Name(name) if !name.prefix().is_empty() => Some(name),
+            Self::Name(_) | Self::Argument { .. } => None,
+        }
+    }
+}
+
+/// Splits the `:` line at the cursor with the name-shape rule
 /// `run_command_line` itself uses
-/// (`input_stack::command::scan_command_name`), so completion never picks
-/// a different command than Enter would actually run.
-fn target_command_name(input: &str, cursor: usize) -> Option<(&str, usize)> {
-    let (cmd, _, cmd_end) = crate::editor::input_stack::command::scan_command_name(input);
-    (cursor > cmd_end).then_some((cmd, cmd_end))
+/// (`input_stack::command::scan_command_name`), so completion and help never
+/// read a different command than Enter would run. A cursor moved back into
+/// the name, past a space already typed, is in the name; a cursor past the
+/// `!` that ends a name is past it.
+fn command_line_part(input: &str, cursor: usize) -> CommandLinePart<'_> {
+    let (cmd, force, cmd_end) = crate::editor::input_stack::command::scan_command_name(input);
+    if cursor > cmd_end || (force && cursor == cmd_end) {
+        CommandLinePart::Argument {
+            cmd,
+            arg: MinibufArg::new(input, cmd_end, cursor),
+        }
+    } else {
+        CommandLinePart::Name(MinibufArg::new(input, 0, cursor))
+    }
 }
 
 /// Resolves which registered source applies to `completion`'s line in its
@@ -678,18 +771,18 @@ fn target_command_name(input: &str, cursor: usize) -> Option<(&str, usize)> {
 /// argument completer, completing from where the name ends. A line that
 /// names its source completes the whole line.
 fn resolve_minibuf_source<'a>(
-    registry: &CommandRegistry,
+    registry: &'a CommandRegistry,
     completion: PromptCompletion,
     input: &'a str,
     cursor: usize,
-) -> Option<(std::borrow::Cow<'static, str>, MinibufArg<'a>)> {
-    use std::borrow::Cow;
-    let (name, floor) = match completion {
-        PromptCompletion::Source(name) => (Cow::Borrowed(name), 0),
-        PromptCompletion::CommandLine => match target_command_name(input, cursor) {
-            None => (Cow::Borrowed(super::COMMAND_SOURCE), 0),
-            Some((cmd, cmd_end)) => (registry.get_typed(cmd)?.completer.clone()?, cmd_end),
+) -> Option<(&'a str, MinibufArg<'a>)> {
+    Some(match completion {
+        PromptCompletion::Source(name) => (name, MinibufArg::new(input, 0, cursor)),
+        PromptCompletion::CommandLine => match command_line_part(input, cursor) {
+            CommandLinePart::Name(name) => (super::COMMAND_SOURCE, name),
+            CommandLinePart::Argument { cmd, arg } => {
+                (registry.get_typed(cmd)?.takes()?.completer()?, arg)
+            }
         },
-    };
-    Some((name, MinibufArg::new(input, floor, cursor)))
+    })
 }

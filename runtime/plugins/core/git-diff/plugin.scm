@@ -159,11 +159,11 @@
     (git-diff/entry-get pane git-diff/entry-inline?)))
 
 (define-typed-command! "toggle-git-signs"
-  (string-append git-diff/toggle-signs-doc " Optional argument: a git ref to diff against, e.g. :toggle-git-signs HEAD~2 (default: the `ref` config value, shared with toggle-inline-diff).")
+  (string-append git-diff/toggle-signs-doc " The ref defaults to the `ref` config value.")
   (lambda (pane arg) (git-diff/run-toggle! pane git-diff/entry-signs? set-git-diff/entry-signs! "signs" arg))
-  #:complete "git-diff:refs")
+  #:complete "git-diff:refs" #:usage "[<ref>]")
 
 (define-typed-command! "toggle-inline-diff"
-  (string-append git-diff/toggle-inline-doc " Optional argument: a git ref to diff against, e.g. :toggle-inline-diff HEAD~2 (default: the `ref` config value, shared with toggle-git-signs).")
+  (string-append git-diff/toggle-inline-doc " The ref defaults to the `ref` config value.")
   (lambda (pane arg) (git-diff/run-toggle! pane git-diff/entry-inline? set-git-diff/entry-inline! "inline diff" arg))
-  #:complete "git-diff:refs")
+  #:complete "git-diff:refs" #:usage "[<ref>]")

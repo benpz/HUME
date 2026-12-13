@@ -60,7 +60,7 @@
     (when d
       (lsp/diag-jump-to! pane d))))
 
-(define-typed-command! "diagnostics" ":diagnostics — list this buffer's diagnostics."
+(define-typed-command! "diagnostics" "List this buffer's diagnostics."
   (lambda (pane)
     (let ((diags (diagnostics-for-buffer pane)))
       (if (null? diags)

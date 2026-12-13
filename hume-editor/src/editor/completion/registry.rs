@@ -1,8 +1,9 @@
 //! Every completion source the editor knows: the native minibuffer
 //! sources compiled in, plus whatever Scheme registered via
 //! `(register-completion-source! …)`. **Two separate namespaces, one per
-//! target**: a `TypedCommand.completer` or the `|` line names an entry in [`SourceRegistry::minibuf`],
-//! an Insert-mode trigger invokes entries in [`SourceRegistry::buffer`]. A
+//! target**: a typed command's argument completer or the `|` line names an
+//! entry in [`SourceRegistry::minibuf`], an Insert-mode trigger invokes
+//! entries in [`SourceRegistry::buffer`]. A
 //! name can be taken in both namespaces at once: `"path"` as a `Buffer`
 //! source and `"path"` as a `Minibuf` source are two unrelated
 //! registrations, not a collision, because there is no shared id space for
@@ -186,7 +187,7 @@ impl SourceRegistry {
         Self {
             buffer: Vec::new(),
             minibuf: vec![
-                universe(simple::COMMAND_SOURCE, false, simple::complete_command),
+                delegated(simple::COMMAND_SOURCE, simple::complete_command),
                 universe(
                     simple::BUFFER_NAME_SOURCE,
                     true,

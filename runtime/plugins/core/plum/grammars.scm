@@ -273,7 +273,7 @@
             (let ((plan (plum/served-plan (list name))))
               (when (= (plum/install-plan! plan) (length plan))
                 (plum/write-line (plum/msg "installed grammar for " name)))))))))
-  #:inline-output #t #:complete "plum:grammars")
+  #:inline-output #t #:complete "plum:grammars" #:usage "[<language>]")
 
 (define-command! "plum/ensure-grammars"
   "Install the grammars of the named languages (a list) that are not yet installed."

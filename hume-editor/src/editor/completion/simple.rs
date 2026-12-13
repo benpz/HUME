@@ -1,21 +1,65 @@
-use super::{CompletionCtx, CompletionItem};
+use std::ops::Range;
+
+use super::{CompletionCtx, CompletionItem, MinibufArg};
+use crate::editor::registry::{CommandRegistry, TypedBody, TypedCommand};
 
 // ── Command name ──────────────────────────────────────────────────────────────
 
 /// The source the `:` prompt completes a command name from.
 pub(in crate::editor) const COMMAND_SOURCE: &str = "command";
 
-/// Every typed command's canonical name, filtered case-insensitively by the
-/// session. Aliases are left out so `w` does not clutter the list beside
-/// `write`.
-pub(super) fn complete_command(ctx: &CompletionCtx<'_>) -> Vec<CompletionItem> {
-    let mut names: Vec<&str> = ctx.registry.typed_names().collect();
-    names.sort_unstable();
-    names.dedup();
-    names
+/// The typed commands the command name typed so far could be, with the
+/// word it replaces: [`command_candidates`] of the argument's prefix.
+pub(super) fn complete_command(
+    arg: &MinibufArg<'_>,
+    ctx: &CompletionCtx<'_>,
+) -> (Range<usize>, Vec<CompletionItem>) {
+    (
+        arg.last_word_span(),
+        command_candidates(ctx.registry, arg.prefix()),
+    )
+}
+
+/// Every typed command whose name starts with `typed` or that has an alias
+/// equal to it, ignoring ASCII case: the one `typed` names whole first, then
+/// the others by name. An alias matches only whole, so `w` does not also
+/// list `toggle-soft-wrap` for its alias `wrap`.
+///
+/// A row shows the command's aliases beside its name and its
+/// [`shown_doc`].
+pub(super) fn command_candidates(registry: &CommandRegistry, typed: &str) -> Vec<CompletionItem> {
+    let named = registry.get_typed(typed).map(|tc| &tc.name);
+    let mut matches: Vec<_> = registry
+        .typed_commands()
+        .filter_map(|tc| {
+            let exact = named == Some(&tc.name);
+            (exact || super::prefix_matches(&tc.name, typed, false)).then_some((exact, tc))
+        })
+        .collect();
+    matches.sort_unstable_by_key(|&(exact, tc)| (!exact, tc.name.as_ref()));
+    matches
         .into_iter()
-        .map(|name| CompletionItem::plain(name.to_owned(), name.to_owned()))
+        .map(|(_, tc)| {
+            let label = match tc.aliases {
+                [] => tc.name.to_string(),
+                aliases => format!("{} ({})", tc.name, aliases.join(", ")),
+            };
+            CompletionItem {
+                detail: Some(shown_doc(tc)),
+                ..CompletionItem::plain(label, tc.name.to_string())
+            }
+        })
         .collect()
+}
+
+/// The doc the `:` line shows for `tc`. A lazy stub has no doc until its
+/// plugin loads, so it names the plugin instead, but not the plugin's entry
+/// file that defines the command.
+pub(super) fn shown_doc(tc: &TypedCommand) -> String {
+    match &tc.body {
+        TypedBody::Lazy(entry) => format!("({}, not loaded)", entry.plugin),
+        TypedBody::Native { .. } | TypedBody::Script(_) => tc.doc.to_string(),
+    }
 }
 
 // ── Buffer name ───────────────────────────────────────────────────────────────

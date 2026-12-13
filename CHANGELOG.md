@@ -10,6 +10,11 @@
 
 ### Panes & interface
 - New `Ctrl-p z` zooms the focused pane to fill its tab and toggles back, and the new `Zoom` statusline element, in the default statusline, shows while a tab is zoomed.
+- The `:` prompt lists the commands a name could be as you type it, with a description of each, then shows the help of the command you named. The first `Tab` on a command name fills in the first command listed, whatever `command-completion` is set to.
+
+### Plugins & scripting
+- `define-typed-command!` takes `#:usage`, how the command's argument is written, which the `:` prompt shows in the command's help.
+- `define-typed-command!` refuses `#:complete` on a procedure that takes no argument: give the procedure an `arg` parameter, or drop `#:complete`.
 
 ### Performance
 - Files with very long lines, such as minified JSON or JavaScript, draw and scroll much faster: with `wrap-mode` set to `none` a frame no longer slows down with the length of the line.
@@ -17,6 +22,7 @@
 ### Fixes
 - Enter, `o`, `O` and `J` keep a repeated comment marker such as `;;` or `///` whole, rather than continuing or dropping only its first part.
 - `:wq!` keeps the buffer open when the write fails, so its unsaved changes are not lost.
+- `Tab` on a `:` argument typed in full, such as a file name, keeps it and lists the longer matches, rather than replacing it with the only longer one.
 
 ## [0.24.0] - 2026-12-12
 

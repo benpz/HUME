@@ -105,7 +105,7 @@ See [Key bindings](configuration.md#key-bindings) for the key-string grammar and
 | Call | Effect |
 |------|--------|
 | `define-command!` | `(define-command! name doc proc [#:repeatable bool] [#:inline-output bool])`{.sig} Register `name` as an editor command. Both keywords default to `#f` |
-| `define-typed-command!` | `(define-typed-command! name doc proc [#:inline-output bool] [#:complete source])`{.sig} Register `name` as a typed command, reachable as `:name`. `#:complete` names a completion source for its argument |
+| `define-typed-command!` | `(define-typed-command! name doc proc [#:inline-output bool] [#:complete source] [#:usage text])`{.sig} Register `name` as a typed command, reachable as `:name`. `#:complete` names a completion source for its argument, and `#:usage` how its argument is written |
 | `call!` | `(call! name args ...)`{.sig} Run an editor command (built-in or Scheme-defined), activating its plugin on demand. A built-in command takes `pane`, an optional count and extend flag, then the character or pattern for the few that need one; see [Calling other commands](writing-plugins/commands.md#calling-other-commands). Raises for a command that runs only from a key, such as `pipe` |
 | `on-next-char!` | `(on-next-char! callback)`{.sig} Call `callback` with the next key typed as a character, or with `#f` when that key isn't one |
 | `command-plugin` | `(command-plugin name)`{.sig} The id string of the plugin that registered command `name`: `"user"` for a top-level `init.scm` definition, `"hume"` for a built-in, one HUME's runtime files define, or a name that isn't a command |
