@@ -6,6 +6,7 @@
 - `:ro` (or the `read-only` buffer option) makes a file or scratch buffer read-only, refusing every edit and write, and makes it writable again.
 - `:reflow` rewraps the selected lines' paragraphs at the new `reflow-width` option, or at the width you give it (`:reflow 72`), keeping comment markers, quotes, list items and headings intact.
 - Enter, `o`, `O`, `J` and `:reflow` treat the ` * ` that starts a line inside a `/* … */` or `(* … *)` comment like a comment marker.
+- Insert mode highlights the bracket matching the one beside the cursor, so typing `)` shows the `(` it closes.
 
 ### Panes & interface
 - New `Ctrl-p z` zooms the focused pane to fill its tab and toggles back, and the new `Zoom` statusline element, in the default statusline, shows while a tab is zoomed.

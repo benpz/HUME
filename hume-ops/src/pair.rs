@@ -344,35 +344,55 @@ pub(crate) fn find_tightest_bracket_pair(
 /// This never loses the motivating `") "` case: `expand_word_unit`'s
 /// whitespace bookend stops at a newline, so a `w`/`W`/`maw` selection never
 /// crosses one.
-fn nearest_bracket(sel: SelectionView<'_>) -> Option<(CharOffset, char, char)> {
-    let classify = |(i, ch): (CharOffset, char)| {
-        let (k, _) = bracket_role(ch)?;
-        let (o, c) = BRACKET_PAIRS[k];
-        Some((i, o, c))
-    };
+fn nearest_bracket(sel: SelectionView<'_>) -> Option<Bracket> {
     let text = sel.text();
     let lines = sel.lines();
-    let span: ExclusiveRange<CharOffset> = if lines.start == lines.end {
-        sel.covered().chars()
-    } else {
-        ClusterRange::of(text.full_slice(), sel.head()).chars()
-    };
+    if lines.start != lines.end {
+        return bracket_in_cluster(text, sel.head());
+    }
+    let span = sel.covered().chars();
     if sel.head().offset() == span.start {
         text.chars_at(span.start)
             .take(span.end.chars_since(span.start))
-            .find_map(classify)
+            .find_map(as_bracket)
     } else {
         let mut cursor = text.chars_at(span.end);
         while let Some(hit) = cursor.prev() {
             if hit.0 < span.start {
                 return None;
             }
-            if let Some(found) = classify(hit) {
+            if let Some(found) = as_bracket(hit) {
                 return Some(found);
             }
         }
         None
     }
+}
+
+/// A bracket char's offset, with its pair's open and close chars.
+type Bracket = (CharOffset, char, char);
+
+/// `ch` at `at` as a [`Bracket`], `None` for any other char.
+fn as_bracket((at, ch): (CharOffset, char)) -> Option<Bracket> {
+    let (k, _) = bracket_role(ch)?;
+    let (open, close) = BRACKET_PAIRS[k];
+    Some((at, open, close))
+}
+
+/// The first bracket char of the cluster at `pos`.
+fn bracket_in_cluster(text: &BufferText, pos: ClusterStart) -> Option<Bracket> {
+    delimiter_at(text, pos, |ch| bracket_role(ch).is_some()).and_then(as_bracket)
+}
+
+/// The cluster holding `bracket`'s partner. The scan stays inside `bound`.
+fn bracket_partner(
+    text: &BufferText,
+    (at, open, close): Bracket,
+    bound: ExclusiveRange<CharOffset>,
+) -> Option<ClusterStart> {
+    let (open_pos, close_pos) = bracket_pair_chars(text, at, open, close, bound)?;
+    let partner = if at == open_pos { close_pos } else { open_pos };
+    Some(text.snap(partner))
 }
 
 /// Find the partner of the bracket nearest `sel`'s head, within `sel`.
@@ -394,10 +414,12 @@ fn nearest_bracket(sel: SelectionView<'_>) -> Option<(CharOffset, char, char)> {
 /// This is the resolver `%`-style matching needs ("which pair is this
 /// delimiter part of, and where's the other end") that `find_bracket_pair`
 /// doesn't provide on its own, since that function is only ever called with
-/// one already-known pair. Also the single resolver for the bracket-match
-/// cursor highlight (`hume-editor`'s `decoration_providers`). Both need the
-/// same answer to "what does this character pair with", so there is exactly
-/// one place `BRACKET_PAIRS` gets consulted for it.
+/// one already-known pair. Also the resolver for the bracket-match cursor
+/// highlight outside Insert mode (`hume-editor`'s `decoration_providers`);
+/// [`matching_bracket_beside`] is Insert mode's. All of them answer "what
+/// does this character pair with" through `as_bracket` and
+/// `bracket_partner`, so there is one place `BRACKET_PAIRS` gets consulted
+/// for it.
 ///
 /// The partner scan stays inside `bound` and yields `None` past it. The
 /// highlight runs on every frame and paints only visible lines, so it bounds
@@ -406,15 +428,26 @@ pub fn matching_bracket(
     sel: SelectionView<'_>,
     bound: ExclusiveRange<CharOffset>,
 ) -> Option<ClusterStart> {
-    let text = sel.text();
-    let (bracket_pos, open, close) = nearest_bracket(sel)?;
-    let (open_pos, close_pos) = bracket_pair_chars(text, bracket_pos, open, close, bound)?;
-    let partner = if bracket_pos == open_pos {
-        close_pos
-    } else {
-        open_pos
-    };
-    Some(text.snap(partner))
+    nearest_bracket(sel).and_then(|bracket| bracket_partner(sel.text(), bracket, bound))
+}
+
+/// Find the partner of the bracket beside an Insert-mode cursor at `head`.
+///
+/// Insert mode types before `head`'s cluster, so the cluster before it holds
+/// what was just typed and is checked first. `head`'s own cluster is checked
+/// only when that one holds no bracket. The bracket is chosen before its
+/// partner is looked for, so an unmatched bracket before the cursor yields
+/// `None`. The partner scan stays inside `bound`, as in [`matching_bracket`].
+pub fn matching_bracket_beside(
+    text: &BufferText,
+    head: ClusterStart,
+    bound: ExclusiveRange<CharOffset>,
+) -> Option<ClusterStart> {
+    text.clusters()
+        .prev(head.into())
+        .and_then(|left| bracket_in_cluster(text, left))
+        .or_else(|| bracket_in_cluster(text, head))
+        .and_then(|bracket| bracket_partner(text, bracket, bound))
 }
 
 // Quote pairs

@@ -15,6 +15,8 @@ The selection comes first, so you see what an edit will touch before it happens,
 
 Press `Esc` or `Ctrl-c` to return to Normal mode. `Ctrl-w` deletes the word before the cursor while you type.
 
+While you type, a bracket just before the cursor has its matching bracket highlighted, so typing `)` shows the `(` it closes. When the character before the cursor isn't a bracket, the one after it is matched instead.
+
 Leaving Insert mode selects the text you typed, so you can act on it right away: delete it, surround it, search for it. If you typed nothing, the cursor stays where you started. The `insert-select-on-exit` option turns this off (see [Buffer options](settings.md#buffer-options)). With the typed text selected, `i` continues before it and `a` after it.
 
 However you entered Insert mode, and even with `insert-select-on-exit` off, `m i i` selects what you last typed once you leave Insert mode. See [Text objects](selections.md#text-objects).

@@ -12,7 +12,7 @@ use hume_engine::types::EditorMode;
 use super::Editor;
 use hume_decorations::{Anchored, ConcealEntry, ConcealEntrySpan, ExtraHighlightEntry};
 use hume_engine::providers::{Conceal, ConcealSpan, conceal_ranges_overlap};
-use hume_ops::pair::matching_bracket;
+use hume_ops::pair::{matching_bracket, matching_bracket_beside};
 use hume_rope::column::ByteCol;
 use hume_rope::line::ContentLine;
 use hume_rope::offset::{CharOffset, ExclusiveRange, InclusiveRange};
@@ -147,9 +147,9 @@ impl Editor {
     /// handles, read by that pane's `ScopedHighlighter` providers.
     ///
     /// Called once per frame, after scroll is resolved and before `term.draw`.
-    /// Bracket matching is suppressed in Insert mode. Each pane's search
-    /// highlights are computed from **that pane's own buffer, viewport and
-    /// header lines**:
+    /// Search matches are hidden in Insert mode, where the bracket match is
+    /// the one beside the cursor. Each pane's search highlights are computed
+    /// from **that pane's own buffer, viewport and header lines**:
     /// panes never share highlight data (see [`hume_decorations::PaneDecorationHandles`]),
     /// so a pane viewing a different buffer, or the same buffer scrolled
     /// elsewhere, never inherits another pane's matches.
@@ -163,7 +163,7 @@ impl Editor {
         for p in panes {
             let (pid, bid) = (p.pid, p.bid);
             // Hidden in Insert mode: matches aren't actionable while typing and
-            // clutter the view. Same pattern as bracket match highlights below.
+            // clutter the view.
             if in_insert {
                 self.state.panes.entries[pid].render.set_search(Vec::new());
                 continue;
@@ -211,27 +211,30 @@ impl Editor {
             self.state.panes.entries[p.pid].render.set_bracket(None);
         }
         let focused = self.view.focused_pane();
-        if !in_insert {
-            let text = self.doc().text();
-            let pbs = self.state.panes.entries.shown(&self.view.panes, focused);
-            let visible = panes.iter().find(|p| p.pid == focused).map(|p| p.chars);
-            if let Some(match_pos) =
-                visible.and_then(|chars| matching_bracket(pbs.view(text).primary(), chars))
-            {
-                let (line, byte) = text.columns().byte_position(match_pos.offset());
-                // The whole cluster holding the partner bracket.
-                let cluster = hume_rope::cluster::ClusterRange::of(text.full_slice(), match_pos);
-                let byte_end = byte.advance_saturating(text.slice(cluster.chars()).len_bytes());
-                // Trusted narrow: a bracket match is always a real
-                // selection position, never the buffer's phantom line.
-                let line = hume_rope::line::ContentLine::new(line.index());
-                self.state.panes.entries[focused].render.set_bracket(Some((
-                    line,
-                    byte,
-                    byte_end,
-                    bracket_scope,
-                )));
+        let text = self.doc().text();
+        let pbs = self.state.panes.entries.shown(&self.view.panes, focused);
+        let primary = pbs.view(text).primary();
+        let visible = panes.iter().find(|p| p.pid == focused).map(|p| p.chars);
+        if let Some(match_pos) = visible.and_then(|chars| {
+            if in_insert {
+                matching_bracket_beside(text, primary.head(), chars)
+            } else {
+                matching_bracket(primary, chars)
             }
+        }) {
+            let (line, byte) = text.columns().byte_position(match_pos.offset());
+            // The whole cluster holding the partner bracket.
+            let cluster = hume_rope::cluster::ClusterRange::of(text.full_slice(), match_pos);
+            let byte_end = byte.advance_saturating(text.slice(cluster.chars()).len_bytes());
+            // Trusted narrow: a bracket match is always a real
+            // selection position, never the buffer's phantom line.
+            let line = hume_rope::line::ContentLine::new(line.index());
+            self.state.panes.entries[focused].render.set_bracket(Some((
+                line,
+                byte,
+                byte_end,
+                bracket_scope,
+            )));
         }
 
         // ── Diagnostic + extra highlights — every pane ───────────────────────

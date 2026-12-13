@@ -138,3 +138,52 @@ fn matching_bracket_lands_on_the_cluster_holding_a_prepended_open() {
 fn matching_bracket_from_a_prepended_open_cluster_finds_the_close() {
     assert_eq!(partner("-[\u{600}(]>x)\n"), Some(3));
 }
+
+/// The partner Insert mode highlights for a cursor at the head of `marked`'s
+/// primary selection, as a char offset.
+fn beside(marked: &str) -> Option<usize> {
+    let (text, sels) = test_fixtures::testing::parse_state(marked);
+    let state = test_fixtures::testing::state(text, sels);
+    let view = state.view();
+    let whole = ExclusiveRange::new(CharOffset::default(), view.text().end());
+    super::matching_bracket_beside(view.text(), view.primary().head(), whole)
+        .map(|pos| pos.offset().index())
+}
+
+#[test]
+fn matching_bracket_beside_matches_the_bracket_before_the_cursor() {
+    assert_eq!(beside("(x)-[\n]>"), Some(0));
+}
+
+#[test]
+fn matching_bracket_beside_falls_back_to_the_bracket_under_the_cursor() {
+    assert_eq!(beside("(x-[)]>\n"), Some(0));
+}
+
+#[test]
+fn matching_bracket_beside_prefers_the_bracket_before_the_cursor() {
+    assert_eq!(beside("(-[)]>\n"), Some(1));
+}
+
+#[test]
+fn matching_bracket_beside_unmatched_bracket_before_the_cursor_is_none() {
+    // The `(` under the cursor has a partner at 3, but the `)` before the
+    // cursor is the bracket chosen.
+    assert_eq!(beside(")-[(]>x)\n"), None);
+}
+
+#[test]
+fn matching_bracket_beside_reads_a_combined_cluster_before_the_cursor() {
+    // `)` and U+0301 form one cluster at 2..4.
+    assert_eq!(beside("(x)\u{301}-[\n]>"), Some(0));
+}
+
+#[test]
+fn matching_bracket_beside_at_buffer_start_uses_the_bracket_under_the_cursor() {
+    assert_eq!(beside("-[(]>x)\n"), Some(2));
+}
+
+#[test]
+fn matching_bracket_beside_without_a_bracket_is_none() {
+    assert_eq!(beside("x-[y]>\n"), None);
+}
