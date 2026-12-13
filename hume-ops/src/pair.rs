@@ -42,8 +42,7 @@ pub(crate) fn delimiter_at(
 const BRACKET_PAIRS: [(char, char); 3] = [('(', ')'), ('[', ']'), ('{', '}')];
 
 /// Scan left from `pos` (exclusive) to find an unmatched `open` bracket at
-/// or after `bound.start`. Reads only chars inside `bound`: `None` when `pos`
-/// lies past `bound.end`.
+/// or after `bound.start`.
 pub(crate) fn scan_left_for_open(
     text: &BufferText,
     pos: CharOffset,
@@ -51,9 +50,6 @@ pub(crate) fn scan_left_for_open(
     close: char,
     bound: ExclusiveRange<CharOffset>,
 ) -> Option<CharOffset> {
-    if pos > bound.end {
-        return None;
-    }
     let mut depth = 0usize;
     let mut cursor = text.chars_at(pos);
     while let Some((i, ch)) = cursor.prev() {
@@ -73,8 +69,7 @@ pub(crate) fn scan_left_for_open(
 }
 
 /// Scan right from `pos` (inclusive) to find an unmatched `close` bracket
-/// before `bound.end`. Reads only chars inside `bound`: `None` when `pos`
-/// lies before `bound.start`.
+/// before `bound.end`.
 pub(crate) fn scan_right_for_close(
     text: &BufferText,
     pos: CharOffset,
@@ -82,9 +77,6 @@ pub(crate) fn scan_right_for_close(
     close: char,
     bound: ExclusiveRange<CharOffset>,
 ) -> Option<CharOffset> {
-    if pos < bound.start {
-        return None;
-    }
     let mut depth = 0usize;
     for (i, ch) in text.chars_at(pos) {
         if i >= bound.end {
@@ -107,8 +99,8 @@ pub(crate) fn scan_right_for_close(
 ///
 /// If `pos` is ON an open bracket, that bracket itself is the start.
 /// If ON a close bracket, that bracket is the end.
-/// Otherwise, scans both directions for the enclosing pair. Neither scan
-/// leaves `bound`.
+/// Otherwise, scans both directions for the enclosing pair. `None` when
+/// `pos` lies outside `bound`, so neither scan reads a char outside it.
 fn bracket_pair_chars(
     text: &BufferText,
     pos: CharOffset,
@@ -116,6 +108,9 @@ fn bracket_pair_chars(
     close: char,
     bound: ExclusiveRange<CharOffset>,
 ) -> Option<(CharOffset, CharOffset)> {
+    if !bound.contains(pos) {
+        return None;
+    }
     match text.char_at(pos)? {
         ch if ch == open => {
             // `pos.shift(1)` cannot panic: `char_at` above already proved
@@ -364,26 +359,24 @@ fn nearest_bracket(sel: SelectionView<'_>) -> Option<Bracket> {
             .find_map(as_bracket)
     } else {
         let mut cursor = text.chars_at(span.end);
-        while let Some(hit) = cursor.prev() {
-            if hit.0 < span.start {
-                return None;
-            }
-            if let Some(found) = as_bracket(hit) {
-                return Some(found);
-            }
-        }
-        None
+        std::iter::from_fn(|| cursor.prev())
+            .take_while(|&(i, _)| i >= span.start)
+            .find_map(as_bracket)
     }
 }
 
 /// A bracket char's offset, with its pair's open and close chars.
-type Bracket = (CharOffset, char, char);
+struct Bracket {
+    at: CharOffset,
+    open: char,
+    close: char,
+}
 
 /// `ch` at `at` as a [`Bracket`], `None` for any other char.
 fn as_bracket((at, ch): (CharOffset, char)) -> Option<Bracket> {
     let (k, _) = bracket_role(ch)?;
     let (open, close) = BRACKET_PAIRS[k];
-    Some((at, open, close))
+    Some(Bracket { at, open, close })
 }
 
 /// The first bracket char of the cluster at `pos`.
@@ -394,7 +387,7 @@ fn bracket_in_cluster(text: &BufferText, pos: ClusterStart) -> Option<Bracket> {
 /// The cluster holding `bracket`'s partner. The scan stays inside `bound`.
 fn bracket_partner(
     text: &BufferText,
-    (at, open, close): Bracket,
+    Bracket { at, open, close }: Bracket,
     bound: ExclusiveRange<CharOffset>,
 ) -> Option<ClusterStart> {
     let (open_pos, close_pos) = bracket_pair_chars(text, at, open, close, bound)?;
@@ -423,15 +416,12 @@ fn bracket_partner(
 /// doesn't provide on its own, since that function is only ever called with
 /// one already-known pair. Also the resolver for the bracket-match cursor
 /// highlight outside Insert mode (`hume-editor`'s `decoration_providers`);
-/// [`matching_bracket_beside`] is Insert mode's. All of them answer "what
-/// does this character pair with" through `as_bracket` and
-/// `bracket_partner`, so there is one place `BRACKET_PAIRS` gets consulted
-/// for it.
+/// [`matching_bracket_beside`] is Insert mode's.
 ///
 /// The partner scan reads only chars inside `bound`, so a pair it would have
-/// to cross the bound to join yields `None`. The
-/// highlight runs on every frame and paints only visible lines, so it bounds
-/// the scan to them; `%` passes the whole text.
+/// to cross the bound to join yields `None`. The highlight runs on every
+/// frame and paints only visible lines, so it bounds the scan to them; `%`
+/// passes the whole text.
 pub fn matching_bracket(
     sel: SelectionView<'_>,
     bound: ExclusiveRange<CharOffset>,

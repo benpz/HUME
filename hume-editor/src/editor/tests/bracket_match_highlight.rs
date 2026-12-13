@@ -6,6 +6,16 @@
 use super::*;
 use hume_engine::providers::HighlightTier;
 
+/// The focused pane's bracket-match spans after a render, as
+/// `(line, start byte, end byte)`.
+fn bracket_spans(ed: &mut Editor) -> Vec<(usize, usize, usize)> {
+    render(ed);
+    pane_highlights(ed, ed.view.focused_pane(), HighlightTier::BracketMatch)
+        .into_iter()
+        .map(|(line, start, end, _)| (line.index(), start.index(), end.index()))
+        .collect()
+}
+
 /// A `w`-motion-style selection ends on the whitespace following a bracket,
 /// head on the space rather than the bracket itself. The highlight must
 /// still resolve the bracket nearest the head within the selection, matching
@@ -16,38 +26,24 @@ fn bracket_match_highlight_resolves_nearest_bracket_in_selection() {
     let mut ed = open_headless(None);
     type_text(&mut ed, "(x) y");
 
-    let pid = ed.view.focused_pane();
     // "(x) y\n": '(' 0, 'x' 1, ')' 2, ' ' 3, 'y' 4, '\n' 5. Selection covers
     // ") " with the head on the space (3), same shape as a `w` landing.
     select(&mut ed, &[(2, 3)], 0);
 
-    render(&mut ed);
-
-    let spans: Vec<(usize, usize, usize)> = pane_highlights(&ed, pid, HighlightTier::BracketMatch)
-        .into_iter()
-        .map(|(line, start, end, _)| (line.index(), start.index(), end.index()))
-        .collect();
     assert_eq!(
-        spans,
+        bracket_spans(&mut ed),
         vec![(0, 0, 1)],
         "highlights the '(' partner, not nothing"
     );
 }
 
-/// The bracket-match spans of the focused pane after typing `typed` in Insert
-/// mode and staying there, as `(line, start byte, end byte)`.
+/// The bracket-match spans after typing `typed` in Insert mode and staying
+/// there.
 fn insert_mode_spans(typed: &str) -> Vec<(usize, usize, usize)> {
     let mut ed = open_headless(None);
     ed.feed_key(key('i'));
-    for ch in typed.chars() {
-        ed.feed_key(key(ch));
-    }
-    render(&mut ed);
-    let pid = ed.view.focused_pane();
-    pane_highlights(&ed, pid, HighlightTier::BracketMatch)
-        .into_iter()
-        .map(|(line, start, end, _)| (line.index(), start.index(), end.index()))
-        .collect()
+    type_chars(&mut ed, typed);
+    bracket_spans(&mut ed)
 }
 
 /// Typing `(` leaves the cursor on the `)` auto-pairs adds, and the

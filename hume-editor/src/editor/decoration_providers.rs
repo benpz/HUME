@@ -215,20 +215,21 @@ impl Editor {
         let pbs = self.state.panes.entries.shown(&self.view.panes, focused);
         let primary = pbs.view(text).primary();
         let visible = panes.iter().find(|p| p.pid == focused).map(|p| p.chars);
-        if let Some(match_pos) = visible.and_then(|chars| {
-            if in_insert {
-                matching_bracket_beside(text, primary.head(), chars)
-            } else {
-                matching_bracket(primary, chars)
-            }
-        }) {
-            let (line, byte) = text.columns().byte_position(match_pos.offset());
-            // The whole cluster holding the partner bracket.
-            let cluster = hume_rope::cluster::ClusterRange::of(text.full_slice(), match_pos);
-            let byte_end = byte.advance_saturating(text.slice(cluster.chars()).len_bytes());
-            // Trusted narrow: a bracket match is always a real
-            // selection position, never the buffer's phantom line.
-            let line = hume_rope::line::ContentLine::new(line.index());
+        let partner_span = visible
+            .and_then(|chars| {
+                if in_insert {
+                    matching_bracket_beside(text, primary.head(), chars)
+                } else {
+                    matching_bracket(primary, chars)
+                }
+            })
+            .and_then(|match_pos| {
+                // The whole cluster holding the partner bracket, which never
+                // holds a line break, so it is one segment.
+                let cluster = hume_rope::cluster::ClusterRange::of(text.full_slice(), match_pos);
+                text.columns().segments(cluster.chars()).next()
+            });
+        if let Some((line, byte, byte_end)) = partner_span {
             self.state.panes.entries[focused].render.set_bracket(Some((
                 line,
                 byte,
@@ -238,7 +239,7 @@ impl Editor {
         }
 
         // ── Diagnostic + extra highlights — every pane ───────────────────────
-        // Unlike search/bracket-match highlights, these stay visible in
+        // Unlike search highlights, these stay visible in
         // Insert mode, except on the primary cursor's line unless
         // `lsp-diagnostics-on-insert-line` is set.
         {
