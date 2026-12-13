@@ -123,6 +123,16 @@ fn matching_bracket_ignores_an_open_before_the_bound() {
 }
 
 #[test]
+fn matching_bracket_ignores_a_bracket_past_the_bound() {
+    assert_eq!(partner_within("(abc\ndef-[)]>\nghi\n", 0, 5), None);
+}
+
+#[test]
+fn matching_bracket_ignores_a_bracket_before_the_bound() {
+    assert_eq!(partner_within("-[(]>abc\ndef)\nghi\n", 5, 14), None);
+}
+
+#[test]
 fn matching_bracket_finds_an_open_at_the_bound_start() {
     assert_eq!(partner_within("abc\n(def-[)]>\nghi\n", 4, 14), Some(4));
 }

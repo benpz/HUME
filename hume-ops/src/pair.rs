@@ -42,7 +42,8 @@ pub(crate) fn delimiter_at(
 const BRACKET_PAIRS: [(char, char); 3] = [('(', ')'), ('[', ']'), ('{', '}')];
 
 /// Scan left from `pos` (exclusive) to find an unmatched `open` bracket at
-/// or after `bound.start`.
+/// or after `bound.start`. Reads only chars inside `bound`: `None` when `pos`
+/// lies past `bound.end`.
 pub(crate) fn scan_left_for_open(
     text: &BufferText,
     pos: CharOffset,
@@ -50,6 +51,9 @@ pub(crate) fn scan_left_for_open(
     close: char,
     bound: ExclusiveRange<CharOffset>,
 ) -> Option<CharOffset> {
+    if pos > bound.end {
+        return None;
+    }
     let mut depth = 0usize;
     let mut cursor = text.chars_at(pos);
     while let Some((i, ch)) = cursor.prev() {
@@ -68,8 +72,9 @@ pub(crate) fn scan_left_for_open(
     None
 }
 
-/// Scan right from `pos` (exclusive) to find an unmatched `close` bracket
-/// before `bound.end`.
+/// Scan right from `pos` (inclusive) to find an unmatched `close` bracket
+/// before `bound.end`. Reads only chars inside `bound`: `None` when `pos`
+/// lies before `bound.start`.
 pub(crate) fn scan_right_for_close(
     text: &BufferText,
     pos: CharOffset,
@@ -77,6 +82,9 @@ pub(crate) fn scan_right_for_close(
     close: char,
     bound: ExclusiveRange<CharOffset>,
 ) -> Option<CharOffset> {
+    if pos < bound.start {
+        return None;
+    }
     let mut depth = 0usize;
     for (i, ch) in text.chars_at(pos) {
         if i >= bound.end {
@@ -339,8 +347,7 @@ pub(crate) fn find_tightest_bracket_pair(
 /// this resolver also runs once per frame for the bracket-match highlight,
 /// so scanning a selection of unbounded length (e.g. `%` select-all) would
 /// put an unbounded-cost scan on every keystroke. A selection crossing a
-/// line boundary falls back to probing just the head's own cluster, the
-/// same one-cluster check the resolver made before it went selection-wide.
+/// line boundary falls back to probing just the head's own cluster.
 /// This never loses the motivating `") "` case: `expand_word_unit`'s
 /// whitespace bookend stops at a newline, so a `w`/`W`/`maw` selection never
 /// crosses one.
@@ -421,7 +428,8 @@ fn bracket_partner(
 /// `bracket_partner`, so there is one place `BRACKET_PAIRS` gets consulted
 /// for it.
 ///
-/// The partner scan stays inside `bound` and yields `None` past it. The
+/// The partner scan reads only chars inside `bound`, so a pair it would have
+/// to cross the bound to join yields `None`. The
 /// highlight runs on every frame and paints only visible lines, so it bounds
 /// the scan to them; `%` passes the whole text.
 pub fn matching_bracket(

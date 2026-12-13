@@ -201,9 +201,9 @@ impl Editor {
         // ── Bracket match highlight — cursor concept, focused pane only ──────
         // Brackets only, not `goto-matching-pair`'s tag partner too:
         // `hume_ops::tag::matching_tag`'s backward tag-boundary scan is
-        // unbounded per position, so running it here would add an unbounded
-        // per-render cost on top of `matching_bracket`'s own selection-wide
-        // scan. `#` still jumps to a tag's partner; it just isn't highlighted.
+        // unbounded per position, where the bracket resolvers' partner scans
+        // read only the visible lines. `#` still jumps to a tag's partner; it
+        // just isn't highlighted.
         //
         // Clear every pane first: a bracket match lingers only on whichever
         // pane last had focus, so moving focus away must blank the old one.
