@@ -1,5 +1,5 @@
 ;;; runtime/scheme/shells.scm — the declarations of the library (hume shells).
-;;; The dialect contract and each dialect's rules: README.md, this directory.
+;;; The dialect contract and each dialect's rules: shells.md, this directory.
 
 (import (scheme base) (scheme char) (scheme process-context)
         (srfi 1) (srfi 128) (srfi 146 hash) (srfi 152)

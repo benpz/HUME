@@ -17,8 +17,8 @@ for `init.scm` or a plugin to call.
 ## What is not here
 
 `(call! name args…)` is not defined in the prelude. It belongs to `(hume editor)`, a library
-compiled into HUME, so it exists without a `runtime/` directory. The prelude is optional: a
-missing `runtime/` directory skips it without a message (see the README's load-order note).
+compiled into HUME, so it exists without a `runtime/` directory. The prelude is optional:
+without a `runtime/` directory HUME starts without it (see the README's load-order note).
 
 ## `insert-register`
 

@@ -1,5 +1,5 @@
 ;;; runtime/scheme/languages.scm — HUME bundled default language identities.
-;;; Generated — do not hand-edit. Record format and load order: README.md, this directory.
+;;; Generated — do not hand-edit. What it holds and how it loads: languages.md, this directory.
 ;;; Source: cvlmtg/treesitter.hume v0.6.0
 
 (define-language! "ada" '("adb" "ads"))

@@ -1,5 +1,5 @@
 ;;; runtime/scheme/grammars.scm — the declarations of the library (hume grammars).
-;;; What this does and why: README.md, this directory.
+;;; What this does and why: grammars.md, this directory.
 
 (import (scheme base) (scheme file)
         (srfi 1) (srfi 132)

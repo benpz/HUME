@@ -421,7 +421,7 @@ class WriteLanguageFiles(unittest.TestCase):
         self.assertEqual(
             text,
             ";;; runtime/scheme/languages/markdown.inline.scm — HUME bundled language data.\n"
-            ";;; Generated — do not hand-edit. Record format: README.md, parent directory.\n"
+            ";;; Generated — do not hand-edit. Record format: languages.md, parent directory.\n"
             ";;; Source: cvlmtg/treesitter.hume v9.9.9\n"
             "\n"
             '((block-comment-tokens ("<!--" . "-->")))\n',

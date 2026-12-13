@@ -60,13 +60,13 @@ LANGUAGE_SERVERS_SCM = LSP_INSTALL_DATA / "language-servers.scm"
 
 LANGUAGES_HEADER = """\
 ;;; runtime/scheme/languages.scm — HUME bundled default language identities.
-;;; Generated — do not hand-edit. Record format and load order: README.md, this directory.
+;;; Generated — do not hand-edit. What it holds and how it loads: languages.md, this directory.
 ;;; Source: cvlmtg/treesitter.hume {tag}
 """
 
 LANGUAGE_DATA_HEADER = """\
 ;;; runtime/scheme/languages/{name}.scm — HUME bundled language data.
-;;; Generated — do not hand-edit. Record format: README.md, parent directory.
+;;; Generated — do not hand-edit. Record format: languages.md, parent directory.
 ;;; Source: cvlmtg/treesitter.hume {tag}
 """
 

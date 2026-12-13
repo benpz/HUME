@@ -1341,7 +1341,7 @@ the premise before the real questions could be answered.
 structure could also change, say so as a separate, optional proposal with its
 own reason, and keep it out of the analysis of the user's idea.
 
-**Files:** `runtime/scheme/languages.scm`, `runtime/scheme/README.md`.
+**Files:** `runtime/scheme/languages.scm`, `runtime/scheme/languages.md`.
 
 ## L39 — A reply suggested a workaround the plugin model does not allow (2026-10-14)
 

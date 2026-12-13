@@ -2,7 +2,7 @@
 
 `grammars.scm` installs prebuilt tree-sitter grammars into `<data>/grammars/`, in the
 layout core's `runtime/scheme/grammars.scm` defines and reads (see
-[`runtime/scheme/README.md`](../../../../scheme/README.md#grammarsscm)).
+[`runtime/scheme/grammars.md`](../../../../scheme/grammars.md)).
 
 ## Grammar source
 
