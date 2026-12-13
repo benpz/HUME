@@ -212,11 +212,12 @@ impl SyntaxLayers {
         lines: InclusiveRange<ContentLine>,
         out: &mut Vec<ContentLine>,
     ) {
+        let (_, covering) = self.covering_lines(rope, lines);
+        let covering: Vec<&SyntaxLayer> = covering.collect();
         for bytes in region_start_bytes(rope, lines) {
-            let (_, covering) = self.covering_lines(rope, lines);
             layer_regions(
                 cursor,
-                covering,
+                covering.iter().copied(),
                 rope,
                 bytes,
                 &|first| lines.contains(first),

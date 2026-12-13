@@ -8,7 +8,7 @@
 //! selection under a tab or wide grapheme without wrap in play at all.
 
 use hume_core::{Count, PaneId};
-use hume_editing::selection::{Selection, SelectionView, StickyDisplayCol};
+use hume_editing::selection::{Facing, Selection, SelectionView, StickyDisplayCol};
 use hume_editing::state::EditState;
 use hume_editing::text::BufferText;
 use hume_editing::word::WordChars;
@@ -125,49 +125,35 @@ fn buffer_line_target(
 fn land_all(
     dlm: &mut DisplayLineMap<'_>,
     landings: &[Landing],
-    heads: &mut [ClusterStart],
+    mut heads: &mut [ClusterStart],
     target: DisplayColTarget,
 ) {
-    let mut from = 0;
-    while let Some(&first) = landings.get(from) {
-        let to = from
-            + landings[from..]
-                .iter()
-                .take_while(|landing| landing.shares_line(first))
-                .count();
-        // Selections come in text order, but a latched column outlives the
-        // line it was read on, so the columns of a run need not ascend.
-        match first {
+    for run in landings.chunk_by(|&a, &b| a.shares_line(b)) {
+        let (here, later) = std::mem::take(&mut heads).split_at_mut(run.len());
+        heads = later;
+        match run[0] {
             Landing::Stay => {}
             Landing::OnDisplayLine(pos, _) => {
-                let mut cols: Vec<(DisplayLineCol, usize)> = (from..to)
-                    .filter_map(|i| match landings[i] {
-                        Landing::OnDisplayLine(_, col) => Some((col, i)),
+                let cols: Vec<DisplayLineCol> = run
+                    .iter()
+                    .filter_map(|&landing| match landing {
+                        Landing::OnDisplayLine(_, col) => Some(col),
                         _ => None,
                     })
                     .collect();
-                cols.sort_unstable();
-                let asked: Vec<DisplayLineCol> = cols.iter().map(|&(col, _)| col).collect();
-                for (&(_, i), head) in cols.iter().zip(dlm.char_at_each(pos, &asked, target)) {
-                    heads[i] = head;
-                }
+                here.copy_from_slice(&dlm.char_at_each(pos, &cols, target));
             }
             Landing::OnBufferLine(line, _) => {
-                let mut cols: Vec<(BufferLineCol, usize)> = (from..to)
-                    .filter_map(|i| match landings[i] {
-                        Landing::OnBufferLine(_, col) => Some((col, i)),
+                let cols: Vec<BufferLineCol> = run
+                    .iter()
+                    .filter_map(|&landing| match landing {
+                        Landing::OnBufferLine(_, col) => Some(col),
                         _ => None,
                     })
                     .collect();
-                cols.sort_unstable();
-                let asked: Vec<BufferLineCol> = cols.iter().map(|&(col, _)| col).collect();
-                let found = dlm.char_at_buffer_line_col_each(line, &asked, target);
-                for (&(_, i), head) in cols.iter().zip(found) {
-                    heads[i] = head;
-                }
+                here.copy_from_slice(&dlm.char_at_buffer_line_col_each(line, &cols, target));
             }
         }
-        from = to;
     }
 }
 
@@ -395,7 +381,7 @@ fn copy_selection_vertically(
     // follow one another, so the whole list is in text order.
     let ends: Vec<ClusterStart> = view
         .iter()
-        .flat_map(|sel| [sel.anchor().min(sel.head()), sel.anchor().max(sel.head())])
+        .flat_map(|sel| [sel.start(), sel.last()])
         .collect();
     let end_cols = dlm.buffer_line_col_each(&ends);
     for (sel, &[first_col, last_col]) in view.iter().zip(end_cols.as_chunks::<2>().0) {
@@ -412,10 +398,9 @@ fn copy_selection_vertically(
 
         // Both endpoints' display columns are the same for every copy:
         // the original selection never changes across copies.
-        let (anchor_display_col, head_display_col) = if sel.anchor() <= sel.head() {
-            (first_col, last_col)
-        } else {
-            (last_col, first_col)
+        let (anchor_display_col, head_display_col) = match sel.facing() {
+            Facing::Forward => (first_col, last_col),
+            Facing::Backward => (last_col, first_col),
         };
 
         // How many whole `span`-line steps fit between the selection and the

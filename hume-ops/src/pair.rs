@@ -354,8 +354,7 @@ fn nearest_bracket(sel: SelectionView<'_>, bound: ExclusiveRange<CharOffset>) ->
     if lines.start != lines.end {
         return bracket_in_cluster(text, sel.head());
     }
-    let span = sel.covered().chars();
-    let span = ExclusiveRange::new(span.start.max(bound.start), span.end.min(bound.end));
+    let span = sel.covered().chars().intersection(bound)?;
     if sel.head().offset() == span.start {
         text.chars_at(span.start)
             .take(span.end.chars_since(span.start))

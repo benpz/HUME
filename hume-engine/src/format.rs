@@ -67,9 +67,9 @@ pub fn format_buffer_line(
 /// line is scanned, and what is read off the cells on the way. Returns the
 /// display column the scan ended at.
 ///
-/// The one implementation of a line's column arithmetic: a layout
-/// ([`format_buffer_line`]) and a position query (a [`probe`]) differ only
-/// in their sink, so they cannot disagree on where a cluster lands.
+/// A layout ([`format_buffer_line`]) and a position query (a [`probe`])
+/// differ only in their sink, so they cannot disagree on where a cluster
+/// lands.
 // Each argument is a separate input to the line's layout, none derived from another.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn scan_line<S: ScanSink>(
@@ -134,7 +134,6 @@ pub(crate) fn scan_line<S: ScanSink>(
     // End of the hidden run the scan is inside: a cluster starting before
     // it is hidden.
     let mut hidden_until = ByteCol::new(0);
-    let emitter = RunEmitter { tab_width };
     let mut state = WrapState::start(
         WrapOwner::Buffer(line_idx),
         wrap,
@@ -166,11 +165,10 @@ pub(crate) fn scan_line<S: ScanSink>(
                 pos: Some(pos),
                 indent_depth,
             };
-            if emitter
+            if state
                 .emit(
                     &run,
                     Some(ins.scope),
-                    &mut state,
                     sink,
                     lines_out,
                     graphemes_out,
@@ -207,16 +205,8 @@ pub(crate) fn scan_line<S: ScanSink>(
                 pos: Some(pos),
                 indent_depth,
             };
-            if emitter
-                .emit(
-                    &run,
-                    text.scope,
-                    &mut state,
-                    sink,
-                    lines_out,
-                    graphemes_out,
-                    texts_out,
-                )
+            if state
+                .emit(&run, text.scope, sink, lines_out, graphemes_out, texts_out)
                 .is_break()
             {
                 clipped = true;
@@ -260,12 +250,6 @@ pub(crate) fn scan_line<S: ScanSink>(
 
         let cluster = walk.next().expect("a walk with a position has a cluster");
         let grapheme_str = &*cluster.text;
-
-        // ── Skip newlines (the walk stops before the line's own; this guards edge cases) ──
-        if grapheme_str == "\n" {
-            continue;
-        }
-        // NOTE: newline indicator is emitted after the main loop, below.
 
         let is_ws = is_whitespace_grapheme(grapheme_str);
         let is_trailing = trailing_ws_start.is_some_and(|start| at >= start);
@@ -372,16 +356,8 @@ pub(crate) fn scan_line<S: ScanSink>(
                     pos: break_pos,
                     indent_depth,
                 };
-                if emitter
-                    .emit(
-                        &run,
-                        text.scope,
-                        &mut state,
-                        sink,
-                        lines_out,
-                        graphemes_out,
-                        texts_out,
-                    )
+                if state
+                    .emit(&run, text.scope, sink, lines_out, graphemes_out, texts_out)
                     .is_break()
                 {
                     break;
@@ -475,63 +451,6 @@ fn strictly_hidden(conceals: &[Conceal], at: ByteCol) -> bool {
         .is_some_and(|c| matches!(c.span, ConcealSpan::Hidden { .. }) && c.bytes().start < at)
 }
 
-/// The per-call constants of [`scan_line`]'s cluster loop that emitting a
-/// run of virtual text reads.
-struct RunEmitter {
-    tab_width: u8,
-}
-
-impl RunEmitter {
-    /// Emit `run` before the cluster or line end the loop is at, as one
-    /// unit: wrap first if it overflows, push its cells if `sink` keeps any
-    /// column of it, and advance the column past it either way. Returns
-    /// `Break` without emitting when `sink` already has all it needs, which
-    /// ends the scan.
-    // Each argument is a separate piece of the scan's state.
-    #[allow(clippy::too_many_arguments)]
-    fn emit<S: ScanSink>(
-        &self,
-        run: &VirtualRun<'_>,
-        scope: Option<ScopeId>,
-        state: &mut WrapState,
-        sink: &S,
-        lines_out: &mut Vec<DisplayLine>,
-        graphemes_out: &mut Vec<Grapheme>,
-        texts_out: &mut String,
-    ) -> ControlFlow<()> {
-        if sink.done(state.current_display_col) {
-            return ControlFlow::Break(());
-        }
-        let width = run.width_at(state.current_display_col, self.tab_width);
-        if width == 0 {
-            return ControlFlow::Continue(());
-        }
-        // A wrap moves the column and a window reads the width, and the two
-        // never meet (`DisplayLineMap::with_h_window` asserts a window is
-        // `WrapMode::None`-only), so the width is measured at the column it
-        // is used at.
-        state.maybe_wrap(
-            width.min(u32::from(u8::MAX)) as u8,
-            run.indent_depth,
-            lines_out,
-            graphemes_out,
-        );
-        if sink.keeps(state.current_display_col, width) {
-            push_virtual_cells(
-                texts_out,
-                graphemes_out,
-                run,
-                self.tab_width,
-                &mut state.current_display_col,
-                |_| scope,
-            );
-        } else {
-            state.current_display_col = state.current_display_col.advance_saturating(width);
-        }
-        ControlFlow::Continue(())
-    }
-}
-
 // Wrap owner
 
 /// What a run of wrapped display lines belongs to: a buffer line or one
@@ -598,6 +517,7 @@ struct WrapState {
     /// Column continuation display lines start at: the line's indent under
     /// `Indent`, 0 under every other mode.
     continuation_col: DisplayLineCol,
+    tab_width: u8,
     /// Whether to backtrack to the last whitespace boundary on overflow.
     /// True for `Word`/`Indent`; false for `Soft`, which always splits at the
     /// exact wrap column even mid-word.
@@ -639,9 +559,56 @@ impl WrapState {
             } else {
                 DisplayLineCol::new(0)
             },
+            tab_width,
             word_break: wrap.breaks_at_word(),
             in_leading_ws: true,
         }
+    }
+
+    /// Emit `run` before the cluster or line end the loop is at, as one
+    /// unit: wrap first if it overflows, push its cells if `sink` keeps any
+    /// column of it, and advance the column past it either way. Returns
+    /// `Break` without emitting when `sink` already has all it needs, which
+    /// ends the scan.
+    fn emit<S: ScanSink>(
+        &mut self,
+        run: &VirtualRun<'_>,
+        scope: Option<ScopeId>,
+        sink: &S,
+        lines_out: &mut Vec<DisplayLine>,
+        graphemes_out: &mut Vec<Grapheme>,
+        texts_out: &mut String,
+    ) -> ControlFlow<()> {
+        if sink.done(self.current_display_col) {
+            return ControlFlow::Break(());
+        }
+        let width = run.width_at(self.current_display_col, self.tab_width);
+        if width == 0 {
+            return ControlFlow::Continue(());
+        }
+        // A wrap moves the column and a window reads the width, and the two
+        // never meet (`DisplayLineMap::with_h_window` asserts a window is
+        // `WrapMode::None`-only), so the width is measured at the column it
+        // is used at.
+        self.maybe_wrap(
+            width.min(u32::from(u8::MAX)) as u8,
+            run.indent_depth,
+            lines_out,
+            graphemes_out,
+        );
+        if sink.keeps(self.current_display_col, width) {
+            push_virtual_cells(
+                texts_out,
+                graphemes_out,
+                run,
+                self.tab_width,
+                &mut self.current_display_col,
+                |_| scope,
+            );
+        } else {
+            self.current_display_col = self.current_display_col.advance_saturating(width);
+        }
+        ControlFlow::Continue(())
     }
 
     /// Record a grapheme just emitted. `graphemes_len` is the output length

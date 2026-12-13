@@ -68,6 +68,48 @@ impl ScanSink for Window<'_> {
     fn cells(&mut self, _cells: &mut Vec<Grapheme>, _texts: &mut String) {}
 }
 
+/// A position query's sink: it reads every cell it is handed, in order,
+/// keeps none, and lets the scan stop once each target is answered.
+pub(crate) trait Probe {
+    fn answered(&self) -> bool;
+
+    /// Reads one cell of the display line, in order.
+    fn feed(&mut self, cell: &Grapheme);
+
+    fn plain_limit(&self, pos: ClusterStart, col: DisplayLineCol) -> usize;
+
+    fn plain(&mut self, _run: &PlainRun, _col: DisplayLineCol) {}
+}
+
+impl<P: Probe> ScanSink for P {
+    fn done(&self, _col: DisplayLineCol) -> bool {
+        self.answered()
+    }
+
+    fn keeps(&self, _col: DisplayLineCol, _width: u32) -> bool {
+        true
+    }
+
+    fn keeps_every_cell(&self) -> bool {
+        false
+    }
+
+    fn plain_limit(&self, pos: ClusterStart, col: DisplayLineCol) -> usize {
+        Probe::plain_limit(self, pos, col)
+    }
+
+    fn plain(&mut self, run: &PlainRun, col: DisplayLineCol) {
+        Probe::plain(self, run, col);
+    }
+
+    fn cells(&mut self, cells: &mut Vec<Grapheme>, texts: &mut String) {
+        for cell in cells.drain(..) {
+            self.feed(&cell);
+        }
+        texts.clear();
+    }
+}
+
 /// Whether `cell` is where `pos` shows: the first cell at or after it that
 /// the cursor can stand on. A decoration sharing the cluster of the real
 /// grapheme it precedes is passed over; a cell of a later cluster answers
@@ -106,13 +148,6 @@ impl<'t> ByteProbe<'t> {
         self.targets.get(self.cols.len()).copied()
     }
 
-    /// Reads one cell of the display line, in order.
-    pub(crate) fn feed(&mut self, cell: &Grapheme) {
-        while self.pending().is_some_and(|target| shows(cell, target)) {
-            self.cols.push(cell.display_col);
-        }
-    }
-
     /// The targets' columns, the display line having ended at column `end`:
     /// a target past every cell sits there.
     pub(crate) fn finish(mut self, end: DisplayLineCol) -> Vec<DisplayLineCol> {
@@ -121,17 +156,15 @@ impl<'t> ByteProbe<'t> {
     }
 }
 
-impl ScanSink for ByteProbe<'_> {
-    fn done(&self, _col: DisplayLineCol) -> bool {
+impl Probe for ByteProbe<'_> {
+    fn answered(&self) -> bool {
         self.pending().is_none()
     }
 
-    fn keeps(&self, _col: DisplayLineCol, _width: u32) -> bool {
-        true
-    }
-
-    fn keeps_every_cell(&self) -> bool {
-        false
+    fn feed(&mut self, cell: &Grapheme) {
+        while self.pending().is_some_and(|target| shows(cell, target)) {
+            self.cols.push(cell.display_col);
+        }
     }
 
     /// Up to the next target, whose own cell answers for it.
@@ -141,24 +174,15 @@ impl ScanSink for ByteProbe<'_> {
             _ => 0,
         }
     }
-
-    fn plain(&mut self, _run: &PlainRun, _col: DisplayLineCol) {}
-
-    fn cells(&mut self, cells: &mut Vec<Grapheme>, texts: &mut String) {
-        for cell in cells.drain(..) {
-            self.feed(&cell);
-        }
-        texts.clear();
-    }
 }
 
-/// The cluster each of `targets`, display columns of one display line,
-/// resolves to under `policy`.
-pub(crate) struct ColProbe<'t> {
-    /// In ascending order.
-    targets: &'t [DisplayLineCol],
+/// The cluster each of `targets`, display columns of one display line in
+/// any order, resolves to under `policy`.
+pub(crate) struct ColProbe {
+    /// The targets in ascending order, each with its index among those given.
+    targets: Vec<(DisplayLineCol, usize)>,
     policy: DisplayColTarget,
-    /// The answers so far, in `targets`' order.
+    /// The answers so far, in ascending target order.
     found: Vec<ClusterStart>,
     /// The last cell read: what a column past the line's end resolves to
     /// under `Cell`.
@@ -171,13 +195,14 @@ pub(crate) struct ColProbe<'t> {
     line_end: Option<ClusterStart>,
 }
 
-impl<'t> ColProbe<'t> {
-    pub(crate) fn new(targets: &'t [DisplayLineCol], policy: DisplayColTarget) -> Self {
-        debug_assert!(targets.is_sorted(), "probe targets come in column order");
+impl ColProbe {
+    pub(crate) fn new(targets: &[DisplayLineCol], policy: DisplayColTarget) -> Self {
+        let mut targets: Vec<_> = targets.iter().copied().zip(0..).collect();
+        targets.sort_unstable();
         Self {
+            found: Vec::with_capacity(targets.len()),
             targets,
             policy,
-            found: Vec::with_capacity(targets.len()),
             last: None,
             left: None,
             line_end: None,
@@ -185,11 +210,35 @@ impl<'t> ColProbe<'t> {
     }
 
     fn pending(&self) -> Option<DisplayLineCol> {
-        self.targets.get(self.found.len()).copied()
+        self.targets.get(self.found.len()).map(|&(col, _)| col)
     }
 
-    /// Reads one cell of the display line, in order.
-    pub(crate) fn feed(&mut self, cell: &Grapheme) {
+    /// The targets' clusters in the order they were given, the display line
+    /// having ended: a column past its last cell resolves to that cell under
+    /// `Cell`, to the last cell the policy lands on otherwise. `line_start`
+    /// answers for a display line with no cell at all.
+    pub(crate) fn finish(self, line_start: ClusterStart) -> Vec<ClusterStart> {
+        let rest = match self.policy {
+            DisplayColTarget::Cell => self.last,
+            DisplayColTarget::NearestContent | DisplayColTarget::NearestInsertionPoint => {
+                self.left.map(|(_, pos)| pos).or(self.line_end)
+            }
+        }
+        .unwrap_or(line_start);
+        let mut answers = vec![rest; self.targets.len()];
+        for (&(_, i), pos) in self.targets.iter().zip(self.found) {
+            answers[i] = pos;
+        }
+        answers
+    }
+}
+
+impl Probe for ColProbe {
+    fn answered(&self) -> bool {
+        self.pending().is_none()
+    }
+
+    fn feed(&mut self, cell: &Grapheme) {
         // Virtual display line cells (laid out separately by
         // `format_virtual_lines`) have no buffer position at all; a content
         // display line's all carry one.
@@ -233,36 +282,6 @@ impl<'t> ColProbe<'t> {
         self.left = Some((col, pos));
     }
 
-    /// The targets' clusters, the display line having ended: a column past
-    /// its last cell resolves to that cell under `Cell`, to the last cell
-    /// the policy lands on otherwise. `line_start` answers for a display
-    /// line with no cell at all.
-    pub(crate) fn finish(mut self, line_start: ClusterStart) -> Vec<ClusterStart> {
-        let rest = match self.policy {
-            DisplayColTarget::Cell => self.last,
-            DisplayColTarget::NearestContent | DisplayColTarget::NearestInsertionPoint => {
-                self.left.map(|(_, pos)| pos).or(self.line_end)
-            }
-        }
-        .unwrap_or(line_start);
-        self.found.resize(self.targets.len(), rest);
-        self.found
-    }
-}
-
-impl ScanSink for ColProbe<'_> {
-    fn done(&self, _col: DisplayLineCol) -> bool {
-        self.pending().is_none()
-    }
-
-    fn keeps(&self, _col: DisplayLineCol, _width: u32) -> bool {
-        true
-    }
-
-    fn keeps_every_cell(&self) -> bool {
-        false
-    }
-
     /// The clusters left of the next target: none of them is a target's own
     /// cell, and only the last can be the nearest one left of a target.
     fn plain_limit(&self, _pos: ClusterStart, col: DisplayLineCol) -> usize {
@@ -274,12 +293,5 @@ impl ScanSink for ColProbe<'_> {
         self.last = Some(run.last);
         // A plain cluster is text, one column wide.
         self.left = Some((col.advance_saturating(run.count as u32 - 1), run.last));
-    }
-
-    fn cells(&mut self, cells: &mut Vec<Grapheme>, texts: &mut String) {
-        for cell in cells.drain(..) {
-            self.feed(&cell);
-        }
-        texts.clear();
     }
 }

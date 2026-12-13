@@ -201,18 +201,12 @@ impl Editor {
             let buf = self.state.buffers.get(bid);
             let text = buf.text();
 
-            // Matches are sorted by document order and do not overlap, so
-            // their ends are sorted too. Binary-search to the first match
-            // that reaches each painted line, and paint the part inside it.
+            // Matches are sorted by document order and do not overlap: paint
+            // the part of each inside a painted line.
             let matches = buf.search_matches.matches(text);
             let mut spans = Vec::new();
             for range in p.painted.lines().map(|painted| painted.chars) {
-                let first = matches.partition_point(|span| span.chars().end <= range.start);
-                let pieces = matches[first..]
-                    .iter()
-                    .take_while(|span| span.start().offset() < range.end)
-                    .filter_map(|span| span.chars().intersection(range));
-                for piece in pieces {
+                for piece in range.clip_sorted(matches, |span| span.chars()) {
                     push_match_highlight_lines(text, piece, search_scope, &mut spans);
                 }
             }

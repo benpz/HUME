@@ -255,15 +255,12 @@ pub fn layer_highlights_for_line(
 ) {
     let (line, covering) = layers.covering_line(rope, line_idx);
     raw.clear();
-    // The line's content, its newline excluded.
-    let content_end =
-        line.end - usize::from(line.end > line.start && rope.byte(line.end - 1) == b'\n');
-    let window = (line.start + window.start.index()).min(content_end)
-        ..(line.start + window.end.index()).min(content_end);
-    // An empty byte range is tree-sitter's "no range": the whole tree.
-    if window.is_empty() {
+    // Cut to the line's content, its newline excluded. An empty byte range
+    // is tree-sitter's "no range": the whole tree.
+    let Some(window) = window.intersection(hume_rope::lines::line_bytes(rope, line_idx)) else {
         return;
-    }
+    };
+    let window = line.start + window.start.index()..line.start + window.end.index();
     for layer in covering {
         layer
             .bundle

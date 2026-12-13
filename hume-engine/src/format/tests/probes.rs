@@ -6,7 +6,7 @@ use hume_rope::lines::{LineWalk, PlainRun};
 
 use super::*;
 use crate::display_lines::DisplayColTarget;
-use crate::format::probe::{ByteProbe, ColProbe, ScanSink};
+use crate::format::probe::{ByteProbe, ColProbe, Probe, ScanSink};
 
 const POLICIES: [DisplayColTarget; 3] = [
     DisplayColTarget::Cell,
@@ -197,6 +197,19 @@ fn a_scan_answers_every_position_as_the_full_layout_does() {
                 probe.finish(line_start),
                 expected,
                 "{text:?}: {policy:?}, every column in one scan"
+            );
+            let descending: Vec<DisplayLineCol> = cols.iter().rev().copied().collect();
+            let (probe, _) = scanned(
+                &rope,
+                &inserts,
+                &conceals,
+                ColProbe::new(&descending, policy),
+            );
+            let expected_descending: Vec<_> = expected.iter().rev().copied().collect();
+            assert_eq!(
+                probe.finish(line_start),
+                expected_descending,
+                "{text:?}: {policy:?}, every column in one scan, given in descending order"
             );
         }
     }

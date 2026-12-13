@@ -291,12 +291,9 @@ fn extend_painted(
         return;
     };
     let end = cluster_end(rope.slice(..), last).offset();
-    let start = match painted.last() {
-        Some(earlier) if earlier.line == line => {
-            painted.pop().expect("an entry was just read").chars.start
-        }
-        _ => first.offset(),
-    };
+    let start = painted
+        .pop_if(|earlier| earlier.line == line)
+        .map_or(first.offset(), |earlier| earlier.chars.start);
     let chars = ExclusiveRange::new(start, end);
     // A line painted for its `\n` alone has no bytes of content.
     let bytes = hume_rope::lines::line_segments(rope, chars)
@@ -322,19 +319,6 @@ pub struct PaintedText {
     headers: Vec<PaintedLine>,
 }
 
-/// The parts of `range` inside `lines`, painted lines in text order and
-/// disjoint, so those reaching `range` are a run found by its first.
-fn clip_within(
-    lines: &[PaintedLine],
-    range: ExclusiveRange<CharOffset>,
-) -> impl Iterator<Item = ExclusiveRange<CharOffset>> + '_ {
-    let first = lines.partition_point(|painted| painted.chars.end <= range.start);
-    lines[first..]
-        .iter()
-        .take_while(move |painted| painted.chars.start < range.end)
-        .filter_map(move |painted| painted.chars.intersection(range))
-}
-
 /// The part of one buffer line a pane paints: from the first cluster with a
 /// cell in the content area to the end of the last, over every display line
 /// of that line on screen.
@@ -347,16 +331,6 @@ pub struct PaintedLine {
 }
 
 impl PaintedText {
-    /// The lines the body rows paint, in line order.
-    pub fn body(&self) -> &[PaintedLine] {
-        &self.body
-    }
-
-    /// The lines the scope header rows paint, top row first.
-    pub fn headers(&self) -> &[PaintedLine] {
-        &self.headers
-    }
-
     /// Every painted line, in text order: the header rows' lines lie above
     /// the body's.
     pub fn lines(&self) -> impl DoubleEndedIterator<Item = &PaintedLine> + Clone {
@@ -366,9 +340,7 @@ impl PaintedText {
     /// From the first painted char to the end of the last: what a read of
     /// everything painted has to span. `None` when no buffer text is painted.
     pub fn hull(&self) -> Option<ExclusiveRange<CharOffset>> {
-        let first = self.lines().next()?;
-        let last = self.lines().next_back()?;
-        Some(ExclusiveRange::new(first.chars.start, last.chars.end))
+        hull(self.lines())
     }
 
     /// The painted parts of `range`, in text order.
@@ -376,7 +348,10 @@ impl PaintedText {
         &self,
         range: ExclusiveRange<CharOffset>,
     ) -> impl Iterator<Item = ExclusiveRange<CharOffset>> + '_ {
-        clip_within(&self.headers, range).chain(clip_within(&self.body, range))
+        let chars = |painted: &PaintedLine| painted.chars;
+        range
+            .clip_sorted(&self.headers, chars)
+            .chain(range.clip_sorted(&self.body, chars))
     }
 
     /// The bytes of `line` the body rows paint, `None` when they paint none.
@@ -398,10 +373,18 @@ impl PaintedText {
     /// every char a scan between two painted clusters crosses. `None` when
     /// the body paints no buffer text.
     pub fn body_hull(&self) -> Option<ExclusiveRange<CharOffset>> {
-        let first = self.body.first()?;
-        let last = self.body.last()?;
-        Some(ExclusiveRange::new(first.chars.start, last.chars.end))
+        hull(self.body.iter())
     }
+}
+
+/// From the start of the first of `lines`, in text order, to the end of the
+/// last.
+fn hull<'a>(
+    mut lines: impl DoubleEndedIterator<Item = &'a PaintedLine>,
+) -> Option<ExclusiveRange<CharOffset>> {
+    let first = lines.next()?;
+    let last = lines.next_back().unwrap_or(first);
+    Some(ExclusiveRange::new(first.chars.start, last.chars.end))
 }
 
 /// What header rows are laid out with: a line store of their own, apart

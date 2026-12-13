@@ -122,6 +122,25 @@ impl<T: Copy + Ord> ExclusiveRange<T> {
         let shared = Self::new(self.start.max(other.start), self.end.min(other.end));
         (shared.start < shared.end).then_some(shared)
     }
+
+    /// The parts of `items`' ranges, read through `range_of`, inside `self`,
+    /// in order. The ranges are sorted and disjoint, so those reaching `self`
+    /// are a run a binary search finds.
+    pub fn clip_sorted<'a, I>(
+        self,
+        items: &'a [I],
+        range_of: impl Fn(&I) -> Self + Copy + 'a,
+    ) -> impl Iterator<Item = Self> + 'a
+    where
+        T: 'a,
+    {
+        let first = items.partition_point(|item| range_of(item).end <= self.start);
+        items[first..]
+            .iter()
+            .map(range_of)
+            .take_while(move |range| range.start < self.end)
+            .filter_map(move |range| range.intersection(self))
+    }
 }
 
 impl<T: PartialEq> ExclusiveRange<T> {

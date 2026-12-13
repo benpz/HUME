@@ -468,26 +468,24 @@ fn collect_head_display_cols(
 /// Cursor placement resolves by the same per-cell rule,
 /// `format::probe::shows`, so the two column-lookup paths (selection
 /// styling, cursor placement) can't drift on how they treat a `Virtual` tie.
-pub(crate) fn resolve_grapheme_display_col(
+fn resolve_grapheme_display_col(
     pos: ClusterStart,
     graphemes: &[Grapheme],
     grapheme_range: &std::ops::Range<usize>,
 ) -> Option<(DisplayLineCol, u32)> {
-    let target = pos;
-    let pos = Some(pos);
     let gs = &graphemes[grapheme_range.clone()];
-    let idx = gs.partition_point(|g| g.pos < pos);
+    let idx = gs.partition_point(|g| g.pos < Some(pos));
     // If `pos` falls before this display line's first grapheme, the position
     // belongs to an earlier wrap segment, so don't claim it for this display
     // line.
-    if idx == 0 && gs.first().is_some_and(|g| pos < g.pos) {
+    if idx == 0 && gs.first().is_some_and(|g| Some(pos) < g.pos) {
         return None;
     }
     // The cursor/selection must land on the real character, not a decoration
     // sharing its cluster.
     gs[idx..]
         .iter()
-        .find(|g| crate::format::probe::shows(g, target))
+        .find(|g| crate::format::probe::shows(g, pos))
         .map(|g| (g.display_col, g.width as u32))
 }
 

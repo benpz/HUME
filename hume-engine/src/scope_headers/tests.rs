@@ -573,7 +573,7 @@ fn a_wrapped_line_is_painted_through_its_last_row_on_screen() {
         headers: ScopeHeaderInputs::NONE,
     };
     let painted = shown.painted(&rope, &ProviderSet::new());
-    assert_eq!(spans(painted.body()), [(0, 0, 30, 0, 30)]);
+    assert_eq!(spans(&painted.body), [(0, 0, 30, 0, 30)]);
 }
 
 /// Lines of 20 chars, each 21 with its `\n`, in a 5-column window scrolled
@@ -591,7 +591,7 @@ fn an_unwrapped_line_is_painted_inside_the_horizontal_window() {
         headers: ScopeHeaderInputs::NONE,
     };
     let painted = shown.painted(&rope, &ProviderSet::new());
-    assert_eq!(spans(painted.body()), [(0, 4, 9, 4, 9), (1, 25, 30, 4, 9)]);
+    assert_eq!(spans(&painted.body), [(0, 4, 9, 4, 9), (1, 25, 30, 4, 9)]);
     assert_eq!(
         painted
             .body_hull()
@@ -614,7 +614,7 @@ fn a_line_that_ends_left_of_the_window_is_not_painted() {
         headers: ScopeHeaderInputs::NONE,
     };
     let painted = shown.painted(&rope, &ProviderSet::new());
-    assert_eq!(spans(painted.body()), [(1, 7, 12, 4, 9)]);
+    assert_eq!(spans(&painted.body), [(1, 7, 12, 4, 9)]);
 }
 
 /// The bottom row shows a virtual line after line 0, so the body paints
@@ -639,7 +639,7 @@ fn a_virtual_row_paints_no_text() {
         headers: ScopeHeaderInputs::NONE,
     };
     let painted = shown.painted(&rope, &providers);
-    assert_eq!(spans(painted.body()), [(0, 0, 4, 0, 3)]);
+    assert_eq!(spans(&painted.body), [(0, 0, 4, 0, 3)]);
 
     providers.add_decoration_source(Box::new(VirtualLineBlock::uniform(
         Side::Before,
@@ -648,7 +648,7 @@ fn a_virtual_row_paints_no_text() {
         "W",
     )));
     let painted = shown.painted(&rope, &providers);
-    assert_eq!(spans(painted.body()), []);
+    assert_eq!(spans(&painted.body), []);
     assert_eq!(painted.body_hull(), None);
 }
 
@@ -671,9 +671,9 @@ fn a_header_row_is_painted_from_column_zero() {
         },
     };
     let painted = shown.painted(&rope, &ProviderSet::new());
-    assert_eq!(spans(painted.headers()), [(0, 0, 5, 0, 5)]);
+    assert_eq!(spans(&painted.headers), [(0, 0, 5, 0, 5)]);
     assert_eq!(
-        spans(painted.body()),
+        spans(&painted.body),
         [
             (5, 109, 114, 4, 9),
             (6, 130, 135, 4, 9),

@@ -616,7 +616,6 @@ pub struct LineWalk<'a> {
 /// byte and one display column.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlainRun {
-    pub first: ClusterStart,
     pub last: ClusterStart,
     pub count: usize,
 }
@@ -671,7 +670,6 @@ impl<'a> LineWalk<'a> {
         let first = self.walk.char();
         let count = self.walk.skip_plain(max);
         (count > 0).then(|| PlainRun {
-            first: self.in_text(first),
             last: self.in_text(CharOffset::new(first.index() + count - 1)),
             count,
         })
@@ -701,9 +699,7 @@ impl<'a> Iterator for LineWalk<'a> {
         }
         let (cluster, text) = self.walk.next_with_text()?;
         Some(LineCluster {
-            start: ClusterStart::mint(CharOffset::new(
-                self.start.index() + cluster.start().offset().index(),
-            )),
+            start: self.in_text(cluster.start().offset()),
             bytes: ExclusiveRange::new(ByteCol::new(from), ByteCol::new(self.walk.byte())),
             text,
         })

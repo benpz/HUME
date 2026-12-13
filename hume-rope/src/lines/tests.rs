@@ -1125,10 +1125,7 @@ fn line_walk_steps_over_a_plain_run_up_to_the_limit() {
     let r = rope("x\nabcé\n");
     let mut walk = LineWalk::new(&r, RopeyLine::new(1));
     let run = walk.skip_plain(2).expect("`ab` is plain");
-    assert_eq!(
-        (run.first.offset(), run.last.offset(), run.count),
-        (co(2), co(3), 2)
-    );
+    assert_eq!((run.last.offset(), run.count), (co(3), 2));
     assert_eq!(walk.byte(), ByteCol::new(2));
     assert_eq!(walk.pos().map(|pos| pos.offset()), Some(co(4)));
     // `c` is followed by a non-ASCII char, which could extend its cluster.

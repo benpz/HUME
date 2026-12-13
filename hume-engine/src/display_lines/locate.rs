@@ -7,7 +7,7 @@ use hume_rope::cluster::{ClusterBound, ClusterRange, ClusterStart};
 use hume_rope::column::{BufferLineCol, DisplayLineCol};
 use hume_rope::line::{ContentLine, RopeyLine};
 
-use crate::format::probe::{ByteProbe, ColProbe};
+use crate::format::probe::{ByteProbe, ColProbe, Probe};
 use crate::types::DisplayLine;
 
 use super::DisplayLineMap;
@@ -39,7 +39,8 @@ impl<'a> DisplayLineMap<'a> {
             let line_end =
                 hume_rope::lines::ropey_line_start(self.rope, RopeyLine::from(line).advance(1));
             let on_line = rest.partition_point(|&pos| ClusterBound::from(pos) < line_end);
-            let (group, later) = rest.split_at(on_line.max(1));
+            assert!(on_line > 0, "{first:?} lies past its own line's end");
+            let (group, later) = rest.split_at(on_line);
             self.locate_on_line(line, group, &mut located);
             rest = later;
         }
@@ -171,8 +172,8 @@ impl<'a> DisplayLineMap<'a> {
         self.char_at_each(pos, &[target_display_col], target)[0]
     }
 
-    /// [`Self::char_at`] for each of `target_display_cols`, ascending, on the
-    /// one display line `pos`: read off one scan of an unwrapped line.
+    /// [`Self::char_at`] for each of `target_display_cols`, in any order, on
+    /// the one display line `pos`: read off one scan of an unwrapped line.
     pub fn char_at_each(
         &mut self,
         pos: DisplayLinePos,
@@ -188,7 +189,7 @@ impl<'a> DisplayLineMap<'a> {
     }
 
     /// Which cluster on content display line `sub` of `line` each of
-    /// `target_display_cols`, ascending, resolves to under `target`'s policy:
+    /// `target_display_cols`, in any order, resolves to under `target`'s policy:
     /// read off the layout of a wrapped line, and off a scan from the start
     /// of an unwrapped one, whose layout holds a window's cells alone.
     fn resolve_in_display_line(
@@ -254,11 +255,28 @@ impl<'a> DisplayLineMap<'a> {
     /// measured from, and coincide under `WrapMode::None`, where a line is
     /// exactly one display line with no indent.
     pub fn buffer_line_col(&mut self, pos: ClusterStart) -> BufferLineCol {
-        self.debug_assert_in_text(pos);
-        if !self.key.params.wrap.is_wrapping() {
-            // One display line, from the buffer line's own start.
-            return BufferLineCol::new(self.locate(pos).1.get());
+        self.buffer_line_col_each(&[pos])[0]
+    }
+
+    /// [`Self::buffer_line_col`] for each of `positions`, which come in text
+    /// order. Those on one unwrapped line are read off one scan of it.
+    pub fn buffer_line_col_each(&mut self, positions: &[ClusterStart]) -> Vec<BufferLineCol> {
+        if self.key.params.wrap.is_wrapping() {
+            return positions
+                .iter()
+                .map(|&pos| self.wrapped_buffer_line_col(pos))
+                .collect();
         }
+        // One display line, from the buffer line's own start.
+        self.locate_each(positions)
+            .into_iter()
+            .map(|(_, col)| BufferLineCol::new(col.get()))
+            .collect()
+    }
+
+    /// [`Self::buffer_line_col`] on a wrapped line.
+    fn wrapped_buffer_line_col(&mut self, pos: ClusterStart) -> BufferLineCol {
+        self.debug_assert_in_text(pos);
         let line = self.content_line_of(hume_rope::lines::char_to_ropey_line(
             self.rope,
             pos.offset(),
@@ -268,21 +286,6 @@ impl<'a> DisplayLineMap<'a> {
         let (dline_indent, _) = self.display_line_shape(idx, sub);
         let preceding: u32 = (0..sub).map(|j| self.display_line_shape(idx, j).1).sum();
         BufferLineCol::new(preceding + dline_display_col.cells_since(dline_indent))
-    }
-
-    /// [`Self::buffer_line_col`] for each of `positions`, which come in text
-    /// order. Those on one unwrapped line are read off one scan of it.
-    pub fn buffer_line_col_each(&mut self, positions: &[ClusterStart]) -> Vec<BufferLineCol> {
-        if self.key.params.wrap.is_wrapping() {
-            return positions
-                .iter()
-                .map(|&pos| self.buffer_line_col(pos))
-                .collect();
-        }
-        self.locate_each(positions)
-            .into_iter()
-            .map(|(_, col)| BufferLineCol::new(col.get()))
-            .collect()
     }
 
     /// Inverse of [`DisplayLineMap::buffer_line_col`]: the cluster
@@ -304,7 +307,7 @@ impl<'a> DisplayLineMap<'a> {
     }
 
     /// [`Self::char_at_buffer_line_col`] for each of
-    /// `target_line_display_cols`, ascending, on the one `line`: read off
+    /// `target_line_display_cols`, in any order, on the one `line`: read off
     /// one scan of an unwrapped line.
     pub fn char_at_buffer_line_col_each(
         &mut self,
@@ -355,12 +358,10 @@ impl<'a> DisplayLineMap<'a> {
         if sub >= b.content {
             return None;
         }
-        let line_end =
-            hume_rope::lines::ropey_line_start(self.rope, RopeyLine::from(pos.line).advance(1));
+        let whole = hume_rope::lines::line_range(self.rope, pos.line);
         if !self.key.params.wrap.is_wrapping() {
             // One display line: the whole line.
-            let start = hume_rope::lines::line_start(self.rope, pos.line);
-            return ClusterRange::between(self.rope.slice(..), start, line_end);
+            return Some(whole);
         }
         let idx = self.ensure_layout(pos.line);
 
@@ -379,7 +380,7 @@ impl<'a> DisplayLineMap<'a> {
             .get(sub + 1)
             .and_then(first_of)
             .map(ClusterBound::from)
-            .unwrap_or(line_end);
+            .unwrap_or(whole.end());
         ClusterRange::between(self.rope.slice(..), start, end)
     }
 }
