@@ -39,8 +39,9 @@ Its keyword arguments:
   A skipped item counts as failed.
 - `#:progress` names the line printed as each item starts (see [Output model](#output-model)).
 
-Directory listing, filesystem cleanup, list search, downloads, digests and archive
-extraction come from `core:stdlib` through `call!`.
+Directory listing, downloads, digests and archive extraction come from `core:stdlib`
+through `call!`. Filesystem cleanup calls `(hume fs)`'s `remove-dir!` and `remove-file!`
+directly, and list search uses SRFI 1.
 
 ## Path safety
 

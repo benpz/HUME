@@ -1,7 +1,8 @@
 # core:markdown — Lists
 
 The list query (`md-lists/query`) runs over the lines Enter's cursors are on, the lines
-`o` and `O` open from, the lines `G X`'s selections touch, and the lines an edit changed.
+`o` and `O` open from, and the lines `G X`'s selections touch. After an edit,
+`md-lists/numbered-query` runs instead (see "Which lists" below).
 Its marker patterns are rooted at `list_item`, so a task box comes in a match with the
 marker before it. An ordered marker also comes in a match rooted at its `list`, so every
 ordered marker of a list on those lines comes back for renumbering, however far the list

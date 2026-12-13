@@ -69,7 +69,7 @@ gap (gitsigns' convention). `(- new-start-line 1)` also keeps a deletion at end 
 addressing a line past the end. The bottom-aligned glyph reads as a mark on the boundary
 below that line. A deletion at line 0 has no line above, so it gets the top-aligned glyph.
 
-The per-hunk sign lists are joined with `concatenate`. An empty `hunks` clears the gutter,
+The per-hunk sign lists are joined with `append-map`. An empty `hunks` clears the gutter,
 since `set-signs!` replaces a source's signs wholesale, so the same function clears.
 
 ## Line background tint

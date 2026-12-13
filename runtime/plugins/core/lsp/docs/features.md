@@ -182,11 +182,11 @@ a mixed selection gets. The cap keeps a stray select-all-matches with hundreds o
 from bursting hundreds of requests at the server, and refusing beats narrowing to one
 selection without a word.
 
-The per-range fan-out keeps three boxes: requests still in flight, edits collected so far,
-and whether it has aborted. All edits are applied together when the in-flight count
-reaches zero. Responses can land in any order. The first error sets the abort flag,
-reports that error and calls `done`; every later response, error or success, is then
-ignored, so `done` runs once, one error line is logged and no partial format is applied.
+The per-range requests go out as one `stdlib/lsp-batch`, which calls back once every range
+has answered, with the answers in request order whatever order they landed in. When any
+answer is an error, the first in request order is reported and nothing is applied;
+otherwise all edits are applied together. Either way `done` runs once, at most one error
+line is logged and no partial format is applied.
 
 ## Rename
 
@@ -228,7 +228,9 @@ uses `lsp-request-all!`.
   `#:expect-generation`, and the locations refresh re-requests at the tracked position.
 - **`#:supersede`** cancels the pending request under the same key for the same buffer.
   Each key comes from `lsp-supersede-key`, minted once at the plugin's top level, so no
-  other caller can cancel these requests.
+  other caller can cancel these requests. Inlay hints are the exception: the plugin mints a
+  `stdlib/lsp-batch-key` instead, and core:stdlib mints one `lsp-supersede-key` per range
+  of a round under it.
 
 The goto commands use neither `#:require-focus` nor `#:allow-stale`, so a navigation the
 user asked for completes even if they looked elsewhere while waiting.
