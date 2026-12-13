@@ -338,21 +338,24 @@ pub(crate) fn find_tightest_bracket_pair(
 /// ropey's O(log n) tree descent once, not once per char (same reason
 /// `scan_left_for_open`/`scan_right_for_close` above use it).
 ///
-/// The span scanned is the selection itself only when it sits on one line:
+/// The span scanned is the selection itself only when it sits on one line,
+/// and only its part inside `bound`, which holds the head:
 /// this resolver also runs once per frame for the bracket-match highlight,
-/// so scanning a selection of unbounded length (e.g. `%` select-all) would
-/// put an unbounded-cost scan on every keystroke. A selection crossing a
+/// so scanning a selection of unbounded length (e.g. `%` select-all, or a
+/// whole line megabytes long) would put an unbounded-cost scan on every
+/// keystroke. A selection crossing a
 /// line boundary falls back to probing just the head's own cluster.
 /// This never loses the motivating `") "` case: `expand_word_unit`'s
 /// whitespace bookend stops at a newline, so a `w`/`W`/`maw` selection never
 /// crosses one.
-fn nearest_bracket(sel: SelectionView<'_>) -> Option<Bracket> {
+fn nearest_bracket(sel: SelectionView<'_>, bound: ExclusiveRange<CharOffset>) -> Option<Bracket> {
     let text = sel.text();
     let lines = sel.lines();
     if lines.start != lines.end {
         return bracket_in_cluster(text, sel.head());
     }
     let span = sel.covered().chars();
+    let span = ExclusiveRange::new(span.start.max(bound.start), span.end.min(bound.end));
     if sel.head().offset() == span.start {
         text.chars_at(span.start)
             .take(span.end.chars_since(span.start))
@@ -418,15 +421,19 @@ fn bracket_partner(
 /// highlight outside Insert mode (`hume-editor`'s `decoration_providers`);
 /// [`matching_bracket_beside`] is Insert mode's.
 ///
-/// The partner scan reads only chars inside `bound`, so a pair it would have
-/// to cross the bound to join yields `None`. The highlight runs on every
-/// frame and bounds the scan to the chars the pane paints, since a partner
-/// past them is never drawn; `%` passes the whole text.
+/// Both scans read only chars inside `bound`: a head outside it yields
+/// `None`, and so does a pair the partner scan would have to cross the bound
+/// to join. The highlight runs on every frame and bounds them to the chars
+/// the pane paints, since a bracket past them is never drawn; `%` passes the
+/// whole text.
 pub fn matching_bracket(
     sel: SelectionView<'_>,
     bound: ExclusiveRange<CharOffset>,
 ) -> Option<ClusterStart> {
-    nearest_bracket(sel).and_then(|bracket| bracket_partner(sel.text(), bracket, bound))
+    if !bound.contains(sel.head().offset()) {
+        return None;
+    }
+    nearest_bracket(sel, bound).and_then(|bracket| bracket_partner(sel.text(), bracket, bound))
 }
 
 /// Find the partner of the bracket beside an Insert-mode cursor at `head`.

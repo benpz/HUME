@@ -462,12 +462,12 @@ fn collect_head_display_cols(
 /// A display line's graphemes are non-decreasing in `pos` (decoration cells
 /// carry the cluster of the real grapheme they precede, pushed just before
 /// it), so `partition_point` can land on a decoration rather than the real
-/// grapheme at that cluster. The loop below skips forward past every such
-/// tie that is not a [`CursorStop`].
+/// grapheme at that cluster. The search below passes over every such tie
+/// the cursor cannot stand on.
 ///
-/// `pub(crate)`: also the resolver `display_lines::DisplayLineMap::locate_in_line` uses, so the
-/// two column-lookup paths (selection styling, cursor placement) can't drift
-/// on how they treat a `Virtual` tie.
+/// Cursor placement resolves by the same per-cell rule,
+/// `format::probe::shows`, so the two column-lookup paths (selection
+/// styling, cursor placement) can't drift on how they treat a `Virtual` tie.
 pub(crate) fn resolve_grapheme_display_col(
     pos: ClusterStart,
     graphemes: &[Grapheme],

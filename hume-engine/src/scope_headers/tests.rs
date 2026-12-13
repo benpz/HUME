@@ -681,3 +681,41 @@ fn a_header_row_is_painted_from_column_zero() {
         ]
     );
 }
+
+/// Lines 5 to 7 painted at chars 4..9 of each, under a header painting line
+/// 0's first five: a range is cut to the parts of it on screen.
+#[test]
+fn clip_keeps_the_painted_parts_of_a_range() {
+    let rope = Rope::from_str(&"0123456789abcdefghij\n".repeat(12));
+    let table = ScopeTable::default().lines(2..=9, &[0]);
+    let shown = Shown {
+        wrap: WrapMode::None,
+        width: 5,
+        height: 4,
+        horizontal_offset: 4,
+        top: top(4),
+        headers: ScopeHeaderInputs {
+            source: Some(&table),
+            settings: SHOWN,
+        },
+    };
+    let painted = shown.painted(&rope, &ProviderSet::new());
+    let clip = |start: usize, end: usize| -> Vec<(usize, usize)> {
+        painted
+            .clip(ExclusiveRange::new(
+                CharOffset::new(start),
+                CharOffset::new(end),
+            ))
+            .map(|piece| (piece.start.index(), piece.end.index()))
+            .collect()
+    };
+    assert_eq!(clip(2, 112), [(2, 5), (109, 112)]);
+    assert_eq!(clip(111, 153), [(111, 114), (130, 135), (151, 153)]);
+    assert_eq!(clip(20, 100), []);
+    assert_eq!(
+        painted
+            .hull()
+            .map(|hull| (hull.start.index(), hull.end.index())),
+        Some((0, 156))
+    );
+}

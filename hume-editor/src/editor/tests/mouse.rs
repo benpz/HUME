@@ -172,7 +172,7 @@ fn scroll_up_moves_viewport_and_cursor_together() {
 }
 
 /// At the top of the document with the cursor already on line 0, neither the
-/// viewport nor the cursor has anywhere to go: `move_vertical` (like every
+/// viewport nor the cursor has anywhere to go: `display_line_target` (like every
 /// `j`/`k`/motion) already leaves a document-start cursor untouched.
 #[test]
 fn scroll_up_at_top_moves_neither_viewport_nor_cursor() {
@@ -234,7 +234,7 @@ fn scroll_in_insert_mode_carries_a_line_end_cursor_to_the_line_break() {
 /// selections it has no reason to touch: `apply_visual_vertical` must not
 /// rebuild the selection set with `MotionMode::Move` when `head` itself
 /// doesn't move, since that collapses `anchor` onto `head` regardless: a
-/// one-line document has nowhere for `move_vertical` to go in either
+/// one-line document has nowhere for `display_line_target` to go in either
 /// direction.
 #[test]
 fn a_wheel_notch_that_can_move_nothing_keeps_the_selection() {

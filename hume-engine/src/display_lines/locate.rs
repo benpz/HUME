@@ -4,7 +4,7 @@
 //! parent, reachable here as a descendant of `display_lines`).
 
 use hume_rope::cluster::{ClusterBound, ClusterRange, ClusterStart};
-use hume_rope::column::{BufferLineCol, ByteCol, DisplayLineCol};
+use hume_rope::column::{BufferLineCol, DisplayLineCol};
 use hume_rope::line::{ContentLine, RopeyLine};
 
 use crate::format::probe::{ByteProbe, ColProbe};
@@ -18,19 +18,65 @@ impl<'a> DisplayLineMap<'a> {
     /// display line. A position on a hidden line is at column 0 of its
     /// fold's first line.
     pub fn locate(&mut self, pos: ClusterStart) -> (DisplayLinePos, DisplayLineCol) {
-        self.debug_assert_in_text(pos);
-        let (ropey_line, target_byte) =
-            hume_rope::lines::char_to_line_byte(self.rope, pos.offset());
-        let line = self.content_line_of(ropey_line);
+        self.locate_each(&[pos])[0]
+    }
+
+    /// [`Self::locate`] for each of `positions`, which come in text order.
+    /// Those on one unwrapped line are read off one scan of it.
+    pub fn locate_each(
+        &mut self,
+        positions: &[ClusterStart],
+    ) -> Vec<(DisplayLinePos, DisplayLineCol)> {
+        debug_assert!(positions.is_sorted(), "positions come in text order");
+        let mut located = Vec::with_capacity(positions.len());
+        let mut rest = positions;
+        while let Some(&first) = rest.first() {
+            self.debug_assert_in_text(first);
+            let line = self.content_line_of(hume_rope::lines::char_to_ropey_line(
+                self.rope,
+                first.offset(),
+            ));
+            let line_end =
+                hume_rope::lines::ropey_line_start(self.rope, RopeyLine::from(line).advance(1));
+            let on_line = rest.partition_point(|&pos| ClusterBound::from(pos) < line_end);
+            let (group, later) = rest.split_at(on_line.max(1));
+            self.locate_on_line(line, group, &mut located);
+            rest = later;
+        }
+        located
+    }
+
+    /// [`Self::locate`] for `positions`, all on `line`, pushed onto
+    /// `located`.
+    fn locate_on_line(
+        &mut self,
+        line: ContentLine,
+        positions: &[ClusterStart],
+        located: &mut Vec<(DisplayLinePos, DisplayLineCol)>,
+    ) {
         if self.hidden.is_hidden(line) {
-            return (
+            let at = (
                 self.first_content_display_line(line),
                 DisplayLineCol::new(0),
             );
+            located.extend(std::iter::repeat_n(at, positions.len()));
+            return;
         }
         let before = self.block(line).before;
-        let (sub, display_col) = self.locate_in_line(line, target_byte, pos);
-        (DisplayLinePos::new(line, before + sub), display_col)
+        if !self.key.params.wrap.is_wrapping() {
+            // One display line, whose layout holds a window's cells alone:
+            // the columns are read off a scan from the line's start, which
+            // stores nothing.
+            let mut probe = ByteProbe::new(positions);
+            let end = self.scan(line, &mut probe);
+            let at = DisplayLinePos::new(line, before);
+            located.extend(probe.finish(end).into_iter().map(|col| (at, col)));
+            return;
+        }
+        for &pos in positions {
+            let (sub, display_col) = self.locate_wrapped(line, pos);
+            located.push((DisplayLinePos::new(line, before + sub), display_col));
+        }
     }
 
     /// A position is typed for the text it was read from; one held across
@@ -44,8 +90,8 @@ impl<'a> DisplayLineMap<'a> {
         );
     }
 
-    /// Which content display line of `line` holds `pos`, at line byte
-    /// `target_byte`, and at what column.
+    /// Which content display line of the wrapped `line` holds `pos`, and at
+    /// what column, read off the line's layout.
     ///
     /// A display line holds the bytes from its first cell's up to the next
     /// display line's first cell's; the first starts at byte 0 and the last
@@ -53,22 +99,8 @@ impl<'a> DisplayLineMap<'a> {
     /// the display line whose cells precede it (the first one when it opens
     /// the line), and sits at the column of the first cell after it there, or
     /// at that display line's end.
-    ///
-    /// Unwrapped, the line is one display line and its layout holds a
-    /// window's cells alone, so the column is read off a scan from the line's
-    /// start, which stores nothing.
-    fn locate_in_line(
-        &mut self,
-        line: ContentLine,
-        target_byte: ByteCol,
-        pos: ClusterStart,
-    ) -> (usize, DisplayLineCol) {
-        let targets = [pos];
-        let mut probe = ByteProbe::new(&targets);
-        if !self.key.params.wrap.is_wrapping() {
-            let end = self.scan(line, &mut probe);
-            return (0, probe.finish(end)[0]);
-        }
+    fn locate_wrapped(&mut self, line: ContentLine, pos: ClusterStart) -> (usize, DisplayLineCol) {
+        let (_, target_byte) = hume_rope::lines::char_to_line_byte(self.rope, pos.offset());
         let idx = self.ensure_layout(line);
         let format = self.format_at(idx);
         let lines = &format.display_lines;
@@ -84,6 +116,8 @@ impl<'a> DisplayLineMap<'a> {
             .position(|next| first_cell(next).is_some_and(|g| target_byte < g.byte_range.start))
             .unwrap_or(last_sub);
         let cells = &graphemes[lines[sub].graphemes.clone()];
+        let targets = [pos];
+        let mut probe = ByteProbe::new(&targets);
         for cell in cells {
             probe.feed(cell);
         }
@@ -134,41 +168,50 @@ impl<'a> DisplayLineMap<'a> {
         target_display_col: DisplayLineCol,
         target: DisplayColTarget,
     ) -> ClusterStart {
+        self.char_at_each(pos, &[target_display_col], target)[0]
+    }
+
+    /// [`Self::char_at`] for each of `target_display_cols`, ascending, on the
+    /// one display line `pos`: read off one scan of an unwrapped line.
+    pub fn char_at_each(
+        &mut self,
+        pos: DisplayLinePos,
+        target_display_cols: &[DisplayLineCol],
+        target: DisplayColTarget,
+    ) -> Vec<ClusterStart> {
         let b = self.block(pos.line);
         let sub = pos
             .slot
             .saturating_sub(b.before)
             .min(b.content.saturating_sub(1));
-        self.resolve_in_display_line(pos.line, sub, target_display_col, target)
+        self.resolve_in_display_line(pos.line, sub, target_display_cols, target)
     }
 
-    /// Which cluster on content display line `sub` of `line` resolves to
-    /// `target_display_col`, under `target`'s policy. Unwrapped, the answer
-    /// is read off a scan from the line's start, as
-    /// [`DisplayLineMap::locate_in_line`]'s is.
+    /// Which cluster on content display line `sub` of `line` each of
+    /// `target_display_cols`, ascending, resolves to under `target`'s policy:
+    /// read off the layout of a wrapped line, and off a scan from the start
+    /// of an unwrapped one, whose layout holds a window's cells alone.
     fn resolve_in_display_line(
         &mut self,
         line: ContentLine,
         sub: usize,
-        target_display_col: DisplayLineCol,
+        target_display_cols: &[DisplayLineCol],
         target: DisplayColTarget,
-    ) -> ClusterStart {
+    ) -> Vec<ClusterStart> {
         let line_start = hume_rope::lines::line_start(self.rope, line);
-        let targets = [target_display_col];
-        let mut probe = ColProbe::new(&targets, target);
+        let mut probe = ColProbe::new(target_display_cols, target);
         if self.key.params.wrap.is_wrapping() {
             let idx = self.ensure_layout(line);
             let format = self.format_at(idx);
-            let Some(dline) = format.display_lines.get(sub) else {
-                return line_start;
-            };
-            for cell in &format.graphemes[dline.graphemes.clone()] {
-                probe.feed(cell);
+            if let Some(dline) = format.display_lines.get(sub) {
+                for cell in &format.graphemes[dline.graphemes.clone()] {
+                    probe.feed(cell);
+                }
             }
         } else {
             self.scan(line, &mut probe);
         }
-        probe.finish(line_start)[0]
+        probe.finish(line_start)
     }
 
     /// `(indent, span)` for content display line `sub` of `idx`'s line.
@@ -212,18 +255,34 @@ impl<'a> DisplayLineMap<'a> {
     /// exactly one display line with no indent.
     pub fn buffer_line_col(&mut self, pos: ClusterStart) -> BufferLineCol {
         self.debug_assert_in_text(pos);
-        let (ropey_line, target_byte) =
-            hume_rope::lines::char_to_line_byte(self.rope, pos.offset());
-        let line = self.content_line_of(ropey_line);
-        let (sub, dline_display_col) = self.locate_in_line(line, target_byte, pos);
         if !self.key.params.wrap.is_wrapping() {
             // One display line, from the buffer line's own start.
-            return BufferLineCol::new(dline_display_col.get());
+            return BufferLineCol::new(self.locate(pos).1.get());
         }
+        let line = self.content_line_of(hume_rope::lines::char_to_ropey_line(
+            self.rope,
+            pos.offset(),
+        ));
+        let (sub, dline_display_col) = self.locate_wrapped(line, pos);
         let idx = self.ensure_layout(line);
         let (dline_indent, _) = self.display_line_shape(idx, sub);
         let preceding: u32 = (0..sub).map(|j| self.display_line_shape(idx, j).1).sum();
         BufferLineCol::new(preceding + dline_display_col.cells_since(dline_indent))
+    }
+
+    /// [`Self::buffer_line_col`] for each of `positions`, which come in text
+    /// order. Those on one unwrapped line are read off one scan of it.
+    pub fn buffer_line_col_each(&mut self, positions: &[ClusterStart]) -> Vec<BufferLineCol> {
+        if self.key.params.wrap.is_wrapping() {
+            return positions
+                .iter()
+                .map(|&pos| self.buffer_line_col(pos))
+                .collect();
+        }
+        self.locate_each(positions)
+            .into_iter()
+            .map(|(_, col)| BufferLineCol::new(col.get()))
+            .collect()
     }
 
     /// Inverse of [`DisplayLineMap::buffer_line_col`]: the cluster
@@ -241,32 +300,48 @@ impl<'a> DisplayLineMap<'a> {
         target_line_display_col: BufferLineCol,
         target: DisplayColTarget,
     ) -> ClusterStart {
+        self.char_at_buffer_line_col_each(line, &[target_line_display_col], target)[0]
+    }
+
+    /// [`Self::char_at_buffer_line_col`] for each of
+    /// `target_line_display_cols`, ascending, on the one `line`: read off
+    /// one scan of an unwrapped line.
+    pub fn char_at_buffer_line_col_each(
+        &mut self,
+        line: ContentLine,
+        target_line_display_cols: &[BufferLineCol],
+        target: DisplayColTarget,
+    ) -> Vec<ClusterStart> {
         if !self.key.params.wrap.is_wrapping() {
             // One display line, so the two columns coincide (see
             // `BufferLineCol::as_display_line_unwrapped`'s own doc).
-            let col = target_line_display_col.as_display_line_unwrapped();
-            return self.resolve_in_display_line(line, 0, col, target);
+            let cols: Vec<_> = target_line_display_cols
+                .iter()
+                .map(|col| col.as_display_line_unwrapped())
+                .collect();
+            return self.resolve_in_display_line(line, 0, &cols, target);
         }
         let content_display_lines = self.block(line).content;
         let idx = self.ensure_layout(line);
-        let mut remaining = target_line_display_col.get();
-        let mut sub = 0;
-        let mut dline_indent = DisplayLineCol::new(0);
-        for j in 0..content_display_lines {
-            let (indent, span) = self.display_line_shape(idx, j);
-            sub = j;
-            dline_indent = indent;
-            if j + 1 == content_display_lines || remaining < span {
-                break;
-            }
-            remaining -= span;
-        }
-        self.resolve_in_display_line(
-            line,
-            sub,
-            dline_indent.advance_saturating(remaining),
-            target,
-        )
+        target_line_display_cols
+            .iter()
+            .map(|col| {
+                let mut remaining = col.get();
+                let mut sub = 0;
+                let mut dline_indent = DisplayLineCol::new(0);
+                for j in 0..content_display_lines {
+                    let (indent, span) = self.display_line_shape(idx, j);
+                    sub = j;
+                    dline_indent = indent;
+                    if j + 1 == content_display_lines || remaining < span {
+                        break;
+                    }
+                    remaining -= span;
+                }
+                let col = dline_indent.advance_saturating(remaining);
+                self.resolve_in_display_line(line, sub, &[col], target)[0]
+            })
+            .collect()
     }
 
     /// The clusters one content display line covers. `None` when `pos` is

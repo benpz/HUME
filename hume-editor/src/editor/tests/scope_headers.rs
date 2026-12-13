@@ -1370,22 +1370,26 @@ fn search_match_pieces(ed: &Editor, pid: PaneId) -> Vec<(usize, usize, usize)> {
         .collect()
 }
 
-/// A match that starts on the line above the viewport still paints its
-/// part on the top line.
+/// A match that starts on a line the header rows cover still paints its
+/// part on the first line drawn under them.
 #[test]
-fn search_match_starting_above_the_viewport_paints_its_part_in_it() {
+fn search_match_starting_above_the_first_body_row_paints_its_part_on_it() {
     let source = two_fn_impl();
     let mut ed = rust_context_editor(&source);
     let bid = ed.focused_buffer_id();
     let pid = focused_split(&mut ed, bid);
     pin_no_wrap(&mut ed);
-    // Line 9 is `let x7 = 7;` and line 10 `let x8 = 8;`.
+    // Line 11 is `let x9 = 9;` and line 12 `let x10 = 10;`.
     ed.state.buffers.get_mut(bid).search_pattern =
-        crate::editor::search::SearchPattern::compile("x7 = 7;\n        let x8").ok();
+        crate::editor::search::SearchPattern::compile("x9 = 9;\n        let x10").ok();
     wheel_down(&mut ed, pid, 10);
-    assert_eq!(top_line(&ed, pid), 10, "premise: line 9 is above the top");
+    assert_eq!(
+        drawn_lines(&mut ed, pid, 3),
+        [0, 1, 12],
+        "premise: two header rows cover lines 10 and 11, and line 12 is the first under them"
+    );
 
-    assert_eq!(search_match_pieces(&ed, pid), [(10, 0, 14)]);
+    assert_eq!(search_match_pieces(&ed, pid), [(12, 0, 15)]);
 }
 
 /// A match that starts on a header line paints that header line and the
@@ -1412,8 +1416,8 @@ fn search_match_starting_on_a_header_line_paints_only_the_drawn_lines() {
     assert_eq!(search_match_pieces(&ed, pid), [(0, 5, 8), (1, 0, 12)]);
 }
 
-/// The extra-highlight mirror of a pane covers the viewport, one row more,
-/// and the pane's header lines, however many lines carry a highlight.
+/// The extra-highlight mirror of a pane covers the lines its rows paint,
+/// the header lines among them, however many lines carry a highlight.
 #[test]
 fn paint_mirrors_cover_at_most_the_viewport_plus_one_row_and_the_header_lines() {
     let source = two_fn_impl();

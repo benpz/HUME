@@ -357,7 +357,7 @@ impl ConcealBench {
         let pid = self.editor.view.focused_pane();
         self.editor.buffer_mirrors_synced.remove(&pid);
         let size = self.editor.state.pane_size(&self.editor.view, pid);
-        let panes = self.editor.decorated_panes(&[(pid, size)], &[]);
+        let panes = self.editor.laid_out_panes(&[(pid, size)]);
         self.editor.sync_buffer_mirrors(&panes);
     }
 

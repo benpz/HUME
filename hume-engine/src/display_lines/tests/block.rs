@@ -3,7 +3,7 @@
 use super::*;
 
 /// A LINE_BG-kind source that counts every `decorations_for_line` call,
-/// used to prove the layout stage (`block`/`ensure_layout`) never queries a
+/// to prove the layout stage (`block`/`ensure_layout`) never queries a
 /// kind it has no use for, even when the same line is both counted and
 /// formatted.
 struct CountingLineBg(Rc<Cell<usize>>);

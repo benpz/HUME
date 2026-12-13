@@ -575,7 +575,6 @@ impl Editor {
         self.last_shown_lines.retain(|pid, _| shown.contains(pid));
 
         let mut pane_rows = Vec::with_capacity(sizes.len());
-        let mut bracket_bound = None;
         let focused = self.view.focused_pane();
         for &(pid, size) in &sizes {
             let buf_id = self.view.panes[pid].buffer_id();
@@ -618,9 +617,6 @@ impl Editor {
             if let Some(rows) = rows {
                 let inputs = layout_key.inputs();
                 let painted = self.view.panes[pid].painted_text(text.rope(), &rows, &inputs);
-                if pid == focused {
-                    bracket_bound = painted.body_hull();
-                }
                 pane_rows.push((
                     pid,
                     SettledRows {
@@ -641,12 +637,13 @@ impl Editor {
         // Highlights and line tints only affect painting, so they sync after
         // the scroll from a fresh snapshot of the final viewport and its
         // header rows.
-        let panes = self.decorated_panes(&sizes, &pane_rows);
+        let panes = self.painted_panes(&sizes, &pane_rows);
+        self.update_highlight_providers(&panes);
+        self.update_line_bg_providers(&panes);
+        drop(panes);
         // Render draws the rows this pass settled, so it walks no scope
         // header again.
         ctx.set_pane_rows(pane_rows);
-        self.update_highlight_providers(&panes, bracket_bound);
-        self.update_line_bg_providers(&panes);
 
         // Overlays resolve their geometry now, so render only paints. The
         // cursor-anchored ones need the scroll result above. The picker's
@@ -679,7 +676,7 @@ impl Editor {
     /// after the reveal would instead let reveal and render disagree on
     /// layout.
     fn sync_layout_providers(&mut self, sizes: &[(PaneId, PaneSize)]) {
-        let panes = self.decorated_panes(sizes, &[]);
+        let panes = self.laid_out_panes(sizes);
         self.update_sign_providers(&panes);
         self.update_inlay_hint_providers(&panes);
         self.sync_buffer_mirrors(&panes);

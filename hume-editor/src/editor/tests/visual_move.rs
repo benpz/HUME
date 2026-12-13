@@ -237,7 +237,7 @@ fn visual_preferred_display_col_reset_on_horizontal_motion() {
 
 /// WrapMode::None: a no-wrap content display line *is* a buffer line, so bare `j`
 /// lands on the same char a buffer-line hop would (0 → 81 "short"), but it
-/// still goes through the sticky *display*-column model (`move_vertical`),
+/// still goes through the sticky *display*-column model (`display_line_target`),
 /// matching page/half-page/wheel scroll in the same mode, so
 /// `sticky_display_col` latches here too.
 #[test]
@@ -318,7 +318,7 @@ fn visual_move_up_with_explicit_count_moves_buffer_lines() {
 
 // ── Explicit-count (BufferLine) vertical motion ───────────────────────────
 //
-// `9j`/`9k` (`VerticalMove::BufferLine`, `editor::visual_move::move_buffer_line`)
+// `9j`/`9k` (`VerticalMove::BufferLine`, `editor::visual_move::buffer_line_target`)
 // resolve their column through `DisplayLineMap::buffer_line_col`/
 // `char_at_buffer_line_col`, same as bare `j`/`k`'s `ContentRow`/`ScreenRow`
 // units, rather than a rope-only column blind to the decoration layer.
@@ -433,7 +433,7 @@ fn explicit_count_move_down_multi_cursor_merge() {
     // Two cursors on line 0 at different columns (2 and 4), both past line
     // 1's width (2): both clamp to its last char and converge there.
     // `SelectionSet::map` must still merge them through the new
-    // `move_buffer_line` path, same as it does for every other motion.
+    // `buffer_line_target` path, same as it does for every other motion.
     let text = BufferText::from("hello\nab\n");
     let sels = sels_at(&text, &[(2, 2), (4, 4)], 0);
     let mut ed = Editor::for_testing_with(test_fixtures::testing::state(text, sels));
@@ -517,7 +517,7 @@ fn explicit_count_move_up_clamps_to_shorter_line() {
 // A count-fold must hold its goal column across the whole hop instead of
 // re-deriving it from each intermediate landing. Otherwise a short line
 // partway through the hop truncates it, same failure the sticky column
-// exists to prevent for repeated bare `j`/`k`. `move_buffer_line` computes
+// exists to prevent for repeated bare `j`/`k`. `buffer_line_target` computes
 // `target_line` directly rather than stepping through it, so this holds
 // structurally. The test guards the shortcut from regressing to a per-line
 // step loop.
@@ -674,7 +674,7 @@ fn explicit_count_move_down_past_last_content_line_leaves_head_exactly_where_it_
 // ── Family switch across the fork (Q29b) ──────────────────────────────────
 //
 // Bare `j`/`k` (display-line domain, `editor::visual_move`) and an explicit
-// count (buffer-line domain, `editor::visual_move::move_buffer_line`) now
+// count (buffer-line domain, `editor::visual_move::buffer_line_target`) now
 // share `Selection::sticky_display_col`, a
 // `StickyDisplayCol::DisplayLine`/`BufferLine` enum. With wrap off the two
 // domains coincide (a display line IS the buffer line), so the column
@@ -926,7 +926,7 @@ fn explicit_count_first_press_resolves_column_through_a_preceding_hint() {
 }
 
 /// Bare `j` (wrap on) latches a `DisplayLine`-variant column, already
-/// hint-aware, since `move_vertical` always went through `DisplayLineMap`. A
+/// hint-aware, since `display_line_target` always went through `DisplayLineMap`. A
 /// following `2j` crosses families (`DisplayLine` → `BufferLine`), so it
 /// can't reuse that latch (see `StickyDisplayCol`) and must re-derive from
 /// `head` instead. On a line with a hint before `head`, that re-derivation
@@ -1641,4 +1641,53 @@ fn scroll_onto_a_wrapped_concealed_line_stays_within_its_drawn_row() {
     super::conceal_bridge::set(&mut ed, "md", vec![hiding(2, 3)]);
     scroll_down(&mut ed, 2);
     assert_eq!(state(&ed), "x\n*abcd-[e]>fgh\n");
+}
+
+// ── Several cursors on one line ───────────────────────────────────────────────
+
+/// The heads left by `presses` presses of `j` with a cursor at each of
+/// `heads`, in a buffer of a 32-char line, a 15-char line and a 3-char line.
+fn heads_after_j(heads: &[usize], wrap: hume_engine::pane::WrapMode, presses: usize) -> Vec<usize> {
+    let mut ed = open_headless(None);
+    pin_wrap(&mut ed, wrap);
+    type_text(
+        &mut ed,
+        "0123456789abcdefghijklmnopqrstuv\n0123456789abcde\nxyz",
+    );
+    let cursors: Vec<(usize, usize)> = heads.iter().map(|&head| (head, head)).collect();
+    select(&mut ed, &cursors, 0);
+    for _ in 0..presses {
+        ed.feed_key(key('j'));
+    }
+    ed.current_view()
+        .iter()
+        .map(|sel| sel.head().offset().index())
+        .collect()
+}
+
+/// Cursors sharing a line are resolved together, and each lands where it
+/// would alone: on its own column, or on the last char of a shorter line,
+/// where two that meet become one.
+#[test]
+fn cursors_on_one_line_each_land_where_they_would_alone() {
+    use hume_engine::pane::WrapMode;
+
+    for wrap in [WrapMode::None, WrapMode::Soft { width: 20 }] {
+        for presses in [1, 2] {
+            let mut alone: Vec<usize> = [3, 10, 25, 31]
+                .iter()
+                .flat_map(|&head| heads_after_j(&[head], wrap, presses))
+                .collect();
+            alone.dedup();
+            assert_eq!(
+                heads_after_j(&[3, 10, 25, 31], wrap, presses),
+                alone,
+                "{wrap:?}, {presses} presses"
+            );
+        }
+    }
+    assert_eq!(
+        heads_after_j(&[3, 10, 25, 31], WrapMode::None, 1),
+        [36, 43, 47]
+    );
 }

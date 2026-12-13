@@ -8,11 +8,11 @@
 //! selection under a tab or wide grapheme without wrap in play at all.
 
 use hume_core::{Count, PaneId};
-use hume_editing::selection::{Selection, StickyDisplayCol};
+use hume_editing::selection::{Selection, SelectionView, StickyDisplayCol};
 use hume_editing::state::EditState;
 use hume_editing::text::BufferText;
 use hume_editing::word::WordChars;
-use hume_engine::display_lines::{DisplayColTarget, DisplayLineMap};
+use hume_engine::display_lines::{DisplayColTarget, DisplayLineMap, DisplayLinePos};
 use hume_engine::pipeline::EngineView;
 use hume_ops::text_object::{
     apply_nearest_word_result, cmd_select_word_nearest_on_line, nearest_word_on_line,
@@ -20,6 +20,7 @@ use hume_ops::text_object::{
 use hume_ops::{MotionMode, WordCtx};
 use hume_rope::cluster::ClusterStart;
 use hume_rope::column::{BufferLineCol, DisplayLineCol};
+use hume_rope::line::ContentLine;
 
 use super::commands::{
     CommandPane, apply_pane_motion, effective_wrap_mode, sticky_landing, word_chars_owned,
@@ -29,11 +30,35 @@ use crate::editor::error::CommandError;
 
 // Vertical movement
 
-/// Move `head` by `count` content display lines, landing on the last one
-/// reached (or staying put if the document's edge came first). Virtual
-/// display lines are walked through but count against neither the budget nor
-/// as a landing spot, so a virtual-line decoration source's display lines
-/// never swallow a `j`/`k` keystroke.
+/// Where a vertical move puts one head.
+#[derive(Copy, Clone)]
+enum Landing {
+    /// Where it is: the document's edge came before any line to land on.
+    Stay,
+    /// On a content display line, at a column of it.
+    OnDisplayLine(DisplayLinePos, DisplayLineCol),
+    /// On a buffer line, at a column measured from its start.
+    OnBufferLine(ContentLine, BufferLineCol),
+}
+
+impl Landing {
+    /// Whether `self` and `other` land on one line, so one read of it
+    /// resolves both.
+    fn shares_line(self, other: Self) -> bool {
+        match (self, other) {
+            (Self::Stay, Self::Stay) => true,
+            (Self::OnDisplayLine(a, _), Self::OnDisplayLine(b, _)) => a == b,
+            (Self::OnBufferLine(a, _), Self::OnBufferLine(b, _)) => a == b,
+            _ => false,
+        }
+    }
+}
+
+/// The content display line `count` of them from `head`'s, or the last one
+/// reached when the document's edge comes first; `None` when there is none
+/// in that direction. Virtual display lines are walked through but count
+/// against neither the budget nor as a landing spot, so a virtual-line
+/// decoration source's display lines never swallow a `j`/`k` keystroke.
 ///
 /// The mouse wheel and page/half-page scroll carry their cursor through
 /// `hume_engine::display_lines::carry` instead: a different question (track
@@ -41,14 +66,12 @@ use crate::editor::error::CommandError;
 /// different contract (park rather than land, when nothing fits), so it lives
 /// in the engine next to `Viewport::scroll_by` rather than as a second mode
 /// of this function.
-fn move_vertical(
+fn display_line_target(
     dlm: &mut DisplayLineMap<'_>,
     head: ClusterStart,
     down: bool,
     count: usize,
-    target_display_col: DisplayLineCol,
-    target: DisplayColTarget,
-) -> ClusterStart {
+) -> Option<DisplayLinePos> {
     let start = dlm.locate_display_line(head);
     let mut pos = start;
     let mut last_content = start;
@@ -65,31 +88,25 @@ fn move_vertical(
         }
     }
 
-    if last_content == start {
-        // No content display line in this direction: the document's own
-        // start/end broke the walk above before one could be found. Leave
-        // the head exactly where it was rather than snapping it to
-        // `target_display_col`.
-        return head;
-    }
-    dlm.char_at(last_content, target_display_col, target)
+    // No content display line in this direction: the document's own
+    // start/end broke the walk above before one could be found, and the head
+    // stays where it was rather than snapping to its column.
+    (last_content != start).then_some(last_content)
 }
 
-/// Move `head` by `count` buffer lines, landing on the target line's own
-/// line-relative display column (`DisplayLineMap::char_at_buffer_line_col`).
+/// The buffer line `count` lines from `head`'s, clamped to the document;
+/// `None` when `head` is already on its first or last content line.
 ///
-/// Distinct from `move_vertical`: a numeric-prefixed vertical move (`9j`) is a
-/// direct line-index jump matching relative-line-number gutters, not a
-/// display-line walk. Virtual and wrap display lines are both irrelevant to it.
-fn move_buffer_line(
-    dlm: &mut DisplayLineMap<'_>,
+/// Distinct from [`display_line_target`]: a numeric-prefixed vertical move
+/// (`9j`) is a direct line-index jump matching relative-line-number gutters,
+/// not a display-line walk. Virtual and wrap display lines are both
+/// irrelevant to it.
+fn buffer_line_target(
     text: &BufferText,
     head: ClusterStart,
     down: bool,
     count: usize,
-    target_line_display_col: BufferLineCol,
-    target: DisplayColTarget,
-) -> ClusterStart {
+) -> Option<ContentLine> {
     let line = text.char_to_line(head.offset());
     let target_line = if down {
         // On the last content line, line + count would be the phantom
@@ -98,10 +115,60 @@ fn move_buffer_line(
     } else {
         line.retreat_saturating(count)
     };
-    if target_line == line {
-        return head; // already at the document's first/last content line
+    (target_line != line).then_some(target_line)
+}
+
+/// Resolve `landings` into `heads`, one per selection in text order, each
+/// head starting as where its selection stays. Landings on one line are
+/// resolved together, so cursors sharing a long unwrapped line cost one scan
+/// of the line they land on, not one each.
+fn land_all(
+    dlm: &mut DisplayLineMap<'_>,
+    landings: &[Landing],
+    heads: &mut [ClusterStart],
+    target: DisplayColTarget,
+) {
+    let mut from = 0;
+    while let Some(&first) = landings.get(from) {
+        let to = from
+            + landings[from..]
+                .iter()
+                .take_while(|landing| landing.shares_line(first))
+                .count();
+        // Selections come in text order, but a latched column outlives the
+        // line it was read on, so the columns of a run need not ascend.
+        match first {
+            Landing::Stay => {}
+            Landing::OnDisplayLine(pos, _) => {
+                let mut cols: Vec<(DisplayLineCol, usize)> = (from..to)
+                    .filter_map(|i| match landings[i] {
+                        Landing::OnDisplayLine(_, col) => Some((col, i)),
+                        _ => None,
+                    })
+                    .collect();
+                cols.sort_unstable();
+                let asked: Vec<DisplayLineCol> = cols.iter().map(|&(col, _)| col).collect();
+                for (&(_, i), head) in cols.iter().zip(dlm.char_at_each(pos, &asked, target)) {
+                    heads[i] = head;
+                }
+            }
+            Landing::OnBufferLine(line, _) => {
+                let mut cols: Vec<(BufferLineCol, usize)> = (from..to)
+                    .filter_map(|i| match landings[i] {
+                        Landing::OnBufferLine(_, col) => Some((col, i)),
+                        _ => None,
+                    })
+                    .collect();
+                cols.sort_unstable();
+                let asked: Vec<BufferLineCol> = cols.iter().map(|&(col, _)| col).collect();
+                let found = dlm.char_at_buffer_line_col_each(line, &asked, target);
+                for (&(_, i), head) in cols.iter().zip(found) {
+                    heads[i] = head;
+                }
+            }
+        }
+        from = to;
     }
-    dlm.char_at_buffer_line_col(target_line, target_line_display_col, target)
 }
 
 /// How `apply_visual_vertical`'s `count` should be interpreted.
@@ -117,7 +184,7 @@ pub(super) enum VerticalMove {
 /// Shared core for the `j`/`k`-family visual-line movement `EditorCmd`s.
 /// Screen-relative scroll (page/half-page, mouse wheel) carries its cursor
 /// through `commands::scroll_view`'s own pass instead: a view command, not
-/// a motion, so it does not share this function (see `move_vertical`'s doc).
+/// a motion, so it does not share this function (see `display_line_target`'s doc).
 pub(super) fn apply_visual_vertical(
     state: &mut EditorState,
     view: &mut EngineView,
@@ -128,8 +195,8 @@ pub(super) fn apply_visual_vertical(
     unit: VerticalMove,
 ) {
     // Every unit now resolves its column through `DisplayLineMap`
-    // (`ContentDisplayLine` via `move_vertical`'s display-line walk,
-    // `BufferLine` (`9j`/`9k`) via `move_buffer_line`'s direct line jump), so
+    // (`ContentDisplayLine` via `display_line_target`'s display-line walk,
+    // `BufferLine` (`9j`/`9k`) via `buffer_line_target`'s direct line jump), so
     // both latch a column from the same authority. `StickyDisplayCol`'s two
     // variants still distinguish what the column is measured *from*: a
     // wrapped `DisplayLine` latch is display-line-relative and a
@@ -172,67 +239,87 @@ pub(super) fn apply_visual_vertical(
             // family, or a `DisplayLine` latch from a stale wrap geometry)
             // is re-derived instead, the same as no latch at all.
             let current_wrap_width = dlm.resolved_wrap_width();
-            target_display_cols.extend(st.view().iter().map(|sel| {
-                match sel.selection().sticky_display_col() {
-                    Some(StickyDisplayCol::BufferLine { display_col }) if treat_as_line => {
-                        StickyDisplayCol::BufferLine { display_col }
-                    }
-                    Some(StickyDisplayCol::DisplayLine {
-                        display_col,
-                        wrap_width,
-                    }) if !treat_as_line && wrap_width == current_wrap_width => {
-                        StickyDisplayCol::DisplayLine {
-                            display_col,
-                            wrap_width,
-                        }
-                    }
-                    _ if treat_as_line => StickyDisplayCol::BufferLine {
-                        display_col: dlm.buffer_line_col(sel.head()),
-                    },
-                    _ => StickyDisplayCol::DisplayLine {
-                        display_col: dlm.locate(sel.head()).1,
-                        wrap_width: current_wrap_width,
-                    },
+            let latched = |sel: &SelectionView<'_>| match sel.selection().sticky_display_col() {
+                Some(latch @ StickyDisplayCol::BufferLine { .. }) if treat_as_line => Some(latch),
+                Some(latch @ StickyDisplayCol::DisplayLine { wrap_width, .. })
+                    if !treat_as_line && wrap_width == current_wrap_width =>
+                {
+                    Some(latch)
                 }
+                _ => None,
+            };
+            // The heads with no latch to reuse, read off the layout together:
+            // heads sharing a long unwrapped line cost one scan of it.
+            let unlatched: Vec<ClusterStart> = st
+                .view()
+                .iter()
+                .filter(|sel| latched(sel).is_none())
+                .map(|sel| sel.head())
+                .collect();
+            let derived: Vec<StickyDisplayCol> = if treat_as_line {
+                dlm.buffer_line_col_each(&unlatched)
+                    .into_iter()
+                    .map(|display_col| StickyDisplayCol::BufferLine { display_col })
+                    .collect()
+            } else {
+                dlm.locate_each(&unlatched)
+                    .into_iter()
+                    .map(|(_, display_col)| StickyDisplayCol::DisplayLine {
+                        display_col,
+                        wrap_width: current_wrap_width,
+                    })
+                    .collect()
+            };
+            let mut derived = derived.into_iter();
+            target_display_cols.extend(st.view().iter().map(|sel| {
+                latched(&sel)
+                    .or_else(|| derived.next())
+                    .expect("a column was derived for each selection without a latch")
             }));
 
-            // Pass 2: rebuild each selection, resolving its new head from the
-            // sticky column pass 1 just latched and preserving that column so
-            // consecutive presses in the same family reuse it.
-            let mut targets = target_display_cols.iter();
-            st.map(|sel| {
-                let text = sel.text();
-                let &target = targets.next().expect("one column per selection");
-                let head = match target {
+            // Pass 2: find where each head lands from the sticky column pass
+            // 1 just latched, then resolve the landings a line at a time.
+            let mut heads: Vec<ClusterStart> = st.view().iter().map(|sel| sel.head()).collect();
+            let landings: Vec<Landing> = st
+                .view()
+                .iter()
+                .zip(target_display_cols.iter())
+                .map(|(sel, &target)| match target {
                     StickyDisplayCol::BufferLine { display_col } if is_buffer_line => {
-                        move_buffer_line(
-                            &mut dlm,
-                            text,
-                            sel.head(),
-                            down,
-                            count,
-                            display_col,
-                            landing,
-                        )
+                        buffer_line_target(sel.text(), sel.head(), down, count)
+                            .map_or(Landing::Stay, |line| {
+                                Landing::OnBufferLine(line, display_col)
+                            })
                     }
                     // No-wrap (`treat_as_line` without `is_buffer_line`):
                     // display-line-relative and buffer-line-relative columns
                     // coincide, and pass 1 resolved this latch via
                     // `buffer_line_col` in that case:
                     // `as_display_line_unwrapped` is the sound
-                    // reinterpretation `move_vertical` needs.
-                    StickyDisplayCol::BufferLine { display_col } => move_vertical(
-                        &mut dlm,
-                        sel.head(),
-                        down,
-                        count,
-                        display_col.as_display_line_unwrapped(),
-                        landing,
-                    ),
-                    StickyDisplayCol::DisplayLine { display_col, .. } => {
-                        move_vertical(&mut dlm, sel.head(), down, count, display_col, landing)
+                    // reinterpretation a display-line landing needs.
+                    StickyDisplayCol::BufferLine { display_col } => {
+                        display_line_target(&mut dlm, sel.head(), down, count).map_or(
+                            Landing::Stay,
+                            |pos| {
+                                Landing::OnDisplayLine(pos, display_col.as_display_line_unwrapped())
+                            },
+                        )
                     }
-                };
+                    StickyDisplayCol::DisplayLine { display_col, .. } => {
+                        display_line_target(&mut dlm, sel.head(), down, count)
+                            .map_or(Landing::Stay, |pos| {
+                                Landing::OnDisplayLine(pos, display_col)
+                            })
+                    }
+                })
+                .collect();
+            land_all(&mut dlm, &landings, &mut heads, landing);
+
+            // Rebuild each selection on its new head, preserving its column
+            // so consecutive presses in the same family reuse it.
+            let mut landed = heads.into_iter().zip(target_display_cols.iter());
+            st.map(|sel| {
+                let (head, &target) = landed.next().expect("one landing per selection");
                 let anchor = if mode == MotionMode::Extend {
                     sel.anchor()
                 } else {
@@ -302,7 +389,16 @@ fn copy_selection_vertically(
     // is a real selection's line, or that line shifted by a `steps` already
     // bounded by `available`), so the later `as usize` cast back into
     // `ContentLine::new` below is never out of range.
-    for sel in view.iter() {
+    // Both ends' display columns of every selection, read together: ends
+    // sharing a long unwrapped line cost one scan of it. A selection's ends
+    // in text order are its start and its last cluster, and selections
+    // follow one another, so the whole list is in text order.
+    let ends: Vec<ClusterStart> = view
+        .iter()
+        .flat_map(|sel| [sel.anchor().min(sel.head()), sel.anchor().max(sel.head())])
+        .collect();
+    let end_cols = dlm.buffer_line_col_each(&ends);
+    for (sel, &[first_col, last_col]) in view.iter().zip(end_cols.as_chunks::<2>().0) {
         let anchor_line = text.char_to_line(sel.anchor().offset()).index() as isize;
         let head_line = sel.head_line().index() as isize;
 
@@ -314,11 +410,13 @@ fn copy_selection_vertically(
         };
         let span = (anchor_line - head_line).unsigned_abs() as isize + 1;
 
-        // Both endpoints' display columns are loop-invariant (the original
-        // selection never changes across copies), so compute them once
-        // instead of re-deriving on every iteration.
-        let anchor_display_col = dlm.buffer_line_col(sel.anchor());
-        let head_display_col = dlm.buffer_line_col(sel.head());
+        // Both endpoints' display columns are the same for every copy:
+        // the original selection never changes across copies.
+        let (anchor_display_col, head_display_col) = if sel.anchor() <= sel.head() {
+            (first_col, last_col)
+        } else {
+            (last_col, first_col)
+        };
 
         // How many whole `span`-line steps fit between the selection and the
         // buffer's edge in `direction`, floor-divided: the last step that

@@ -2249,6 +2249,7 @@ mod native_call_targeting;
 mod object_jump_align;
 mod on_paste;
 mod page_scroll;
+mod painted_highlights;
 mod pane_focus;
 mod pane_sync;
 mod paste;

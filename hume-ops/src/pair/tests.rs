@@ -142,6 +142,14 @@ fn matching_bracket_ignores_an_open_just_before_the_bound_start() {
     assert_eq!(partner_within("-[(]>abc)\n", 1, 6), None);
 }
 
+/// The bound is the text on screen: a selection whose head lies outside it
+/// has no bracket to light up there, even with a pair inside it.
+#[test]
+fn matching_bracket_is_none_for_a_head_outside_the_bound() {
+    assert_eq!(partner_within("<[ab (cd)]-\n", 3, 7), None);
+    assert_eq!(partner_within("ab <[(cd)]- ef\n", 3, 7), Some(6));
+}
+
 #[test]
 fn matching_bracket_finds_an_open_at_the_bound_start() {
     assert_eq!(partner_within("abc\n(def-[)]>\nghi\n", 4, 14), Some(4));

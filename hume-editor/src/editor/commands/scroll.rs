@@ -196,10 +196,15 @@ pub(in crate::editor) fn scroll_view(
             // leaves that selection's head unchanged, which is the case the
             // funnel already treats as "nothing to reveal".
             doc_ops::apply_doc_motion(buffers, entries, pid, buf_id, |st| {
+                // Every head located together: heads sharing a long
+                // unwrapped line cost one scan of it.
+                let heads: Vec<_> = st.view().iter().map(|sel| sel.head()).collect();
+                let mut located = drawn.locate_each(&heads).into_iter();
                 st.map(|sel| {
                     // The head's line is revealed, so its column is the
                     // same in both layouts.
-                    let (head_pos, target_col) = drawn.locate(sel.head());
+                    let (head_pos, target_col) =
+                        located.next().expect("one location per selection");
                     // `None`: parked behind a virtual block or at a document edge.
                     let Some(landed) = carry(&mut drawn, geo, top, head_pos, delta) else {
                         return sel.selection();

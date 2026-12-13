@@ -357,7 +357,7 @@ fn page_scroll_stops_at_max_scroll_top() {
 }
 
 /// A collapsed pane (0 rows) makes `scroll_page`'s `count = height` (the
-/// non-half branch has no `.max(1)`) exactly 0, reaching `move_vertical`
+/// non-half branch has no `.max(1)`) 0, reaching `display_line_target`
 /// with `count == 0`: the one case its own `remaining > 0 || (count > 0 &&
 /// last_content == start)` loop condition must treat as a strict no-op
 /// rather than walking anyway (the second disjunct is trivially true before

@@ -6,6 +6,7 @@
 
 use hume_core::{BufferId, DiagSeverity, PaneId, Side};
 use hume_engine::pipeline::{PaneSize, SettledRows};
+use hume_engine::scope_headers::PaintedText;
 use hume_engine::theme::{CURSOR_MATCH, CURSOR_MATCH_SEARCH, diagnostic_scopes, ui_scopes};
 use hume_engine::types::EditorMode;
 
@@ -17,62 +18,63 @@ use hume_rope::column::ByteCol;
 use hume_rope::line::ContentLine;
 use hume_rope::offset::{CharOffset, ExclusiveRange, InclusiveRange};
 
-/// One pane's identity plus its on-screen slice, as of the moment
-/// [`Editor::decorated_panes`] was called. Every render bridge below reads
-/// `lines`/`chars` instead of asking the viewport directly, so a bridge can
-/// only ever see the viewport its group was handed (see `decorated_panes`'s
-/// doc for why that matters across the scroll step).
-pub(super) struct DecoratedPane {
+/// One pane's identity and the lines it shows, as of the moment
+/// [`Editor::laid_out_panes`] was called, before a reveal. The bridges that
+/// shape layout read `lines`/`chars` instead of asking the viewport
+/// directly, so a bridge can only ever see the viewport its group was
+/// handed (see `laid_out_panes`'s doc for why that matters across the
+/// scroll step).
+pub(super) struct LaidOutPane {
     pub(super) pid: PaneId,
     pub(super) bid: BufferId,
     /// Line range, end-exclusive, used by line-anchored stores (gutter
-    /// signs, EOL text, line backgrounds) and search highlights instead of
-    /// `chars`. Content-domain, clamped to `bid`'s content lines: no
-    /// decoration or match starts on the phantom trailing line.
+    /// signs, EOL text) instead of `chars`. Content-domain, clamped to
+    /// `bid`'s content lines: no decoration starts on the phantom trailing
+    /// line.
     pub(super) lines: ExclusiveRange<hume_rope::line::ContentLine>,
-    /// Char range of `bid`'s content currently visible in `pid`, shared by
-    /// every per-frame write side that pulls a bounded slice from a
-    /// Rust-side store (diagnostics, decorations) instead of the whole
-    /// buffer.
+    /// The chars of `lines`, whole: an inlay hint moves every column to its
+    /// right, so one left of what the pane paints still shapes it.
     pub(super) chars: ExclusiveRange<CharOffset>,
-    /// The chars of each line a header row draws that `chars` does not
-    /// already hold, so a heading scrolled above the viewport still shows
-    /// its highlights. Every such line lies above the viewport. Empty for a
-    /// snapshot taken without the pane's settled rows.
-    pub(super) header_chars: Vec<ExclusiveRange<CharOffset>>,
+    /// The primary cursor's line while this pane owns the Insert session,
+    /// `None` otherwise. EOL text that hides on the Insert line reads it.
+    pub(super) insert_line: Option<hume_rope::line::ContentLine>,
+}
+
+/// One pane's identity and what its settled rows paint, as of the moment
+/// [`Editor::painted_panes`] was called, after the frame's reveal. The
+/// paint-only bridges read their ranges from `painted`, and have no
+/// whole-line range to read instead: a highlight is worked out for the text
+/// on screen, however long its line is.
+pub(super) struct PaintedPane<'r> {
+    pub(super) pid: PaneId,
+    pub(super) bid: BufferId,
+    /// The lines shown, as [`LaidOutPane::lines`], for line backgrounds:
+    /// a row is tinted whether or not it paints any of its line's text.
+    pub(super) lines: ExclusiveRange<hume_rope::line::ContentLine>,
+    pub(super) painted: &'r PaintedText,
     /// The primary cursor's line while this pane owns the Insert session,
     /// `None` otherwise. Diagnostic decorations on it are hidden unless
     /// `lsp-diagnostics-on-insert-line` is set.
     pub(super) insert_line: Option<hume_rope::line::ContentLine>,
 }
 
-impl DecoratedPane {
-    /// The char ranges a highlight bridge fills: the viewport, then each
-    /// header line above it.
-    fn paint_ranges(&self) -> impl Iterator<Item = ExclusiveRange<CharOffset>> + Clone + '_ {
-        std::iter::once(self.chars).chain(self.header_chars.iter().copied())
-    }
-}
-
 impl Editor {
-    /// Snapshot of every pane's identity and visible slice: the entry point
-    /// every render bridge below starts with, so its loop body can freely
-    /// mutate `self.state` (e.g. `update_highlight_providers` refreshing a
-    /// buffer's search-match cache) without conflicting with a live borrow
-    /// of `self.view.panes`, and so a bridge's `lines`/`chars` can never
-    /// drift from what every other bridge in the same call sees.
+    /// Snapshot of every pane's identity and the lines it shows, before a
+    /// reveal: the entry point of the bridges that shape layout, so a loop
+    /// body can freely mutate `self.state` without conflicting with a live
+    /// borrow of `self.view.panes`, and so a bridge's `lines`/`chars` can
+    /// never drift from what every other bridge in the same call sees.
     ///
     /// Called before each reveal, by `frame.rs`'s `sync_layout_providers`
-    /// (from `prepare_frame` and from `settle_views` before an input), and
-    /// once more by `prepare_frame` after its reveal, rather than sharing one
-    /// snapshot across both groups: the sign/inlay-hint/virtual-line/EOL-text
-    /// bridges read the viewport before the reveal moves it (their output
-    /// decides display-line counts/columns the reveal's `DisplayLineMap`
-    /// resolves against, so it must already be visible before that math
-    /// runs), while the highlight/line-background bridges are paint-only and
-    /// want the one the reveal settled. Two snapshots make that straddle a
-    /// property of *where* each is taken, not something each of the six
-    /// bridges has to individually get right.
+    /// (from `prepare_frame` and from `settle_views` before an input). The
+    /// sign/inlay-hint/virtual-line/EOL-text bridges read the viewport
+    /// before the reveal moves it: their output decides display-line
+    /// counts/columns the reveal's `DisplayLineMap` resolves against, so it
+    /// must already be visible before that math runs. The paint-only
+    /// bridges want the view the reveal settled, and take theirs from
+    /// [`Self::painted_panes`]. Two snapshots of two types make that
+    /// straddle a property of *where* each is taken, not something each of
+    /// the six bridges has to individually get right.
     ///
     /// `lines` counts one buffer line per row from the top plus one more row,
     /// skipping the lines a closed fold hides, and `chars` spans the same
@@ -80,67 +82,86 @@ impl Editor {
     /// range `geometry::ShownLines::read` reads from that layout is not
     /// known yet. Both are end-exclusive.
     ///
-    /// `rows` are the rows the reveal that just ran settled, from which the
-    /// snapshot reads each pane's header lines. A snapshot taken before a
-    /// reveal passes none: only the highlight bridges read the header ranges,
-    /// and they run after it.
-    ///
     /// Scoped to `shown` (each pane `EngineView::shown_pane_ids` lists, with
     /// its size in the frame's layout) rather than the whole pool: a background tab's pane, or one a zoom hides, isn't
     /// decorated or mirrored while hidden, so it has no "current frame"
     /// viewport for this to snapshot.
-    pub(super) fn decorated_panes(
-        &self,
-        shown: &[(PaneId, PaneSize)],
-        rows: &[(PaneId, SettledRows)],
-    ) -> Vec<DecoratedPane> {
+    pub(super) fn laid_out_panes(&self, shown: &[(PaneId, PaneSize)]) -> Vec<LaidOutPane> {
         shown
             .iter()
             .map(|&(pid, size)| {
-                let pane = &self.view.panes[pid];
-                let bid = pane.buffer_id();
-                #[allow(clippy::disallowed_methods)]
-                // the view as it stands, on either side of a reveal
-                let vp = pane.viewport();
-                let height = size.height();
+                let (bid, lines, insert_line) = self.pane_lines(pid, size);
                 let text = self.state.buffers.get(bid).text();
-                let content_end = text.content_line_count().end_exclusive();
-                let lines = ExclusiveRange::new(
-                    vp.top().line.min(content_end),
-                    self.state
-                        .hidden_lines(&self.view, pid)
-                        .line_after_shown(vp.top().line, usize::from(height) + 1)
-                        .min(content_end),
-                );
-                let insert_line = self.state.input.inserting_into(pid, bid).then(|| {
-                    self.state
-                        .panes
-                        .entries
-                        .shown(&self.view.panes, pid)
-                        .view(text)
-                        .primary()
-                        .head_line()
-                });
-                let header_chars = rows
-                    .iter()
-                    .filter(|(row_pid, _)| *row_pid == pid)
-                    .flat_map(|(_, settled)| settled.rows.headers().iter())
-                    .filter(|&&line| !lines.contains(line))
-                    .map(|&line| text.lines().range(line).chars())
-                    .collect();
-                DecoratedPane {
+                LaidOutPane {
                     pid,
                     bid,
-                    insert_line,
                     lines,
                     chars: ExclusiveRange::new(
                         text.line_to_char(lines.start.into()),
                         text.line_to_char(lines.end.into()),
                     ),
-                    header_chars,
+                    insert_line,
                 }
             })
             .collect()
+    }
+
+    /// Snapshot of every pane of `shown` that `rows`, the rows the frame's
+    /// reveal settled, hold rows for, with what those rows paint: the entry
+    /// point of the paint-only bridges. A collapsed pane has no row and
+    /// paints nothing, so it gets none.
+    pub(super) fn painted_panes<'r>(
+        &self,
+        shown: &[(PaneId, PaneSize)],
+        rows: &'r [(PaneId, SettledRows)],
+    ) -> Vec<PaintedPane<'r>> {
+        shown
+            .iter()
+            .filter_map(|&(pid, size)| {
+                let (_, settled) = rows.iter().find(|(row_pid, _)| *row_pid == pid)?;
+                let (bid, lines, insert_line) = self.pane_lines(pid, size);
+                Some(PaintedPane {
+                    pid,
+                    bid,
+                    lines,
+                    painted: &settled.painted,
+                    insert_line,
+                })
+            })
+            .collect()
+    }
+
+    /// Pane `pid`'s buffer, the lines it shows at `size` as its viewport
+    /// stands, and its Insert line.
+    fn pane_lines(
+        &self,
+        pid: PaneId,
+        size: PaneSize,
+    ) -> (BufferId, ExclusiveRange<ContentLine>, Option<ContentLine>) {
+        let pane = &self.view.panes[pid];
+        let bid = pane.buffer_id();
+        #[allow(clippy::disallowed_methods)]
+        // the view as it stands, on either side of a reveal
+        let vp = pane.viewport();
+        let text = self.state.buffers.get(bid).text();
+        let content_end = text.content_line_count().end_exclusive();
+        let lines = ExclusiveRange::new(
+            vp.top().line.min(content_end),
+            self.state
+                .hidden_lines(&self.view, pid)
+                .line_after_shown(vp.top().line, usize::from(size.height()) + 1)
+                .min(content_end),
+        );
+        let insert_line = self.state.input.inserting_into(pid, bid).then(|| {
+            self.state
+                .panes
+                .entries
+                .shown(&self.view.panes, pid)
+                .view(text)
+                .primary()
+                .head_line()
+        });
+        (bid, lines, insert_line)
     }
 
     /// Write per-frame highlight data to every pane's own decoration
@@ -153,13 +174,9 @@ impl Editor {
     /// panes never share highlight data (see [`hume_decorations::PaneDecorationHandles`]),
     /// so a pane viewing a different buffer, or the same buffer scrolled
     /// elsewhere, never inherits another pane's matches. The bracket match
-    /// is the focused pane's, its partner scan kept to `bracket_bound`, the
-    /// chars that pane's body rows paint.
-    pub(super) fn update_highlight_providers(
-        &mut self,
-        panes: &[DecoratedPane],
-        bracket_bound: Option<ExclusiveRange<CharOffset>>,
-    ) {
+    /// is the focused pane's, both its scans kept to the chars that pane's
+    /// body rows paint.
+    pub(super) fn update_highlight_providers(&mut self, panes: &[PaintedPane<'_>]) {
         let in_insert = self.state.mode() == EditorMode::Insert;
 
         let search_scope = self.view.registry.intern(CURSOR_MATCH_SEARCH);
@@ -186,10 +203,10 @@ impl Editor {
 
             // Matches are sorted by document order and do not overlap, so
             // their ends are sorted too. Binary-search to the first match
-            // that reaches each range, and paint the part inside it.
+            // that reaches each painted line, and paint the part inside it.
             let matches = buf.search_matches.matches(text);
             let mut spans = Vec::new();
-            for range in p.paint_ranges() {
+            for range in p.painted.lines().map(|painted| painted.chars) {
                 let first = matches.partition_point(|span| span.chars().end <= range.start);
                 let pieces = matches[first..]
                     .iter()
@@ -220,7 +237,10 @@ impl Editor {
         let text = self.doc().text();
         let pbs = self.state.panes.entries.shown(&self.view.panes, focused);
         let primary = pbs.view(text).primary();
-        let partner_span = bracket_bound
+        let partner_span = panes
+            .iter()
+            .find(|p| p.pid == focused)
+            .and_then(|p| p.painted.body_hull())
             .and_then(|chars| {
                 if in_insert {
                     matching_bracket_beside(text, primary.head(), chars)
@@ -267,18 +287,14 @@ impl Editor {
 
                 let diag_spans = {
                     let mut raw = Vec::new();
-                    for visible in p.paint_ranges() {
-                        for d in self
-                            .state
+                    let painted = p.painted.hull().into_iter().flat_map(|hull| {
+                        self.state
                             .buffer_positions
                             .diagnostics
-                            .for_range_unsorted(bid, visible, floor)
-                        {
-                            let Some(piece) =
-                                ExclusiveRange::new(d.start, d.end).intersection(visible)
-                            else {
-                                continue;
-                            };
+                            .for_range_unsorted(bid, hull, floor)
+                    });
+                    for d in painted {
+                        for piece in p.painted.clip(ExclusiveRange::new(d.start, d.end)) {
                             // The most severe diagnostic wins an overlap.
                             push_priority_highlight_lines(
                                 text,
@@ -301,14 +317,16 @@ impl Editor {
                 // the alphabetically-first source's wins, the same in every
                 // session rather than whichever source called
                 // `set-extra-highlights!` first.
-                let extra_spans = extra_highlight_spans(
-                    text,
-                    self.state
-                        .config
-                        .decorations
-                        .extra_highlights_starting_before(bid, p.chars.end),
-                    p.paint_ranges(),
-                );
+                let extra_spans = p.painted.hull().map_or_else(Vec::new, |hull| {
+                    extra_highlight_spans(
+                        text,
+                        self.state
+                            .config
+                            .decorations
+                            .extra_highlights_starting_before(bid, hull.end),
+                        |span| p.painted.clip(span),
+                    )
+                });
 
                 let render = &self.state.panes.entries[pid].render;
                 render.set_diagnostics(diag_spans);
@@ -323,11 +341,11 @@ impl Editor {
     /// read by that pane's `SharedSignSource`. Stays visible in Insert mode:
     /// the gutter doesn't crowd the text being typed. Called before each
     /// reveal (`frame.rs`'s `sync_layout_providers`), against the pre-scroll
-    /// snapshot (see [`Self::decorated_panes`]), because whether it placed
+    /// snapshot (see [`Self::laid_out_panes`]), because whether it placed
     /// any sign sizes an `auto` sign column (`EditorState::gutter_inputs`), whose width
     /// feeds `EditorState::pane_geometry`, which decides the wrap column the scroll step's
     /// `DisplayLineMap` resolves against.
-    pub(super) fn update_sign_providers(&mut self, panes: &[DecoratedPane]) {
+    pub(super) fn update_sign_providers(&mut self, panes: &[LaidOutPane]) {
         use hume_engine::builtins::sign_column::Sign;
 
         for p in panes {
@@ -378,7 +396,7 @@ impl Editor {
     /// itself moving. `EditorState::layout_key`'s `buffer_tag` carries
     /// `decorations.generation(bid)`, so `settle::reveal_due_cursor` derives
     /// the reveal from that rather than this function raising it.
-    pub(super) fn update_inlay_hint_providers(&mut self, panes: &[DecoratedPane]) {
+    pub(super) fn update_inlay_hint_providers(&mut self, panes: &[LaidOutPane]) {
         use hume_engine::providers::InlineInsert;
 
         // Every inlay hint shares this one scope (locked decision: no
@@ -440,13 +458,13 @@ impl Editor {
     /// reads, so this feeds wrap display-line counts and columns exactly
     /// like inlay hints do. Called before each reveal (`frame.rs`'s
     /// `sync_layout_providers`), against the pre-scroll snapshot (see
-    /// [`Self::decorated_panes`]). EOL text appearing can push a line onto a
+    /// [`Self::laid_out_panes`]). EOL text appearing can push a line onto a
     /// further wrapped display line, moving the cursor's own row without the
     /// selection itself moving.
     /// `EditorState::layout_key`'s `buffer_tag` carries
     /// `decorations.generation(bid)`, so `settle::reveal_due_cursor` derives
     /// the reveal from that rather than this function raising it.
-    pub(super) fn update_eol_text_providers(&mut self, panes: &[DecoratedPane]) {
+    pub(super) fn update_eol_text_providers(&mut self, panes: &[LaidOutPane]) {
         use hume_engine::providers::InlineInsert;
 
         for p in panes {
@@ -498,7 +516,7 @@ impl Editor {
     /// typing in one buffer does not force every pane on every *other*
     /// buffer to resync too. One stamp covers both mirrors, so this is the
     /// only place that stamps it. No viewport dependency: any
-    /// [`Self::decorated_panes`] snapshot works, since only `pid`/`bid` are
+    /// [`Self::laid_out_panes`] snapshot works, since only `pid`/`bid` are
     /// read per pane.
     ///
     /// A mirror appearing or changing shape above the cursor can move its
@@ -506,7 +524,7 @@ impl Editor {
     /// itself moving. `EditorState::layout_key`'s `buffer_tag` carries
     /// `decorations.generation(bid)`, so `settle::reveal_due_cursor` derives
     /// the reveal from that rather than this function raising it directly.
-    pub(super) fn sync_buffer_mirrors(&mut self, panes: &[DecoratedPane]) {
+    pub(super) fn sync_buffer_mirrors(&mut self, panes: &[LaidOutPane]) {
         for p in panes {
             let (pid, bid) = (p.pid, p.bid);
             let stamp = (bid, self.state.config.decorations.generation(bid));
@@ -581,7 +599,7 @@ impl Editor {
     /// `update_sign_providers`), so the per-frame cost is one `ScopeId` per
     /// *visible* tinted line, not per tinted line in the whole buffer,
     /// cheap enough that a dedicated generation-gated sync buys nothing.
-    pub(super) fn update_line_bg_providers(&mut self, panes: &[DecoratedPane]) {
+    pub(super) fn update_line_bg_providers(&mut self, panes: &[PaintedPane<'_>]) {
         for p in panes {
             let (pid, bid) = (p.pid, p.bid);
 
@@ -626,22 +644,31 @@ pub(in crate::editor) fn conceals_by_line<'e>(
     by_line
 }
 
-/// The parts of `entries`, extra highlights of `text`, inside `ranges`, one
-/// span per line they touch. Plugin spans have no severity, so where two
-/// overlap the one starting earlier wins, and of two starting together the
-/// one listed first.
-pub(in crate::editor) fn extra_highlight_spans<'e>(
+/// The parts of `entries`, extra highlights of `text`, that `shown` keeps
+/// of each, one span per line they touch. Plugin spans have no severity, so
+/// where two overlap the one starting earlier wins, and of two starting
+/// together the one listed first. A part cut at the edge of what is shown
+/// ranks by where its entry starts, so scrolling never changes which of two
+/// overlapping highlights is drawn.
+pub(in crate::editor) fn extra_highlight_spans<'e, I>(
     text: &hume_editing::text::BufferText,
     entries: impl IntoIterator<Item = &'e ExtraHighlightEntry>,
-    ranges: impl Iterator<Item = ExclusiveRange<CharOffset>> + Clone,
-) -> Vec<(ContentLine, ByteCol, ByteCol, hume_engine::types::ScopeId)> {
-    let mut raw = Vec::new();
+    shown: impl Fn(ExclusiveRange<CharOffset>) -> I,
+) -> Vec<(ContentLine, ByteCol, ByteCol, hume_engine::types::ScopeId)>
+where
+    I: Iterator<Item = ExclusiveRange<CharOffset>>,
+{
+    let mut pieces = Vec::new();
     for e in entries {
-        for range in ranges.clone() {
-            if let Some(piece) = ExclusiveRange::new(e.start, e.end).intersection(range) {
-                push_priority_highlight_lines(text, piece, 0, e.scope, &mut raw);
-            }
-        }
+        pieces.extend(
+            shown(ExclusiveRange::new(e.start, e.end)).map(|piece| (e.start, piece, e.scope)),
+        );
+    }
+    // Stable, so entries starting together stay in the order listed.
+    pieces.sort_by_key(|&(start, ..)| start);
+    let mut raw = Vec::new();
+    for (_, piece, scope) in pieces {
+        push_priority_highlight_lines(text, piece, 0, scope, &mut raw);
     }
     flatten_priority_overlaps(raw)
 }

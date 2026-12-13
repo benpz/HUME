@@ -254,7 +254,7 @@ impl<'a> DisplayLineMap<'a> {
         debug_assert!(
             h_window.is_none() || !self.key.params.wrap.is_wrapping(),
             "with_h_window is a WrapMode::None-only clip: a wrapping DisplayLineMap \
-             would silently under-count content display lines, since ensure_layout_at \
+             would under-count content display lines, since ensure_layout_at \
              passes h_window through to the formatter even while wrapping"
         );
         self.h_window = h_window;

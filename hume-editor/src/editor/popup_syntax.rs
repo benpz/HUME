@@ -14,7 +14,6 @@ use hume_engine::text_lines::styled_lines;
 use hume_engine::theme::ui_scopes;
 use hume_engine::theme::{ScopeRegistry, Theme};
 use hume_engine::types::Scope;
-use hume_rope::offset::{CharOffset, ExclusiveRange};
 use hume_scripting::TextFormatSpec;
 use hume_treesitter::registry::LanguageRegistry;
 use hume_ui::popup::PopupContent;
@@ -247,12 +246,7 @@ impl TextFormat {
         let mut providers = ProviderSet::new();
         let handles = build_text_providers(&mut providers);
         handles.set_conceals(conceals_by_line(text, &conceals));
-        let whole = ExclusiveRange::new(CharOffset::default(), text.end());
-        handles.set_extra(extra_highlight_spans(
-            text,
-            &highlights,
-            std::iter::once(whole),
-        ));
+        handles.set_extra(extra_highlight_spans(text, &highlights, std::iter::once));
         handles.set_line_backgrounds(first_per_line(
             line_backgrounds
                 .iter()

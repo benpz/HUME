@@ -237,7 +237,7 @@ impl TreeSitterHighlighter {
 /// window)`; batching, even hidden behind this same signature, would add a
 /// fill-before-read protocol that every caller inherits. Starting the query
 /// below the root is not an option either: patterns rooted at ancestor
-/// nodes silently stop matching. The window bounds the captures and what is
+/// nodes stop matching. The window bounds the captures and what is
 /// flattened; the query cursor still steps every child of each node it
 /// descends, so a line that is one flat node of many children costs a step
 /// per child whatever the window.
