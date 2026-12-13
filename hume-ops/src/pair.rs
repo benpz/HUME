@@ -441,20 +441,23 @@ pub fn matching_bracket(
 
 /// Find the partner of the bracket beside an Insert-mode cursor at `head`.
 ///
-/// Insert mode types before `head`'s cluster, so the cluster before it holds
-/// what was just typed and is checked first. `head`'s own cluster is checked
-/// only when that one holds no bracket. The bracket is chosen before its
-/// partner is looked for, so an unmatched bracket before the cursor yields
+/// `head`'s own cluster is checked first, so inside a pair the open bracket
+/// stays highlighted whether the cursor follows it or the text typed after
+/// it. The cluster before `head`, which holds what was just typed, is checked
+/// only when `head`'s holds no bracket. The bracket is chosen before its
+/// partner is looked for, so an unmatched bracket under the cursor yields
 /// `None`. The partner scan stays inside `bound`, as in [`matching_bracket`].
 pub fn matching_bracket_beside(
     text: &BufferText,
     head: ClusterStart,
     bound: ExclusiveRange<CharOffset>,
 ) -> Option<ClusterStart> {
-    text.clusters()
-        .prev(head.into())
-        .and_then(|left| bracket_in_cluster(text, left))
-        .or_else(|| bracket_in_cluster(text, head))
+    bracket_in_cluster(text, head)
+        .or_else(|| {
+            text.clusters()
+                .prev(head.into())
+                .and_then(|left| bracket_in_cluster(text, left))
+        })
         .and_then(|bracket| bracket_partner(text, bracket, bound))
 }
 

@@ -161,25 +161,25 @@ fn beside(marked: &str) -> Option<usize> {
 }
 
 #[test]
-fn matching_bracket_beside_matches_the_bracket_before_the_cursor() {
-    assert_eq!(beside("(x)-[\n]>"), Some(0));
-}
-
-#[test]
-fn matching_bracket_beside_falls_back_to_the_bracket_under_the_cursor() {
+fn matching_bracket_beside_matches_the_bracket_under_the_cursor() {
     assert_eq!(beside("(x-[)]>\n"), Some(0));
 }
 
 #[test]
-fn matching_bracket_beside_prefers_the_bracket_before_the_cursor() {
-    assert_eq!(beside("(-[)]>\n"), Some(1));
+fn matching_bracket_beside_falls_back_to_the_bracket_before_the_cursor() {
+    assert_eq!(beside("(x)-[\n]>"), Some(0));
 }
 
 #[test]
-fn matching_bracket_beside_unmatched_bracket_before_the_cursor_is_none() {
-    // The `(` under the cursor has a partner at 3, but the `)` before the
+fn matching_bracket_beside_prefers_the_bracket_under_the_cursor() {
+    assert_eq!(beside("(-[)]>\n"), Some(0));
+}
+
+#[test]
+fn matching_bracket_beside_unmatched_bracket_under_the_cursor_is_none() {
+    // The `(` before the cursor has a partner at 2, but the `]` under the
     // cursor is the bracket chosen.
-    assert_eq!(beside(")-[(]>x)\n"), None);
+    assert_eq!(beside("(-[]]>)\n"), None);
 }
 
 #[test]
