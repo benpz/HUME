@@ -85,10 +85,11 @@ impl Editor {
     /// reveal passes none: only the highlight bridges read the header ranges,
     /// and they run after it.
     ///
-    /// Scoped to `active` (the active tab's panes, each with its size in the
-    /// frame's layout; see `EngineView::active_pane_ids`) rather than the
-    /// whole pool: a background tab's pane isn't decorated or mirrored while
-    /// hidden, so it has no "current frame" viewport for this to snapshot.
+    /// Scoped to `active` (the panes the active tab shows, each with its size
+    /// in the frame's layout; see `EngineView::active_pane_ids`) rather than
+    /// the whole pool: a background tab's pane, or one a zoom hides, isn't
+    /// decorated or mirrored while hidden, so it has no "current frame"
+    /// viewport for this to snapshot.
     pub(super) fn decorated_panes(
         &self,
         active: &[(PaneId, PaneSize)],

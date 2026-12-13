@@ -670,5 +670,11 @@ impl CommandRegistry {
             cmd_pane_equalize,
         )
         .reg(self);
+        ecmd_focused(
+            "pane-zoom",
+            "Fill the tab with the focused pane, or show the split again.",
+            cmd_pane_zoom,
+        )
+        .reg(self);
     }
 }

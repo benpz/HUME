@@ -389,3 +389,15 @@ pub(in crate::editor) fn cmd_pane_equalize(
     view.equalize();
     Ok(())
 }
+
+/// `Ctrl-p z`: fill the tab with the focused pane, or show its split again.
+pub(in crate::editor) fn cmd_pane_zoom(
+    _state: &mut EditorState,
+    view: &mut EngineView,
+    _fp: FocusedPane,
+    _count: Count,
+    _mode: MotionMode,
+) -> Result<(), CommandError> {
+    view.toggle_zoom()
+        .map_err(|_| CommandError::transient("no other pane to hide"))
+}

@@ -240,6 +240,7 @@ Press `Ctrl-p` then a second key:
 | `Ctrl-p +` | `pane-grow-height` |  | Make the focused pane a row taller (that many with a count) |
 | `Ctrl-p -` | `pane-shrink-height` |  | Make the focused pane a row shorter (that many with a count) |
 | `Ctrl-p =` | `pane-equalize` |  | Give every pane of the tab an equal share of its row or column |
+| `Ctrl-p z` | `pane-zoom` |  | Fill the tab with the focused pane, or show the split again |
 | `Ctrl-p t` | `goto-next-tab` |  | Switch to the next tab in display order |
 | `Ctrl-p T` | `goto-prev-tab` |  | Switch to the previous tab in display order |
 

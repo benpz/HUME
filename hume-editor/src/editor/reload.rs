@@ -212,9 +212,9 @@ impl Editor {
         }
 
         // `on-viewport-change` handlers (inlay hints) otherwise repopulate
-        // only when the viewport moves. Active-tab panes only: a background
-        // pane's scroll position is stale, and its first frame once its tab
-        // is focused reads as a viewport change anyway.
+        // only when the viewport moves. Shown panes only: a background tab's
+        // pane, or one a zoom hides, has a stale scroll position, and its
+        // first frame once shown again reads as a viewport change anyway.
         for pane_id in self.view.active_pane_ids() {
             if snapshot.survives(self.view.panes[pane_id].buffer_id(), &self.state.buffers) {
                 self.queue_viewport_change(pane_id);

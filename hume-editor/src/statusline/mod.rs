@@ -18,7 +18,7 @@ use elements::{
     CwdElement, DiagnosticsElement, DirtyIndicatorElement, FileNameElement, KittyProtocolElement,
     LanguageElement, LineEndingElement, MacroRecordingElement, MiniBufElement, ModeElement,
     PipeElement, PositionElement, ReadOnlyElement, SearchMatchesElement, SeparatorElement,
-    StatuslineElement,
+    StatuslineElement, ZoomElement,
 };
 
 /// The cells statusline text gets on the row `statusline`: all of it after
@@ -98,6 +98,9 @@ pub enum StatusElement {
     /// Macro recording indicator: `"[recording @q]"` while a macro is being
     /// recorded, empty otherwise.
     MacroRecording,
+    /// Zoom indicator: `"[zoom]"` while the focused pane fills its tab,
+    /// empty otherwise.
+    Zoom,
     /// Shell command indicator: ``"running `sort`"`` while `pipe` waits for
     /// its command, with a `"3/10"` count of finished processes when it runs
     /// over more than one selection; empty otherwise.
@@ -146,6 +149,7 @@ const ELEMENT_NAMES: &[(&str, StatusElement)] = &[
     ("LineEnding", StatusElement::LineEnding),
     ("SearchMatches", StatusElement::SearchMatches),
     ("MacroRecording", StatusElement::MacroRecording),
+    ("Zoom", StatusElement::Zoom),
     ("Pipe", StatusElement::Pipe),
     ("Language", StatusElement::Language),
     ("ReadOnly", StatusElement::ReadOnly),
@@ -253,6 +257,7 @@ impl Default for StatusLineConfig {
             right: vec![
                 StatusElement::Pipe,
                 StatusElement::MacroRecording,
+                StatusElement::Zoom,
                 StatusElement::SearchMatches,
                 StatusElement::Diagnostics,
                 StatusElement::KittyProtocol,
@@ -342,6 +347,8 @@ pub(crate) struct HumeStatusline<'a> {
     pub(crate) focused_bid: BufferId,
     pub(crate) focused_view: hume_editing::selection::EditView<'a>,
     pub(crate) focused_search_cursor: &'a crate::editor::search::SearchCursor,
+    /// Whether the active tab is zoomed onto its focused pane.
+    pub(crate) zoomed: bool,
     /// The minibuffer this frame shows, resolved in `prepare_frame`; `None`
     /// while no minibuffer is open.
     pub(crate) minibuf: Option<&'a MinibufView>,
@@ -584,6 +591,7 @@ pub(crate) fn render_element<'a>(
         StatusElement::Cwd => CwdElement::render(editor, colors),
         StatusElement::SearchMatches => SearchMatchesElement::render(editor, colors),
         StatusElement::MacroRecording => MacroRecordingElement::render(editor, colors),
+        StatusElement::Zoom => ZoomElement::render(editor, colors),
         StatusElement::Pipe => PipeElement::render(editor, colors),
         StatusElement::Language => LanguageElement::render(editor, colors),
         StatusElement::ReadOnly => ReadOnlyElement::render(editor, colors),

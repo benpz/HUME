@@ -133,6 +133,7 @@ Most `:` commands carry over:
 | `Ctrl-w` window prefix | `Ctrl-p` pane prefix |
 | `Ctrl-w r` / `Ctrl-w R` | `Ctrl-p r` / `Ctrl-p R`. Panes split the other way inside the row or column move together instead of being refused |
 | `Ctrl-w +` / `-` / `>` / `<` / `=` | `Ctrl-p +` / `-` / `>` / `<` / `=` |
+| `Ctrl-w _` / `Ctrl-w \|` (maximize) | `Ctrl-p z` fills the tab with the focused pane, and `Ctrl-p z` again shows the split as it was |
 | `Ctrl-^` | `:b #`, or `Ctrl-6` with `core:vim-keybind` loaded |
 | `:set` | `:set`, with different syntax: `:set global\|buffer\|pane key=value` |
 

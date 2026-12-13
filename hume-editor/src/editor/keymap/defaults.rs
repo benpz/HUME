@@ -234,6 +234,7 @@ fn build_pane_trie() -> KeyTrie {
     t.bind_leaf(key!('+'), cmd!("pane-grow-height"));
     t.bind_leaf(key!('-'), cmd!("pane-shrink-height"));
     t.bind_leaf(key!('='), cmd!("pane-equalize"));
+    t.bind_leaf(key!('z'), cmd!("pane-zoom"));
     // A tab is a saved pane layout (see `commands::tab`'s module doc), so
     // cycling tabs lives under the pane-workspace prefix rather than under
     // `g`: every letter `t`/`T` could take there is already claimed by

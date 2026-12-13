@@ -50,7 +50,7 @@ impl UnattachedPane {
 /// ([`Self::every_pane_across_all_tabs`], named so a call site states that
 /// scope in prose). There is no `iter`/`values`/`values_mut`/`keys`/
 /// `drain`/`IntoIterator`: the frame's own working set is
-/// `EngineView::active_pane_ids()` (the active tab's leaves only); a bare
+/// `EngineView::active_pane_ids()` (the panes the active tab shows); a bare
 /// walk of the whole pool is right for buffer-lifecycle cleanup and wrong
 /// for anything scoped to what's currently on screen, and this type has no
 /// spelling for the wrong one to hide behind.

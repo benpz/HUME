@@ -47,6 +47,7 @@ mod position;
 mod read_only;
 mod search_matches;
 mod separator;
+mod zoom;
 
 pub(super) use cwd::CwdElement;
 pub(super) use diagnostics::DiagnosticsElement;
@@ -63,3 +64,4 @@ pub(super) use position::PositionElement;
 pub(super) use read_only::ReadOnlyElement;
 pub(super) use search_matches::SearchMatchesElement;
 pub(super) use separator::SeparatorElement;
+pub(super) use zoom::ZoomElement;

@@ -909,6 +909,19 @@ fn tabclose_refuses_while_a_run_from_the_tab_is_in_flight() {
 }
 
 #[test]
+fn tabclose_refuses_while_a_run_from_a_pane_hidden_by_a_zoom_is_in_flight() {
+    let (mut ed, bid) = tab_running_sort();
+    ed.execute_keymap_command("pane-vsplit", Count::UNTYPED, false);
+    ed.execute_keymap_command("pane-zoom", Count::UNTYPED, false);
+    assert!(ed.view.focused_layout().is_zoomed(), "setup");
+
+    type_cmd(&mut ed, ":tabclose");
+
+    assert_eq!(status(&ed), pipe_running(&ed, bid, ":tabclose!"));
+    assert_eq!(ed.state.tabs.len(), 2);
+}
+
+#[test]
 fn tabclose_bang_closes_the_tab_and_cancels() {
     let (mut ed, bid) = tab_running_sort();
     type_cmd(&mut ed, ":tabclose!");

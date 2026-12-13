@@ -247,7 +247,7 @@ Kakoune's `.` repeats the last Insert-mode change, and `<a-.>` repeats the last 
 
 Kakoune leaves window management to tmux or your window manager: you run multiple clients against one session and arrange them outside the editor.
 
-HUME has panes built in. `Ctrl-p` is the prefix: `Ctrl-p s` and `Ctrl-p v` split, `Ctrl-p h/j/k/l` move focus, `Ctrl-p c` closes. `:sp` and `:vsp` do the same from the `:` prompt. There is no client/server model, so no attaching a second client to a running session.
+HUME has panes built in. `Ctrl-p` is the prefix: `Ctrl-p s` and `Ctrl-p v` split, `Ctrl-p h/j/k/l` move focus, `Ctrl-p c` closes. `Ctrl-p z` zooms the focused pane over the tab, like tmux's `prefix z`. `:sp` and `:vsp` do the same from the `:` prompt. There is no client/server model, so no attaching a second client to a running session.
 
 A tab holds a whole pane layout. `:tabnew` opens one, `:tabclose` drops it, and `Ctrl-p t` / `Ctrl-p T` cycle between them. Buffers are shared across every tab. The nearest Kakoune analogue is a second tmux window with another client attached to the same session. See [Tabs](files-and-buffers.md#tabs).
 

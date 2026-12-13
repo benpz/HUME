@@ -7,6 +7,9 @@
 - `:reflow` rewraps the selected lines' paragraphs at the new `reflow-width` option, or at the width you give it (`:reflow 72`), keeping comment markers, quotes, list items and headings intact.
 - Enter, `o`, `O`, `J` and `:reflow` treat the ` * ` that starts a line inside a `/* … */` or `(* … *)` comment like a comment marker.
 
+### Panes & interface
+- New `Ctrl-p z` zooms the focused pane to fill its tab and toggles back, and the new `Zoom` statusline element, in the default statusline, shows while a tab is zoomed.
+
 ### Fixes
 - Enter, `o`, `O` and `J` keep a repeated comment marker such as `;;` or `///` whole, rather than continuing or dropping only its first part.
 - `:wq!` keeps the buffer open when the write fails, so its unsaved changes are not lost.

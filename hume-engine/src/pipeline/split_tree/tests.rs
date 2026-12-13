@@ -209,3 +209,4 @@ fn widths_in(area: Rect, layout: &FocusedLayout, panes: &[PaneId]) -> Vec<u16> {
 mod focus_split_close;
 mod resize_rotate;
 mod tree;
+mod zoom;

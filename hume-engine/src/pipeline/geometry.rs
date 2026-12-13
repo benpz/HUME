@@ -6,7 +6,7 @@ use std::num::NonZeroU16;
 use hume_grid::{Position, Rect};
 
 use super::BOTTOM_BANDS;
-use super::split_tree::{FocusedLayout, LayoutTree, Seam, Side};
+use super::split_tree::{FocusedLayout, Seam, Side};
 use crate::pane::ViewGeometry;
 use crate::scope_headers::ScopeHeaderInputs;
 use hume_core::PaneId;
@@ -118,8 +118,7 @@ impl ScreenLayout {
     /// pane.
     pub fn pane_size(&self, layout: &FocusedLayout, pid: PaneId) -> Option<PaneSize> {
         layout
-            .tree()
-            .find_rect(pid, self.pane_area(), self.reserve_seam)
+            .rect_of(pid, self.pane_area(), self.reserve_seam)
             .map(PaneSize::of)
     }
 
@@ -160,10 +159,10 @@ impl DrawnLayout {
         self.seams.clear();
     }
 
-    /// Record the seam dividers of `tree` laid out in `area`, the ones
-    /// drawn this frame, and return them for drawing.
-    pub(crate) fn record_seams(&mut self, tree: &LayoutTree, area: Rect) -> &[Seam] {
-        tree.collect_seams_into(area, &mut self.seams);
+    /// Record the seam dividers `layout` shows in `area`, the ones drawn
+    /// this frame, and return them for drawing.
+    pub(crate) fn record_seams(&mut self, layout: &FocusedLayout, area: Rect) -> &[Seam] {
+        layout.shown_seams_into(area, &mut self.seams);
         &self.seams
     }
 

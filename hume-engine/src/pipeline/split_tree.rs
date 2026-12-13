@@ -623,12 +623,7 @@ impl LayoutTree {
     /// `reserve_seam` mirrors the `pane-dividers` setting: `true` carves a
     /// 1-cell seam between each two members of a split; `false` tiles them
     /// edge-to-edge with no reserved gap.
-    pub(crate) fn collect_rects_into(
-        &self,
-        area: Rect,
-        reserve_seam: bool,
-        out: &mut Vec<(PaneId, Rect)>,
-    ) {
+    fn collect_rects_into(&self, area: Rect, reserve_seam: bool, out: &mut Vec<(PaneId, Rect)>) {
         match self {
             LayoutTree::Leaf(id) => out.push((*id, area)),
             LayoutTree::Split(split) => {
@@ -647,7 +642,7 @@ impl LayoutTree {
     /// target sibling of [`Self::collect_rects_into`], for callers that
     /// don't need the whole partition and would otherwise allocate one just
     /// to search it.
-    pub(crate) fn find_rect(&self, pid: PaneId, area: Rect, reserve_seam: bool) -> Option<Rect> {
+    fn find_rect(&self, pid: PaneId, area: Rect, reserve_seam: bool) -> Option<Rect> {
         match self {
             LayoutTree::Leaf(id) => (*id == pid).then_some(area),
             LayoutTree::Split(split) => split
@@ -667,7 +662,7 @@ impl LayoutTree {
     /// Always reserves the seam: callers only invoke this when dividers are
     /// being drawn, which is also when `collect_rects_into` is called with
     /// `reserve_seam: true`, so the two stay aligned.
-    pub(crate) fn collect_seams_into(&self, area: Rect, out: &mut Vec<Seam>) {
+    fn collect_seams_into(&self, area: Rect, out: &mut Vec<Seam>) {
         let LayoutTree::Split(split) = self else {
             return;
         };
@@ -856,8 +851,8 @@ impl LayoutTree {
     /// Panes are never shared across tabs (each tab's `LayoutTree`
     /// references a disjoint set of leaves) but all live in one global pool
     /// regardless of which tab is active. See
-    /// [`EngineView::active_pane_ids`](super::EngineView::active_pane_ids)
-    /// for the same walk over the *live* tab's tree.
+    /// `FocusedLayout::shown_panes` for the panes a tab draws, which a
+    /// zoomed tab narrows to its focused pane.
     pub fn leaves(&self) -> Vec<PaneId> {
         let mut out = Vec::new();
         self.collect_leaves(&mut out);
@@ -1003,10 +998,19 @@ impl LayoutTree {
 /// the tree. Every method that changes either one keeps that true, so a
 /// focus outside the layout cannot be represented, and every query about
 /// the focused pane answers without a miss case.
+///
+/// A zoomed layout shows its focused pane over the whole area and hides the
+/// others, leaving the tree as it is. Every change to the tree or the focus
+/// that goes through unzooms first, so the zoom only lasts while the tiled
+/// layout under it stays the one it hides; a refused change keeps it.
+/// Navigation and changes work on the tiled layout, and everything drawn or
+/// sized reads the shown one: `rect_of`, `shown_rects_into`,
+/// `shown_seams_into` and `shown_panes`.
 #[derive(Debug, PartialEq)]
 pub struct FocusedLayout {
     tree: LayoutTree,
     focus: PaneId,
+    zoomed: bool,
 }
 
 impl FocusedLayout {
@@ -1016,6 +1020,7 @@ impl FocusedLayout {
         Self {
             tree: LayoutTree::Leaf(id),
             focus: id,
+            zoomed: false,
         }
     }
 
@@ -1023,7 +1028,11 @@ impl FocusedLayout {
     #[cfg(test)]
     pub(crate) fn from_parts(tree: LayoutTree, focus: PaneId) -> Self {
         assert!(tree.contains_leaf(focus), "focus is a leaf of the tree");
-        Self { tree, focus }
+        Self {
+            tree,
+            focus,
+            zoomed: false,
+        }
     }
 
     /// The layout `EngineView::new` holds until the editor installs the
@@ -1032,6 +1041,65 @@ impl FocusedLayout {
         Self {
             tree: LayoutTree::Leaf(PaneId::default()),
             focus: PaneId::default(),
+            zoomed: false,
+        }
+    }
+
+    /// Whether the focused pane fills the area, hiding the others.
+    pub fn is_zoomed(&self) -> bool {
+        self.zoomed
+    }
+
+    /// Zoom onto the focused pane, or show the tiled layout again. A sole
+    /// pane already fills the area, so it refuses.
+    pub(crate) fn toggle_zoom(&mut self) -> Result<(), SinglePane> {
+        self.refuse_single_pane()?;
+        self.zoomed = !self.zoomed;
+        Ok(())
+    }
+
+    /// The panes drawn: only the focused one while zoomed, otherwise every
+    /// leaf in leaf order.
+    pub(crate) fn shown_panes(&self) -> Vec<PaneId> {
+        if self.zoomed {
+            vec![self.focus]
+        } else {
+            self.tree.leaves()
+        }
+    }
+
+    /// Pane `pid`'s rect within `area`: the whole area for the zoomed pane,
+    /// its tiled rect for any other, hidden or not, so a hidden pane keeps
+    /// the size it is drawn at again once the zoom ends. `None` when `pid`
+    /// is not a leaf of the tree.
+    pub(crate) fn rect_of(&self, pid: PaneId, area: Rect, reserve_seam: bool) -> Option<Rect> {
+        if self.zoomed && pid == self.focus {
+            Some(area)
+        } else {
+            self.tree.find_rect(pid, area, reserve_seam)
+        }
+    }
+
+    /// Append each drawn pane with its rect within `area` to `out` (see
+    /// [`LayoutTree::collect_rects_into`]).
+    pub(crate) fn shown_rects_into(
+        &self,
+        area: Rect,
+        reserve_seam: bool,
+        out: &mut Vec<(PaneId, Rect)>,
+    ) {
+        if self.zoomed {
+            out.push((self.focus, area));
+        } else {
+            self.tree.collect_rects_into(area, reserve_seam, out);
+        }
+    }
+
+    /// Append the dividers drawn between the shown panes within `area` to
+    /// `out`: none while zoomed (see [`LayoutTree::collect_seams_into`]).
+    pub(crate) fn shown_seams_into(&self, area: Rect, out: &mut Vec<Seam>) {
+        if !self.zoomed {
+            self.tree.collect_seams_into(area, out);
         }
     }
 
@@ -1049,19 +1117,22 @@ impl FocusedLayout {
         self.tree.into_detached()
     }
 
-    /// Focus `pid`, which must be a leaf of the tree.
+    /// Focus `pid`, which must be a leaf of the tree. Focusing another pane
+    /// unzooms.
     pub(crate) fn focus(&mut self, pid: PaneId) {
         assert!(
             self.tree.contains_leaf(pid),
             "a focus target is a leaf of the tree"
         );
-        self.focus = pid;
+        if pid != self.focus {
+            self.zoomed = false;
+            self.focus = pid;
+        }
     }
 
-    /// The focused pane's rect within `area`.
+    /// The focused pane's rect within `area`, as drawn.
     pub(crate) fn focused_rect(&self, area: Rect, reserve_seam: bool) -> Rect {
-        self.tree
-            .find_rect(self.focus, area, reserve_seam)
+        self.rect_of(self.focus, area, reserve_seam)
             .expect("the focused pane is a leaf of the tree")
     }
 
@@ -1078,7 +1149,8 @@ impl FocusedLayout {
     }
 
     /// The nearest pane on `side` of the focused one within `area`, or
-    /// `None` when no pane lies that way.
+    /// `None` when no pane lies that way. It reads the tiled layout even
+    /// while zoomed, since focusing that pane unzooms.
     ///
     /// Nearest by gap along `side`'s axis among panes overlapping the
     /// focused one on the other axis (a purely diagonal pane never
@@ -1150,7 +1222,7 @@ impl FocusedLayout {
     /// checks with [`Self::split_fits`] first. An equal split stays equal and
     /// a placed one halves the focused pane's space, unless `share` says
     /// where the new seam goes (see [`Split::insert_after`]). Focus stays
-    /// where it was.
+    /// where it was, and the layout unzooms.
     pub(super) fn splice_beside_focused(
         &mut self,
         pane: UnattachedPane,
@@ -1160,6 +1232,7 @@ impl FocusedLayout {
         let new_id = pane.pane_id();
         let site = self.split_site(direction);
         self.tree.insert_split(&site, new_id, share);
+        self.zoomed = false;
         new_id
     }
 
@@ -1174,7 +1247,8 @@ impl FocusedLayout {
     /// Rotate the split holding the focused leaf as a direct member by
     /// `steps` places. A split on the other axis inside it is one member
     /// and moves whole. The seams stay, so each place keeps its size and
-    /// only its contents move. Focus stays on the same pane.
+    /// only its contents move. Focus stays on the same pane, and the layout
+    /// unzooms.
     pub(crate) fn rotate_focused(
         &mut self,
         rotation: Rotation,
@@ -1183,18 +1257,21 @@ impl FocusedLayout {
         self.refuse_single_pane()?;
         let rotated = self.tree.rotate_run(self.focus, rotation, steps);
         assert!(rotated, "the focused pane is a leaf of the tree");
+        self.zoomed = false;
         Ok(())
     }
 
     /// Prune the focused leaf. Its split stays equal if it was, otherwise its
     /// space goes to the member before it, or after it when it is first.
-    /// Focus moves to the leftmost leaf of that neighbor.
+    /// Focus moves to the leftmost leaf of that neighbor, and the layout
+    /// unzooms.
     pub(crate) fn close_focused(&mut self) -> Result<DetachedPane, SinglePane> {
         self.refuse_single_pane()?;
         let survivor = self
             .tree
             .prune_leaf(self.focus)
             .expect("the focused pane is a leaf of the tree");
+        self.zoomed = false;
         Ok(DetachedPane(std::mem::replace(&mut self.focus, survivor)))
     }
 
@@ -1210,7 +1287,7 @@ impl FocusedLayout {
     /// `axis` that holds it, or the seam before it when it is the last
     /// member. Only the two members beside that seam change size, and only
     /// as far as every pane in them keeps its minimum size; that split's
-    /// seams are placed from then on.
+    /// seams are placed from then on. A resize that moves the seam unzooms.
     pub(crate) fn resize_focused(
         &mut self,
         area: Rect,
@@ -1229,13 +1306,16 @@ impl FocusedLayout {
         {
             None => Err(ResizeRefused::NoNeighbor),
             Some(false) => Err(ResizeRefused::AtLimit),
-            Some(true) => Ok(()),
+            Some(true) => {
+                self.zoomed = false;
+                Ok(())
+            }
         }
     }
 
     /// Move the seam `handle` names so it lands on `to`'s cell along its
     /// axis within `area`, as far as the members beside it allow (see
-    /// [`Self::resize_focused`]).
+    /// [`Self::resize_focused`]). A move that goes through unzooms.
     pub(crate) fn move_seam(
         &mut self,
         handle: SeamHandle,
@@ -1247,12 +1327,15 @@ impl FocusedLayout {
             Direction::Horizontal => to.x,
             Direction::Vertical => to.y,
         };
-        self.tree.move_seam(handle, area, reserve_seam, cell)
+        self.tree.move_seam(handle, area, reserve_seam, cell)?;
+        self.zoomed = false;
+        Ok(())
     }
 
-    /// Set every seam of the tree equal.
+    /// Set every seam of the tree equal, and unzoom.
     pub(crate) fn equalize(&mut self) {
         self.tree.equalize();
+        self.zoomed = false;
     }
 }
 

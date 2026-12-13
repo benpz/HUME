@@ -26,7 +26,7 @@ Every command needs a `pane` that names a pane; a value with only a buffer (from
 - paste and paste cycling
 - `repeat-last-action`
 - switching or opening tabs
-- every pane focus, split, close, rotate and resize command
+- every pane focus, split, close, rotate, resize and zoom command
 
 A `pane` the command can't act on raises an error; the command never falls back to whatever is focused. See [Calling other commands](writing-plugins/commands.md#calling-other-commands) for how a plugin uses these.
 
@@ -306,6 +306,7 @@ Split, focus, and close panes; switch buffers; switch tabs.
 | `pane-shrink-width` | `Ctrl-p <` | Narrow the focused pane by a column (that many with a count). |
 | `pane-split` | `Ctrl-p s` | Split the focused pane, stacking the new pane below it. |
 | `pane-vsplit` | `Ctrl-p v` | Split the focused pane side by side. |
+| `pane-zoom` | `Ctrl-p z` | Fill the tab with the focused pane, or show the split again. |
 | `tab-new` | — | Open a fresh pane viewing the focused buffer in a new tab. |
 
 The four resize commands take the space from, or give it to, the next pane: in the focused pane's innermost column for a height change, in its innermost row for a width change. When the focused pane is the last there, the pane before it is used instead.

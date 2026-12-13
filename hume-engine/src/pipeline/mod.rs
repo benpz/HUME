@@ -412,6 +412,12 @@ impl EngineView {
         self.layout.rotate_focused(rotation, steps)
     }
 
+    /// Zoom the active tab onto its focused pane, or show its split again
+    /// (see `FocusedLayout::toggle_zoom`).
+    pub fn toggle_zoom(&mut self) -> Result<(), SinglePane> {
+        self.layout.toggle_zoom()
+    }
+
     /// Grow or shrink the focused pane by `cells` along `axis`, as laid out
     /// on `screen` (see `FocusedLayout::resize_focused`).
     pub fn resize_focused(
@@ -461,17 +467,19 @@ impl EngineView {
         self.panes.remove(detached);
     }
 
-    /// Every pane `self.layout` (the active tab's) currently reaches. The
-    /// working set every per-frame sync step operates on, in place of the
-    /// full `panes` pool: an inactive tab's pane is excluded,
-    /// since nothing sizes, decorates, mirrors, or scrolls it while its tab
-    /// isn't active, so its state reflects whatever its own tab last left it
+    /// Every pane the active tab shows: each leaf of `self.layout`, or only
+    /// the focused one while the tab is zoomed. The working set every
+    /// per-frame sync step operates on, in place of the full `panes` pool:
+    /// an inactive tab's pane is excluded, and so is a zoomed tab's hidden
+    /// one, since nothing sizes, decorates, mirrors, or scrolls it while it
+    /// isn't shown, so its state reflects whatever its own tab last left it
     /// at rather than this frame's. Decorating, mirroring, or scrolling it
     /// against this frame's state would be wrong the moment the terminal has
     /// since been resized. It re-enters this set, and catches up, the moment
-    /// its tab is switched back to.
+    /// its tab is switched back to or the zoom ends. Every pane of the tab,
+    /// shown or not, is `self.layout().leaves()`.
     pub fn active_pane_ids(&self) -> Vec<PaneId> {
-        self.layout.tree().leaves()
+        self.layout.shown_panes()
     }
 
     /// Drop the line-store entries of every active pane (see
@@ -578,8 +586,7 @@ impl EngineView {
         // ── Compute pane rects once; reuse for panes and overlays ─────────────
         pane_rects.clear();
         self.layout
-            .tree()
-            .collect_rects_into(pane_area, draw_dividers, pane_rects);
+            .shown_rects_into(pane_area, draw_dividers, pane_rects);
 
         // ── Render panes ──────────────────────────────────────────────────────
         for (pane_id, rect) in pane_rects.iter().copied() {
@@ -658,7 +665,7 @@ impl EngineView {
                 .iter()
                 .find(|(pid, _)| *pid == focused_pane_id)
                 .map(|(_, r)| *r);
-            let seams = self.drawn.record_seams(self.layout.tree(), pane_area);
+            let seams = self.drawn.record_seams(&self.layout, pane_area);
             seams::draw(seams, focused_rect, &self.theme, &mut ctx.seam_arms, grid);
         }
 

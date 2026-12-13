@@ -1,5 +1,13 @@
 use super::*;
-use crate::pipeline::LayoutTree;
+use crate::pipeline::{FocusedLayout, LayoutTree};
+
+/// The dividers drawn between `tree`'s panes within a 100×100 area.
+fn seams_of(tree: LayoutTree) -> Vec<Seam> {
+    let focus = tree.leaves()[0];
+    let mut seams = Vec::new();
+    FocusedLayout::from_parts(tree, focus).shown_seams_into(Rect::new(0, 0, 100, 100), &mut seams);
+    seams
+}
 
 #[test]
 fn focused_seam_segment_full_overlap_horizontal_adjacency() {
@@ -149,8 +157,7 @@ fn collect_seam_arms_t_junction() {
             ),
         ],
     );
-    let mut seams = Vec::new();
-    tree.collect_seams_into(Rect::new(0, 0, 100, 100), &mut seams);
+    let seams = seams_of(tree);
 
     let mut arms = FxHashMap::default();
     collect_seam_arms(&seams, &mut arms);
@@ -179,8 +186,7 @@ fn collect_seam_arms_cross_junction() {
             ),
         ],
     );
-    let mut seams = Vec::new();
-    tree.collect_seams_into(Rect::new(0, 0, 100, 100), &mut seams);
+    let seams = seams_of(tree);
 
     let mut arms = FxHashMap::default();
     collect_seam_arms(&seams, &mut arms);
@@ -206,8 +212,7 @@ fn junction_glyph_at_t_and_cross_scenarios_matches_collect_seam_arms() {
             ),
         ],
     );
-    let mut seams = Vec::new();
-    t_tree.collect_seams_into(Rect::new(0, 0, 100, 100), &mut seams);
+    let seams = seams_of(t_tree);
     let mut arms = FxHashMap::default();
     collect_seam_arms(&seams, &mut arms);
     // The A|BC seam is horizontal (Direction::Vertical), base E|W.

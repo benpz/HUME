@@ -49,7 +49,7 @@ pub(in crate::editor) fn close_tab(
         .tabs
         .refuse_close()
         .map_err(|SingleTab| CloseRefused::Last)?;
-    check_no_pipe_from(state, &view.active_pane_ids())?;
+    check_no_pipe_from(state, &view.layout().leaves())?;
     let detached = crate::editor::tab::close_tab(state, view)
         .unwrap_or_else(|SingleTab| unreachable!("one of several tabs closes"));
     for detached in detached {

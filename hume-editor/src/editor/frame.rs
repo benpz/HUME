@@ -327,8 +327,8 @@ impl Editor {
         // Resolved for every active pane up front: `resolve_pane_settings`
         // reads the pane it is asked about, and `render`'s pane loop borrows
         // `self.view.panes` mutably, so it cannot run from inside that loop.
-        // `render` itself is layout-scoped (it walks `view.layout`, same as
-        // `active_pane_ids`), so this stays the exact set it needs, never
+        // `render` draws the panes `view.layout` shows, the same set as
+        // `active_pane_ids`, so this stays the exact set it needs, never
         // more.
         let active = self.view.active_pane_ids();
         ctx.set_pane_settings(
@@ -338,6 +338,7 @@ impl Editor {
         );
         let focused_pid = self.view.focused_pane();
         let focused_bid = self.focused_buffer_id();
+        let zoomed = self.view.focused_layout().is_zoomed();
 
         // Split explicitly rather than leaning on closure-capture precision:
         // `view` is borrowed mutably below, so everything else the call needs
@@ -355,6 +356,7 @@ impl Editor {
             focused_bid,
             focused_view: focused_state.view(state.buffers.get(focused_bid).text()),
             focused_search_cursor: &focused_state.search_cursor,
+            zoomed,
             minibuf: frame.minibuf.as_ref(),
         };
         let buffers = &state.buffers;
@@ -394,6 +396,7 @@ impl Editor {
             focused_bid,
             focused_view: focused_state.view(self.state.buffers.get(focused_bid).text()),
             focused_search_cursor: &focused_state.search_cursor,
+            zoomed: self.view.focused_layout().is_zoomed(),
             minibuf: None,
         }
     }
@@ -569,8 +572,9 @@ impl Editor {
 
         // Scroll each active pane so its primary cursor stays visible.
         //
-        // A pane whose tab went to the background keeps no key, so its
-        // next visible frame always counts as a viewport change.
+        // A pane whose tab went to the background, or that a zoom hid, keeps
+        // no key, so its next visible frame always counts as a viewport
+        // change.
         self.last_shown_lines.retain(|pid, _| active.contains(pid));
 
         let mut pane_rows = Vec::with_capacity(sizes.len());
@@ -707,7 +711,7 @@ impl Editor {
         }
     }
 
-    /// Every active-tab pane with its size in `screen`.
+    /// Every pane the active tab shows, with its size in `screen`.
     fn active_pane_sizes(&self, screen: &ScreenLayout) -> Vec<(PaneId, PaneSize)> {
         self.view
             .active_pane_ids()
@@ -721,7 +725,7 @@ impl Editor {
             .collect()
     }
 
-    /// Sync every active-tab pane's selection mirror from the authoritative
+    /// Sync every shown pane's selection mirror from the authoritative
     /// `pane_state`.
     ///
     /// This is the **single sync point**: no other code path writes
