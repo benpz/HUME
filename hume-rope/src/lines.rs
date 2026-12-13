@@ -679,6 +679,17 @@ impl<'a> LineWalk<'a> {
     /// byte `byte`, or to the line's end.
     pub fn seek_past(&mut self, byte: ByteCol) {
         let byte = byte.index().min(self.content_bytes);
+        // Within the chunk the walk is in, stepping costs less than a seek,
+        // which descends the rope and drops the chunk's segmentation: a
+        // concealed delimiter hides a few bytes.
+        if byte <= self.walk.chunk_end() {
+            while self.walk.byte() < byte {
+                if self.walk.skip_plain(byte - self.walk.byte()) == 0 {
+                    self.walk.next();
+                }
+            }
+            return;
+        }
         let char = self.line.byte_to_char(byte);
         // A byte inside a char belongs to it, and the next char is the first
         // to start after it.

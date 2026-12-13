@@ -3,8 +3,11 @@
 //! line's start (on its opening `{`, then one char right of it) and at its
 //! end. Further rows search `,`, put a selection on each of 200 members
 //! (the frame alone, then a `j`/`k` before it), show three long lines
-//! scrolled to their ends, a line of double-width chars, and a line under
-//! the syntax size limit with its highlights and fold column.
+//! scrolled to their ends, a line of double-width chars, a line under the
+//! syntax size limit with its highlights and fold column, and a line of
+//! Markdown whose delimiters and link targets are concealed. That line sits
+//! below the cursor's, which would reveal it: with wrapping off, under a line
+//! as long whose end the cursor is on, so the scan reaches its end too.
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use hume_editor::testing::{LONG_LINE_MARKS, LongLineBench, LongLineSample};
@@ -74,6 +77,21 @@ fn bench_long_line(c: &mut Criterion) {
         false,
         false,
         "gl",
+    );
+
+    row(
+        "frame/wrap_off/1M_markdown/below_line_end".into(),
+        LongLineSample::Markdown { lead: M, chars: M },
+        false,
+        false,
+        "gl",
+    );
+    row(
+        "frame/wrap_on/1M_markdown/below_cursor".into(),
+        LongLineSample::Markdown { lead: 0, chars: M },
+        true,
+        false,
+        "",
     );
 
     let mut bench = LongLineBench::new(root.path(), json(2, M), false, false, "xsQ<ret>");

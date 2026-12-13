@@ -1153,3 +1153,35 @@ fn line_walk_seeks_to_the_first_cluster_at_or_after_a_byte() {
     walk.seek_past(ByteCol::new(9));
     assert_eq!(walk.pos(), None);
 }
+
+/// From clusters along a line spanning rope chunks, a seek lands on the
+/// first cluster starting at or after its byte, whether that byte lies in
+/// the chunk the walk is in or chunks later.
+#[test]
+fn line_walk_seeks_from_mid_line_within_and_across_chunks() {
+    let line = format!("ab{}cd ", test_fixtures::unicode::COMBINING).repeat(400);
+    let r = rope(&format!("{line}\n"));
+    let starts: Vec<usize> = line.grapheme_indices(true).map(|(at, _)| at).collect();
+    let first_at_or_after = |byte: usize| {
+        starts
+            .iter()
+            .copied()
+            .find(|&at| at >= byte)
+            .unwrap_or(line.len())
+    };
+    for &from in starts.iter().step_by(97) {
+        for distance in [0, 1, 2, 5, 40, 700, 2_500, line.len()] {
+            let target = from + distance;
+            let mut walk = LineWalk::new(&r, RopeyLine::new(0));
+            while walk.byte().index() < from {
+                walk.next();
+            }
+            walk.seek_past(ByteCol::new(target));
+            assert_eq!(
+                walk.byte().index(),
+                first_at_or_after(target).min(line.len()),
+                "from byte {from} to byte {target}"
+            );
+        }
+    }
+}

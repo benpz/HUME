@@ -129,6 +129,11 @@ impl<'a> Graphemes<'a> {
         self.char
     }
 
+    /// The byte the chunk the walk is in ends at.
+    pub(crate) fn chunk_end(&self) -> usize {
+        self.cur.chunk_byte_end()
+    }
+
     /// Steps over up to `max` clusters of plain text and returns how many:
     /// printable ASCII bytes, each followed in its chunk by another ASCII
     /// byte. Such a byte is a cluster of one char and one column: no

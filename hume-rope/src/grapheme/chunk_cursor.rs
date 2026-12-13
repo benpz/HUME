@@ -95,7 +95,7 @@ impl<'a> ChunkCursor<'a> {
         self.chunk_byte_start
     }
 
-    fn chunk_byte_end(&self) -> usize {
+    pub(super) fn chunk_byte_end(&self) -> usize {
         self.chunk_byte_start + self.chunk.len()
     }
 

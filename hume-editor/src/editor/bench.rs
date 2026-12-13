@@ -1304,6 +1304,11 @@ pub enum LongLineSample {
     Json { lines: usize, chars: usize },
     /// One line of `chars` double-width chars.
     Cjk { chars: usize },
+    /// A line of `lead` plain chars, then a line of about `chars` chars of
+    /// Markdown prose whose delimiters and link targets are concealed, as
+    /// `core:markdown` conceals them. The concealed line is the second, so a
+    /// cursor on the first leaves it unrevealed.
+    Markdown { lead: usize, chars: usize },
 }
 
 /// How many members of a [`LongLineSample::Json`] line are keyed `Q`, for a
@@ -1311,7 +1316,8 @@ pub enum LongLineSample {
 pub const LONG_LINE_MARKS: usize = 200;
 
 impl LongLineSample {
-    fn text(self) -> String {
+    /// The sample's text, and the conceals set on it.
+    fn text(self) -> (String, Vec<ConcealEntry>) {
         match self {
             Self::Json { lines, chars } => {
                 const MEMBER: &str = r#""k":[1,2,{"a":"b"}],"#;
@@ -1325,12 +1331,38 @@ impl LongLineSample {
                     line.push_str(if marked { MARKED } else { MEMBER });
                 }
                 line.push_str("\"z\":0}\n");
-                line.repeat(lines)
+                (line.repeat(lines), Vec::new())
             }
             Self::Cjk { chars } => {
                 let mut line = "漢".repeat(chars);
                 line.push('\n');
-                line
+                (line, Vec::new())
+            }
+            Self::Markdown { lead, chars } => {
+                const UNIT: &str = "**bold** and `code` see [link](https://example.com/page) then ";
+                // What `UNIT` hides, in order.
+                const HIDDEN: [&str; 6] =
+                    ["**", "**", "`", "`", "[", "](https://example.com/page)"];
+                let mut runs = Vec::new();
+                let mut from = 0;
+                for run in HIDDEN {
+                    let start = from + UNIT[from..].find(run).expect("`UNIT` holds each run");
+                    from = start + run.len();
+                    runs.push((start, from));
+                }
+                let mut text = "x".repeat(lead);
+                text.push('\n');
+                let mut conceals = Vec::new();
+                for _ in 0..chars / UNIT.len() {
+                    let at = text.len();
+                    conceals.extend(
+                        runs.iter()
+                            .map(|&(start, end)| hidden(at + start, at + end, None, None)),
+                    );
+                    text.push_str(UNIT);
+                }
+                text.push('\n');
+                (text, conceals)
             }
         }
     }
@@ -1358,7 +1390,7 @@ impl LongLineBench {
     /// Panics if the editor cannot start, the parse does not land or the
     /// setup logs an error.
     pub fn new(root: &Path, sample: LongLineSample, wrap: bool, syntax: bool, keys: &str) -> Self {
-        let text = sample.text();
+        let (text, conceals) = sample.text();
         let mut editor = if syntax {
             plugin_editor(root, "", "long.json", &text)
         } else {
@@ -1367,6 +1399,14 @@ impl LongLineBench {
             headless_editor(&file, Dirs::none(), ConfigSource::Skip)
         };
         editor.resize_terminal(Self::WIDTH, Self::HEIGHT);
+        if !conceals.is_empty() {
+            let bid = editor.focused_buffer_id();
+            editor
+                .state
+                .config
+                .decorations
+                .set_conceals(SOURCE.into(), bid, conceals);
+        }
         editor.settle();
         if syntax {
             wait_for_parse(&mut editor);
