@@ -2,7 +2,7 @@ use hume_grid::Grid;
 use hume_rope::column::DisplayLineCol;
 use hume_rope::offset::InclusiveRange;
 
-use crate::display_lines::{DisplayLineMap, h_window};
+use crate::display_lines::DisplayLineMap;
 use crate::providers::{GutterRow, ProviderSet};
 use crate::render::{self, ComposeCtx};
 use crate::style::{LineStyle, SelectionPaint};
@@ -71,12 +71,13 @@ pub(crate) fn render_pane(
         pane_ctx.settings.gutter,
     ));
 
-    let mut dlm = DisplayLineMap::new(pane_ctx.rope, pane_ctx.providers, inputs.clone(), store)
-        .with_h_window(h_window(
-            inputs.format.wrap_mode,
-            pane_ctx.viewport.horizontal_offset,
-            inputs.content_width,
-        ));
+    let mut dlm = DisplayLineMap::framed(
+        pane_ctx.rope,
+        pane_ctx.providers,
+        inputs.clone(),
+        pane_ctx.settled.horizontal_offset,
+        store,
+    );
     let last_content_line = dlm.last_line();
     let providers = dlm.providers();
 
@@ -112,7 +113,7 @@ pub(crate) fn render_pane(
     let compose_ctx = ComposeCtx {
         gutter_columns: &pane_ctx.providers.gutter_columns,
         visible: &visible,
-        horizontal_offset: pane_ctx.viewport.horizontal_offset,
+        horizontal_offset: pane_ctx.settled.horizontal_offset,
         mode: pane_ctx.settings.mode,
         row: GutterRow::Body {
             primary_head_line: head_line,

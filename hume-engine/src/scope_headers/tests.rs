@@ -507,52 +507,120 @@ fn hit_test_on_a_header_replacement_returns_the_concealed_start() {
     );
 }
 
-/// The chars a pane `height` rows tall, scrolled `horizontal_offset` columns
-/// right, paints with `top` at its top, as plain offsets.
-fn painted(
-    dlm: &mut DisplayLineMap<'_>,
-    top: DisplayLinePos,
+/// A pane `width` content columns and `height` rows tall, scrolled
+/// `horizontal_offset` columns right, with `top` at its top.
+struct Shown<'a> {
+    wrap: WrapMode,
+    width: u16,
     height: u16,
     horizontal_offset: u32,
-) -> Option<(usize, usize)> {
-    rows_of(dlm, top, height, ScopeHeaderInputs::NONE)
-        .painted_chars(dlm, dc(horizontal_offset))
-        .map(|range| (range.start.index(), range.end.index()))
+    top: DisplayLinePos,
+    headers: ScopeHeaderInputs<'a>,
+}
+
+impl Shown<'_> {
+    /// What the pane paints of `rope`, laid out as the frame lays it out.
+    fn painted(&self, rope: &Rope, providers: &ProviderSet) -> PaintedText {
+        let inputs = DisplayLineInputs {
+            format: FormatKey {
+                buffer_tag: [0; 3],
+                wrap_mode: self.wrap,
+                tab_width: 4,
+                whitespace: crate::pane::WhitespaceConfig::default(),
+            },
+            hidden: HiddenLines::default(),
+            content_width: crate::pipeline::ContentWidth::for_test(self.width),
+            revealed: RevealedLines::default(),
+        };
+        let offset = dc(self.horizontal_offset);
+        let mut store = PaneLineStore::new();
+        let mut body = DisplayLineMap::framed(rope, providers, inputs.clone(), offset, &mut store);
+        let rows = rows_of(&mut body, self.top, self.height, self.headers);
+        let mut layout = HeaderLayout::default();
+        let mut headers = layout.render_map(rope, providers, &inputs);
+        rows.painted(&mut body, &mut headers, offset)
+    }
+}
+
+/// `(line, first char, end char, first byte, end byte)` of each painted line.
+fn spans(lines: &[PaintedLine]) -> Vec<(usize, usize, usize, usize, usize)> {
+    lines
+        .iter()
+        .map(|painted| {
+            (
+                painted.line.index(),
+                painted.chars.start.index(),
+                painted.chars.end.index(),
+                painted.bytes.start.index(),
+                painted.bytes.end.index(),
+            )
+        })
+        .collect()
 }
 
 /// A 45-char line wraps into rows of 10 chars at width 10, so three rows
 /// paint its first 30 chars.
 #[test]
-fn painted_chars_of_a_wrapped_line_end_at_the_last_body_row() {
+fn a_wrapped_line_is_painted_through_its_last_row_on_screen() {
     let rope = Rope::from_str(&format!("{}\n", &"0123456789".repeat(5)[..45]));
-    let providers = ProviderSet::new();
-    let mut store = PaneLineStore::new();
-    let mut dlm = map(
-        &rope,
-        WrapMode::Soft { width: 10 },
-        &providers,
-        10,
-        &mut store,
-    );
-    assert_eq!(painted(&mut dlm, top(0), 3, 0), Some((0, 30)));
+    let shown = Shown {
+        wrap: WrapMode::Soft { width: 10 },
+        width: 10,
+        height: 3,
+        horizontal_offset: 0,
+        top: top(0),
+        headers: ScopeHeaderInputs::NONE,
+    };
+    let painted = shown.painted(&rope, &ProviderSet::new());
+    assert_eq!(spans(painted.body()), [(0, 0, 30, 0, 30)]);
 }
 
-/// Lines of 20 chars and a 5-column window scrolled 4 columns right: the
-/// top row paints from line 0's char 4, the bottom row through line 1's
-/// char 8, the `\n` of line 0 at 20 putting line 1's start at 21.
+/// Lines of 20 chars, each 21 with its `\n`, in a 5-column window scrolled
+/// 4 columns right: each row paints chars 4..9 of its line, and a scan from
+/// the first to the last crosses everything between them.
 #[test]
-fn painted_chars_without_wrap_run_from_the_window_on_the_top_row_to_the_bottom_row() {
+fn an_unwrapped_line_is_painted_inside_the_horizontal_window() {
     let rope = Rope::from_str(&"0123456789abcdefghij\n".repeat(3));
-    let providers = ProviderSet::new();
-    let mut store = PaneLineStore::new();
-    let mut dlm = map(&rope, WrapMode::None, &providers, 5, &mut store);
-    assert_eq!(painted(&mut dlm, top(0), 2, 4), Some((4, 30)));
+    let shown = Shown {
+        wrap: WrapMode::None,
+        width: 5,
+        height: 2,
+        horizontal_offset: 4,
+        top: top(0),
+        headers: ScopeHeaderInputs::NONE,
+    };
+    let painted = shown.painted(&rope, &ProviderSet::new());
+    assert_eq!(spans(painted.body()), [(0, 4, 9, 4, 9), (1, 25, 30, 4, 9)]);
+    assert_eq!(
+        painted
+            .body_hull()
+            .map(|hull| (hull.start.index(), hull.end.index())),
+        Some((4, 30))
+    );
 }
 
-/// The bottom row shows a virtual line after line 0, so the paint ends with
-/// line 0's own last cell, its `\n` at 3.
+/// `ab` and its line end sit left of a window scrolled 4 columns right, so
+/// only the long line under it is painted.
 #[test]
-fn painted_chars_end_at_the_last_content_row_above_a_virtual_one() {
+fn a_line_that_ends_left_of_the_window_is_not_painted() {
+    let rope = Rope::from_str("ab\n0123456789\n");
+    let shown = Shown {
+        wrap: WrapMode::None,
+        width: 5,
+        height: 2,
+        horizontal_offset: 4,
+        top: top(0),
+        headers: ScopeHeaderInputs::NONE,
+    };
+    let painted = shown.painted(&rope, &ProviderSet::new());
+    assert_eq!(spans(painted.body()), [(1, 7, 12, 4, 9)]);
+}
+
+/// The bottom row shows a virtual line after line 0, so the body paints
+/// line 0 alone: `abc` and the cell of its `\n`, which is no byte of the
+/// line's content.
+#[test]
+fn a_virtual_row_paints_no_text() {
     let rope = Rope::from_str("abc\ndef\n");
     let mut providers = ProviderSet::new();
     providers.add_decoration_source(Box::new(VirtualLineBlock::uniform(
@@ -561,22 +629,54 @@ fn painted_chars_end_at_the_last_content_row_above_a_virtual_one() {
         1,
         "V",
     )));
-    let mut store = PaneLineStore::new();
-    let mut dlm = map(&rope, WrapMode::None, &providers, 10, &mut store);
-    assert_eq!(painted(&mut dlm, top(0), 2, 0), Some((0, 4)));
-}
+    let shown = Shown {
+        wrap: WrapMode::None,
+        width: 10,
+        height: 2,
+        horizontal_offset: 0,
+        top: top(0),
+        headers: ScopeHeaderInputs::NONE,
+    };
+    let painted = shown.painted(&rope, &providers);
+    assert_eq!(spans(painted.body()), [(0, 0, 4, 0, 3)]);
 
-#[test]
-fn painted_chars_of_a_body_showing_only_a_virtual_line_are_none() {
-    let rope = Rope::from_str("abc\n");
-    let mut providers = ProviderSet::new();
     providers.add_decoration_source(Box::new(VirtualLineBlock::uniform(
         Side::Before,
         ContentLine::new(0),
         2,
-        "V",
+        "W",
     )));
-    let mut store = PaneLineStore::new();
-    let mut dlm = map(&rope, WrapMode::None, &providers, 10, &mut store);
-    assert_eq!(painted(&mut dlm, top(0), 1, 0), None);
+    let painted = shown.painted(&rope, &providers);
+    assert_eq!(spans(painted.body()), []);
+    assert_eq!(painted.body_hull(), None);
+}
+
+/// Line 0 heads the scope lines 2..=9 are in, so with line 4 at the top it
+/// is drawn on the header row, from column 0 whatever the pane's scroll,
+/// and the three body rows under it paint lines 5 to 7 inside the window.
+#[test]
+fn a_header_row_is_painted_from_column_zero() {
+    let rope = Rope::from_str(&"0123456789abcdefghij\n".repeat(12));
+    let table = ScopeTable::default().lines(2..=9, &[0]);
+    let shown = Shown {
+        wrap: WrapMode::None,
+        width: 5,
+        height: 4,
+        horizontal_offset: 4,
+        top: top(4),
+        headers: ScopeHeaderInputs {
+            source: Some(&table),
+            settings: SHOWN,
+        },
+    };
+    let painted = shown.painted(&rope, &ProviderSet::new());
+    assert_eq!(spans(painted.headers()), [(0, 0, 5, 0, 5)]);
+    assert_eq!(
+        spans(painted.body()),
+        [
+            (5, 109, 114, 4, 9),
+            (6, 130, 135, 4, 9),
+            (7, 151, 156, 4, 9)
+        ]
+    );
 }

@@ -73,9 +73,12 @@ fn render_test_pane(
         inputs.clone(),
         &mut rows_store,
     );
+    let rows = crate::test_support::plain_geo(PaneSize::of(pane_rect), 0)
+        .rows(&mut rows_dlm, &mut pane.viewport);
     let settled = SettledRows {
-        rows: crate::test_support::plain_geo(PaneSize::of(pane_rect), 0)
-            .rows(&mut rows_dlm, &mut pane.viewport),
+        rows,
+        horizontal_offset: pane.viewport.horizontal_offset(),
+        painted: pane.painted_text(rope, &rows, &inputs),
         inputs,
     };
     // The host writes a mirror before every frame; these tests stand in for

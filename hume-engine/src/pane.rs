@@ -5,7 +5,7 @@ use slotmap::SecondaryMap;
 use crate::display_lines::{DisplayLineInputs, DisplayLineMap, DisplayLinePos};
 use crate::providers::ProviderSet;
 use crate::reveal::RevealedLines;
-use crate::scope_headers::{HeaderLayout, PaneRows, ScopeHeaderInputs};
+use crate::scope_headers::{HeaderLayout, PaintedText, PaneRows, ScopeHeaderInputs};
 use crate::types::PaintedSelections;
 use hume_core::BufferId;
 use hume_rope::column::DisplayLineCol;
@@ -415,6 +415,27 @@ impl Pane {
     ) -> (DisplayLineMap<'a>, &'a mut Viewport) {
         let dlm = DisplayLineMap::new(rope, &self.providers, inputs, &mut self.line_store);
         (dlm, &mut self.viewport)
+    }
+
+    /// The text this pane paints with `rows` as its rows, laid out by
+    /// `inputs` at the viewport's horizontal scroll. Lays out every line on
+    /// screen, in the store the render pass then draws from.
+    pub fn painted_text(
+        &mut self,
+        rope: &Rope,
+        rows: &PaneRows,
+        inputs: &DisplayLineInputs,
+    ) -> PaintedText {
+        let horizontal_offset = self.viewport.horizontal_offset;
+        let mut body = DisplayLineMap::framed(
+            rope,
+            &self.providers,
+            inputs.clone(),
+            horizontal_offset,
+            &mut self.line_store,
+        );
+        let mut headers = self.header_layout.render_map(rope, &self.providers, inputs);
+        rows.painted(&mut body, &mut headers, horizontal_offset)
     }
 
     /// The raw layout of `rope` in this pane, whose drawn layout `inputs`

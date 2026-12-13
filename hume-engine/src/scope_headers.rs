@@ -6,7 +6,8 @@
 //! and the caret, a popup's anchor and a mouse hit read through it which row
 //! shows what.
 
-use hume_rope::column::DisplayLineCol;
+use hume_rope::cluster::ClusterStart;
+use hume_rope::column::{ByteCol, DisplayLineCol};
 use hume_rope::grapheme::cluster_end;
 use hume_rope::line::ContentLine;
 use hume_rope::offset::{CharOffset, ExclusiveRange, InclusiveRange};
@@ -14,7 +15,7 @@ use ropey::Rope;
 
 use crate::display_lines::line_store::{FormatKey, PaneLineStore};
 use crate::display_lines::{
-    DisplayColTarget, DisplayLineInputs, DisplayLineMap, DisplayLinePos, h_window,
+    DisplayLineInputs, DisplayLineMap, DisplayLinePos, RenderDisplayLine, h_window,
 };
 use crate::folds::HiddenLines;
 use crate::pane::{ViewGeometry, WrapMode};
@@ -206,34 +207,40 @@ impl PaneRows {
         dlm.advance_saturating(self.top, (self.height - 1) as isize)
     }
 
-    /// The chars the body rows paint, scrolled `horizontal_offset` columns
-    /// right: from the cell at the content area's left edge on the first
-    /// body row showing buffer text to the end of the cell at its right edge
-    /// on the last one. `None` when the body rows show only virtual lines.
-    pub fn painted_chars(
+    /// The text these rows paint: the clusters with a cell in the content
+    /// area, on the body rows read through `body` and the header rows read
+    /// through `headers`, the maps the frame lays the pane out with.
+    /// `horizontal_offset` is the column at the content area's left edge.
+    pub(crate) fn painted(
         &self,
-        dlm: &mut DisplayLineMap<'_>,
+        body: &mut DisplayLineMap<'_>,
+        headers: &mut DisplayLineMap<'_>,
         horizontal_offset: DisplayLineCol,
-    ) -> Option<ExclusiveRange<CharOffset>> {
-        let bottom = self.bottom(dlm);
-        let mut first = self.body_top(dlm);
-        while !dlm.slot(first).is_content() {
-            if first >= bottom {
-                return None;
+    ) -> PaintedText {
+        let mut painted = PaintedText::default();
+        let width = u32::from(body.content_width());
+        let mut pos = self.body_top(body);
+        for _ in self.headers.len()..self.height {
+            if body.slot(pos).is_content() {
+                let cells = painted_cells(&body.render_display_line(pos), horizontal_offset, width);
+                extend_painted(&mut painted.body, pos.line, cells, body.rope());
             }
-            first = dlm.next(first)?;
+            let Some(next) = body.next(pos) else {
+                break;
+            };
+            pos = next;
         }
-        let mut last = bottom;
-        while !dlm.slot(last).is_content() {
-            last = dlm.prev(last)?;
+        for &line in self.headers.iter() {
+            let pos = headers.first_content_display_line(line);
+            // Header rows draw from column 0 whatever the pane's scroll.
+            let cells = painted_cells(
+                &headers.render_display_line(pos),
+                DisplayLineCol::new(0),
+                width,
+            );
+            extend_painted(&mut painted.headers, line, cells, headers.rope());
         }
-        let right_edge = horizontal_offset.advance_saturating(u32::from(dlm.content_width()) - 1);
-        // The right edge first: on a one-line view, the format that reaches
-        // it also answers the left edge, so the line is formatted once.
-        let end = dlm.char_at(last, right_edge, DisplayColTarget::Cell);
-        let end = cluster_end(dlm.rope().slice(..), end).offset();
-        let start = dlm.char_at(first, horizontal_offset, DisplayColTarget::Cell);
-        Some(ExclusiveRange::new(start.offset(), end))
+        painted
     }
 
     /// What pane row `row` shows.
@@ -249,6 +256,101 @@ impl PaneRows {
     pub fn row_of(&self, dlm: &mut DisplayLineMap<'_>, pos: DisplayLinePos) -> Option<usize> {
         dlm.distance(self.top, pos, self.height - 1)
             .filter(|&row| row >= self.headers.len())
+    }
+}
+
+/// The first and last cluster with a cell of `rendered` inside a content
+/// area `width` columns wide whose left edge is column `left`. `None` for a
+/// display line with no cell there: one that ends left of it.
+fn painted_cells(
+    rendered: &RenderDisplayLine<'_>,
+    left: DisplayLineCol,
+    width: u32,
+) -> Option<(ClusterStart, ClusterStart)> {
+    let right = left.advance_saturating(width);
+    let mut cells = rendered.graphemes[rendered.display_line.graphemes.clone()]
+        .iter()
+        .filter(|g| {
+            g.display_col < right && g.display_col.advance_saturating(u32::from(g.width)) > left
+        })
+        .filter_map(|g| g.pos);
+    let first = cells.next()?;
+    Some((first, cells.next_back().unwrap_or(first)))
+}
+
+/// Add the clusters `cells` spans, on a display line of `line`, to
+/// `painted`, whose last entry is `line`'s when an earlier display line of
+/// it was added.
+fn extend_painted(
+    painted: &mut Vec<PaintedLine>,
+    line: ContentLine,
+    cells: Option<(ClusterStart, ClusterStart)>,
+    rope: &Rope,
+) {
+    let Some((first, last)) = cells else {
+        return;
+    };
+    let end = cluster_end(rope.slice(..), last).offset();
+    let start = match painted.last() {
+        Some(earlier) if earlier.line == line => {
+            painted.pop().expect("an entry was just read").chars.start
+        }
+        _ => first.offset(),
+    };
+    let chars = ExclusiveRange::new(start, end);
+    // A line painted for its `\n` alone has no bytes of content.
+    let bytes = hume_rope::lines::line_segments(rope, chars)
+        .next()
+        .map_or_else(
+            || {
+                let (_, at) = hume_rope::lines::char_to_line_byte(rope, start);
+                ExclusiveRange::new(at, at)
+            },
+            |(_, from, to)| ExclusiveRange::new(from, to),
+        );
+    painted.push(PaintedLine { line, bytes, chars });
+}
+
+/// The text a pane paints in one frame: for each buffer line with a cell in
+/// the content area, the clusters those cells show. What every paint-only
+/// consumer bounds its work to, so none reads a line past what is drawn.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PaintedText {
+    /// The lines the body rows paint, in line order.
+    body: Vec<PaintedLine>,
+    /// The lines the scope header rows paint, top row first.
+    headers: Vec<PaintedLine>,
+}
+
+/// The part of one buffer line a pane paints: from the first cluster with a
+/// cell in the content area to the end of the last, over every display line
+/// of that line on screen.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct PaintedLine {
+    pub line: ContentLine,
+    /// `chars` as bytes of the line, its `\n` excluded.
+    pub bytes: ExclusiveRange<ByteCol>,
+    pub chars: ExclusiveRange<CharOffset>,
+}
+
+impl PaintedText {
+    /// The lines the body rows paint, in line order.
+    pub fn body(&self) -> &[PaintedLine] {
+        &self.body
+    }
+
+    /// The lines the scope header rows paint, top row first.
+    pub fn headers(&self) -> &[PaintedLine] {
+        &self.headers
+    }
+
+    /// From the first char the body rows paint to the end of the last:
+    /// every char a scan between two painted clusters crosses. `None` when
+    /// the body paints no buffer text.
+    pub fn body_hull(&self) -> Option<ExclusiveRange<CharOffset>> {
+        let first = self.body.first()?;
+        let last = self.body.last()?;
+        Some(ExclusiveRange::new(first.chars.start, last.chars.end))
     }
 }
 

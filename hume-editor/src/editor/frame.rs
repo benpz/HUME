@@ -588,16 +588,7 @@ impl Editor {
                 &layout_key,
             );
             let rows = settled.as_ref().map(|settled| settled.rows);
-            let cursor_screen = settled.and_then(|settled| {
-                pane_rows.push((
-                    pid,
-                    SettledRows {
-                        rows: settled.rows,
-                        inputs: layout_key.inputs(),
-                    },
-                ));
-                settled.cursor_screen
-            });
+            let cursor_screen = settled.and_then(|settled| settled.cursor_screen);
 
             let text = self.state.buffers.get(buf_id).text();
             #[allow(clippy::disallowed_methods)] // the view this frame's reveal just settled
@@ -613,19 +604,36 @@ impl Editor {
             }
             if pid == focused {
                 ctx.cursor_content_pos = cursor_screen;
-                bracket_bound = rows
-                    .as_ref()
-                    .and_then(|rows| rows.painted_chars(&mut dlm, viewport.horizontal_offset()));
             }
-
-            // A change in the lines shown arms the `OnViewportChange`
-            // debounce timer; the hook fires later from the timer drain.
+            let horizontal_offset = viewport.horizontal_offset();
             let shown = super::geometry::ShownLines::read(
                 &mut dlm,
                 viewport,
                 text.content_line_count(),
                 rows.as_ref(),
             );
+
+            // The rows the render draws, laid out here so the paint-only
+            // bridges below know what text they paint.
+            if let Some(rows) = rows {
+                let inputs = layout_key.inputs();
+                let painted = self.view.panes[pid].painted_text(text.rope(), &rows, &inputs);
+                if pid == focused {
+                    bracket_bound = painted.body_hull();
+                }
+                pane_rows.push((
+                    pid,
+                    SettledRows {
+                        rows,
+                        inputs,
+                        horizontal_offset,
+                        painted,
+                    },
+                ));
+            }
+
+            // A change in the lines shown arms the `OnViewportChange`
+            // debounce timer; the hook fires later from the timer drain.
             if self.last_shown_lines.insert(pid, (buf_id, shown)) != Some((buf_id, shown)) {
                 self.debounce_viewport_change(pid);
             }

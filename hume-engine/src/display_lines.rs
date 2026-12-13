@@ -209,6 +209,26 @@ impl<'a> DisplayLineMap<'a> {
         }
     }
 
+    /// The map a pane's frame is laid out through: `inputs`, with an
+    /// unwrapped line cut to the columns the pane shows when scrolled
+    /// `horizontal_offset` right. The scroll pass and the render pass both
+    /// build theirs here over the pane's one store, so the render draws the
+    /// layouts the scroll pass made.
+    pub(crate) fn framed(
+        rope: &'a Rope,
+        providers: &'a ProviderSet,
+        inputs: DisplayLineInputs,
+        horizontal_offset: DisplayLineCol,
+        store: &'a mut PaneLineStore,
+    ) -> Self {
+        let window = h_window(
+            inputs.format.wrap_mode,
+            horizontal_offset,
+            inputs.content_width,
+        );
+        Self::new(rope, providers, inputs, store).with_h_window(window)
+    }
+
     /// The format of a named entry.
     ///
     /// Every format read goes through here on an index its caller was handed

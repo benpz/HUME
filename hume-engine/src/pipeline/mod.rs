@@ -1,4 +1,5 @@
 use hume_grid::{Grid, Position, Rect, Rgb};
+use hume_rope::column::DisplayLineCol;
 use hume_rope::line::ContentLine;
 use rustc_hash::FxHashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -9,7 +10,7 @@ use slotmap::{SecondaryMap, SlotMap};
 use crate::display_lines::DisplayLineInputs;
 use crate::pane::Pane;
 use crate::providers::{ChromeProvider, DEFAULT_GUTTER_SCOPE, OverlayProvider, SyntaxSource};
-use crate::scope_headers::PaneRows;
+use crate::scope_headers::{PaintedText, PaneRows};
 use crate::style::StyleScratch;
 use crate::theme::{ScopeRegistry, Theme};
 use crate::types::{EditorMode, ScopeId};
@@ -686,12 +687,15 @@ impl EngineView {
     }
 }
 
-/// A pane's rows as the scroll pass settled them, and the inputs it laid
-/// them out by, which the render pass draws the pane with.
+/// A pane's rows as the scroll pass settled them, the inputs and horizontal
+/// scroll it laid them out by, which the render pass draws the pane with,
+/// and the text those rows paint.
 #[derive(Clone)]
 pub struct SettledRows {
     pub rows: PaneRows,
     pub inputs: DisplayLineInputs,
+    pub horizontal_offset: DisplayLineCol,
+    pub painted: PaintedText,
 }
 
 /// Per-pane render settings supplied by the editor at render time.
