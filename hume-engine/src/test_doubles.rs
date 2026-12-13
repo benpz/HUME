@@ -178,9 +178,10 @@ impl ScopeTable {
 }
 
 impl SyntaxSource for ScopeTable {
-    fn spans_for_line(
+    fn spans_in(
         &self,
         _line_idx: ContentLine,
+        _bytes: ExclusiveRange<ByteCol>,
         _rope: &Rope,
         _out: &mut Vec<(ExclusiveRange<ByteCol>, ScopeId)>,
     ) {

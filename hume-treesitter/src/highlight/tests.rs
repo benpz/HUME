@@ -185,6 +185,17 @@ fn rust_spans(
     locals: &str,
     text: &str,
 ) -> (Vec<(String, ScopeId)>, ScopeRegistry) {
+    let line = text.strip_suffix('\n').unwrap_or(text);
+    rust_spans_in(highlights, locals, text, 0..line.len())
+}
+
+/// [`rust_spans`] for the bytes `window` of the line alone.
+fn rust_spans_in(
+    highlights: &str,
+    locals: &str,
+    text: &str,
+    window: std::ops::Range<usize>,
+) -> (Vec<(String, ScopeId)>, ScopeRegistry) {
     use hume_core::OptionalQuery;
     use hume_engine::providers::SyntaxSource;
 
@@ -199,8 +210,9 @@ fn rust_spans(
     );
     let (syntax, buffer) = crate::test_support::syntax_with(bundle, text);
     let mut out = Vec::new();
-    syntax.spans_for_line(
+    syntax.spans_in(
         hume_rope::line::ContentLine::new(0),
+        bytes(window.start, window.end),
         buffer.rope(),
         &mut out,
     );
@@ -281,8 +293,9 @@ fn each_injected_layer_resolves_its_references_in_itself() {
     let parameter = registry.intern("variable.parameter");
     let parameter_on = |line: usize| {
         let mut out = Vec::new();
-        syntax.spans_for_line(
+        syntax.spans_in(
             hume_rope::line::ContentLine::new(line),
+            hume_rope::lines::line_bytes(text.rope(), hume_rope::line::ContentLine::new(line)),
             text.rope(),
             &mut out,
         );
@@ -332,8 +345,9 @@ fn a_refused_capture_is_unstyled_and_reported() {
     let text = "fn main(x: u8) { x }\n";
     let (syntax, buffer) = crate::test_support::syntax_with(bundle, text);
     let mut out = Vec::new();
-    syntax.spans_for_line(
+    syntax.spans_in(
         hume_rope::line::ContentLine::new(0),
+        hume_rope::lines::line_bytes(buffer.rope(), hume_rope::line::ContentLine::new(0)),
         buffer.rope(),
         &mut out,
     );
@@ -351,4 +365,29 @@ fn a_refused_capture_is_unstyled_and_reported() {
             piece("x", local_scope)
         ]
     );
+}
+
+/// `alpha` the parameter is bytes 5..10 and its use 24..29, with a `u8` at
+/// 12..14 and at 19..21. A window gets the spans inside it, each cut to it:
+/// a capture and a reference it starts or ends inside keep the part it holds.
+#[test]
+fn a_window_of_a_line_gets_its_own_spans_cut_to_it() {
+    let text = "fn f(alpha: u8) -> u8 { alpha }\n";
+    let highlights = "(identifier) @variable\n(primitive_type) @type\n";
+    let (spans, mut registry) = rust_spans_in(highlights, RUST_LOCALS, text, 7..27);
+    let variable = registry.intern("variable");
+    let ty = registry.intern("type");
+    let parameter = registry.intern("variable.parameter");
+    assert_eq!(
+        spans,
+        [
+            piece("pha", variable),
+            piece("u8", ty),
+            piece("u8", ty),
+            piece("alp", parameter)
+        ]
+    );
+
+    let (spans, _) = rust_spans_in(highlights, RUST_LOCALS, text, 26..31);
+    assert_eq!(spans, [piece("pha", parameter)]);
 }

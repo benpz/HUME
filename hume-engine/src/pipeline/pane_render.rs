@@ -1,6 +1,6 @@
 use hume_grid::Grid;
-use hume_rope::column::DisplayLineCol;
-use hume_rope::offset::InclusiveRange;
+use hume_rope::column::{ByteCol, DisplayLineCol};
+use hume_rope::offset::{ExclusiveRange, InclusiveRange};
 
 use crate::display_lines::DisplayLineMap;
 use crate::providers::{GutterRow, ProviderSet};
@@ -190,7 +190,15 @@ pub(crate) fn render_pane(
             | DisplayLineKind::Wrap { .. }
             | DisplayLineKind::Filler => {
                 let line = line.get_or_insert_with(|| {
-                    enter_line(pos.line, last_content_line, providers, pane_ctx, style)
+                    let bytes = pane_ctx.settled.painted.body_bytes(pos.line);
+                    enter_line(
+                        pos.line,
+                        bytes,
+                        last_content_line,
+                        providers,
+                        pane_ctx,
+                        style,
+                    )
                 });
                 // Cursorline highlights only the primary cursor's line.
                 let is_head_line = pos.line == head_line;
@@ -257,7 +265,15 @@ pub(crate) fn render_pane(
     };
     let header_bg = pane_ctx.theme.ui().context.bg;
     for (header_row, &header) in (0u16..).zip(rows.headers().iter()) {
-        let line = enter_line(header, last_content_line, header_providers, pane_ctx, style);
+        let bytes = pane_ctx.settled.painted.header_bytes(header);
+        let line = enter_line(
+            header,
+            bytes,
+            last_content_line,
+            header_providers,
+            pane_ctx,
+            style,
+        );
         let rendered = crate::style::style_unselected_line(
             &mut header_dlm,
             header,
@@ -280,10 +296,11 @@ pub(crate) fn render_pane(
 
 // Per-line style state
 
-/// The [`LineStyle`] of `line_idx`, its decorations from the providers the
-/// line's display map lays it out with.
+/// The [`LineStyle`] of `line_idx`, of which the pane paints `bytes`, its
+/// decorations from the providers the line's display map lays it out with.
 fn enter_line(
     line_idx: hume_rope::line::ContentLine,
+    bytes: Option<ExclusiveRange<ByteCol>>,
     last_content_line: hume_rope::line::ContentLine,
     providers: &ProviderSet,
     pane_ctx: &PaneRenderCtx,
@@ -299,6 +316,7 @@ fn enter_line(
     );
     LineStyle::enter(
         line_idx,
+        bytes,
         pane_ctx.rope,
         pane_ctx.syntax,
         providers,

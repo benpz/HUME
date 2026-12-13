@@ -73,7 +73,12 @@ fn bench_locals(c: &mut Criterion) {
             b.iter(|| {
                 for line in first..first + ROWS {
                     out.clear();
-                    syntax.spans_for_line(ContentLine::new(line), text.rope(), &mut out);
+                    syntax.spans_in(
+                        ContentLine::new(line),
+                        hume_rope::lines::line_bytes(text.rope(), ContentLine::new(line)),
+                        text.rope(),
+                        &mut out,
+                    );
                 }
             });
         });

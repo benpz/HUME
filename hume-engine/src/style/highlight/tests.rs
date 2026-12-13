@@ -75,6 +75,7 @@ fn rebuild_line_decorations_buckets_one_sources_spans_by_tier() {
     rebuild_line_decorations(
         hume_rope::line::ContentLine::new(0),
         None,
+        None,
         &providers,
         &rope,
         &mut scratch,

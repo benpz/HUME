@@ -18,7 +18,7 @@ use crate::registry::{GrammarBundle, GrammarSnapshot, LanguageId};
 
 /// Scratch for `layer_highlights_for_line`'s overlap flattener, reused
 /// across lines and frames. Behind a `Mutex` because renders reach
-/// `spans_for_line` through `&Syntax` (same uncontended single-threaded
+/// `spans_in` through `&Syntax` (same uncontended single-threaded
 /// pattern as `TreeSitterHighlighter::cursor`).
 #[derive(Default)]
 pub(crate) struct FlattenScratch {
@@ -171,7 +171,7 @@ pub struct Syntax {
     /// layers resolved with an older one may lack a layer for a grammar
     /// loaded since. Raised by [`Self::reresolve_injections`].
     min_snapshot_generation: u64,
-    /// Scratch for the overlap flattener, reused across `spans_for_line`
+    /// Scratch for the overlap flattener, reused across `spans_in`
     /// calls. Lives here (not per-frame in the engine) because it survives
     /// `install`: `SyntaxLayers` is rebuilt wholesale on every install,
     /// `Syntax` is not.
@@ -650,9 +650,10 @@ impl Syntax {
 }
 
 impl hume_engine::providers::SyntaxSource for Syntax {
-    fn spans_for_line(
+    fn spans_in(
         &self,
         line_idx: hume_rope::line::ContentLine,
+        bytes: ExclusiveRange<ByteCol>,
         rope: &ropey::Rope,
         out: &mut Vec<(ExclusiveRange<ByteCol>, ScopeId)>,
     ) {
@@ -664,7 +665,7 @@ impl hume_engine::providers::SyntaxSource for Syntax {
             .lock()
             .expect("span scratch lock poisoned");
         let FlattenScratch { raw, stack, events } = &mut *scratch;
-        layer_highlights_for_line(layers, line_idx, rope, raw, stack, events, out);
+        layer_highlights_for_line(layers, line_idx, bytes, rope, raw, stack, events, out);
     }
 
     /// Every layer covering `line` answers through its `context.scm`, or,
@@ -677,10 +678,21 @@ impl hume_engine::providers::SyntaxSource for Syntax {
             return;
         };
         let (bytes, covering) = layers.covering_line(rope, line);
+        // A scope containing `line` below its header holds the line's first
+        // byte, so the query reads that byte alone and visits none of the
+        // scopes that open and close inside the line.
+        let first_byte = bytes.start..bytes.start + 1;
         let mut cursor = self.line_cursor.lock().expect("line cursor lock poisoned");
         for layer in covering {
             if let Some(query) = &layer.bundle.context {
-                query.header_lines(&mut cursor, &layer.tree, rope, bytes.clone(), line, out);
+                query.header_lines(
+                    &mut cursor,
+                    &layer.tree,
+                    rope,
+                    first_byte.clone(),
+                    line,
+                    out,
+                );
             }
         }
         out.sort_unstable();

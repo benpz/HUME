@@ -456,6 +456,7 @@ fn header_row_takes_a_highlight_decorations_scope() {
     let mut scratch = crate::style::StyleScratch::new();
     let line = crate::style::LineStyle::enter(
         ContentLine::new(0),
+        None,
         &rope,
         None,
         header_providers,

@@ -1,3 +1,4 @@
+use std::ops::Range;
 use std::sync::Mutex;
 
 use hume_engine::theme::ScopeRegistry;
@@ -167,28 +168,28 @@ impl TreeSitterHighlighter {
         layer: &SyntaxLayer,
         rope: &ropey::Rope,
         line_start: usize,
-        line_end: usize,
+        window: Range<usize>,
         raw: &mut Vec<(ByteCol, ByteCol, u8, ScopeId)>,
     ) {
         let mut cursor = self.cursor.lock().expect("query cursor lock poisoned");
-        cursor.set_byte_range(line_start..line_end);
+        cursor.set_byte_range(window.clone());
 
         let root = layer.tree.root_node();
-        // A capture node can span multiple lines (markdown fenced blocks,
-        // paragraphs); `set_byte_range` only filters which nodes match, it
-        // does not clip a matched node's end to the queried line. Clamp to
-        // this line's content (newline excluded), so a span is a range of
-        // its own line and a caller slicing the line by it stays inside.
-        // Depends only on `line_start`/`line_end`/`rope`, not on the
-        // capture, so it is hoisted above the loop instead of recomputed per capture.
-        let content_len = (line_end - line_start).saturating_sub(usize::from(
-            line_end > line_start && rope.byte(line_end - 1) == b'\n',
-        ));
+        // A capture node can start before the window or run past it, onto
+        // later lines too (markdown fenced blocks, paragraphs);
+        // `set_byte_range` only filters which nodes match, it does not clip a
+        // matched node. Cut to the window, so a span is a range of its own
+        // line and a caller slicing the line by it stays inside.
         let mut push = |abs_start: usize, abs_end: usize, scope: ScopeId| {
-            let rel_start = ByteCol::new(abs_start.saturating_sub(line_start));
-            let rel_end = ByteCol::new(abs_end.saturating_sub(line_start).min(content_len));
-            if rel_start < rel_end {
-                raw.push((rel_start, rel_end, layer.depth, scope));
+            let start = abs_start.max(window.start);
+            let end = abs_end.min(window.end);
+            if start < end {
+                raw.push((
+                    ByteCol::new(start - line_start),
+                    ByteCol::new(end - line_start),
+                    layer.depth,
+                    scope,
+                ));
             }
         };
         let mut captures = cursor.captures(&self.query, root, RopeProvider(rope));
@@ -210,14 +211,15 @@ impl TreeSitterHighlighter {
             }
             push(node.start_byte(), node.end_byte(), scope);
         }
-        for (range, scope) in layer.locals.references_in(line_start, line_end) {
+        for (range, scope) in layer.locals.references_in(window.start, window.end) {
             push(range.start, range.end, scope);
         }
     }
 }
 
-/// Build sorted, non-overlapping highlight spans for `line_idx` across every
-/// syntax layer that covers it.
+/// Build sorted, non-overlapping highlight spans for the bytes `window` of
+/// `line_idx`, each cut to it, across every syntax layer that covers the
+/// line.
 ///
 /// Collects each covering layer's raw captures (tagged with the layer's
 /// depth) then flattens once via [`hume_engine::interval_sweep::flatten_overlapping_spans`]
@@ -229,31 +231,44 @@ impl TreeSitterHighlighter {
 /// `events` are caller-owned scratch (`Syntax`'s `FlattenScratch`), cleared
 /// on entry.
 ///
-/// Deliberate non-optimization: every line re-runs the query from the tree
-/// root (clipped by `set_byte_range`, so cost is O(tree depth + line
-/// content)) rather than batching one query per viewport. Per-line keeps
-/// this a pure function of `(tree, rope, line)`; batching, even hidden
-/// behind this same signature, would add a fill-before-read protocol that
-/// every caller inherits. Starting the query below the root is not an
-/// option either: patterns rooted at ancestor nodes silently stop
-/// matching. If this ever needs revisiting, fix order: a pre-bucketed
-/// viewport query first, a span cache second.
+/// Every call runs the query from the tree root, clipped by
+/// `set_byte_range` to the window, rather than batching one query per
+/// viewport. That keeps this a pure function of `(tree, rope, line,
+/// window)`; batching, even hidden behind this same signature, would add a
+/// fill-before-read protocol that every caller inherits. Starting the query
+/// below the root is not an option either: patterns rooted at ancestor
+/// nodes silently stop matching. The window bounds the captures and what is
+/// flattened; the query cursor still steps every child of each node it
+/// descends, so a line that is one flat node of many children costs a step
+/// per child whatever the window.
+// Each argument is a separate input or a caller-owned scratch buffer.
+#[allow(clippy::too_many_arguments)]
 pub fn layer_highlights_for_line(
     layers: &SyntaxLayers,
     line_idx: hume_rope::line::ContentLine,
+    window: ExclusiveRange<ByteCol>,
     rope: &ropey::Rope,
     raw: &mut Vec<(ByteCol, ByteCol, u8, ScopeId)>,
     stack: &mut Vec<(u8, u32, ScopeId)>,
     events: &mut Vec<(ByteCol, bool, u32, u8, ScopeId)>,
     out: &mut Vec<(ExclusiveRange<ByteCol>, ScopeId)>,
 ) {
-    let (bytes, covering) = layers.covering_line(rope, line_idx);
+    let (line, covering) = layers.covering_line(rope, line_idx);
     raw.clear();
+    // The line's content, its newline excluded.
+    let content_end =
+        line.end - usize::from(line.end > line.start && rope.byte(line.end - 1) == b'\n');
+    let window = (line.start + window.start.index()).min(content_end)
+        ..(line.start + window.end.index()).min(content_end);
+    // An empty byte range is tree-sitter's "no range": the whole tree.
+    if window.is_empty() {
+        return;
+    }
     for layer in covering {
         layer
             .bundle
             .highlighter
-            .collect_line_spans(layer, rope, bytes.start, bytes.end, raw);
+            .collect_line_spans(layer, rope, line.start, window.clone(), raw);
     }
 
     hume_engine::interval_sweep::flatten_overlapping_spans(

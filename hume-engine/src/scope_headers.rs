@@ -344,6 +344,21 @@ impl PaintedText {
         &self.headers
     }
 
+    /// The bytes of `line` the body rows paint, `None` when they paint none.
+    pub fn body_bytes(&self, line: ContentLine) -> Option<ExclusiveRange<ByteCol>> {
+        let at = self
+            .body
+            .binary_search_by_key(&line, |painted| painted.line)
+            .ok()?;
+        Some(self.body[at].bytes)
+    }
+
+    /// The bytes of `line` a header row paints, `None` when none shows it.
+    pub fn header_bytes(&self, line: ContentLine) -> Option<ExclusiveRange<ByteCol>> {
+        let painted = self.headers.iter().find(|painted| painted.line == line)?;
+        Some(painted.bytes)
+    }
+
     /// From the first char the body rows paint to the end of the last:
     /// every char a scan between two painted clusters crosses. `None` when
     /// the body paints no buffer text.

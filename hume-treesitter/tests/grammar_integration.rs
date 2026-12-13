@@ -74,6 +74,7 @@ fn highlights_for_line(
     layer_highlights_for_line(
         &layers,
         line_idx,
+        hume_rope::lines::line_bytes(rope, line_idx),
         rope,
         &mut raw,
         &mut stack,

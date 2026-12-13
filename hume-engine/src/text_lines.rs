@@ -66,7 +66,15 @@ pub fn styled_lines(
         let LineStyle {
             chars,
             tint_bg: fill,
-        } = LineStyle::enter(line, rope, Some(syntax), providers, theme, &mut scratch);
+        } = LineStyle::enter(
+            line,
+            Some(hume_rope::lines::line_bytes(rope, line)),
+            rope,
+            Some(syntax),
+            providers,
+            theme,
+            &mut scratch,
+        );
         let rendered = style_unselected_line(
             &mut map,
             line,

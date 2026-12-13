@@ -12,7 +12,7 @@ use hume_rope::offset::ExclusiveRange;
 ///
 /// `pub(crate)`: also used by `format::format_virtual_lines` to resolve
 /// per-grapheme scopes for virtual lines, the same interval shape as
-/// `Decoration::Highlight`/`SyntaxSource::spans_for_line`.
+/// `Decoration::Highlight`/`SyntaxSource::spans_in`.
 pub(crate) struct IntervalCursor<'a> {
     intervals: &'a [(ExclusiveRange<ByteCol>, ScopeId)],
     pos: usize,
@@ -129,19 +129,22 @@ impl TierBufs {
 /// that line's display lines. Clears and re-fills `tier_bufs`.
 ///
 /// `syntax` is the buffer's syntax source (if a language is
-/// configured). Its spans for this line are merged into the `Syntax`
-/// tier bucket before any per-pane provider-based sources.
+/// configured). Its spans for `bytes`, the part of the line being drawn, are
+/// merged into the `Syntax` tier bucket before any per-pane provider-based
+/// sources; a line with none drawn passes `None` and asks it nothing.
 pub(crate) fn rebuild_line_decorations(
     line_idx: hume_rope::line::ContentLine,
+    bytes: Option<ExclusiveRange<ByteCol>>,
     syntax: Option<&dyn SyntaxSource>,
     providers: &ProviderSet,
     rope: &ropey::Rope,
     scratch: &mut StyleScratch,
 ) -> Option<ScopeId> {
     scratch.tier_bufs.clear();
-    if let Some(syntax) = syntax {
-        syntax.spans_for_line(
+    if let (Some(syntax), Some(bytes)) = (syntax, bytes) {
+        syntax.spans_in(
             line_idx,
+            bytes,
             rope,
             scratch.tier_bufs.tier_mut(HighlightTier::Syntax),
         );
@@ -186,7 +189,8 @@ pub fn scopes_at_byte(
     rope: &ropey::Rope,
 ) -> Vec<(HighlightTier, ScopeId)> {
     let mut scratch = StyleScratch::new();
-    rebuild_line_decorations(line, syntax, providers, rope, &mut scratch);
+    let at = ExclusiveRange::new(byte, byte.advance_saturating(1));
+    rebuild_line_decorations(line, Some(at), syntax, providers, rope, &mut scratch);
     let mut stack = HighlightStack::new(&scratch.tier_bufs);
     HighlightTier::ALL
         .into_iter()

@@ -380,14 +380,20 @@ impl LayerLocals {
                 .is_ok()
     }
 
-    /// The resolved references starting in `start..end` whose definition
-    /// has a highlight, each with it.
+    /// The resolved references with a byte in `start..end` whose definition
+    /// has a highlight, each with it. One that starts before `start` and
+    /// runs into the range is the one just before the first to start in it:
+    /// references are identifiers, which do not nest.
     pub(crate) fn references_in(
         &self,
         start: usize,
         end: usize,
     ) -> impl Iterator<Item = (NodeBytes, ScopeId)> + '_ {
         let first = self.resolved.partition_point(|(r, _)| r.start < start);
+        let first = match first.checked_sub(1) {
+            Some(before) if self.resolved[before].0.end > start => before,
+            _ => first,
+        };
         self.resolved[first..]
             .iter()
             .take_while(move |(r, _)| r.start < end)

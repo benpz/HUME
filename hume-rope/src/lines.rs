@@ -718,6 +718,12 @@ fn content_bytes(line: RopeSlice<'_>) -> (usize, bool) {
     (bytes - usize::from(had_break), had_break)
 }
 
+/// The bytes of `line`'s content, its `\n` excluded: byte 0 to its length.
+pub fn line_bytes(rope: &Rope, line: ContentLine) -> ExclusiveRange<ByteCol> {
+    let (bytes, _) = content_bytes(rope.line(line.index()));
+    ExclusiveRange::new(ByteCol::new(0), ByteCol::new(bytes))
+}
+
 /// The line byte where `line`'s trailing run of whitespace starts: the
 /// line's content length when it ends in none, 0 when it holds nothing else.
 pub fn trailing_whitespace_start(rope: &Rope, line: RopeyLine) -> ByteCol {

@@ -138,8 +138,9 @@ impl ContextQuery {
         })
     }
 
-    /// Push the header line of every scope of `tree` containing `line`,
-    /// whose bytes are `bytes`, onto `out`, in match order.
+    /// Push the header line of every scope of `tree` containing `line`
+    /// below its header onto `out`, in match order. `bytes` are bytes of
+    /// the line every such scope holds.
     pub(crate) fn header_lines(
         &self,
         cursor: &mut QueryCursor,

@@ -5,7 +5,7 @@ pub use highlight::{TierBufs, scopes_at_byte};
 
 use hume_grid::Rgb;
 use hume_rope::cluster::ClusterStart;
-use hume_rope::column::DisplayLineCol;
+use hume_rope::column::{ByteCol, DisplayLineCol};
 use hume_rope::line::ContentLine;
 use hume_rope::offset::{CharOffset, ExclusiveRange};
 
@@ -94,16 +94,18 @@ pub(crate) struct LineStyle {
 
 impl LineStyle {
     /// `line` of `rope`, its decorations from `syntax` and `providers`,
-    /// rebuilt into `scratch`.
+    /// rebuilt into `scratch`. `bytes` are the bytes of the line being
+    /// drawn, `None` when none is.
     pub(crate) fn enter(
         line: ContentLine,
+        bytes: Option<ExclusiveRange<ByteCol>>,
         rope: &ropey::Rope,
         syntax: Option<&dyn SyntaxSource>,
         providers: &ProviderSet,
         theme: &Theme,
         scratch: &mut StyleScratch,
     ) -> Self {
-        let tint = rebuild_line_decorations(line, syntax, providers, rope, scratch);
+        let tint = rebuild_line_decorations(line, bytes, syntax, providers, rope, scratch);
         Self {
             chars: ExclusiveRange::new(
                 hume_rope::lines::line_start_char(rope, line.into()),

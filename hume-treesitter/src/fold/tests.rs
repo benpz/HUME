@@ -332,3 +332,18 @@ fn fold_starts_lists_the_regions_starting_in_the_lines_only() {
     assert_eq!(starts(&syn, &text, 0, 7), [0, 1, 4]);
     assert_eq!(starts(&syn, &text, 2, 3), Vec::<usize>::new());
 }
+
+/// Line 3 is over a thousand bytes of one-line blocks inside a block that
+/// runs to line 5: it starts that region and none of the ones inside it,
+/// and the short lines around it keep theirs.
+#[test]
+fn a_long_line_starts_the_region_that_runs_past_its_end() {
+    let source = format!(
+        "fn a() {{\n    x();\n}}\nfn long() {{ {}\n    y();\n}}\nfn c() {{\n    z();\n}}\n",
+        "{ 1 }; ".repeat(200)
+    );
+    let (syn, text) = syntax_with(rust_blocks(), &source);
+    assert_eq!(starts(&syn, &text, 0, 8), [0, 3, 6]);
+    assert_eq!(starts(&syn, &text, 3, 3), [3]);
+    assert_eq!(starts(&syn, &text, 4, 5), Vec::<usize>::new());
+}

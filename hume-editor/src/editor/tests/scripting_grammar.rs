@@ -222,8 +222,12 @@ fn a_parameter_takes_its_definitions_color_where_it_is_used() {
     buffer
         .syntax_source()
         .expect("the buffer is highlighted")
-        .spans_for_line(
+        .spans_in(
             hume_rope::line::ContentLine::new(0),
+            hume_rope::lines::line_bytes(
+                buffer.text().rope(),
+                hume_rope::line::ContentLine::new(0),
+            ),
             buffer.text().rope(),
             &mut spans,
         );
@@ -893,6 +897,7 @@ fn rust_function_highlight_snapshot() {
         layer_highlights_for_line(
             layers,
             hume_rope::line::ContentLine::new(1),
+            hume_rope::lines::line_bytes(rope, hume_rope::line::ContentLine::new(1)),
             rope,
             &mut raw,
             &mut stack,

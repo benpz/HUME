@@ -83,12 +83,15 @@ const _: () = {
 /// these per-line answers; it has no knowledge of parse trees, grammars, or
 /// tree-sitter.
 pub trait SyntaxSource {
-    /// Highlight spans in `Decoration::Highlight`'s shape: `(range,
-    /// scope_id)` with byte columns relative to the line start, sorted,
-    /// non-overlapping, appended to `out`.
-    fn spans_for_line(
+    /// The highlight spans of the line's `bytes`, in
+    /// `Decoration::Highlight`'s shape: `(range, scope_id)` with byte
+    /// columns relative to the line start, each cut to `bytes`, sorted,
+    /// non-overlapping, appended to `out`. A pane asks for the bytes it
+    /// paints, so a long line costs what is drawn of it.
+    fn spans_in(
         &self,
         line_idx: hume_rope::line::ContentLine,
+        bytes: ExclusiveRange<ByteCol>,
         rope: &ropey::Rope,
         out: &mut Vec<(ExclusiveRange<ByteCol>, ScopeId)>,
     );

@@ -203,7 +203,8 @@ impl SyntaxLayers {
     }
 
     /// Push the first line of every region of every layer starting in
-    /// `lines` onto `out`, run on `cursor` in one query per layer.
+    /// `lines` onto `out`, run on `cursor` in one query per layer over each
+    /// of [`region_start_bytes`]' ranges.
     pub(crate) fn fold_starts(
         &self,
         cursor: &mut QueryCursor,
@@ -211,16 +212,50 @@ impl SyntaxLayers {
         lines: InclusiveRange<ContentLine>,
         out: &mut Vec<ContentLine>,
     ) {
-        let (bytes, covering) = self.covering_lines(rope, lines);
-        layer_regions(
-            cursor,
-            covering,
-            rope,
-            bytes,
-            &|first| lines.contains(first),
-            &mut |fold| out.push(fold.first()),
-        );
+        for bytes in region_start_bytes(rope, lines) {
+            let (_, covering) = self.covering_lines(rope, lines);
+            layer_regions(
+                cursor,
+                covering,
+                rope,
+                bytes,
+                &|first| lines.contains(first),
+                &mut |fold| out.push(fold.first()),
+            );
+        }
     }
+}
+
+/// A line of more bytes than this is read for the regions starting on it at
+/// its `\n` alone.
+const LONG_LINE_BYTES: usize = 1024;
+
+/// The bytes a query for the regions starting in `lines` reads. A region
+/// starting on a line runs past that line's end, so it holds the line's
+/// `\n`: a query over that one byte finds it without visiting the nodes that
+/// open and close inside the line, which on a minified line are all of the
+/// file's. Lines up to [`LONG_LINE_BYTES`] are read whole, a run of them in
+/// one range, since a query per line would walk down the tree once per line
+/// for nothing.
+fn region_start_bytes(rope: &ropey::Rope, lines: InclusiveRange<ContentLine>) -> Vec<Range<usize>> {
+    let mut ranges = Vec::new();
+    let mut run_start = rope.line_to_byte(lines.start.index());
+    let mut line_start = run_start;
+    for line in lines.iter() {
+        let line_end = hume_rope::lines::next_line_start_byte(rope, line.into());
+        if line_end - line_start > LONG_LINE_BYTES {
+            if run_start < line_start {
+                ranges.push(run_start..line_start);
+            }
+            ranges.push(line_end - 1..line_end);
+            run_start = line_end;
+        }
+        line_start = line_end;
+    }
+    if run_start < line_start {
+        ranges.push(run_start..line_start);
+    }
+    ranges
 }
 
 fn layer_regions<'l>(
@@ -262,6 +297,11 @@ fn fold_of(scope: Scope, root: Node, rope: &ropey::Rope) -> Option<Fold> {
     } else {
         end.row
     });
+    // A scope on one line hides none, whatever closes it: most scopes a
+    // query visits, and every one inside a long line.
+    if last == first {
+        return None;
+    }
     let shows_last = !ends_at_line_start && closes_on_own_line(scope, root, rope);
     Fold::new(first, last, shows_last)
 }

@@ -60,7 +60,14 @@ fn apply_styles(
             // fixture ropes here don't even uphold the trailing-newline
             // invariant `to_content` would check.
             let content_line = ContentLine::new(line_idx.index());
-            tint = rebuild_line_decorations(content_line, None, &ProviderSet::new(), rope, scratch);
+            tint = rebuild_line_decorations(
+                content_line,
+                None,
+                None,
+                &ProviderSet::new(),
+                rope,
+                scratch,
+            );
         }
         let line_start_char = co(hume_rope::lines::line_start_char(rope, line_idx).index());
         let line_end_char = hume_rope::lines::next_line_start(rope, line_idx);
@@ -1954,9 +1961,10 @@ struct OneSpan(
 );
 
 impl crate::providers::SyntaxSource for OneSpan {
-    fn spans_for_line(
+    fn spans_in(
         &self,
         _: ContentLine,
+        _: ExclusiveRange<hume_rope::column::ByteCol>,
         _: &ropey::Rope,
         out: &mut Vec<(
             ExclusiveRange<hume_rope::column::ByteCol>,
@@ -2029,6 +2037,7 @@ fn concealed_heading_style(conceal_scope: Option<&'static str>) -> ResolvedStyle
         .resize(fmt.graphemes.len(), ResolvedStyle::default());
     rebuild_line_decorations(
         ContentLine::new(0),
+        Some(hume_rope::lines::line_bytes(&rope, ContentLine::new(0))),
         Some(&syntax),
         &ProviderSet::new(),
         &rope,
