@@ -45,8 +45,7 @@ json="$(curl -fsSL "$URL")" || {
 title="$(printf '%s' "$json" | jq -r '.data.title // .title // "untitled"')"
 
 # Extract input and output text.
-# -j = raw output (no surrounding quotes); sed strips Windows CR and ensures
-# a trailing newline so cmp against hume's buffer (always ends with \n) works.
+# -j = raw output (no surrounding quotes); sed strips Windows CR.
 in_data="$(printf '%s' "$json" | jq -j '.in.data' | sed 's/\r$//')"
 out_data="$(printf '%s' "$json" | jq -j '.out.data' | sed 's/\r$//')"
 
@@ -59,9 +58,10 @@ fi
 dest="$CHALLENGES_DIR/$ID"
 mkdir -p "$dest"
 
-# Ensure both files end with exactly one newline (hume buffer invariant).
-printf '%s' "$in_data"  | sed -e '$a\' > "$dest/in"
-printf '%s' "$out_data" | sed -e '$a\' > "$dest/out"
+# The command substitutions above drop every trailing newline, so each file
+# gets back exactly one, as a hume buffer always ends with one.
+printf '%s\n' "$in_data"  > "$dest/in"
+printf '%s\n' "$out_data" > "$dest/out"
 
 # Blank cmd — fill this in after solving the challenge.
 if [[ ! -f "$dest/cmd" ]]; then

@@ -43,6 +43,11 @@ GOLF_DATA_DIR="$(mktemp -d)"
 trap 'rm -rf "$GOLF_DATA_DIR"' EXIT
 export XDG_DATA_HOME="$GOLF_DATA_DIR"
 
+# A debug build finds the bundled runtime only under the working directory, so
+# without this a run from `tools/golf` would score keys like Insert-mode Ctrl-r
+# without the runtime Scheme that binds them.
+export HUME_RUNTIME="$PROJECT_ROOT/runtime"
+
 if [[ -n "$challenge_id" && ! -d "$CHALLENGES_DIR/$challenge_id" ]]; then
     echo "golf: unknown challenge '$challenge_id'" >&2
     exit 1
