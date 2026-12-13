@@ -485,7 +485,7 @@ fn resolve_grapheme_display_col(
     // sharing its cluster.
     gs[idx..]
         .iter()
-        .find(|g| crate::format::probe::shows(g, pos))
+        .find(|g| crate::format::probe::shows(crate::format::probe::CellPlace::of(g), pos))
         .map(|g| (g.display_col, g.width as u32))
 }
 

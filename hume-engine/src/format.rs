@@ -283,8 +283,8 @@ pub(crate) fn scan_line<S: ScanSink>(
         // this grapheme to a continuation display line.
         let start_display_col = state.current_display_col;
         let byte_range = cluster.bytes;
-        let kept = sink.keeps(start_display_col, width as u32);
-        if kept {
+        let built = sink.text_cluster(cluster.start, start_display_col, width);
+        if built {
             graphemes_out.push(Grapheme {
                 byte_range,
                 pos: Some(cluster.start),
@@ -306,7 +306,7 @@ pub(crate) fn scan_line<S: ScanSink>(
 
         // For CJK (width == 2): emit a WidthContinuation placeholder so the
         // render stage knows not to write anything to the second cell.
-        if width == 2 && kept {
+        if width == 2 && built {
             // Both cells of a double-wide char always stay on the same display line.
             // Backing up the primary to avoid overflow is not yet implemented.
             graphemes_out.push(Grapheme {

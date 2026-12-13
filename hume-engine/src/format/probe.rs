@@ -34,6 +34,10 @@ pub(crate) trait ScanSink {
     /// The scan stepped over `run`, whose first cluster sits at `col`.
     fn plain(&mut self, run: &PlainRun, col: DisplayLineCol);
 
+    /// Reads where the cell of real cluster `pos` sits, `width` columns wide
+    /// at `col`, and returns whether the scan builds the cell.
+    fn text_cluster(&mut self, pos: ClusterStart, col: DisplayLineCol, width: u8) -> bool;
+
     /// Takes the cells laid out since the last call. A sink that stores none
     /// empties both buffers.
     fn cells(&mut self, cells: &mut Vec<Grapheme>, texts: &mut String);
@@ -65,7 +69,32 @@ impl ScanSink for Window<'_> {
 
     fn plain(&mut self, _run: &PlainRun, _col: DisplayLineCol) {}
 
+    fn text_cluster(&mut self, _pos: ClusterStart, col: DisplayLineCol, width: u8) -> bool {
+        self.keeps(col, u32::from(width))
+    }
+
     fn cells(&mut self, _cells: &mut Vec<Grapheme>, _texts: &mut String) {}
+}
+
+/// What a probe reads of a cell: where it sits, and whether the cursor can
+/// stand on it.
+#[derive(Clone, Copy)]
+pub(crate) struct CellPlace {
+    pub(crate) pos: Option<ClusterStart>,
+    pub(crate) col: DisplayLineCol,
+    pub(crate) width: u8,
+    pub(crate) stop: CursorStop,
+}
+
+impl CellPlace {
+    pub(crate) fn of(cell: &Grapheme) -> Self {
+        Self {
+            pos: cell.pos,
+            col: cell.display_col,
+            width: cell.width,
+            stop: cell.cursor_stop(),
+        }
+    }
 }
 
 /// A position query's sink: it reads every cell it is handed, in order,
@@ -73,8 +102,13 @@ impl ScanSink for Window<'_> {
 pub(crate) trait Probe {
     fn answered(&self) -> bool;
 
+    /// Reads the place of one cell of the display line, in order.
+    fn read(&mut self, place: CellPlace);
+
     /// Reads one cell of the display line, in order.
-    fn feed(&mut self, cell: &Grapheme);
+    fn feed(&mut self, cell: &Grapheme) {
+        self.read(CellPlace::of(cell));
+    }
 
     fn plain_limit(&self, pos: ClusterStart, col: DisplayLineCol) -> usize;
 
@@ -102,6 +136,19 @@ impl<P: Probe> ScanSink for P {
         Probe::plain(self, run, col);
     }
 
+    /// A probe reads the place alone, and the scan builds no cell: the
+    /// cursor stands on every real cluster's cell, and the padding cell of a
+    /// double-width one answers no target its first cell has not.
+    fn text_cluster(&mut self, pos: ClusterStart, col: DisplayLineCol, width: u8) -> bool {
+        self.read(CellPlace {
+            pos: Some(pos),
+            col,
+            width,
+            stop: CursorStop::Text,
+        });
+        false
+    }
+
     fn cells(&mut self, cells: &mut Vec<Grapheme>, texts: &mut String) {
         for cell in cells.drain(..) {
             self.feed(&cell);
@@ -110,8 +157,8 @@ impl<P: Probe> ScanSink for P {
     }
 }
 
-/// Whether `cell` is where `pos` shows: the first cell at or after it that
-/// the cursor can stand on. A decoration sharing the cluster of the real
+/// Whether the cell at `place` is where `pos` shows: the first cell at or
+/// after it that the cursor can stand on. A decoration sharing the cluster of the real
 /// grapheme it precedes is passed over; a cell of a later cluster answers
 /// for a position with no cell of its own (hidden by a conceal).
 ///
@@ -119,10 +166,10 @@ impl<P: Probe> ScanSink for P {
 /// [`ByteProbe`]) and selection styling
 /// (`style::resolve_grapheme_display_col`), so they cannot drift on how
 /// they treat a `Virtual` tie.
-pub(crate) fn shows(cell: &Grapheme, pos: ClusterStart) -> bool {
-    match cell.pos.cmp(&Some(pos)) {
+pub(crate) fn shows(place: CellPlace, pos: ClusterStart) -> bool {
+    match place.pos.cmp(&Some(pos)) {
         Ordering::Less => false,
-        Ordering::Equal => cell.cursor_stop() != CursorStop::Skip,
+        Ordering::Equal => place.stop != CursorStop::Skip,
         Ordering::Greater => true,
     }
 }
@@ -161,9 +208,9 @@ impl Probe for ByteProbe<'_> {
         self.pending().is_none()
     }
 
-    fn feed(&mut self, cell: &Grapheme) {
-        while self.pending().is_some_and(|target| shows(cell, target)) {
-            self.cols.push(cell.display_col);
+    fn read(&mut self, place: CellPlace) {
+        while self.pending().is_some_and(|target| shows(place, target)) {
+            self.cols.push(place.col);
         }
     }
 
@@ -238,23 +285,23 @@ impl Probe for ColProbe {
         self.pending().is_none()
     }
 
-    fn feed(&mut self, cell: &Grapheme) {
+    fn read(&mut self, place: CellPlace) {
         // Virtual display line cells (laid out separately by
         // `format_virtual_lines`) have no buffer position at all; a content
         // display line's all carry one.
-        let Some(pos) = cell.pos else {
+        let Some(pos) = place.pos else {
             return;
         };
         self.last = Some(pos);
-        let col = cell.display_col;
+        let col = place.col;
         if self.policy == DisplayColTarget::Cell {
-            let end = col.advance_saturating(u32::from(cell.width));
+            let end = col.advance_saturating(u32::from(place.width));
             while self.pending().is_some_and(|target| target < end) {
                 self.found.push(pos);
             }
             return;
         }
-        let stop = cell.cursor_stop();
+        let stop = place.stop;
         if stop == CursorStop::LineEnd {
             self.line_end = Some(pos);
         }

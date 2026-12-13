@@ -41,6 +41,9 @@ impl<S: ScanSink> ScanSink for NoRuns<S> {
     fn plain(&mut self, run: &PlainRun, col: DisplayLineCol) {
         self.0.plain(run, col);
     }
+    fn text_cluster(&mut self, pos: ClusterStart, col: DisplayLineCol, width: u8) -> bool {
+        self.0.text_cluster(pos, col, width)
+    }
     fn cells(&mut self, cells: &mut Vec<Grapheme>, texts: &mut String) {
         self.0.cells(cells, texts);
     }
