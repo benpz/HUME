@@ -6,13 +6,16 @@
 //! and the caret, a popup's anchor and a mouse hit read through it which row
 //! shows what.
 
+use hume_rope::cluster::ClusterRange;
 use hume_rope::column::DisplayLineCol;
 use hume_rope::line::ContentLine;
-use hume_rope::offset::InclusiveRange;
+use hume_rope::offset::{CharOffset, ExclusiveRange, InclusiveRange};
 use ropey::Rope;
 
 use crate::display_lines::line_store::{FormatKey, PaneLineStore};
-use crate::display_lines::{DisplayLineInputs, DisplayLineMap, DisplayLinePos, h_window};
+use crate::display_lines::{
+    DisplayColTarget, DisplayLineInputs, DisplayLineMap, DisplayLinePos, h_window,
+};
 use crate::folds::HiddenLines;
 use crate::pane::{ViewGeometry, WrapMode};
 use crate::providers::{DecorationKinds, ProviderSet, SyntaxSource};
@@ -201,6 +204,36 @@ impl PaneRows {
     /// document ends above that row.
     pub fn bottom(&self, dlm: &mut DisplayLineMap<'_>) -> DisplayLinePos {
         dlm.advance_saturating(self.top, (self.height - 1) as isize)
+    }
+
+    /// The chars the body rows paint, scrolled `horizontal_offset` columns
+    /// right: from the cell at the content area's left edge on the first
+    /// body row showing buffer text to the end of the cell at its right edge
+    /// on the last one. `None` when the body rows show only virtual lines.
+    pub fn painted_chars(
+        &self,
+        dlm: &mut DisplayLineMap<'_>,
+        horizontal_offset: DisplayLineCol,
+    ) -> Option<ExclusiveRange<CharOffset>> {
+        let bottom = self.bottom(dlm);
+        let mut first = self.body_top(dlm);
+        while !dlm.slot(first).is_content() {
+            if first >= bottom {
+                return None;
+            }
+            first = dlm.next(first)?;
+        }
+        let mut last = bottom;
+        while !dlm.slot(last).is_content() {
+            last = dlm.prev(last)?;
+        }
+        let right_edge = horizontal_offset.advance_saturating(u32::from(dlm.content_width()) - 1);
+        // The right edge first: on a one-line view, the format that reaches
+        // it also answers the left edge, so the line is formatted once.
+        let end = dlm.char_at(last, right_edge, DisplayColTarget::Cell);
+        let end = ClusterRange::of(dlm.rope().slice(..), end).chars().end;
+        let start = dlm.char_at(first, horizontal_offset, DisplayColTarget::Cell);
+        Some(ExclusiveRange::new(start.offset(), end))
     }
 
     /// What pane row `row` shows.

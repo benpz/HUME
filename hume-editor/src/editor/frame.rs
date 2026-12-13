@@ -575,6 +575,8 @@ impl Editor {
         self.last_shown_lines.retain(|pid, _| shown.contains(pid));
 
         let mut pane_rows = Vec::with_capacity(sizes.len());
+        let mut bracket_bound = None;
+        let focused = self.view.focused_pane();
         for &(pid, size) in &sizes {
             let buf_id = self.view.panes[pid].buffer_id();
             let layout_key = self.state.layout_key(&self.view, pid, size);
@@ -596,7 +598,7 @@ impl Editor {
                 ));
                 settled.cursor_screen
             });
-            if pid == self.view.focused_pane() {
+            if pid == focused {
                 ctx.cursor_content_pos = cursor_screen;
             }
 
@@ -611,6 +613,11 @@ impl Editor {
                 })
             {
                 self.state.message_log.mark_all_seen();
+            }
+            if pid == focused {
+                bracket_bound = rows
+                    .as_ref()
+                    .and_then(|rows| rows.painted_chars(&mut dlm, viewport.horizontal_offset()));
             }
 
             // A change in the lines shown arms the `OnViewportChange`
@@ -632,7 +639,7 @@ impl Editor {
         // Render draws the rows this pass settled, so it walks no scope
         // header again.
         ctx.set_pane_rows(pane_rows);
-        self.update_highlight_providers(&panes);
+        self.update_highlight_providers(&panes, bracket_bound);
         self.update_line_bg_providers(&panes);
 
         // Overlays resolve their geometry now, so render only paints. The

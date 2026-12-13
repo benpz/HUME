@@ -61,3 +61,14 @@ fn insert_mode_falls_back_to_the_bracket_before_the_cursor() {
     // Auto-pairs adds a `)` after `(`, and the typed `)` steps over it.
     assert_eq!(insert_mode_spans("(x)"), vec![(0, 0, 1)]);
 }
+
+/// With wrapping off, a `)` past the pane's right edge is never painted, so
+/// its `(` at the cursor highlights nothing.
+#[test]
+fn a_partner_past_the_painted_cells_is_not_highlighted() {
+    let mut ed = open_headless(None);
+    pin_wrap(&mut ed, hume_engine::pane::WrapMode::None);
+    type_text(&mut ed, &format!("({})", "x".repeat(300)));
+    select(&mut ed, &[(0, 0)], 0);
+    assert_eq!(bracket_spans(&mut ed), vec![]);
+}

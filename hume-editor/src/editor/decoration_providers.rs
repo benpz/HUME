@@ -152,8 +152,14 @@ impl Editor {
     /// from **that pane's own buffer, viewport and header lines**:
     /// panes never share highlight data (see [`hume_decorations::PaneDecorationHandles`]),
     /// so a pane viewing a different buffer, or the same buffer scrolled
-    /// elsewhere, never inherits another pane's matches.
-    pub(super) fn update_highlight_providers(&mut self, panes: &[DecoratedPane]) {
+    /// elsewhere, never inherits another pane's matches. The bracket match
+    /// is the focused pane's, its partner scan kept to `bracket_bound`, the
+    /// chars that pane's body rows paint.
+    pub(super) fn update_highlight_providers(
+        &mut self,
+        panes: &[DecoratedPane],
+        bracket_bound: Option<ExclusiveRange<CharOffset>>,
+    ) {
         let in_insert = self.state.mode() == EditorMode::Insert;
 
         let search_scope = self.view.registry.intern(CURSOR_MATCH_SEARCH);
@@ -202,7 +208,7 @@ impl Editor {
         // Brackets only, not `goto-matching-pair`'s tag partner too:
         // `hume_ops::tag::matching_tag`'s backward tag-boundary scan is
         // unbounded per position, where the bracket resolvers' partner scans
-        // read only the visible lines. `#` still jumps to a tag's partner; it
+        // read only the painted chars. `#` still jumps to a tag's partner; it
         // just isn't highlighted.
         //
         // Clear every pane first: a bracket match lingers only on whichever
@@ -214,8 +220,7 @@ impl Editor {
         let text = self.doc().text();
         let pbs = self.state.panes.entries.shown(&self.view.panes, focused);
         let primary = pbs.view(text).primary();
-        let visible = panes.iter().find(|p| p.pid == focused).map(|p| p.chars);
-        let partner_span = visible
+        let partner_span = bracket_bound
             .and_then(|chars| {
                 if in_insert {
                     matching_bracket_beside(text, primary.head(), chars)

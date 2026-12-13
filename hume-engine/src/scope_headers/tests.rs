@@ -506,3 +506,77 @@ fn hit_test_on_a_header_replacement_returns_the_concealed_start() {
         "the cell after it is the first cluster past the run"
     );
 }
+
+/// The chars a pane `height` rows tall, scrolled `horizontal_offset` columns
+/// right, paints with `top` at its top, as plain offsets.
+fn painted(
+    dlm: &mut DisplayLineMap<'_>,
+    top: DisplayLinePos,
+    height: u16,
+    horizontal_offset: u32,
+) -> Option<(usize, usize)> {
+    rows_of(dlm, top, height, ScopeHeaderInputs::NONE)
+        .painted_chars(dlm, DisplayLineCol::new(horizontal_offset))
+        .map(|range| (range.start.index(), range.end.index()))
+}
+
+/// A 45-char line wraps into rows of 10 chars at width 10, so three rows
+/// paint its first 30 chars.
+#[test]
+fn painted_chars_of_a_wrapped_line_end_at_the_last_body_row() {
+    let rope = Rope::from_str(&format!("{}\n", &"0123456789".repeat(5)[..45]));
+    let providers = ProviderSet::new();
+    let mut store = PaneLineStore::new();
+    let mut dlm = map(
+        &rope,
+        WrapMode::Soft { width: 10 },
+        &providers,
+        10,
+        &mut store,
+    );
+    assert_eq!(painted(&mut dlm, top(0), 3, 0), Some((0, 30)));
+}
+
+/// Lines of 20 chars and a 5-column window scrolled 4 columns right: the
+/// top row paints from line 0's char 4, the bottom row through line 1's
+/// char 8, the `\n` of line 0 at 20 putting line 1's start at 21.
+#[test]
+fn painted_chars_without_wrap_run_from_the_window_on_the_top_row_to_the_bottom_row() {
+    let rope = Rope::from_str(&"0123456789abcdefghij\n".repeat(3));
+    let providers = ProviderSet::new();
+    let mut store = PaneLineStore::new();
+    let mut dlm = map(&rope, WrapMode::None, &providers, 5, &mut store);
+    assert_eq!(painted(&mut dlm, top(0), 2, 4), Some((4, 30)));
+}
+
+/// The bottom row shows a virtual line after line 0, so the paint ends with
+/// line 0's own last cell, its `\n` at 3.
+#[test]
+fn painted_chars_end_at_the_last_content_row_above_a_virtual_one() {
+    let rope = Rope::from_str("abc\ndef\n");
+    let mut providers = ProviderSet::new();
+    providers.add_decoration_source(Box::new(VirtualLineBlock::uniform(
+        Side::After,
+        ContentLine::new(0),
+        1,
+        "V",
+    )));
+    let mut store = PaneLineStore::new();
+    let mut dlm = map(&rope, WrapMode::None, &providers, 10, &mut store);
+    assert_eq!(painted(&mut dlm, top(0), 2, 0), Some((0, 4)));
+}
+
+#[test]
+fn painted_chars_of_a_body_showing_only_a_virtual_line_are_none() {
+    let rope = Rope::from_str("abc\n");
+    let mut providers = ProviderSet::new();
+    providers.add_decoration_source(Box::new(VirtualLineBlock::uniform(
+        Side::Before,
+        ContentLine::new(0),
+        2,
+        "V",
+    )));
+    let mut store = PaneLineStore::new();
+    let mut dlm = map(&rope, WrapMode::None, &providers, 10, &mut store);
+    assert_eq!(painted(&mut dlm, top(0), 1, 0), None);
+}

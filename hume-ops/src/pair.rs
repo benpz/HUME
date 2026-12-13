@@ -420,8 +420,8 @@ fn bracket_partner(
 ///
 /// The partner scan reads only chars inside `bound`, so a pair it would have
 /// to cross the bound to join yields `None`. The highlight runs on every
-/// frame and paints only visible lines, so it bounds the scan to them; `%`
-/// passes the whole text.
+/// frame and bounds the scan to the chars the pane paints, since a partner
+/// past them is never drawn; `%` passes the whole text.
 pub fn matching_bracket(
     sel: SelectionView<'_>,
     bound: ExclusiveRange<CharOffset>,
