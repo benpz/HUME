@@ -6,8 +6,8 @@
 //! and the caret, a popup's anchor and a mouse hit read through it which row
 //! shows what.
 
-use hume_rope::cluster::ClusterRange;
 use hume_rope::column::DisplayLineCol;
+use hume_rope::grapheme::cluster_end;
 use hume_rope::line::ContentLine;
 use hume_rope::offset::{CharOffset, ExclusiveRange, InclusiveRange};
 use ropey::Rope;
@@ -231,7 +231,7 @@ impl PaneRows {
         // The right edge first: on a one-line view, the format that reaches
         // it also answers the left edge, so the line is formatted once.
         let end = dlm.char_at(last, right_edge, DisplayColTarget::Cell);
-        let end = ClusterRange::of(dlm.rope().slice(..), end).chars().end;
+        let end = cluster_end(dlm.rope().slice(..), end).offset();
         let start = dlm.char_at(first, horizontal_offset, DisplayColTarget::Cell);
         Some(ExclusiveRange::new(start.offset(), end))
     }

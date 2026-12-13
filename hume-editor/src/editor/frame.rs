@@ -598,9 +598,6 @@ impl Editor {
                 ));
                 settled.cursor_screen
             });
-            if pid == focused {
-                ctx.cursor_content_pos = cursor_screen;
-            }
 
             let text = self.state.buffers.get(buf_id).text();
             #[allow(clippy::disallowed_methods)] // the view this frame's reveal just settled
@@ -615,6 +612,7 @@ impl Editor {
                 self.state.message_log.mark_all_seen();
             }
             if pid == focused {
+                ctx.cursor_content_pos = cursor_screen;
                 bracket_bound = rows
                     .as_ref()
                     .and_then(|rows| rows.painted_chars(&mut dlm, viewport.horizontal_offset()));

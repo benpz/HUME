@@ -16,7 +16,7 @@ use crate::providers::{
 use crate::reveal::RevealedLines;
 use crate::test_doubles::{ConcealSource, ScopeTable, VirtualLineBlock};
 use crate::test_support::{
-    at, bg, byte_range, hidden, map, map_hiding, pane_inputs, replaced, theme_with,
+    at, bg, byte_range, dc, hidden, map, map_hiding, pane_inputs, replaced, theme_with,
 };
 use crate::types::CellContent;
 use hume_core::Side;
@@ -516,7 +516,7 @@ fn painted(
     horizontal_offset: u32,
 ) -> Option<(usize, usize)> {
     rows_of(dlm, top, height, ScopeHeaderInputs::NONE)
-        .painted_chars(dlm, DisplayLineCol::new(horizontal_offset))
+        .painted_chars(dlm, dc(horizontal_offset))
         .map(|range| (range.start.index(), range.end.index()))
 }
 
