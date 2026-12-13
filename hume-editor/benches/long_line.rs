@@ -1,0 +1,92 @@
+//! What one frame costs on very long lines: the scroll pass and the render
+//! at 200x60, on minified JSON with wrapping off and on, the cursor at the
+//! line's start (on its opening `{`, then one char right of it) and at its
+//! end. Further rows search `,`, put a selection on each of 200 members
+//! (the frame alone, then a `j`/`k` before it), show three long lines
+//! scrolled to their ends, a line of double-width chars, and a line under
+//! the syntax size limit with its highlights and fold column.
+
+use criterion::{Criterion, criterion_group, criterion_main};
+use hume_editor::testing::{LONG_LINE_MARKS, LongLineBench, LongLineSample};
+
+const M: usize = 1_000_000;
+
+const WRAPS: [(&str, bool); 2] = [("wrap_off", false), ("wrap_on", true)];
+
+/// A cursor row's id suffix and the keys that put the cursor there.
+const CURSORS: [(&str, &str); 3] = [
+    ("start_on_bracket", ""),
+    ("start_off_bracket", "l"),
+    ("line_end", "gl"),
+];
+
+fn json(lines: usize, chars: usize) -> LongLineSample {
+    LongLineSample::Json { lines, chars }
+}
+
+fn bench_long_line(c: &mut Criterion) {
+    let root = tempfile::tempdir().expect("a temp dir");
+    test_fixtures::install_fixture_grammars(&root.path().join("data/grammars"), &["json"]);
+    let mut group = c.benchmark_group("long_line");
+    group.sample_size(10);
+    let mut row = |id: String, sample, wrap, syntax, keys: &str| {
+        let mut bench = LongLineBench::new(root.path(), sample, wrap, syntax, keys);
+        group.bench_function(id, |b| b.iter(|| bench.frame()));
+    };
+
+    for (wrap_name, wrap) in WRAPS {
+        for (size_name, chars) in [("1M", M), ("5M", 5 * M)] {
+            for (cursor_name, keys) in CURSORS {
+                row(
+                    format!("frame/{wrap_name}/{size_name}/{cursor_name}"),
+                    json(1, chars),
+                    wrap,
+                    false,
+                    keys,
+                );
+            }
+        }
+        row(
+            format!("frame/{wrap_name}/5M/searched"),
+            json(1, 5 * M),
+            wrap,
+            false,
+            "/,<ret>",
+        );
+        row(
+            format!("frame/{wrap_name}/900K/syntax"),
+            json(1, 900_000),
+            wrap,
+            true,
+            "",
+        );
+    }
+    row(
+        "frame/wrap_off/3x2M/line_end".into(),
+        json(3, 2 * M),
+        false,
+        false,
+        "gl",
+    );
+    row(
+        "frame/wrap_off/1M_cjk/line_end".into(),
+        LongLineSample::Cjk { chars: M },
+        false,
+        false,
+        "gl",
+    );
+
+    let mut bench = LongLineBench::new(root.path(), json(2, M), false, false, "xsQ<ret>");
+    assert_eq!(bench.selection_count(), LONG_LINE_MARKS);
+    group.bench_function("frame/wrap_off/1M/200_selections", |b| {
+        b.iter(|| bench.frame());
+    });
+    group.bench_function("j_then_frame/wrap_off/1M/200_selections", |b| {
+        b.iter(|| bench.j_or_k_then_frame());
+    });
+
+    group.finish();
+}
+
+criterion_group!(benches, bench_long_line);
+criterion_main!(benches);

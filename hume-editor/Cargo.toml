@@ -120,3 +120,7 @@ harness = false
 [[bench]]
 name = "shells"
 harness = false
+
+[[bench]]
+name = "long_line"
+harness = false

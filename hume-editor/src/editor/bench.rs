@@ -8,8 +8,9 @@
 //! selection (`benches/markdown_tables.rs`); `core:buffer-words`'s walk
 //! (`benches/buffer_words.rs`); `core:undotree`'s drawer
 //! (`benches/undotree.rs`); `core:lsp`'s diagnostics reads
-//! (`benches/lsp_diagnostics.rs`); and the `|` line's shell-word parse
-//! (`benches/shells.rs`).
+//! (`benches/lsp_diagnostics.rs`); the `|` line's shell-word parse
+//! (`benches/shells.rs`); and whole frames on very long lines
+//! (`benches/long_line.rs`).
 
 use std::path::Path;
 use std::sync::Arc;
@@ -1292,5 +1293,115 @@ impl ShellWordBench {
             hume_core::Count::UNTYPED,
             false,
         );
+    }
+}
+
+/// The text a [`LongLineBench`] opens.
+#[derive(Clone, Copy, Debug)]
+pub enum LongLineSample {
+    /// `lines` lines of minified JSON, each about `chars` chars: one object
+    /// whose members are small arrays, [`LONG_LINE_MARKS`] of them keyed `Q`.
+    Json { lines: usize, chars: usize },
+    /// One line of `chars` double-width chars.
+    Cjk { chars: usize },
+}
+
+/// How many members of a [`LongLineSample::Json`] line are keyed `Q`, for a
+/// bench that puts a selection on each.
+pub const LONG_LINE_MARKS: usize = 200;
+
+impl LongLineSample {
+    fn text(self) -> String {
+        match self {
+            Self::Json { lines, chars } => {
+                const MEMBER: &str = r#""k":[1,2,{"a":"b"}],"#;
+                const MARKED: &str = r#""Q":[1,2,{"a":"b"}],"#;
+                let members = chars / MEMBER.len();
+                let every = (members / LONG_LINE_MARKS).max(1);
+                let mut line = String::with_capacity(chars + 16);
+                line.push('{');
+                for member in 0..members {
+                    let marked = member % every == 0 && member / every < LONG_LINE_MARKS;
+                    line.push_str(if marked { MARKED } else { MEMBER });
+                }
+                line.push_str("\"z\":0}\n");
+                line.repeat(lines)
+            }
+            Self::Cjk { chars } => {
+                let mut line = "漢".repeat(chars);
+                line.push('\n');
+                line
+            }
+        }
+    }
+}
+
+/// A headless editor at 200x60 on a [`LongLineSample`], drawing whole
+/// frames: the scroll pass and the render.
+pub struct LongLineBench {
+    editor: Editor,
+    grid: hume_grid::Grid,
+    /// Whether the next [`Self::j_or_k_then_frame`] presses `j` or `k`.
+    down: bool,
+}
+
+impl LongLineBench {
+    const WIDTH: u16 = 200;
+    const HEIGHT: u16 = 60;
+
+    /// Writes `sample` under `root` and opens it with wrapping on (`indent`)
+    /// or off, then presses `keys` and draws one frame. With `syntax` the
+    /// file is `.json`, read with the `json` grammar the caller installed
+    /// under `<root>/data/grammars/`, and the first parse has landed.
+    ///
+    /// # Panics
+    /// Panics if the editor cannot start, the parse does not land or the
+    /// setup logs an error.
+    pub fn new(root: &Path, sample: LongLineSample, wrap: bool, syntax: bool, keys: &str) -> Self {
+        let text = sample.text();
+        let mut editor = if syntax {
+            plugin_editor(root, "", "long.json", &text)
+        } else {
+            let file = root.join("long.txt");
+            std::fs::write(&file, &text).expect("the bench file is written");
+            headless_editor(&file, Dirs::none(), ConfigSource::Skip)
+        };
+        editor.resize_terminal(Self::WIDTH, Self::HEIGHT);
+        editor.settle();
+        if syntax {
+            wait_for_parse(&mut editor);
+        }
+        let wrap_mode = if wrap { "indent" } else { "none" };
+        Keys::parse(&format!(":set global wrap-mode={wrap_mode}<ret>{keys}")).press(&mut editor);
+        let mut bench = Self {
+            editor,
+            grid: hume_grid::Grid::new(Self::WIDTH, Self::HEIGHT),
+            down: true,
+        };
+        bench.editor.settle();
+        bench.frame();
+        assert_setup_clean(&bench.editor);
+        bench
+    }
+
+    /// How many selections the focused pane has.
+    pub fn selection_count(&self) -> usize {
+        self.editor.current_view().len()
+    }
+
+    /// One frame: the scroll pass, then the render into a grid.
+    pub fn frame(&mut self) {
+        let mut ctx = RenderContext::new();
+        let frame = self.editor.prepare_frame(&mut ctx);
+        self.editor.render_into(&mut self.grid, &mut ctx, frame);
+    }
+
+    /// One `j` or `k` (alternating), settled, then the frame.
+    pub fn j_or_k_then_frame(&mut self) {
+        let key = if self.down { "j" } else { "k" };
+        self.down = !self.down;
+        Keys::parse(key).press(&mut self.editor);
+        self.editor.settle_views();
+        self.frame();
     }
 }
