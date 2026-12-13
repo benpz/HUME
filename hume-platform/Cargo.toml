@@ -18,7 +18,7 @@ insta.workspace = true
 test-util = []
 
 [target.'cfg(unix)'.dependencies]
-nix = { version = "0.31", default-features = false, features = ["poll", "user", "fs", "signal", "process"] }
+nix = { version = "0.32", default-features = false, features = ["poll", "user", "fs", "signal", "process"] }
 # unix.rs uses only `consts::signal`, `flag::{register_conditional_shutdown,
 # register_usize}`, and `low_level::pipe::register` — the default `channel`/
 # `iterator` front-ends are dead code here.

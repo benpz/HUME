@@ -393,7 +393,7 @@ impl EditorState {
         ) else {
             return;
         };
-        let Some(id) = self.config.completion_sources.minibuf_id_of(&name) else {
+        let Some(id) = self.config.completion_sources.minibuf_id_of(name) else {
             // On the `:` line this is a command's completer naming no
             // registered source, a stale name after a rename: silent to the
             // user, same as `:bd` declaring no completer at all. A line that
