@@ -13,11 +13,11 @@ fn ctrl_p_z_fills_the_tab_with_the_focused_pane_and_again_shows_the_split() {
 
     ctrl_p(&mut ed, 'z');
     assert_eq!(ed.pane_size(b).width(), 80);
-    assert_eq!(ed.view.active_pane_ids(), vec![b]);
+    assert_eq!(ed.view.shown_pane_ids(), vec![b]);
 
     ctrl_p(&mut ed, 'z');
     assert_eq!(widths(&ed, &[a, b, c]), vec![26, 26, 26]);
-    assert_eq!(ed.view.active_pane_ids(), vec![a, b, c]);
+    assert_eq!(ed.view.shown_pane_ids(), vec![a, b, c]);
 }
 
 #[test]
@@ -64,6 +64,39 @@ fn a_click_where_a_hidden_pane_sat_lands_in_the_zoomed_pane() {
 
     assert_eq!(ed.view.focused_pane(), b);
     assert!(is_zoomed(&ed));
+}
+
+#[test]
+fn a_viewport_change_fires_for_the_zoomed_pane_and_not_for_a_hidden_one() {
+    use crate::testing::MockHost;
+    use hume_platform::dirs::Dirs;
+
+    let (mut ed, [a, b, _]) = width_split_of_three_focused_on_the_middle();
+    let mut host = bare_host(&Dirs::none());
+    host.eval_source(
+        r#"(register-hook! 'on-viewport-change
+             (lambda (pane range headers) (log! 'trace "viewport-fired")))"#,
+        &mut MockHost::new(),
+    )
+    .unwrap();
+    ed.scripting = Some(host);
+    ctrl_p(&mut ed, 'z');
+
+    ed.queue_viewport_change(a);
+    ed.settle();
+    let log = ed.state.message_log.format_for_display();
+    assert!(
+        !log.contains("viewport-fired"),
+        "hidden pane fired: {log:?}"
+    );
+
+    ed.queue_viewport_change(b);
+    ed.settle();
+    let log = ed.state.message_log.format_for_display();
+    assert!(
+        log.contains("viewport-fired"),
+        "zoomed pane did not fire: {log:?}"
+    );
 }
 
 #[test]

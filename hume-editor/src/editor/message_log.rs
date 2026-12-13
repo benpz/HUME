@@ -458,7 +458,7 @@ impl Editor {
     }
 
     /// Whether the log or `messages-min-severity` changed since `[messages]`
-    /// was last built and a pane on the active tab shows it.
+    /// was last built and a shown pane holds it.
     pub(in crate::editor) fn messages_view_behind(&self) -> bool {
         if !self.state.messages_view_stale() {
             return false;
@@ -468,7 +468,7 @@ impl Editor {
             return false;
         };
         self.view
-            .active_pane_ids()
+            .shown_pane_ids()
             .into_iter()
             .any(|pid| self.view.panes[pid].buffer_id() == bid)
     }

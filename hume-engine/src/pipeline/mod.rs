@@ -317,11 +317,11 @@ impl EngineView {
     }
 
     /// The pane the last [`Self::render`] drew at `pos`, `None` on a miss or
-    /// when that pane has left the active tab since.
+    /// when that pane has been hidden since.
     pub fn pane_hit(&self, pos: Position) -> Option<PaneHit> {
         self.drawn
             .pane_at(pos)
-            .filter(|hit| self.layout.tree().contains_leaf(hit.pane()))
+            .filter(|hit| self.layout.shows(hit.pane()))
     }
 
     /// The seam the last [`Self::render`] drew at `pos`, `None` on a miss or
@@ -470,27 +470,31 @@ impl EngineView {
     /// Every pane the active tab shows: each leaf of `self.layout`, or only
     /// the focused one while the tab is zoomed. The working set every
     /// per-frame sync step operates on, in place of the full `panes` pool:
-    /// an inactive tab's pane is excluded, and so is a zoomed tab's hidden
-    /// one, since nothing sizes, decorates, mirrors, or scrolls it while it
-    /// isn't shown, so its state reflects whatever its own tab last left it
-    /// at rather than this frame's. Decorating, mirroring, or scrolling it
+    /// nothing sizes, decorates, mirrors, or scrolls a pane while it isn't
+    /// shown, so its state reflects whatever its own tab last left it at
+    /// rather than this frame's. Decorating, mirroring, or scrolling it
     /// against this frame's state would be wrong the moment the terminal has
     /// since been resized. It re-enters this set, and catches up, the moment
     /// its tab is switched back to or the zoom ends. Every pane of the tab,
     /// shown or not, is `self.layout().leaves()`.
-    pub fn active_pane_ids(&self) -> Vec<PaneId> {
+    pub fn shown_pane_ids(&self) -> Vec<PaneId> {
         self.layout.shown_panes()
     }
 
-    /// Drop the line-store entries of every active pane (see
-    /// [`Self::active_pane_ids`]), keeping the allocations behind them.
+    /// Whether `pid` is one of [`Self::shown_pane_ids`].
+    pub fn shows_pane(&self, pid: PaneId) -> bool {
+        self.layout.shows(pid)
+    }
+
+    /// Drop the line-store entries of every shown pane (see
+    /// [`Self::shown_pane_ids`]), keeping the allocations behind them.
     ///
     /// Once per frame, and a correctness requirement rather than hygiene: see
     /// `display_lines::line_store`'s module doc. A pane created since the last frame
     /// starts empty, which is what a rewind would produce anyway, so there is
     /// no ordering hazard against `:split`.
     pub fn begin_frame(&mut self) {
-        for pid in self.active_pane_ids() {
+        for pid in self.shown_pane_ids() {
             let pane = &mut self.panes[pid];
             pane.line_store.rewind();
             pane.raw_line_store.rewind();

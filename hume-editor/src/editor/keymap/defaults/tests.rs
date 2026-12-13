@@ -310,16 +310,7 @@ fn pane_focus_prev_is_ctrl_p_shift_p_and_shift_tab_needs_kitty() {
 }
 
 #[test]
-fn ctrl_p_z_binds_pane_zoom() {
-    let trie = default_normal_keymap();
-    let Some(WalkResult::Leaf(c)) = trie.walk(&[key!(Ctrl + 'p'), key!('z')]) else {
-        panic!("Ctrl-p z should bind to pane-zoom");
-    };
-    assert_eq!(&*c.name, "pane-zoom");
-}
-
-#[test]
-fn ctrl_p_resize_keys_bind_the_pane_resize_commands() {
+fn ctrl_p_layout_keys_bind_the_pane_layout_commands() {
     let trie = default_normal_keymap();
     for (second, name) in [
         (key!('>'), "pane-grow-width"),
@@ -327,6 +318,7 @@ fn ctrl_p_resize_keys_bind_the_pane_resize_commands() {
         (key!('+'), "pane-grow-height"),
         (key!('-'), "pane-shrink-height"),
         (key!('='), "pane-equalize"),
+        (key!('z'), "pane-zoom"),
     ] {
         let Some(WalkResult::Leaf(c)) = trie.walk(&[key!(Ctrl + 'p'), second]) else {
             panic!("Ctrl-p {second:?} should bind to {name}");

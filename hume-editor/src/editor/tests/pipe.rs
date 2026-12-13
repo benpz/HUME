@@ -835,7 +835,7 @@ fn q_in_a_split_refuses_while_the_panes_run_is_in_flight() {
     let (mut ed, bid) = split_running_sort();
     type_cmd(&mut ed, ":q");
     assert_eq!(status(&ed), pipe_running(&ed, bid, ":q!"));
-    assert_eq!(ed.view.active_pane_ids().len(), 2);
+    assert_eq!(ed.view.shown_pane_ids().len(), 2);
     assert!(busy(&ed, bid));
 }
 
@@ -844,7 +844,7 @@ fn q_bang_in_a_split_closes_the_pane_and_cancels() {
     let (mut ed, bid) = split_running_sort();
     type_cmd(&mut ed, ":q!");
     assert!(!ed.state.should_quit);
-    assert_eq!(ed.view.active_pane_ids().len(), 1);
+    assert_eq!(ed.view.shown_pane_ids().len(), 1);
     assert!(!busy(&ed, bid));
 }
 
@@ -865,7 +865,7 @@ fn q_on_a_busy_scratch_in_a_split_refuses_and_q_bang_returns_to_the_file() {
     assert!(busy(&ed, scratch));
 
     type_cmd(&mut ed, ":q!");
-    assert_eq!(ed.view.active_pane_ids().len(), 2, "the split stays");
+    assert_eq!(ed.view.shown_pane_ids().len(), 2, "the split stays");
     assert_eq!(ed.view.panes[right].buffer_id(), a);
     assert!(ed.state.buffers.try_get(scratch).is_none());
 }
@@ -877,7 +877,7 @@ fn q_in_a_split_closes_a_pane_whose_buffer_runs_a_pipe_started_elsewhere() {
     start_sort(&mut ed);
     ed.execute_keymap_command("pane-vsplit", Count::UNTYPED, false);
     type_cmd(&mut ed, ":q");
-    assert_eq!(ed.view.active_pane_ids().len(), 1);
+    assert_eq!(ed.view.shown_pane_ids().len(), 1);
     assert!(busy(&ed, bid), "the run from the pane left open goes on");
 }
 
@@ -938,7 +938,7 @@ fn wq_in_a_split_writes_then_refuses() {
     start_sort(&mut ed);
     type_cmd(&mut ed, ":wq");
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "x\n");
-    assert_eq!(ed.view.active_pane_ids().len(), 2);
+    assert_eq!(ed.view.shown_pane_ids().len(), 2);
     assert_eq!(status(&ed), pipe_running(&ed, bid, ":q!"));
 }
 
@@ -948,7 +948,7 @@ fn the_pane_close_key_refuses_while_the_panes_run_is_in_flight() {
     ed.handle_key(key_ctrl('p'));
     ed.handle_key(key('c'));
     assert_eq!(status(&ed), pipe_running(&ed, bid, ":q!"));
-    assert_eq!(ed.view.active_pane_ids().len(), 2);
+    assert_eq!(ed.view.shown_pane_ids().len(), 2);
     assert!(busy(&ed, bid));
 }
 

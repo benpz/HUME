@@ -1005,7 +1005,7 @@ impl LayoutTree {
 /// layout under it stays the one it hides; a refused change keeps it.
 /// Navigation and changes work on the tiled layout, and everything drawn or
 /// sized reads the shown one: `rect_of`, `shown_rects_into`,
-/// `shown_seams_into` and `shown_panes`.
+/// `shown_seams_into`, `shown_panes` and `shows`.
 #[derive(Debug, PartialEq)]
 pub struct FocusedLayout {
     tree: LayoutTree,
@@ -1065,6 +1065,15 @@ impl FocusedLayout {
             vec![self.focus]
         } else {
             self.tree.leaves()
+        }
+    }
+
+    /// Whether `pid` is one of [`Self::shown_panes`].
+    pub(crate) fn shows(&self, pid: PaneId) -> bool {
+        if self.zoomed {
+            pid == self.focus
+        } else {
+            self.tree.contains_leaf(pid)
         }
     }
 

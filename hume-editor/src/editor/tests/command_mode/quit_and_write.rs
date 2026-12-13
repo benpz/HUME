@@ -337,7 +337,7 @@ fn colon_q_on_messages_in_a_split_keeps_the_split() {
 
     type_cmd(&mut ed, ":q");
 
-    assert_eq!(ed.view.active_pane_ids().len(), 2, "the split stays");
+    assert_eq!(ed.view.shown_pane_ids().len(), 2, "the split stays");
     assert_eq!((shows(&ed, left), shows(&ed, right)), (a, a));
     assert!(ed.state.buffers.try_get(messages).is_none());
 }
@@ -439,7 +439,7 @@ fn colon_q_on_a_view_opened_from_messages_returns_to_the_file() {
 
     type_cmd(&mut ed, ":q");
 
-    assert_eq!(ed.view.active_pane_ids().len(), 2, "the split stays");
+    assert_eq!(ed.view.shown_pane_ids().len(), 2, "the split stays");
     assert_eq!(ed.focused_buffer_id(), a);
     assert!(ed.state.buffers.try_get(view).is_none());
 }
@@ -455,7 +455,7 @@ fn colon_q_on_messages_skips_an_untouched_scratch() {
 
     type_cmd(&mut ed, ":q");
 
-    assert_eq!(ed.view.active_pane_ids().len(), 2, "the split stays");
+    assert_eq!(ed.view.shown_pane_ids().len(), 2, "the split stays");
     assert_eq!(ed.focused_buffer_id(), a);
 }
 
@@ -467,7 +467,7 @@ fn colon_q_on_messages_in_a_split_that_showed_no_file_closes_the_split() {
 
     type_cmd(&mut ed, ":q");
 
-    assert_eq!(ed.view.active_pane_ids().len(), 1, "the split closes");
+    assert_eq!(ed.view.shown_pane_ids().len(), 1, "the split closes");
     assert_eq!(ed.focused_buffer_id(), messages);
 }
 
@@ -521,7 +521,7 @@ fn colon_q_on_messages_after_it_followed_the_log_returns_to_the_file() {
     type_cmd(&mut ed, ":q");
 
     assert!(!ed.state.should_quit);
-    assert_eq!(ed.view.active_pane_ids().len(), 2, "the split stays");
+    assert_eq!(ed.view.shown_pane_ids().len(), 2, "the split stays");
     assert_eq!(ed.focused_buffer_id(), a);
 }
 

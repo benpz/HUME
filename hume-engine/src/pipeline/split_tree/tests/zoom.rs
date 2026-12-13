@@ -27,6 +27,8 @@ fn a_zoomed_layout_shows_only_the_focused_pane_over_the_whole_area() {
     assert!(layout.is_zoomed());
     assert_eq!(shown(&layout), vec![(b, AREA)]);
     assert_eq!(layout.shown_panes(), vec![b]);
+    assert!(layout.shows(b));
+    assert!(!layout.shows(a), "a hidden pane is not shown");
     assert!(shown_seams(&layout).is_empty());
     assert_eq!(layout.rect_of(b, AREA, true), Some(AREA));
     assert_eq!(
@@ -79,10 +81,9 @@ fn every_layout_change_that_goes_through_unzooms() {
             resize(layout, Direction::Horizontal, Resize::Grow, 2);
         }),
         ("equalize", |layout, _| layout.equalize()),
-        ("move a seam", |layout, [a, b, c]| {
+        ("move a seam", |layout, _| {
             let mut seams = Vec::new();
-            FocusedLayout::from_parts(width_split_of_three(a, b, c), b)
-                .shown_seams_into(AREA, &mut seams);
+            layout.tree().collect_seams_into(AREA, &mut seams);
             assert_eq!(
                 layout.move_seam(seams[0].handle, AREA, true, Position::new(40, 7)),
                 Ok(())

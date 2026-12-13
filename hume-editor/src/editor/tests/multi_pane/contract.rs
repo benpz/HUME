@@ -536,7 +536,7 @@ fn pane_engine_mirror_synced_for_non_focused_pane_after_edit() {
     );
 
     // Simulate the per-frame sync; this is what write the engine mirror.
-    ed.sync_all_pane_mirrors(&ed.view.active_pane_ids());
+    ed.sync_all_pane_mirrors(&ed.view.shown_pane_ids());
 
     // Engine mirror for pane B must now reflect the translated position.
     let mirror_head = ed.view.panes[pid_b]

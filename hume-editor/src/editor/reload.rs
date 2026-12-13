@@ -215,7 +215,7 @@ impl Editor {
         // only when the viewport moves. Shown panes only: a background tab's
         // pane, or one a zoom hides, has a stale scroll position, and its
         // first frame once shown again reads as a viewport change anyway.
-        for pane_id in self.view.active_pane_ids() {
+        for pane_id in self.view.shown_pane_ids() {
             if snapshot.survives(self.view.panes[pane_id].buffer_id(), &self.state.buffers) {
                 self.queue_viewport_change(pane_id);
             }

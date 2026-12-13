@@ -54,7 +54,7 @@ fn propagate_cs_syncs_engine_pane_for_non_focused_pane() {
 
     // The non-focused pane's cursor sat on 'a'; the insert before it moves
     // it one char right, and the frame sync writes that into its mirror.
-    ed.sync_all_pane_mirrors(&ed.view.active_pane_ids());
+    ed.sync_all_pane_mirrors(&ed.view.shown_pane_ids());
     let engine_pane = &ed.view.panes[second_pane];
     assert_eq!(
         engine_pane

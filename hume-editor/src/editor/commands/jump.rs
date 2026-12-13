@@ -143,8 +143,8 @@ pub(in crate::editor) fn cmd_buffer_new(
 
 // ── Pane focus ───────────────────────────────────────────────────────────────
 
-/// Move focus to the nearest pane on `side` on screen, a no-op when
-/// none lies that way.
+/// Move focus to the nearest pane on `side` in the tiled layout, a no-op
+/// when none lies that way.
 fn focus_toward(state: &mut EditorState, view: &mut EngineView, side: Side) {
     let neighbor = state
         .screen_layout(view)

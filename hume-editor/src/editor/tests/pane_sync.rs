@@ -30,7 +30,7 @@ fn pane_selections_synced_after_change_command() {
     assert_eq!(ed.state.mode(), Mode::Insert);
 
     // Simulate the per-frame sync that happens in the run loop.
-    ed.sync_all_pane_mirrors(&ed.view.active_pane_ids());
+    ed.sync_all_pane_mirrors(&ed.view.shown_pane_ids());
 
     // Cursor must be at char offset 0 (start of "o\n").
     assert_eq!(
@@ -48,7 +48,7 @@ fn pane_selections_synced_after_insert_typing() {
     ed.handle_key(key('c')); // delete "a", enter Insert, cursor at byte 0
     ed.handle_key(key('x')); // type 'x', cursor advances past 'x' to byte 1
 
-    ed.sync_all_pane_mirrors(&ed.view.active_pane_ids());
+    ed.sync_all_pane_mirrors(&ed.view.shown_pane_ids());
 
     // Text is now "xb\n"; cursor sits after 'x', at byte offset 1.
     assert_eq!(
@@ -67,7 +67,7 @@ fn pane_selections_synced_after_exit_insert() {
     ed.handle_key(key('x')); // type 'x' before 'c' → "abxc\n", cursor at byte 3
     ed.handle_key(key_esc()); // exit Insert; insert-select-on-exit selects 'x'
 
-    ed.sync_all_pane_mirrors(&ed.view.active_pane_ids());
+    ed.sync_all_pane_mirrors(&ed.view.shown_pane_ids());
 
     // 'x' was inserted at byte 2; Esc selects the typed run, so the (anchor
     // == head) selection's head sits back on 'x' itself, at byte 2.
@@ -94,7 +94,7 @@ fn pane_selections_primary_is_first_even_when_not_earliest() {
     ed.set_current_selections(two_sels);
 
     // Simulate the per-frame sync.
-    ed.sync_all_pane_mirrors(&ed.view.active_pane_ids());
+    ed.sync_all_pane_mirrors(&ed.view.shown_pane_ids());
 
     // Selections are passed in document order; an index names the primary.
     let mirror = ed.view.panes[ed.view.focused_pane()]

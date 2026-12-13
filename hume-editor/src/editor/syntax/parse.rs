@@ -196,7 +196,7 @@ impl Editor {
     fn post_stale_requests(&mut self) {
         // Deduplicated set of every buffer *any* pane is showing, not just
         // the active tab's. Built from the full `view.panes` pool, not
-        // `Editor::active_pane_ids`: a buffer open in a background tab
+        // `EngineView::shown_pane_ids`: a buffer open in a background tab
         // should keep its grammar attached and stay reparsed, so switching
         // back to that tab doesn't land on stale highlighting.
         let mut seen = rustc_hash::FxHashSet::default();

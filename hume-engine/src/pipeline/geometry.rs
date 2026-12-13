@@ -132,8 +132,8 @@ impl ScreenLayout {
         PaneSize::of(self.focused_rect(layout))
     }
 
-    /// The nearest pane on `side` of the focused one on screen, `None` when
-    /// no pane lies that way.
+    /// The nearest pane on `side` of the focused one in the tiled layout,
+    /// `None` when no pane lies that way.
     pub fn focused_neighbor(&self, layout: &FocusedLayout, side: Side) -> Option<PaneId> {
         layout.focused_neighbor(self.pane_area(), self.reserve_seam, side)
     }

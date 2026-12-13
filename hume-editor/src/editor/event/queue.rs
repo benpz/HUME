@@ -211,14 +211,14 @@ impl Editor {
     /// called only when its debounce timer actually fires (`timer_bridge`),
     /// reading the pane's *current* bounds rather than whatever they were
     /// when the timer was armed. A no-op if the pane closed in the meantime,
-    /// or if its tab went to the background before the (debounced) timer
-    /// fired: a hidden pane shows no lines to announce. `prepare_frame`
-    /// drops that pane's `last_shown_lines` when its tab backgrounds, so
-    /// the pane's first frame back on screen reads as a fresh change and
+    /// or if its tab went to the background or a zoom hid it before the
+    /// (debounced) timer fired: a hidden pane shows no lines to announce.
+    /// `prepare_frame` drops a hidden pane's `last_shown_lines`, so the
+    /// pane's first frame back on screen reads as a fresh change and
     /// re-arms this on its own. This guard only
     /// skips the fire for the frames spent hidden, not the one on return.
     pub(in crate::editor) fn queue_viewport_change(&mut self, pane_id: hume_core::PaneId) {
-        if !self.view.layout().contains_leaf(pane_id) {
+        if !self.view.shows_pane(pane_id) {
             return;
         }
         let lines = crate::editor::geometry::shown_lines(&mut self.state, &mut self.view, pane_id);

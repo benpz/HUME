@@ -183,20 +183,11 @@ fn zoom_element_is_named_and_in_the_default_right_section() {
 
 #[test]
 fn zoom_element_marks_a_zoomed_tab() {
-    use termina::event::{KeyCode, KeyEvent, Modifiers};
-    let mut ed = test_editor();
-    for (ch, modifiers) in [
-        ('p', Modifiers::CONTROL),
-        ('v', Modifiers::NONE),
-        ('p', Modifiers::CONTROL),
-        ('z', Modifiers::NONE),
-    ] {
-        ed.step(KeyEvent::new(KeyCode::Char(ch), modifiers));
-    }
     let colors = crate::statusline::colors::EditorColors::default();
-    let statusline = ed.statusline();
-    let (text, _) = render_element(&StatusElement::Zoom, &statusline, &colors, "");
-    insta::assert_snapshot!(text, @"[zoom]");
+    let (zoomed, _) = ZoomElement::format(true, &colors);
+    insta::assert_snapshot!(zoomed, @"[zoom]");
+    let (tiled, _) = ZoomElement::format(false, &colors);
+    assert!(tiled.is_empty(), "got {tiled:?}");
 }
 
 // ── Whole-row mode coloring ───────────────────────────────────────────────

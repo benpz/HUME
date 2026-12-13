@@ -290,8 +290,8 @@ impl Editor {
     /// an unfocused pane (no real cursor sits there to stand in for one), and
     /// for the focused pane only when its mode's resolved shape is `Block`.
     ///
-    /// `pid` must name a live, active-tab pane. Every caller reads it from
-    /// `active_pane_ids()`, which can never contain a stale id (see
+    /// `pid` must name a live, shown pane. Every caller reads it from
+    /// `shown_pane_ids()`, which can never contain a stale id (see
     /// `EngineView::layout`'s privacy: no whole-tree write can install a leaf
     /// the pool doesn't back).
     pub(super) fn resolve_pane_settings(&self, pid: PaneId) -> PaneRenderSettings {
@@ -324,21 +324,18 @@ impl Editor {
         ctx: &mut RenderContext,
         frame: PreparedFrame,
     ) {
-        // Resolved for every active pane up front: `resolve_pane_settings`
+        // Resolved for every shown pane up front: `resolve_pane_settings`
         // reads the pane it is asked about, and `render`'s pane loop borrows
         // `self.view.panes` mutably, so it cannot run from inside that loop.
-        // `render` draws the panes `view.layout` shows, the same set as
-        // `active_pane_ids`, so this stays the exact set it needs, never
-        // more.
-        let active = self.view.active_pane_ids();
+        // `render` draws the same set, so this is the exact set it needs.
+        let shown = self.view.shown_pane_ids();
         ctx.set_pane_settings(
-            active
+            shown
                 .iter()
                 .map(|&pid| (pid, self.resolve_pane_settings(pid))),
         );
         let focused_pid = self.view.focused_pane();
         let focused_bid = self.focused_buffer_id();
-        let zoomed = self.view.focused_layout().is_zoomed();
 
         // Split explicitly rather than leaning on closure-capture precision:
         // `view` is borrowed mutably below, so everything else the call needs
@@ -356,7 +353,7 @@ impl Editor {
             focused_bid,
             focused_view: focused_state.view(state.buffers.get(focused_bid).text()),
             focused_search_cursor: &focused_state.search_cursor,
-            zoomed,
+            zoomed: view.focused_layout().is_zoomed(),
             minibuf: frame.minibuf.as_ref(),
         };
         let buffers = &state.buffers;
@@ -564,18 +561,18 @@ impl Editor {
             .sync_band_views(&mut self.view, &screen, popup_layout);
 
         // Nothing below changes which panes the active tab shows.
-        let sizes = self.active_pane_sizes(&screen);
-        let active: Vec<PaneId> = sizes.iter().map(|&(pid, _)| pid).collect();
+        let sizes = self.shown_pane_sizes(&screen);
+        let shown: Vec<PaneId> = sizes.iter().map(|&(pid, _)| pid).collect();
 
-        self.sync_all_pane_mirrors(&active);
+        self.sync_all_pane_mirrors(&shown);
         self.sync_layout_providers(&sizes);
 
-        // Scroll each active pane so its primary cursor stays visible.
+        // Scroll each shown pane so its primary cursor stays visible.
         //
         // A pane whose tab went to the background, or that a zoom hid, keeps
         // no key, so its next visible frame always counts as a viewport
         // change.
-        self.last_shown_lines.retain(|pid, _| active.contains(pid));
+        self.last_shown_lines.retain(|pid, _| shown.contains(pid));
 
         let mut pane_rows = Vec::with_capacity(sizes.len());
         for &(pid, size) in &sizes {
@@ -676,7 +673,7 @@ impl Editor {
         self.update_eol_text_providers(&panes);
     }
 
-    /// Run in every active pane the reveal the next frame would run, after
+    /// Run in every shown pane the reveal the next frame would run, after
     /// the provider sync it would run first. Every key and paste calls it
     /// before dispatch, so input with no frame since the last cursor move (a
     /// macro replay, input queued behind input) acts on the view that move
@@ -688,7 +685,7 @@ impl Editor {
     pub(in crate::editor) fn settle_views(&mut self) {
         let screen = self.state.screen_layout(&self.view);
         let due: Vec<(PaneId, PaneSize)> = self
-            .active_pane_sizes(&screen)
+            .shown_pane_sizes(&screen)
             .into_iter()
             .filter(|&(pid, size)| {
                 let key = self.state.layout_key(&self.view, pid, size);
@@ -712,14 +709,14 @@ impl Editor {
     }
 
     /// Every pane the active tab shows, with its size in `screen`.
-    fn active_pane_sizes(&self, screen: &ScreenLayout) -> Vec<(PaneId, PaneSize)> {
+    fn shown_pane_sizes(&self, screen: &ScreenLayout) -> Vec<(PaneId, PaneSize)> {
         self.view
-            .active_pane_ids()
+            .shown_pane_ids()
             .into_iter()
             .map(|pid| {
                 let size = screen
                     .pane_size(self.view.focused_layout(), pid)
-                    .expect("an active pane is a leaf of the focused layout");
+                    .expect("a shown pane is a leaf of the focused layout");
                 (pid, size)
             })
             .collect()
@@ -732,13 +729,13 @@ impl Editor {
     /// `pane.selections`.
     ///
     /// Called once per frame from `prepare_frame`, after the async/Scheme
-    /// drains and before `render()`, passing the same `active_pane_ids()`
+    /// drains and before `render()`, passing the same `shown_pane_ids()`
     /// snapshot `prepare_frame` already computed for its other steps rather
     /// than recomputing it here too.
-    pub(in crate::editor) fn sync_all_pane_mirrors(&mut self, active: &[PaneId]) {
+    pub(in crate::editor) fn sync_all_pane_mirrors(&mut self, shown: &[PaneId]) {
         let state = &self.state;
         let view = &mut self.view;
-        for &pid in active {
+        for &pid in shown {
             let selections = state.panes.entries.shown(&view.panes, pid).selections();
             let pane = &mut view.panes[pid];
             let bid = pane.buffer_id();
