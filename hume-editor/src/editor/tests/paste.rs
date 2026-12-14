@@ -563,6 +563,32 @@ fn classic_paste_sets_clipboard_joins_ring_below_the_users_value() {
     );
 }
 
+/// Each of `core:classic-paste`'s keys pastes its text as many times as the
+/// count typed before it.
+#[test]
+fn classic_paste_keys_take_a_count() {
+    let ctrl_shift_v = KeyEvent::new(KeyCode::Char('v'), Modifiers::CONTROL | Modifiers::SHIFT);
+    let cases = [
+        (key('p'), "a-[XXX]>b\n"),
+        (key('P'), "-[XXX]>ab\n"),
+        (key_ctrl('v'), "a-[ZZZ]>b\n"),
+        (ctrl_shift_v, "-[ZZZ]>ab\n"),
+    ];
+    let data = tempfile::tempdir().unwrap();
+    for (paste_key, expected) in cases {
+        let mut ed = editor_from_kitty("-[a]>b\n");
+        load_with_init(
+            &mut ed,
+            data.path(),
+            "(load-plugin! \"core:classic-paste\")",
+        );
+        seed_ring(&mut ed, &["X"]);
+        seed_clipboard(&mut ed, "Z");
+        ed.feed_keys([key('3'), paste_key]);
+        assert_eq!(state(&ed), expected, "{paste_key:?}");
+    }
+}
+
 /// An OSC 52 clipboard cannot be read, so it never holds anything new.
 #[test]
 fn an_unreadable_osc52_clipboard_leaves_p_on_the_ring() {
@@ -608,10 +634,10 @@ fn p_with_an_empty_ring_and_a_failed_clipboard_reports_the_clipboard() {
 //
 // Applies to bare smart pastes only: plain paste and any `"<reg>`-prefixed
 // paste always replace a non-collapsed selection. When the resolved values
-// match the currently selected text one-to-one, the selections collapse
-// first so the paste appends alongside the existing text; any mismatch
-// (including a value/selection count mismatch) replaces it instead. See
-// `collapse_if_repeat` in `commands/paste.rs`.
+// each selection holds what the paste places there, once or more times
+// over, the selections collapse first so the paste appends alongside the
+// existing text; any mismatch replaces it instead. See
+// `hume_ops::edit::collapse_if_repeat`.
 
 /// Pasting different text over a non-collapsed selection replaces it: the
 /// baseline the equal-text rule is contrasted against.
@@ -715,8 +741,7 @@ fn paste_multi_cursor_partial_match_replaces_all() {
     );
 }
 
-/// A value-count/selection-count mismatch always replaces: equality can't
-/// even be evaluated per-selection when the op joins values across the board.
+/// One value at two selections that hold other text replaces both.
 #[test]
 fn paste_value_count_mismatch_replaces() {
     let mut ed = editor_from("-{ab}>x-[cd]>\n");
@@ -732,6 +757,23 @@ fn paste_value_count_mismatch_replaces() {
         2,
         "joined value applied to both selections; buf={buf:?}"
     );
+}
+
+/// A second `p` adds a copy when each selection holds what the first gave
+/// it, also when that was every value joined or one value at every cursor.
+#[test]
+fn p_again_adds_a_copy_of_a_joined_or_shared_entry() {
+    let cases: [(&str, &[&str], &[char], &str); 3] = [
+        ("-[a]>b\n", &["X", "Y", "Z"], &['p', 'p'], "aXYZ-[XYZ]>b\n"),
+        ("-{a}>b-[c]>d\n", &["X"], &['p', 'p'], "aX-{X}>bcX-[X]>d\n"),
+        ("-[a]>b\n", &["X", "Y"], &['2', 'p', 'p'], "aXYXY-[XY]>b\n"),
+    ];
+    for (initial, entry, keys, expected) in cases {
+        let mut ed = editor_from(initial);
+        ed.state.kill_ring.push(entry.to_vec());
+        ed.feed_keys(keys.iter().map(|&c| key(c)));
+        assert_eq!(state(&ed), expected, "{initial:?} {entry:?} {keys:?}");
+    }
 }
 
 /// The equal-text rule applies to a linewise entry over a matching linewise
@@ -799,7 +841,7 @@ fn repeat_clipboard_paste_replaces_when_clipboard_changed_externally() {
 
 /// An explicit-register smart paste whose content equals the selected text
 /// still replaces: the equal-text collapse is bare-only, and `"Xp` shares
-/// plain paste's replace contract (see `collapse_if_repeat`'s doc).
+/// plain paste's replace contract (see `do_smart_paste`'s doc).
 #[test]
 fn explicit_register_paste_with_equal_text_replaces() {
     let mut ed = editor_from("-[ab]>cd\n");
@@ -1311,7 +1353,7 @@ fn plain_paste_before_reads_ring_head() {
 
 /// Two consecutive plain pastes replace, never stack: plain paste is dumb
 /// by design: it always replaces a non-collapsed selection, with no
-/// equal-text check at all (that's smart-paste-only; see `collapse_if_repeat`'s
+/// equal-text check at all (that's smart-paste-only; see `do_smart_paste`'s
 /// doc). A script driving plain paste never has to inspect the selection
 /// before pasting; to get an append, it collapses the selection itself first.
 #[test]
@@ -1645,4 +1687,67 @@ fn a_cancelled_operand_read_commits_the_paste_session() {
             "{read_key} then Esc left the paste session open"
         );
     }
+}
+
+// ── Count ─────────────────────────────────────────────────────────────────────
+
+/// The ring's newest entry, `count` times over: at a cursor, as whole
+/// lines, over a selection, one value per selection, and joined.
+#[test]
+fn a_count_pastes_the_entry_that_many_times() {
+    let cases: [(&str, &[&str], char, char, &str); 6] = [
+        ("-[a]>b\n", &["XY"], '3', 'p', "a-[XYXYXY]>b\n"),
+        ("-[a]>b\n", &["XY"], '3', 'P', "-[XYXYXY]>ab\n"),
+        ("-[a]>b\nc\n", &["X\n"], '3', 'p', "ab\n-[X\nX\nX\n]>c\n"),
+        ("-[old]> z\n", &["XY"], '2', 'p', "-[XYXY]> z\n"),
+        ("-[ab]> -{cd}>\n", &["X", "Y"], '2', 'p', "-[XX]> -{YY}>\n"),
+        ("-[ab]>\n", &["X", "Y", "Z"], '2', 'p', "-[XYZXYZ]>\n"),
+    ];
+    for (initial, entry, count, paste, expected) in cases {
+        let mut ed = editor_from(initial);
+        ed.state.kill_ring.push(entry.to_vec());
+        ed.feed_keys([key(count), key(paste)]);
+        assert_eq!(state(&ed), expected, "{initial:?} {entry:?} {count}{paste}");
+    }
+}
+
+#[test]
+fn plain_paste_takes_a_count() {
+    let mut ed = editor_from("-[a]>b\n");
+    seed_ring(&mut ed, &["X"]);
+    call_counted(&mut ed, "paste-after", Count::typed(3));
+    assert_eq!(state(&ed), "a-[XXX]>b\n");
+}
+
+#[test]
+fn ring_cycling_keeps_the_count_and_undoes_in_one_step() {
+    let mut ed = editor_from("-[a]>b\n");
+    seed_ring(&mut ed, &["Y", "X"]);
+    ed.feed_keys([key('3'), key('p')]);
+    assert_eq!(state(&ed), "a-[XXX]>b\n", "premise: the count pastes");
+    ed.feed_key(key('['));
+    assert_eq!(state(&ed), "a-[YYY]>b\n");
+    ed.feed_key(key('u'));
+    assert_eq!(state(&ed), "-[a]>b\n");
+}
+
+#[test]
+fn dot_repeats_with_the_pastes_count_or_its_own() {
+    let mut ed = editor_from("-[a]>b\n");
+    seed_ring(&mut ed, &["X"]);
+    ed.feed_keys([key('3'), key('p')]);
+    assert_eq!(state(&ed), "a-[XXX]>b\n", "premise: the count pastes");
+    ed.feed_key(key('.'));
+    assert_eq!(state(&ed), "aXXX-[XXX]>b\n");
+    ed.feed_keys([key('2'), key('.')]);
+    assert_eq!(state(&ed), "aXXXXXX-[XX]>b\n");
+}
+
+#[test]
+fn p_after_a_counted_paste_adds_one_more_copy() {
+    let mut ed = editor_from("-[a]>b\n");
+    seed_ring(&mut ed, &["X"]);
+    ed.feed_keys([key('3'), key('p')]);
+    ed.feed_key(key('p'));
+    assert_eq!(state(&ed), "aXXX-[X]>b\n");
 }

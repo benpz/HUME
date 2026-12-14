@@ -3,30 +3,102 @@ use crate::edit::yank_selections;
 use hume_editing::state::EditState;
 use test_fixtures::testing::parse_state;
 
-// ── Placement ─────────────────────────────────────────────────────────────
+// ── Placed ────────────────────────────────────────────────────────────────
+
+fn strings(values: &[&str]) -> Vec<String> {
+    values.iter().map(|v| (*v).to_owned()).collect()
+}
 
 fn concat(values: &[String]) -> String {
     values.concat()
 }
 
 #[test]
-fn placement_gives_each_selection_its_own_value_when_counts_match() {
-    let values = ["a".to_string(), "b".to_string()];
-    let placement = Placement::new(&values, 2, concat);
+fn placed_gives_each_selection_its_own_value_when_counts_match() {
+    let placed = Placed::new(&strings(&["a", "b"]), 2, concat);
+    assert_eq!(placed, Placed::Each(strings(&["a", "b"])));
+}
+
+#[test]
+fn placed_joins_every_value_when_counts_differ() {
+    for selections in [1, 3] {
+        let placed = Placed::new(&strings(&["a", "b"]), selections, concat);
+        assert_eq!(
+            placed.iter().collect::<Vec<_>>(),
+            vec!["ab"; selections],
+            "{selections} selections"
+        );
+    }
+}
+
+#[test]
+fn placed_shares_a_lone_value_without_joining_it() {
+    let placed = Placed::new(&strings(&["a"]), 3, |_| {
+        unreachable!("a lone value is not joined")
+    });
     assert_eq!(
-        (placement.get(0).as_str(), placement.get(1).as_str()),
-        ("a", "b")
+        placed,
+        Placed::Same {
+            value: "a".to_owned(),
+            selections: 3
+        }
     );
 }
 
 #[test]
-fn placement_joins_every_value_when_counts_differ() {
-    let values = ["a".to_string(), "b".to_string()];
-    for selections in [1, 3] {
-        let placement = Placement::new(&values, selections, concat);
-        for i in 0..selections {
-            assert_eq!(placement.get(i), "ab", "{selections} selections, index {i}");
+fn placed_of_no_values_is_the_empty_value() {
+    let placed = Placed::new(&[], 2, concat);
+    assert_eq!(placed.iter().collect::<Vec<_>>(), vec![""; 2]);
+}
+
+#[test]
+fn substitute_without_answers_keeps_the_shared_value() {
+    let mut placed = Placed::new(&strings(&["a"]), 2, concat);
+    placed.substitute(vec![None, None], |_, text| text);
+    assert_eq!(
+        placed,
+        Placed::Same {
+            value: "a".to_owned(),
+            selections: 2
         }
+    );
+}
+
+#[test]
+fn substitute_replaces_only_the_answered_values() {
+    let mut placed = Placed::new(&strings(&["a"]), 3, concat);
+    placed.substitute(vec![None, Some("B".to_owned())], |old, text| {
+        format!("{old}{text}")
+    });
+    assert_eq!(placed, Placed::Each(strings(&["a", "aB", "a"])));
+}
+
+// ── Piece ─────────────────────────────────────────────────────────────────
+
+#[test]
+fn repeated_piece_keeps_its_shape_and_repeats_its_text() {
+    let cases = [
+        (Piece::new("ab", Shape::Charwise), 3, "ababab"),
+        (Piece::new("x\n", Shape::Linewise), 3, "x\nx\nx\n"),
+        (
+            Piece::new("e\u{301}", Shape::Charwise),
+            2,
+            "e\u{301}e\u{301}",
+        ),
+        (
+            Piece::new("\u{1F469}\u{200D}\u{1F4BB}", Shape::Charwise),
+            2,
+            "\u{1F469}\u{200D}\u{1F4BB}\u{1F469}\u{200D}\u{1F4BB}",
+        ),
+        (Piece::new("ab", Shape::Charwise), 1, "ab"),
+    ];
+    for (piece, count, text) in cases {
+        let repeated = piece.repeated(count);
+        assert_eq!(
+            (repeated.text(), repeated.shape()),
+            (text, piece.shape()),
+            "{piece:?} x {count}"
+        );
     }
 }
 

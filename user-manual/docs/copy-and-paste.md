@@ -12,8 +12,10 @@ HUME has two paste sources: the system clipboard and a kill ring that remembers 
 
 On a bare cursor, `p` pastes after it and `P` before it. A real selection (more than a single character) is replaced, and the replaced text is thrown away rather than pushed onto the kill ring.
 
+A count pastes the text that many times: `3p` puts three copies after the cursor, and copies of whole lines stay whole lines. With several cursors, each one gets its text that many times.
+
 ::: details Pasting the text that is already selected
-When the text a bare `p` or `P` is about to paste matches the selected text, it goes after or before the selection instead of replacing it. Pressing `p` again after a paste therefore adds another copy, each its own undo step, rather than overwriting the first. With a register prefix (`"cp`, `"kp`, `"5p`), a selection is always replaced.
+When the text a bare `p` or `P` is about to paste at each selection matches that selection's text, once or several times over, it goes after or before the selection instead of replacing it. Pressing `p` again after a paste, `3p` included, therefore adds another copy, each its own undo step, rather than overwriting the first. With a register prefix (`"cp`, `"kp`, `"5p`), a selection is always replaced.
 :::
 
 A plugin can change what a paste puts in: [`core:markdown`](core-plugins/markdown.md) turns a URL or a file's path pasted over selected text into a link.
@@ -55,7 +57,7 @@ With nothing on the kill ring and nothing new on the clipboard, `p` pastes nothi
 
 Yanking to an explicit register (`"0y`) leaves the clipboard and the kill ring untouched: a following bare `p` behaves as if the `"0y` hadn't happened. Use `"0p` to read the register back.
 
-`[` and `]` only work inside a paste session, opened by a preceding `p` or `P`. Each cycle replaces the previous paste, and the whole session is a single undo step. The entry the session ends on becomes the newest in the kill ring, so the next `p` pastes it again.
+`[` and `]` only work inside a paste session, opened by a preceding `p` or `P`. Each cycle replaces the previous paste, as many times over as the paste's count, and the whole session is a single undo step. The entry the session ends on becomes the newest in the kill ring, so the next `p` pastes it again.
 
 After a paste from `"c` or a numbered register, the first `[` starts at the newest kill-ring entry. When the newest entry holds the pasted text (as after a `y`, which writes both), it starts at the one after it.
 

@@ -17,7 +17,7 @@ use hume_rope::width::{indent_stop, str_width, tab_advance};
 use super::apply_edit;
 use super::comment::{CommentSites, SiteComments};
 use crate::auto_pairs::{Pair, pair_around};
-use crate::register::Placement;
+use crate::register::Placed;
 use crate::word_unit::prev_nonblank;
 
 /// Insert `ch` at every selection.
@@ -40,21 +40,23 @@ pub fn insert_str(state: EditState, inserted: &str) -> Edited {
     insert_with(state, |_| inserted)
 }
 
-/// Insert several pasted values, placed as `p` places them ([`Placement`]):
-/// one per selection when the counts match, otherwise all of them joined at
-/// every selection. An empty list changes nothing.
-pub fn insert_values(state: EditState, values: &[String]) -> Edited {
-    if values.is_empty() {
-        return Edited::unchanged(state);
-    }
-    let placement = insert_placement(values, state.view().len());
-    insert_with(state, |i| placement.get(i))
+/// Insert each selection's value of `placed` at it, replacing what a
+/// non-cursor selection covers. Panics unless `placed` has a value for each
+/// selection.
+pub fn insert_values(state: EditState, placed: &Placed<String>) -> Edited {
+    assert_eq!(
+        placed.selections(),
+        state.view().len(),
+        "an insert needs a value for each selection"
+    );
+    insert_with(state, |i| placed.get(i))
 }
 
-/// The value each of `selections` gets from `values`: one per selection when
-/// the counts match, otherwise all of them joined.
-pub fn insert_placement(values: &[String], selections: usize) -> Placement<'_, String> {
-    Placement::new(values, selections, |values| values.concat())
+/// The value each of `selections` gets from `values`, placed as `p` places
+/// them: one per selection when the counts match, otherwise all of them
+/// joined.
+pub fn insert_placed(values: &[String], selections: usize) -> Placed<String> {
+    Placed::new(values, selections, <[String]>::concat)
 }
 
 /// Insert `text_of(i)` at selection `i`, replacing what a non-cursor

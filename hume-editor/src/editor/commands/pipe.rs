@@ -4,6 +4,7 @@
 use hume_engine::pipeline::EngineView;
 use hume_ops::MotionMode;
 use hume_ops::edit::{fit_pipe_output, insert_values, replace_each_selection};
+use hume_ops::register::Placed;
 use hume_platform::process::batch::Captured;
 
 use super::super::EditorState;
@@ -93,7 +94,7 @@ pub(in crate::editor) fn apply_pipe_output(
             selections,
             |s| match kind {
                 PipeKind::Replace => replace_each_selection(s, &values),
-                PipeKind::Insert => insert_values(s, &values),
+                PipeKind::Insert => insert_values(s, &Placed::Each(values)),
             },
         );
     match edited {

@@ -39,11 +39,11 @@ pub use increment::{
 pub use indent::{indent_lines, unindent_lines};
 pub use insert::{
     LineBreak, LineBreakPlan, NewLineIndent, apply_line_break_plan, clear_owned_trailing_blanks,
-    insert_char, insert_placement, insert_str, insert_tab, insert_values, line_break_comment_sites,
+    insert_char, insert_placed, insert_str, insert_tab, insert_values, line_break_comment_sites,
     owned_trailing_blanks_at, plan_line_breaks,
 };
 pub use join::{JoinPlan, apply_join_plan, join_comment_sites, plan_join_lines};
-pub use paste::{paste_after, paste_before, paste_placement, replaced_texts};
+pub use paste::{collapse_if_repeat, paste_after, paste_before, paste_placed, replaced_texts};
 pub use pipe::fit_pipe_output;
 pub use reflow::{ReflowOpts, reflow_comment_sites, reflow_lines};
 pub use replace::{

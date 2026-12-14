@@ -1,6 +1,7 @@
 use super::super::*;
+use super::{paste_values_after, paste_values_before};
 use crate::edit::yank_selections;
-use crate::register::{Piece, Shape};
+use crate::register::{Piece, Placed, Shape};
 use hume_editing::{selection::SelectionSet, text::BufferText};
 use pretty_assertions::assert_eq;
 use test_fixtures::assert_state;
@@ -14,11 +15,11 @@ fn pieces(values: &[String]) -> Vec<Piece> {
 }
 
 fn pa(text: BufferText, sels: SelectionSet, values: &[String]) -> Edited {
-    paste_after(test_fixtures::testing::state(text, sels), &pieces(values))
+    paste_values_after(test_fixtures::testing::state(text, sels), &pieces(values))
 }
 
 fn pb(text: BufferText, sels: SelectionSet, values: &[String]) -> Edited {
-    paste_before(test_fixtures::testing::state(text, sels), &pieces(values))
+    paste_values_before(test_fixtures::testing::state(text, sels), &pieces(values))
 }
 
 #[test]
@@ -160,7 +161,7 @@ fn paste_after_mixed_cursor_and_selection() {
 #[test]
 fn paste_after_lines_on_the_last_line_then_over_a_range_reaching_its_break() {
     let state = hume_editing::marked::parse("-{a}>b -[cd]>\n");
-    let edited = paste_after(state, &pieces(&["x\n".to_string(), "x\n".to_string()]));
+    let edited = paste_values_after(state, &pieces(&["x\n".to_string(), "x\n".to_string()]));
     assert_eq!(edited.state().text().rope().to_string(), "ab \nx\nx\n");
 }
 
@@ -168,7 +169,7 @@ fn paste_after_lines_on_the_last_line_then_over_a_range_reaching_its_break() {
 fn a_charwise_piece_ending_in_a_break_pastes_inline() {
     assert_state!(
         "-[a]>xyz\n",
-        |(text, sels)| paste_after(
+        |(text, sels)| paste_values_after(
             test_fixtures::testing::state(text, sels),
             &[Piece::new("bc\n", Shape::Charwise)]
         ),
@@ -180,7 +181,7 @@ fn a_charwise_piece_ending_in_a_break_pastes_inline() {
 fn a_linewise_piece_pastes_as_whole_lines() {
     assert_state!(
         "-[a]>xyz\n",
-        |(text, sels)| paste_after(
+        |(text, sels)| paste_values_after(
             test_fixtures::testing::state(text, sels),
             &[Piece::new("bc\n", Shape::Linewise)]
         ),
@@ -285,7 +286,7 @@ fn paste_before_replaces_selection() {
 fn paste_after_empty_values_is_noop() {
     let (text, sels) = test_fixtures::testing::parse_state("-[h]>ello\n");
     let buf_str = text.to_string();
-    let (new_text, new_sels, _cs) = test_fixtures::testing::parts(paste_after(
+    let (new_text, new_sels, _cs) = test_fixtures::testing::parts(paste_values_after(
         test_fixtures::testing::state(text, sels.clone()),
         &[],
     ));
@@ -297,7 +298,7 @@ fn paste_after_empty_values_is_noop() {
 fn paste_before_empty_values_is_noop() {
     let (text, sels) = test_fixtures::testing::parse_state("-[h]>ello\n");
     let buf_str = text.to_string();
-    let (new_text, new_sels, _cs) = test_fixtures::testing::parts(paste_before(
+    let (new_text, new_sels, _cs) = test_fixtures::testing::parts(paste_values_before(
         test_fixtures::testing::state(text, sels.clone()),
         &[],
     ));
@@ -592,7 +593,7 @@ fn yank_then_paste_after_round_trip() {
                 text.clone(),
                 sels.clone(),
             ));
-            paste_after(test_fixtures::testing::state(text, sels), &values)
+            paste_values_after(test_fixtures::testing::state(text, sels), &values)
         },
         "h-[h]>ello\n"
     );
@@ -611,7 +612,7 @@ fn yank_multi_cursor_then_paste_after_n_to_n() {
                 text.clone(),
                 sels.clone(),
             ));
-            paste_after(test_fixtures::testing::state(text, sels), &values)
+            paste_values_after(test_fixtures::testing::state(text, sels), &values)
         },
         "h-{h}>ello-[o]>\n"
     );
@@ -639,7 +640,7 @@ fn paste_before_selects_the_pasted_cluster() {
 fn an_empty_value_leaves_its_cursor_on_the_same_char_after_an_earlier_paste() {
     assert_state!(
         "-{a}>b-[c]>d\n",
-        |(text, sels)| paste_after(
+        |(text, sels)| paste_values_after(
             test_fixtures::testing::state(text, sels),
             &[Piece::from("XX"), Piece::from("")]
         ),
@@ -651,7 +652,7 @@ fn an_empty_value_leaves_its_cursor_on_the_same_char_after_an_earlier_paste() {
 fn paste_charwise_ending_in_newline_over_the_last_line_adds_no_blank_line() {
     assert_state!(
         "abc\n-[def\n]>",
-        |(text, sels)| paste_after(
+        |(text, sels)| paste_values_after(
             test_fixtures::testing::state(text, sels),
             &[Piece::new("xyz\n".to_string(), Shape::Charwise)]
         ),
@@ -682,4 +683,73 @@ fn each_selection_reports_its_own_text_in_document_order() {
         replaced("-[ab]>c-{d}>-[e\u{301}f]>\n"),
         vec![Some("ab".to_string()), None, Some("e\u{301}f".to_string())]
     );
+}
+
+// ── count ─────────────────────────────────────────────────────────────────
+
+#[test]
+fn a_counted_placement_pastes_each_selections_piece_that_many_times() {
+    let cases: [(&str, &[&str], usize, bool, &str); 6] = [
+        ("-[a]>b\n", &["XY"], 3, false, "a-[XYXYXY]>b\n"),
+        ("-[a]>b\n", &["XY"], 3, true, "-[XYXYXY]>ab\n"),
+        ("-[a]>b\nc\n", &["X\n"], 3, false, "ab\n-[X\nX\nX\n]>c\n"),
+        ("-[old]> z\n", &["XY"], 2, false, "-[XYXY]> z\n"),
+        ("-[ab]> -{cd}>\n", &["X", "Y"], 2, false, "-[XX]> -{YY}>\n"),
+        ("-[ab]>\n", &["X", "Y", "Z"], 2, false, "-[XYZXYZ]>\n"),
+    ];
+    for (initial, values, count, before, expected) in cases {
+        let values: Vec<Piece> = values
+            .iter()
+            .map(|v| Piece::from((*v).to_owned()))
+            .collect();
+        let state = hume_editing::marked::parse(initial);
+        let placed = paste_placed(&values, state.view().len(), count);
+        let paste = if before { paste_before } else { paste_after };
+        let (text, sels, _) = test_fixtures::testing::parts(paste(state, &placed));
+        assert_eq!(
+            test_fixtures::testing::serialize_state(&text, &sels),
+            expected,
+            "{initial:?} {values:?} x{count} before={before}"
+        );
+    }
+}
+
+#[test]
+#[should_panic(expected = "a paste needs a piece for each selection")]
+fn a_placement_for_other_selections_is_refused() {
+    let state = hume_editing::marked::parse("-[a]>b\n");
+    let placed = Placed::Each(vec![
+        Piece::from("X".to_owned()),
+        Piece::from("Y".to_owned()),
+    ]);
+    let _ = paste_after(state, &placed);
+}
+
+// ── collapse_if_repeat ────────────────────────────────────────────────────
+
+#[test]
+fn a_selection_holding_its_placed_piece_collapses_and_any_other_stays() {
+    let cases: [(&str, &[&str], bool, &str); 8] = [
+        ("-[XYZ]>b\n", &["X", "Y", "Z"], false, "XY-[Z]>b\n"),
+        ("-[XYZ]>b\n", &["X", "Y", "Z"], true, "-[X]>YZb\n"),
+        ("-{XX}>b-[X]>\n", &["X"], false, "X-{X}>b-[X]>\n"),
+        ("-{XX}>b-[Y]>\n", &["X", "Y"], false, "X-{X}>b-[Y]>\n"),
+        ("-{XX}>b-[Y]>\n", &["X"], false, "-{XX}>b-[Y]>\n"),
+        ("-{ab}>x-[cd]>\n", &["ab", "ZZ"], false, "-{ab}>x-[cd]>\n"),
+        ("-[XYX]>\n", &["XY"], false, "-[XYX]>\n"),
+        ("-[ab]>\n", &[""], false, "-[ab]>\n"),
+    ];
+    for (initial, values, before, expected) in cases {
+        let values: Vec<Piece> = values
+            .iter()
+            .map(|v| Piece::from((*v).to_owned()))
+            .collect();
+        let collapsed = collapse_if_repeat(hume_editing::marked::parse(initial), &values, before);
+        let (text, sels) = collapsed.into_parts();
+        assert_eq!(
+            test_fixtures::testing::serialize_state(&text, &sels),
+            expected,
+            "{initial:?} {values:?} before={before}"
+        );
+    }
 }

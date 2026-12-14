@@ -140,12 +140,12 @@ To make the following `(call! …)`s in a command body target a register, call `
 ```scheme
 (define-command! "my-plugin/paste-kill-ring-after"
   "Paste the kill-ring head after the selection."
-  (lambda (pane)
+  (lambda (pane count)
     (set-register-prefix! "k")
-    (call! "paste-after" pane)))
+    (call! "paste-after" pane count)))
 ```
 
-The prefix persists for the rest of the command body.
+The prefix persists for the rest of the command body. The command passes its `count` on, so a count typed before its key repeats the paste.
 
 A register the user types before the command's key, as in `"5` and then the key, goes to the first `call!` that yanks, deletes, changes or pastes, whether the command body makes it or the callback of an `on-next-char!`, `prompt!`, `show-menu!` or picker `#:on-close` it opens.
 

@@ -707,3 +707,25 @@ fn a_paste_with_the_completion_menu_open_runs_the_handlers() {
     ed.feed_key(key_esc());
     assert_eq!(text(&ed), "X<->ab\n");
 }
+
+#[test]
+fn a_counted_paste_hands_each_selection_every_copy_and_lands_the_answer_once() {
+    let mut ed = editor_with_script("-[foo]> bar\n", LINK);
+    seed_ring(&mut ed, &["url"]);
+    ed.feed_keys([key('2'), key('p')]);
+    assert_eq!(state(&ed), "-[[foo](urlurl)]> bar\n");
+}
+
+#[test]
+fn ring_cycling_a_counted_paste_hands_each_entry_every_copy() {
+    let mut ed = editor_with_script("-[foo]>\n", LINK);
+    seed_ring(&mut ed, &["old", "new"]);
+    ed.feed_keys([key('2'), key('p')]);
+    assert_eq!(
+        state(&ed),
+        "-[[foo](newnew)]>\n",
+        "premise: the count pastes"
+    );
+    ed.feed_key(key('['));
+    assert_eq!(state(&ed), "-[[foo](oldold)]>\n");
+}

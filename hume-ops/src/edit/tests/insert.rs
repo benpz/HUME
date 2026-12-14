@@ -247,7 +247,9 @@ fn insert_char_unicode() {
 
 fn iv(text: BufferText, sels: SelectionSet, values: &[&str]) -> Edited {
     let values: Vec<String> = values.iter().map(|v| v.to_string()).collect();
-    insert_values(test_fixtures::testing::state(text, sels), &values)
+    let state = test_fixtures::testing::state(text, sels);
+    let placed = insert_placed(&values, state.view().len());
+    insert_values(state, &placed)
 }
 
 #[test]

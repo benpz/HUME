@@ -31,7 +31,8 @@ All four are bound in Normal mode.
 ## How it works
 
 Each command calls `set-register-prefix!` (`"k"` for the kill-ring head, `"c"` for the OS
-clipboard) and then `call!`s the built-in `paste-after` or `paste-before`. The prefix
+clipboard) and then `call!`s the built-in `paste-after` or `paste-before` with the count
+it was given, so `3p` pastes three copies. The prefix
 applies to every `call!` after it in the same command body and ends with that body, so no
 state carries over to the next keypress. Each command is the same paste as the
 register-prefixed form the table names.

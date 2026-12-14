@@ -2,6 +2,7 @@
 //! on each sample between two ASCII chars.
 
 use super::super::*;
+use super::{paste_values_after, paste_values_before};
 use crate::auto_pairs::insert_pair_close;
 use crate::edit::yank_selections;
 use crate::register::Piece;
@@ -86,7 +87,7 @@ fn paste_after_lands_past_the_whole_cluster() {
     for s in single_clusters() {
         assert_state!(
             &format!("x\n-[{s}]>b\n"),
-            |(text, sels)| paste_after(
+            |(text, sels)| paste_values_after(
                 test_fixtures::testing::state(text, sels),
                 &[Piece::from("Z")]
             ),
@@ -105,7 +106,7 @@ fn paste_before_selects_the_pasted_cluster() {
         };
         assert_state!(
             &format!("x\n-[{s}]>b\n"),
-            |(text, sels)| paste_before(
+            |(text, sels)| paste_values_before(
                 test_fixtures::testing::state(text, sels),
                 &[Piece::from("Z")]
             ),

@@ -112,7 +112,7 @@ A debounced handler runs once for several fires and sees only the last one's `ch
 
 An `on-paste` handler can change what a paste puts in the buffer. It runs before the text lands, once for each selection:
 
-- `pasted` is the text that selection is about to get.
+- `pasted` is the text that selection is about to get, every copy of it when a count repeats the paste. What the handler returns is pasted once.
 - `previous` is the text the paste replaces there, or `#f` when it replaces nothing, as at a cursor, where the text goes beside it.
 
 Return the text to paste instead, or `#f` to leave it as it is. This one puts a selected word in front of the text pasted over it:

@@ -14,7 +14,7 @@
 
 use std::rc::Rc;
 
-use hume_core::{BufferId, PaneHandle, PaneId};
+use hume_core::{BufferId, Count, PaneHandle, PaneId};
 use hume_editing::changeset::{Assoc, ChangeSet};
 use hume_editing::edit::TextChange;
 use hume_editing::selection::SelectionSet;
@@ -29,13 +29,30 @@ use crate::editor::paste_plan::Replaced;
 use crate::editor::replay::DotCapture;
 use crate::editor::replay::{AnswerPlace, SourceTicket};
 
+/// How a `p`/`P` pastes.
+#[derive(Clone, Copy)]
+pub(in crate::editor) struct PasteArgs {
+    /// `true` for `P`/paste-before.
+    pub(in crate::editor) before: bool,
+    /// How many times each selection's text is pasted.
+    pub(in crate::editor) count: usize,
+}
+
+impl PasteArgs {
+    pub(in crate::editor) fn new(before: bool, count: Count) -> Self {
+        Self {
+            before,
+            count: count.get(),
+        }
+    }
+}
+
 /// The paste that opens a Paste session, which every `[`/`]` in it pastes
 /// again with another kill-ring entry.
 #[derive(Clone)]
 pub(in crate::editor) struct OpeningPaste {
-    /// Its direction (`true` = `P`/paste-before), so cycling re-pastes the
-    /// same way.
-    pub(in crate::editor) before: bool,
+    /// Its direction and count, so cycling re-pastes the same way.
+    pub(in crate::editor) args: PasteArgs,
     /// Where it recorded what it pasted for `.`, which `[`/`]` replace with
     /// the entry they cycle to; `None` when no change recorded it.
     pub(in crate::editor) answer: Option<AnswerPlace>,

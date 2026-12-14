@@ -18,15 +18,14 @@ use std::rc::Rc;
 use hume_core::{BufferId, Count, PaneId, Severity};
 use hume_engine::pipeline::EngineView;
 
-use hume_editing::selection::{Selection, SelectionSet};
-use hume_editing::state::EditState;
+use hume_editing::selection::SelectionSet;
 use hume_ops::MotionMode;
-use hume_ops::edit::{paste_after, paste_before};
-use hume_ops::register::{BLACK_HOLE_REGISTER, KILL_RING_REGISTER, Piece};
+use hume_ops::edit::{collapse_if_repeat, paste_after, paste_before};
+use hume_ops::register::{BLACK_HOLE_REGISTER, KILL_RING_REGISTER, Piece, Placed};
 
 use super::super::{EditorState, doc_ops, register_ops};
 use super::FocusedPane;
-use crate::editor::edit_session::{self, OpeningPaste};
+use crate::editor::edit_session::{self, OpeningPaste, PasteArgs};
 use crate::editor::error::CommandError;
 use crate::editor::paste_plan::{PasteApply, PlannedPaste, Replaced};
 use crate::editor::replay::{AnswerPlace, ReplayedPaste};
@@ -112,41 +111,14 @@ impl EditorState {
 
 // ── Paste ────────────────────────────────────────────────────────────────────
 
-/// For a bare smart paste (`do_smart_paste` only): if every selection's text
-/// matches `values` one-to-one, collapse the selections so the paste lands
-/// next to the existing text instead of replacing it. Repeat-paste and
-/// swap-paste are thus decided by content, not by the previous command.
-///
-/// Plain paste and register-explicit smart paste (`"Xp`) always replace, so
-/// scripts get a predictable contract. The check is all-or-nothing: the paste
-/// op applies one mode to every selection, so partial agreement falls back to
-/// replace. Already-collapsed selections are unaffected either way.
-fn collapse_if_repeat(state: EditState, values: &[Piece], before: bool) -> EditState {
-    let view = state.view();
-    let repeats = values.len() == view.len()
-        && view
-            .iter()
-            .zip(values)
-            .all(|(sel, v)| sel.slice() == v.text());
-    if !repeats {
-        return state;
-    }
-    state.map(|s| {
-        if before {
-            Selection::cursor(s.start())
-        } else {
-            Selection::cursor(s.last())
-        }
-    })
-}
-
 /// A planned `p`/`P` or `[`/`]`.
 pub(in crate::editor) struct RegisterPaste {
     /// The pieces resolved for the paste, which the kill ring's cycle and
     /// `.` keep whatever the handlers answer.
     pub(in crate::editor) values: Vec<Piece>,
-    /// The handlers' text, one piece per selection, when one answered.
-    pub(in crate::editor) answered: Option<Vec<Piece>>,
+    /// What each selection gets, in document order: its placed value as
+    /// many times over as the paste's count, or the handlers' text.
+    pub(in crate::editor) placed: Placed<Piece>,
     pub(in crate::editor) lands: RegisterLanding,
 }
 
@@ -164,11 +136,11 @@ pub(in crate::editor) enum RegisterLanding {
 }
 
 /// Land `paste` in `buf` through `pane`, which is open, at the selections
-/// `replaced` holds. `Err`, with nothing changed, when the buffer's text
-/// may not change, when a `p`/`P` finds a session open, and when a `[`/`]`
-/// finds its session gone. A session left open on a pane that is not the
-/// focused one showing `buf` is committed at once: a paste session only
-/// stays open there.
+/// `replaced` holds, each getting its own placed piece. `Err`, with nothing
+/// changed, when the buffer's text may not change, when a `p`/`P` finds a
+/// session open, and when a `[`/`]` finds its session gone. A session left
+/// open on a pane that is not the focused one showing `buf` is committed at
+/// once: a paste session only stays open there.
 pub(in crate::editor) fn land_register_paste(
     state: &mut EditorState,
     view: &EngineView,
@@ -179,14 +151,14 @@ pub(in crate::editor) fn land_register_paste(
 ) -> Result<(), CommandError> {
     let RegisterPaste {
         values,
-        answered,
+        placed,
         lands,
     } = paste;
     doc_ops::text_gate(&state.buffers, buf)?;
     let (before, answer) = match lands {
         RegisterLanding::Opens { opening, undo_sels } => {
             edit_session::check_can_open(state.open_session())?;
-            let before = opening.before;
+            let before = opening.args.before;
             let sels = replaced.sels().clone();
             state
                 .panes
@@ -206,7 +178,7 @@ pub(in crate::editor) fn land_register_paste(
             (before, None)
         }
         RegisterLanding::Cycles => {
-            let OpeningPaste { before, answer, .. } = state
+            let OpeningPaste { args, answer, .. } = state
                 .paste_session
                 .as_ref()
                 .filter(|s| s.owned_by(pane, buf))
@@ -216,13 +188,12 @@ pub(in crate::editor) fn land_register_paste(
                         "paste dropped: its paste session ended while it waited for its on-paste handlers",
                     )
                 })?;
-            (before, answer)
+            (args.before, answer)
         }
     };
-    let pasted = answered.as_deref().unwrap_or(&values);
     let paste_fn = if before { paste_before } else { paste_after };
     let (buffers, mut stores) = state.edit_parts();
-    doc_ops::apply_doc_edit_regrouped(buffers, &mut stores, pane, buf, |s| paste_fn(s, pasted))?;
+    doc_ops::apply_doc_edit_regrouped(buffers, &mut stores, pane, buf, |s| paste_fn(s, &placed))?;
     if let Some(at) = &answer {
         state.replace_paste_answer(at, values);
     }
@@ -233,22 +204,19 @@ pub(in crate::editor) fn land_register_paste(
     Ok(())
 }
 
-/// Plan `values` to land in `buf` through `pane` as `lands` says;
-/// `replaced` is what the selections covered before the paste session's first
-/// paste.
+/// Plan `values` to land `count` times over in `buf` through `pane` as
+/// `lands` says; `replaced` is what the selections covered before the paste
+/// session's first paste.
 fn plan_register_paste(
     state: &EditorState,
     pane: PaneId,
     buf: BufferId,
     replaced: Rc<Replaced>,
     values: Vec<Piece>,
+    count: usize,
     lands: RegisterLanding,
 ) -> PlannedPaste {
-    let apply = PasteApply::Register(RegisterPaste {
-        values,
-        answered: None,
-        lands,
-    });
+    let apply = PasteApply::Register(RegisterPaste::new(values, count, &replaced, lands));
     PlannedPaste::new(&state.buffers, pane, buf, replaced, apply)
 }
 
@@ -261,19 +229,17 @@ struct ResolvedPaste {
     recorded: Option<AnswerPlace>,
 }
 
-/// Core paste implementation: plans `resolved` at `sels`, which undo
-/// returns to `undo_sels` (the selections the command saw), and records it
-/// for `.`. Landing opens the paste/ring-cycle session and seeds the ring
-/// cycle ([`land_register_paste`]). Does not resolve the source or apply the
-/// repeat-vs-swap rule. Callers resolve the source and (for smart paste)
-/// collapse `sels` before calling in.
-///
-/// `before`: true for `P` (paste before), false for `p` (paste after).
+/// Core paste implementation: plans `resolved` at `sels` as `args` says,
+/// which undo returns to `undo_sels` (the selections the command saw), and
+/// records it for `.`. Landing opens the paste/ring-cycle session and seeds
+/// the ring cycle ([`land_register_paste`]). Does not resolve the source or
+/// apply the repeat-vs-swap rule. Callers resolve the source and (for smart
+/// paste) collapse `sels` before calling in.
 fn do_paste(
     state: &mut EditorState,
     focused: PaneId,
     buf: BufferId,
-    before: bool,
+    args: PasteArgs,
     resolved: ResolvedPaste,
     sels: SelectionSet,
     undo_sels: SelectionSet,
@@ -286,12 +252,12 @@ fn do_paste(
     let answer = recorded.or_else(|| state.record_paste_answer(&values, bare));
     let replaced = Rc::new(Replaced::new(state.buffers.get(buf).text(), sels));
     let opening = OpeningPaste {
-        before,
+        args,
         answer,
         replaced: Rc::clone(&replaced),
     };
     let lands = RegisterLanding::Opens { opening, undo_sels };
-    plan_register_paste(state, focused, buf, replaced, values, lands)
+    plan_register_paste(state, focused, buf, replaced, values, args.count, lands)
 }
 
 /// The kill-ring head, or the refusal for an empty ring.
@@ -413,13 +379,13 @@ fn resolve_smart_bare(state: &mut EditorState) -> Result<ResolvedPaste, CommandE
 
 /// Plain paste: resolve from the register (kill-ring head when bare, honoring
 /// `"<reg>` otherwise), then hand off to [`do_paste`] unconditionally, which
-/// always replaces a non-collapsed selection. See [`collapse_if_repeat`]'s
-/// doc for why smart paste alone needs the extra step.
+/// always replaces a non-collapsed selection. See [`do_smart_paste`] for
+/// why smart paste alone needs the extra step.
 fn do_normal_paste(
     state: &mut EditorState,
     view: &mut EngineView,
     fp: FocusedPane,
-    before: bool,
+    args: PasteArgs,
 ) -> Result<PlannedPaste, CommandError> {
     let (pid, buf) = (fp.pid(), fp.bid(view));
     // Checked before resolving, which takes the register prefix and may
@@ -437,7 +403,7 @@ fn do_normal_paste(
         state,
         pid,
         buf,
-        before,
+        args,
         resolved,
         sels.clone(),
         sels,
@@ -445,14 +411,17 @@ fn do_normal_paste(
 }
 
 /// Smart paste: resolve the kill-ring head, after taking in a new clipboard
-/// (see [`resolve_smart_bare`]), apply the repeat-vs-swap collapse rule to the
-/// selections (bare paste only; see [`collapse_if_repeat`]), then hand off
-/// to [`do_paste`].
+/// (see [`resolve_smart_bare`]), then hand off to [`do_paste`]. A bare smart
+/// paste first collapses selections that already hold what it pastes
+/// ([`collapse_if_repeat`]), so it lands next to that text instead of
+/// replacing it: repeat-paste and swap-paste are decided by content, not by
+/// the previous command. Plain paste and `"Xp` always replace, so scripts get
+/// a predictable contract.
 fn do_smart_paste(
     state: &mut EditorState,
     view: &mut EngineView,
     fp: FocusedPane,
-    before: bool,
+    args: PasteArgs,
 ) -> Result<PlannedPaste, CommandError> {
     let (pid, buf) = (fp.pid(), fp.bid(view));
     edit_session::check_can_open(state.open_session())?;
@@ -464,13 +433,13 @@ fn do_smart_paste(
         collapse_if_repeat(
             pbs.state(state.buffers.get(buf).text()),
             &resolved.values,
-            before,
+            args.before,
         )
         .into_selections()
     } else {
         sels.clone()
     };
-    Ok(do_paste(state, pid, buf, before, resolved, base, sels))
+    Ok(do_paste(state, pid, buf, args, resolved, base, sels))
 }
 
 /// Paste after the selection: plain paste, kill-ring head by default.
@@ -478,10 +447,10 @@ pub(in crate::editor) fn cmd_paste_after(
     state: &mut EditorState,
     view: &mut EngineView,
     fp: FocusedPane,
-    _count: Count,
+    count: Count,
     _mode: MotionMode,
 ) -> Result<PlannedPaste, CommandError> {
-    do_normal_paste(state, view, fp, false)
+    do_normal_paste(state, view, fp, PasteArgs::new(false, count))
 }
 
 /// Paste before the selection: plain paste, kill-ring head by default.
@@ -489,10 +458,10 @@ pub(in crate::editor) fn cmd_paste_before(
     state: &mut EditorState,
     view: &mut EngineView,
     fp: FocusedPane,
-    _count: Count,
+    count: Count,
     _mode: MotionMode,
 ) -> Result<PlannedPaste, CommandError> {
-    do_normal_paste(state, view, fp, true)
+    do_normal_paste(state, view, fp, PasteArgs::new(true, count))
 }
 
 /// Smart-paste after the selection. See [`resolve_smart_bare`].
@@ -500,10 +469,10 @@ pub(in crate::editor) fn cmd_smart_paste_after(
     state: &mut EditorState,
     view: &mut EngineView,
     fp: FocusedPane,
-    _count: Count,
+    count: Count,
     _mode: MotionMode,
 ) -> Result<PlannedPaste, CommandError> {
-    do_smart_paste(state, view, fp, false)
+    do_smart_paste(state, view, fp, PasteArgs::new(false, count))
 }
 
 /// Smart-paste before the selection. See [`resolve_smart_bare`].
@@ -511,10 +480,10 @@ pub(in crate::editor) fn cmd_smart_paste_before(
     state: &mut EditorState,
     view: &mut EngineView,
     fp: FocusedPane,
-    _count: Count,
+    count: Count,
     _mode: MotionMode,
 ) -> Result<PlannedPaste, CommandError> {
-    do_smart_paste(state, view, fp, true)
+    do_smart_paste(state, view, fp, PasteArgs::new(true, count))
 }
 
 /// Shared implementation for `[` and `]`: advance/retreat the kill-ring cycle
@@ -529,11 +498,11 @@ fn do_paste_cycle(
     older: bool,
 ) -> Result<PlannedPaste, CommandError> {
     let (focused, buf) = (fp.pid(), fp.bid(view));
-    let Some(replaced) = state
+    let Some((replaced, count)) = state
         .paste_session
         .as_ref()
         .filter(|s| s.owned_by(focused, buf))
-        .map(|s| Rc::clone(&s.opening().replaced))
+        .map(|s| (Rc::clone(&s.opening().replaced), s.opening().args.count))
     else {
         return Err(CommandError::transient("no paste to cycle"));
     };
@@ -558,6 +527,7 @@ fn do_paste_cycle(
         buf,
         replaced,
         values,
+        count,
         RegisterLanding::Cycles,
     ))
 }

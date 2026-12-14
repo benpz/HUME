@@ -20,13 +20,13 @@ use hume_core::{BufferId, PaneHandle, PaneId};
 use hume_editing::selection::{EditView, SelectionSet};
 use hume_editing::text::{BufferText, TextVersion};
 use hume_engine::pipeline::EngineView;
-use hume_ops::edit::{insert_placement, paste_placement, replaced_texts};
-use hume_ops::register::{Piece, Placement};
+use hume_ops::edit::{insert_placed, paste_placed, replaced_texts};
+use hume_ops::register::{Piece, Placed};
 use hume_scripting::Audience;
 use hume_scripting::host::{PasteAudience, PasteQuestion};
 
 use super::buffer::store::BufferStore;
-use super::commands::RegisterPaste;
+use super::commands::{RegisterLanding, RegisterPaste};
 use super::error::CommandError;
 use super::event::ON_PASTE;
 use super::{Editor, EditorState, commands, doc_ops};
@@ -36,57 +36,41 @@ pub(in crate::editor) enum PasteApply {
     /// `p`/`P` and `[`/`]`, inside a paste session.
     Register(RegisterPaste),
     /// A terminal paste or `paste-text!` over the selections it was planned
-    /// on: inside the Insert session's group while one is open on the plan's
-    /// pane and buffer, otherwise as one revision.
-    Selections(Rc<[String]>),
+    /// on, with the value each gets: inside the Insert session's group while
+    /// one is open on the plan's pane and buffer, otherwise as one revision.
+    Selections(Placed<String>),
 }
 
 impl PasteApply {
-    /// No values: the paste asks its handlers nothing and lands as nothing.
-    fn is_empty(&self) -> bool {
+    /// Put the handlers' text in place of each selection's value where
+    /// `answers` has one; a register paste keeps the shape of the piece it
+    /// replaces.
+    fn answer(&mut self, answers: Vec<Option<String>>) {
         match self {
-            Self::Register(paste) => paste.values.is_empty(),
-            Self::Selections(values) => values.is_empty(),
-        }
-    }
-
-    /// The same paste with one value per selection: the handlers' text
-    /// where `answers` has one, in the shape of the value it replaces, and
-    /// the placed value elsewhere.
-    fn answered(self, mut answers: Vec<Option<String>>, selections: usize) -> Self {
-        let mut answer = |i: usize| answers.get_mut(i).and_then(Option::take);
-        match self {
-            Self::Register(mut paste) => {
-                let values = &paste.values;
-                let answered = per_selection(values, selections, paste_placement, |i, piece| {
-                    answer(i).map_or_else(|| piece.clone(), |text| Piece::new(text, piece.shape()))
-                });
-                paste.answered = Some(answered);
-                Self::Register(paste)
-            }
-            Self::Selections(values) => {
-                let values = per_selection(&values, selections, insert_placement, |i, value| {
-                    answer(i).unwrap_or_else(|| value.clone())
-                });
-                Self::Selections(values.into())
-            }
+            Self::Register(paste) => paste
+                .placed
+                .substitute(answers, |piece, text| Piece::new(text, piece.shape())),
+            Self::Selections(values) => values.substitute(answers, |_, text| text),
         }
     }
 }
 
-/// `each` applied to the value each of `selections` gets from `values`, as
-/// `place` places them; empty for no values.
-fn per_selection<'v, T: Clone, U>(
-    values: &'v [T],
-    selections: usize,
-    place: impl FnOnce(&'v [T], usize) -> Placement<'v, T>,
-    mut each: impl FnMut(usize, &T) -> U,
-) -> Vec<U> {
-    if values.is_empty() {
-        return Vec::new();
+impl RegisterPaste {
+    /// A paste of `values` that lands as `lands` says, each selection of
+    /// `replaced` getting its placed value `count` times over.
+    pub(in crate::editor) fn new(
+        values: Vec<Piece>,
+        count: usize,
+        replaced: &Replaced,
+        lands: RegisterLanding,
+    ) -> Self {
+        let placed = paste_placed(&values, replaced.len(), count);
+        Self {
+            values,
+            placed,
+            lands,
+        }
     }
-    let placement = place(values, selections);
-    (0..selections).map(|i| each(i, placement.get(i))).collect()
 }
 
 /// What a paste's selections cover before it lands: the text and the
@@ -145,16 +129,11 @@ impl PastePlan {
     /// What the paste asks its handlers: per selection, the text it gets
     /// and the text it replaces.
     pub(in crate::editor) fn question(&self) -> PasteQuestion {
-        let selections = self.replaced.len();
-        let texts = match &self.apply {
+        let texts: Vec<String> = match &self.apply {
             PasteApply::Register(paste) => {
-                per_selection(&paste.values, selections, paste_placement, |_, p| {
-                    p.text().to_owned()
-                })
+                paste.placed.iter().map(|p| p.text().to_owned()).collect()
             }
-            PasteApply::Selections(values) => {
-                per_selection(values, selections, insert_placement, |_, v| v.clone())
-            }
+            PasteApply::Selections(values) => values.iter().cloned().collect(),
         };
         PasteQuestion {
             pane: PaneHandle::with_pane(self.buffer, self.pane),
@@ -293,12 +272,13 @@ impl EditorState {
         doc_ops::text_gate(&self.buffers, buf)?;
         let sels = self.panes.entries.seeded(pane, buf).selections().clone();
         let replaced = Rc::new(Replaced::new(self.buffers.get(buf).text(), sels));
+        let placed = insert_placed(&values, replaced.len());
         Ok(PlannedPaste::new(
             &self.buffers,
             pane,
             buf,
             replaced,
-            PasteApply::Selections(values),
+            PasteApply::Selections(placed),
         ))
     }
 
@@ -319,12 +299,12 @@ impl EditorState {
             buffer,
             version,
             replaced,
-            apply,
+            mut apply,
         } = plan;
-        let requests = if apply.is_empty() { 0 } else { replaced.len() };
-        if answers.len() > requests {
+        let selections = replaced.len();
+        if answers.len() > selections {
             return Err(CommandError::new(format!(
-                "on-paste: {} answers for {requests} selections",
+                "on-paste: {} answers for {selections} selections",
                 answers.len(),
             )));
         }
@@ -342,11 +322,7 @@ impl EditorState {
                 "paste dropped: its pane closed while it waited for its on-paste handlers",
             ));
         }
-        let apply = if answers.iter().all(Option::is_none) {
-            apply
-        } else {
-            apply.answered(answers, replaced.len())
-        };
+        apply.answer(answers);
         match apply {
             PasteApply::Register(paste) => {
                 commands::land_register_paste(self, view, pane, buffer, &replaced, paste)

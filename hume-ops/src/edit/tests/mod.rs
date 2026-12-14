@@ -15,9 +15,23 @@ mod replace;
 mod sort;
 
 use super::*;
+use crate::register::Piece;
 use hume_core::{BlockCommentTokens, CommentTokens};
+use hume_editing::state::EditState;
 use hume_editing::{selection::SelectionSet, text::BufferText};
 use std::sync::LazyLock;
+
+/// `paste_after` of `values`, placed once as `p` places them.
+fn paste_values_after(state: EditState, values: &[Piece]) -> Edited {
+    let selections = state.view().len();
+    paste_after(state, &paste_placed(values, selections, 1))
+}
+
+/// `paste_before` of `values`, placed once as `P` places them.
+fn paste_values_before(state: EditState, values: &[Piece]) -> Edited {
+    let selections = state.view().len();
+    paste_before(state, &paste_placed(values, selections, 1))
+}
 
 /// The comments a test planner sees at every comment site.
 #[derive(Clone, Copy)]

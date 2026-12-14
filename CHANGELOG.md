@@ -8,6 +8,7 @@
 - Enter, `o`, `O`, `J` and `:reflow` treat the ` * ` that starts a line inside a `/* … */` or `(* … *)` comment like a comment marker.
 - Insert mode highlights the bracket matching the one beside the cursor, so typing `)` shows the `(` it closes.
 - A `"` register applies to the command right after it, as a count does: `"5ly` yanks where a bare `y` does.
+- `p` and `P` take a count: `3p` pastes the text three times.
 
 ### Panes & interface
 - New `Ctrl-p z` zooms the focused pane to fill its tab and toggles back, and the new `Zoom` statusline element, in the default statusline, shows while a tab is zoomed.
@@ -28,6 +29,7 @@
 - A count, `"` register or half-typed keys entered just before a picker, prompt or menu opens on its own are dropped, rather than applying to the first command after it closes. A `"` still waiting for its register name keeps waiting until it closes.
 - A `"` that gets no register name, such as when you press a key that names none or click, drops the count or register typed before it, as `Esc` does.
 - The prompt about a file changed on disk waits while you're partway through a count or `"` register, as it does for half-typed keys, rather than dropping what you typed.
+- Pressing `p` again after pasting text yanked from several selections at one cursor, or one selection's text at several cursors, adds another copy instead of pasting over the first.
 
 ## [0.24.0] - 2026-12-12
 

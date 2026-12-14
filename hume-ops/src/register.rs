@@ -1,4 +1,3 @@
-use std::borrow::Cow;
 use std::collections::VecDeque;
 
 use rustc_hash::FxHashMap;
@@ -125,6 +124,12 @@ impl Piece {
         Self { text, shape }
     }
 
+    /// The text `count` times over, in the same shape: a whole-lines piece
+    /// repeats as whole lines.
+    pub fn repeated(&self, count: usize) -> Self {
+        Self::new(self.text.repeat(count), self.shape)
+    }
+
     pub fn text(&self) -> &str {
         &self.text
     }
@@ -142,32 +147,70 @@ impl Piece {
     }
 }
 
-/// Which value each selection gets when several are pasted at once: one each
-/// when there are as many values as selections, otherwise every value joined
-/// at every selection.
-pub enum Placement<'a, T: Clone> {
-    Each(&'a [T]),
-    Joined(Cow<'a, T>),
+/// What each selection of one edit gets, in document order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Placed<T> {
+    /// Every one of `selections` selections gets `value`.
+    Same { value: T, selections: usize },
+    /// Selection `i` gets `values[i]`.
+    Each(Vec<T>),
 }
 
-impl<'a, T: Clone> Placement<'a, T> {
-    /// `join` builds the value every selection gets when the counts differ,
-    /// and must return a lone value unchanged: `new` borrows a lone value
-    /// without calling it.
-    pub fn new(values: &'a [T], selections: usize, join: impl FnOnce(&[T]) -> T) -> Self {
+impl<T: Clone> Placed<T> {
+    /// One of `values` each when there are as many as `selections`,
+    /// otherwise `join` of them all at every selection. A lone value is
+    /// placed without calling `join`.
+    pub fn new(values: &[T], selections: usize, join: impl FnOnce(&[T]) -> T) -> Self {
         match values {
-            _ if values.len() == selections => Self::Each(values),
-            [one] => Self::Joined(Cow::Borrowed(one)),
-            _ => Self::Joined(Cow::Owned(join(values))),
+            _ if values.len() == selections => Self::Each(values.to_vec()),
+            [one] => Self::Same {
+                value: one.clone(),
+                selections,
+            },
+            _ => Self::Same {
+                value: join(values),
+                selections,
+            },
         }
     }
 
-    /// The value selection `i` gets; `i` is below the selection count.
+    /// How many selections this places a value at.
+    pub fn selections(&self) -> usize {
+        match self {
+            Self::Same { selections, .. } => *selections,
+            Self::Each(values) => values.len(),
+        }
+    }
+
+    /// The value selection `i` gets; `i` is below [`Self::selections`].
     pub fn get(&self, i: usize) -> &T {
         match self {
+            Self::Same { value, .. } => value,
             Self::Each(values) => &values[i],
-            Self::Joined(value) => value,
         }
+    }
+
+    /// The value each selection gets, in document order.
+    pub fn iter(&self) -> impl Iterator<Item = &T> {
+        (0..self.selections()).map(|i| self.get(i))
+    }
+
+    /// Give selection `i` `with` of its value and `answers[i]`, where that is
+    /// `Some`; answers past the last selection are ignored.
+    pub fn substitute(&mut self, answers: Vec<Option<String>>, with: impl Fn(&T, String) -> T) {
+        if answers.iter().all(Option::is_none) {
+            return;
+        }
+        let mut values = match std::mem::replace(self, Self::Each(Vec::new())) {
+            Self::Same { value, selections } => vec![value; selections],
+            Self::Each(values) => values,
+        };
+        for (value, answer) in values.iter_mut().zip(answers) {
+            if let Some(text) = answer {
+                *value = with(value, text);
+            }
+        }
+        *self = Self::Each(values);
     }
 }
 
