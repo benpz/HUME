@@ -528,9 +528,7 @@ fn a_render_proc_that_schedules_a_timer_closes_the_drawer() {
 fn a_render_proc_can_read_a_register() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[x]>abc\n");
-    ed.state
-        .registers
-        .write_text('3', Pieces::of(["R".to_string()]));
+    ed.state.registers.write_text('3', ps(&["R"]));
     open(
         &mut ed,
         tmp.path(),

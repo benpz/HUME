@@ -168,7 +168,7 @@ impl Pieces {
     /// `None` when no value has text. Values are [`Piece`]s, or text from
     /// outside the selection model, which converts as [`Piece`]'s `From`
     /// impls say.
-    pub fn new<P: Into<Piece>>(values: Vec<P>) -> Option<Self> {
+    pub fn new<P: Into<Piece>>(values: impl IntoIterator<Item = P>) -> Option<Self> {
         let pieces: Vec<Piece> = values.into_iter().map(Into::into).collect();
         pieces.iter().any(|p| !p.is_empty()).then_some(Self(pieces))
     }
@@ -177,7 +177,7 @@ impl Pieces {
     /// text.
     #[cfg(any(test, feature = "test-util"))]
     pub fn of<P: Into<Piece>>(values: impl IntoIterator<Item = P>) -> Self {
-        Self::new(values.into_iter().collect()).expect("a fixture's pieces have text")
+        Self::new(values).expect("a fixture's pieces have text")
     }
 }
 
@@ -200,19 +200,14 @@ pub enum Placed<T> {
 
 impl<T: Clone> Placed<T> {
     /// One of `values` each when there are as many as `selections`,
-    /// otherwise `join` of them all at every selection. A lone value is
-    /// placed without calling `join`.
+    /// otherwise `join` of them all at every selection.
     pub fn new(values: &[T], selections: usize, join: impl FnOnce(&[T]) -> T) -> Self {
-        match values {
-            _ if values.len() == selections => Self::Each(values.to_vec()),
-            [one] => Self::Same {
-                value: one.clone(),
-                selections,
-            },
-            _ => Self::Same {
-                value: join(values),
-                selections,
-            },
+        if values.len() == selections {
+            return Self::Each(values.to_vec());
+        }
+        Self::Same {
+            value: join(values),
+            selections,
         }
     }
 
@@ -384,16 +379,22 @@ impl RegisterSet {
         self.write(name, RegisterContent::Text(pieces));
     }
 
-    /// Empty a register, which then reads as one never written.
-    pub fn clear(&mut self, name: char) {
-        self.registers.remove(&name);
+    /// Write `pieces` to a register as [`Self::write_text`] does, or empty
+    /// it when there are none, so it reads as one never written.
+    pub fn write_text_or_clear(&mut self, name: char, pieces: Option<Pieces>) {
+        match pieces {
+            Some(pieces) => self.write_text(name, pieces),
+            None => {
+                self.registers.remove(&name);
+            }
+        }
     }
 
     /// Empty the clipboard register and record that the OS clipboard is to
     /// hold no text, which is returned, so text copied elsewhere afterwards
     /// is new whatever it is.
     pub fn clear_clipboard(&mut self) -> &str {
-        self.clear(CLIPBOARD_REGISTER);
+        self.write_text_or_clear(CLIPBOARD_REGISTER, None);
         self.clipboard_blob.insert(String::new())
     }
 
@@ -420,7 +421,7 @@ impl RegisterSet {
         if self.is_own_clipboard(&raw) {
             return None;
         }
-        let pieces = Pieces::new(vec![raw.as_str()])?;
+        let pieces = Pieces::new([raw.as_str()])?;
         self.write_text(CLIPBOARD_REGISTER, pieces.clone());
         self.clipboard_blob = Some(raw);
         Some(pieces)
@@ -454,7 +455,7 @@ impl RegisterSet {
 
     /// The last search pattern, or `None` when unset (or when the slot was
     /// overwritten with a macro). Single-source for the `'s'` register's
-    /// one-string-in-a-`Vec` encoding; callers deal in `&str`.
+    /// one-piece encoding; callers deal in `&str`.
     pub fn search_register(&self) -> Option<&str> {
         self.read(SEARCH_REGISTER)
             .and_then(Register::as_pieces)
@@ -464,10 +465,7 @@ impl RegisterSet {
     /// Record `pattern` as the last search pattern; an empty one leaves
     /// none.
     pub fn set_search_register(&mut self, pattern: String) {
-        match Pieces::new(vec![pattern]) {
-            Some(pieces) => self.write_text(SEARCH_REGISTER, pieces),
-            None => self.clear(SEARCH_REGISTER),
-        }
+        self.write_text_or_clear(SEARCH_REGISTER, Pieces::new([pattern]));
     }
 }
 

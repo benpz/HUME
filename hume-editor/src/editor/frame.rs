@@ -20,6 +20,7 @@ use hume_engine::pipeline::{
     EngineView, PaneRenderSettings, PaneSize, RenderContext, ScreenLayout, SettledRows,
 };
 use hume_engine::types::EditorMode;
+use hume_ops::register::CLIPBOARD_REGISTER;
 
 use super::buffer::{Buffer, BufferFile};
 use super::input_stack::ResolvedPopupLayout;
@@ -485,8 +486,8 @@ impl Editor {
 
     /// Send the clipboard text queued for OSC 52, if any. A no-op without a
     /// terminal (tests, headless `run_keys`), which leaves the text queued.
-    /// A failed write warns; the text stays in the in-memory `c` register.
-    /// Only an emptied `c` queues empty text, so its warning names no copy.
+    /// A failed write warns, naming the in-memory `c` register when it holds
+    /// the text.
     pub(super) fn flush_osc52(&mut self) {
         let Some(term) = self.tui.terminal() else {
             return;
@@ -494,10 +495,9 @@ impl Editor {
         if let Some(text) = self.state.clipboard.take_pending_osc52()
             && let Err(e) = hume_platform::terminal::set_clipboard(term, &text)
         {
-            let kept = if text.is_empty() {
-                ""
-            } else {
-                ", kept in-memory 'c'"
+            let kept = match self.state.registers.read(CLIPBOARD_REGISTER) {
+                Some(_) => ", kept in-memory 'c'",
+                None => "",
             };
             self.state.report(
                 hume_core::Severity::Warning,

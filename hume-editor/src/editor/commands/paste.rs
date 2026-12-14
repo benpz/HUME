@@ -131,8 +131,18 @@ pub(in crate::editor) enum RegisterLanding {
         undo_sels: SelectionSet,
     },
     /// `[`/`]`: in the paste session it was planned in, replacing what that
-    /// session has pasted so far.
-    Cycles,
+    /// session has pasted so far, the way its opening paste pasted.
+    Cycles { args: PasteArgs },
+}
+
+impl RegisterLanding {
+    /// How the paste pastes.
+    pub(in crate::editor) fn args(&self) -> PasteArgs {
+        match self {
+            Self::Opens { opening, .. } => opening.args,
+            Self::Cycles { args } => *args,
+        }
+    }
 }
 
 /// Land `paste` in `buf` through `pane`, which is open, at the selections
@@ -155,10 +165,10 @@ pub(in crate::editor) fn land_register_paste(
         lands,
     } = paste;
     doc_ops::text_gate(&state.buffers, buf)?;
-    let (before, answer) = match lands {
+    let before = lands.args().before;
+    let answer = match lands {
         RegisterLanding::Opens { opening, undo_sels } => {
             edit_session::check_can_open(state.open_session())?;
-            let before = opening.args.before;
             let sels = replaced.sels().clone();
             state
                 .panes
@@ -175,21 +185,18 @@ pub(in crate::editor) fn land_register_paste(
                 || buffers.get(buf).begin_edit_group(sels, undo_sels),
             )?;
             state.kill_ring.seed_cycle(&values);
-            (before, None)
+            None
         }
-        RegisterLanding::Cycles => {
-            let OpeningPaste { args, answer, .. } = state
-                .paste_session
-                .as_ref()
-                .filter(|s| s.owned_by(pane, buf))
-                .map(|s| s.opening().clone())
-                .ok_or_else(|| {
-                    CommandError::new(
-                        "paste dropped: its paste session ended while it waited for its on-paste handlers",
-                    )
-                })?;
-            (args.before, answer)
-        }
+        RegisterLanding::Cycles { .. } => state
+            .paste_session
+            .as_ref()
+            .filter(|s| s.owned_by(pane, buf))
+            .map(|s| s.opening().answer.clone())
+            .ok_or_else(|| {
+                CommandError::new(
+                    "paste dropped: its paste session ended while it waited for its on-paste handlers",
+                )
+            })?,
     };
     let paste_fn = if before { paste_before } else { paste_after };
     let (buffers, mut stores) = state.edit_parts();
@@ -204,19 +211,18 @@ pub(in crate::editor) fn land_register_paste(
     Ok(())
 }
 
-/// Plan `values` to land `count` times over in `buf` through `pane` as
-/// `lands` says; `replaced` is what the selections covered before the paste
-/// session's first paste.
+/// Plan `values` to land in `buf` through `pane` as `lands` says;
+/// `replaced` is what the selections covered before the paste session's
+/// first paste.
 fn plan_register_paste(
     state: &EditorState,
     pane: PaneId,
     buf: BufferId,
     replaced: Rc<Replaced>,
     values: Pieces,
-    count: usize,
     lands: RegisterLanding,
 ) -> PlannedPaste {
-    let apply = PasteApply::Register(RegisterPaste::new(values, count, &replaced, lands));
+    let apply = PasteApply::Register(RegisterPaste::new(values, &replaced, lands));
     PlannedPaste::new(&state.buffers, pane, buf, replaced, apply)
 }
 
@@ -257,7 +263,7 @@ fn do_paste(
         replaced: Rc::clone(&replaced),
     };
     let lands = RegisterLanding::Opens { opening, undo_sels };
-    plan_register_paste(state, focused, buf, replaced, values, args.count, lands)
+    plan_register_paste(state, focused, buf, replaced, values, lands)
 }
 
 /// The kill-ring head, or the refusal for an empty ring.
@@ -494,16 +500,14 @@ fn do_paste_cycle(
     older: bool,
 ) -> Result<PlannedPaste, CommandError> {
     let (focused, buf) = (fp.pid(), fp.bid(view));
-    let Some((replaced, count)) = state
+    let Some((replaced, args)) = state
         .paste_session
         .as_ref()
         .filter(|s| s.owned_by(focused, buf))
-        .map(|s| (Rc::clone(&s.opening().replaced), s.opening().args.count))
+        .map(|s| (Rc::clone(&s.opening().replaced), s.opening().args))
     else {
         return Err(CommandError::transient("no paste to cycle"));
     };
-    // Cloned so the borrow of state.kill_ring ends before state.buffers and
-    // state.panes.entries are borrowed mutably below.
     let values = if older {
         state.kill_ring.cycle_older()
     } else {
@@ -523,8 +527,7 @@ fn do_paste_cycle(
         buf,
         replaced,
         values,
-        count,
-        RegisterLanding::Cycles,
+        RegisterLanding::Cycles { args },
     ))
 }
 

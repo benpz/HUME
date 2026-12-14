@@ -168,9 +168,7 @@ fn undo_after_a_cycle_reverts_the_paste_and_the_cycle_together() {
 #[test]
 fn register_prefix_overrides_the_ring() {
     let mut ed = editor_from("-[x]>\n");
-    ed.state
-        .registers
-        .write_text('5', Pieces::of(["REG5".to_string()]));
+    ed.state.registers.write_text('5', ps(&["REG5"]));
     seed_ring(&mut ed, &["RING"]);
 
     // Delete 'x' so the ring has "x" at head; RING is at slot 1.
@@ -197,9 +195,7 @@ fn register_prefix_overrides_the_ring() {
 #[test]
 fn register_prefix_consumed_by_paste() {
     let mut ed = editor_from("-[x]>\n");
-    ed.state
-        .registers
-        .write_text('5', Pieces::of(["REG5".to_string()]));
+    ed.state.registers.write_text('5', ps(&["REG5"]));
     seed_ring(&mut ed, &["RING"]);
 
     // Prime the ring with a paste.
@@ -601,7 +597,7 @@ fn an_unreadable_osc52_clipboard_leaves_p_on_the_ring() {
     let mut ed = editor_from("-[x]>\n");
     ed.state
         .registers
-        .write_text(CLIPBOARD_REGISTER, Pieces::of(["MIRROR"]));
+        .write_text(CLIPBOARD_REGISTER, ps(&["MIRROR"]));
     seed_ring(&mut ed, &["R"]);
     ed.feed_key(key('p'));
     assert_eq!(state(&ed), "x-[R]>\n");
@@ -706,7 +702,7 @@ fn paste_before_repeat_over_backward_selection_collapses_to_start() {
 #[test]
 fn paste_multi_cursor_all_match_appends_each() {
     let mut ed = editor_from("-{ab}>x-[cd]>\n");
-    ed.state.kill_ring.push(Pieces::of(["ab", "cd"]));
+    ed.state.kill_ring.push(ps(&["ab", "cd"]));
     ed.feed_key(key('p'));
     let buf = ed.doc().text().to_string();
     assert_eq!(
@@ -726,7 +722,7 @@ fn paste_multi_cursor_all_match_appends_each() {
 #[test]
 fn paste_multi_cursor_partial_match_replaces_all() {
     let mut ed = editor_from("-{ab}>x-[cd]>\n");
-    ed.state.kill_ring.push(Pieces::of(["ab", "ZZ"])); // 2nd doesn't match "cd"
+    ed.state.kill_ring.push(ps(&["ab", "ZZ"])); // 2nd doesn't match "cd"
     ed.feed_key(key('p'));
     let buf = ed.doc().text().to_string();
     assert_eq!(
@@ -773,7 +769,7 @@ fn p_again_adds_a_copy_of_a_joined_or_shared_entry() {
     ];
     for (initial, entry, keys, expected) in cases {
         let mut ed = editor_from(initial);
-        ed.state.kill_ring.push(Pieces::of(entry.iter().copied()));
+        ed.state.kill_ring.push(ps(entry));
         ed.feed_keys(keys.iter().map(|&c| key(c)));
         assert_eq!(state(&ed), expected, "{initial:?} {entry:?} {keys:?}");
     }
@@ -848,9 +844,7 @@ fn repeat_clipboard_paste_replaces_when_clipboard_changed_externally() {
 #[test]
 fn explicit_register_paste_with_equal_text_replaces() {
     let mut ed = editor_from("-[ab]>cd\n");
-    ed.state
-        .registers
-        .write_text('5', Pieces::of(["ab".to_string()]));
+    ed.state.registers.write_text('5', ps(&["ab"]));
     ed.handle_key(key('"'));
     ed.handle_key(key('5'));
     ed.feed_key(key('p'));
@@ -1412,9 +1406,7 @@ fn paste_after_with_register(ed: &mut Editor, register: char) {
 #[test]
 fn plain_paste_honors_register_prefix() {
     let mut ed = editor_from("-[x]>\n");
-    ed.state
-        .registers
-        .write_text('3', Pieces::of(["REG3".to_string()]));
+    ed.state.registers.write_text('3', ps(&["REG3"]));
     seed_ring(&mut ed, &["RING"]);
 
     paste_after_with_register(&mut ed, '3');
@@ -1763,7 +1755,7 @@ fn a_count_pastes_the_entry_that_many_times() {
     ];
     for (initial, entry, count, paste, expected) in cases {
         let mut ed = editor_from(initial);
-        ed.state.kill_ring.push(Pieces::of(entry.iter().copied()));
+        ed.state.kill_ring.push(ps(entry));
         ed.feed_keys([key(count), key(paste)]);
         assert_eq!(state(&ed), expected, "{initial:?} {entry:?} {count}{paste}");
     }

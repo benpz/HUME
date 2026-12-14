@@ -692,9 +692,8 @@ fn a_counted_placement_pastes_each_selections_piece_that_many_times() {
         let state = hume_editing::marked::parse(initial);
         let placed = paste_placed(&values, state.view().len(), count);
         let paste = if before { paste_before } else { paste_after };
-        let (text, sels, _) = test_fixtures::testing::parts(paste(state, &placed));
         assert_eq!(
-            test_fixtures::testing::serialize_state(&text, &sels),
+            hume_editing::marked::render(paste(state, &placed).state().view()),
             expected,
             "{initial:?} {values:?} x{count} before={before}"
         );
@@ -728,9 +727,8 @@ fn a_selection_holding_its_placed_piece_collapses_and_any_other_stays() {
     for (initial, values, before, expected) in cases {
         let values = Pieces::of(values.iter().copied());
         let collapsed = collapse_if_repeat(hume_editing::marked::parse(initial), &values, before);
-        let (text, sels) = collapsed.into_parts();
         assert_eq!(
-            test_fixtures::testing::serialize_state(&text, &sels),
+            hume_editing::marked::render(collapsed.view()),
             expected,
             "{initial:?} {values:?} before={before}"
         );

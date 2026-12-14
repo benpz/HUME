@@ -63,8 +63,7 @@ impl Editor {
                 RegisterSnapshot::Text(pieces) => {
                     let pieces = pieces
                         .into_iter()
-                        .map(|(text, shape)| Piece::new(text, shape.into()))
-                        .collect();
+                        .map(|(text, shape)| Piece::new(text, shape.into()));
                     if let Some(pieces) = Pieces::new(pieces) {
                         self.state.registers.write_text(name, pieces);
                     }

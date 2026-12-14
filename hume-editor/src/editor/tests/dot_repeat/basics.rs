@@ -479,7 +479,7 @@ fn a_register_typed_before_dot_replaces_the_recorded_one() {
 #[test]
 fn a_register_typed_before_dot_makes_a_paste_read_it() {
     let mut ed = editor_from("-[a]>b\n");
-    ed.state.registers.write_text('5', Pieces::of(["Q"]));
+    ed.state.registers.write_text('5', ps(&["Q"]));
     ed.feed_keys([key('y'), key('p')]);
     assert_eq!(state(&ed), "a-[a]>b\n");
     ed.feed_keys([key('l'), key('"'), key('5'), key('.')]);

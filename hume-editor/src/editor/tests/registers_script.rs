@@ -52,9 +52,7 @@ fn write_register_multi_value_preserves_order() {
 fn read_register_returns_text_written_from_rust() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[a]>\n");
-    ed.state
-        .registers
-        .write_text('3', Pieces::of(["hi".to_string()]));
+    ed.state.registers.write_text('3', ps(&["hi"]));
 
     let fired = run_probe(
         &mut ed,
@@ -90,7 +88,7 @@ fn write_register_k_pushes_the_ring() {
 fn write_register_k_with_empty_text_leaves_the_ring() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[a]>\n");
-    ed.state.kill_ring.push(Pieces::of(["x"]));
+    seed_ring(&mut ed, &["x"]);
 
     eval_with_real_host(
         &mut ed,

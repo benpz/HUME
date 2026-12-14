@@ -180,7 +180,7 @@ fn unreadable_clipboard_paste_warns_of_the_copy_only_when_it_used_it() {
 
     ed.state
         .registers
-        .write_text(CLIPBOARD_REGISTER, Pieces::of(["MIRROR"]));
+        .write_text(CLIPBOARD_REGISTER, ps(&["MIRROR"]));
     ed.feed_keys([key('"'), key(CLIPBOARD_REGISTER), key('p')]);
     assert_eq!(state(&ed), "x-[MIRROR]>\n");
     assert!(

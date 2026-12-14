@@ -32,20 +32,6 @@ fn placed_joins_every_value_when_counts_differ() {
 }
 
 #[test]
-fn placed_shares_a_lone_value_without_joining_it() {
-    let placed = Placed::new(&strings(&["a"]), 3, |_| {
-        unreachable!("a lone value is not joined")
-    });
-    assert_eq!(
-        placed,
-        Placed::Same {
-            value: "a".to_owned(),
-            selections: 3
-        }
-    );
-}
-
-#[test]
 fn placed_of_no_values_is_the_empty_value() {
     let placed = Placed::new(&[], 2, concat);
     assert_eq!(placed.iter().collect::<Vec<_>>(), vec![""; 2]);
@@ -107,15 +93,15 @@ fn repeated_piece_keeps_its_shape_and_repeats_its_text() {
 #[test]
 fn write_and_read() {
     let mut regs = RegisterSet::new();
-    regs.write_text('"', Pieces::of(["hello".to_string()]));
+    regs.write_text('"', vs("hello"));
     assert_eq!(regs.read('"').unwrap().as_pieces(), Some(&ps(&["hello"])));
 }
 
 #[test]
 fn overwrite_replaces_previous() {
     let mut regs = RegisterSet::new();
-    regs.write_text('0', Pieces::of(["first".to_string()]));
-    regs.write_text('0', Pieces::of(["second".to_string()]));
+    regs.write_text('0', vs("first"));
+    regs.write_text('0', vs("second"));
     assert_eq!(regs.read('0').unwrap().as_pieces(), Some(&ps(&["second"])));
 }
 
@@ -124,7 +110,7 @@ fn write_text_normalizes_line_endings() {
     // `write_text` keeps register text `\r`-free, same as buffer content.
     // A plugin or the OS clipboard can write either convention.
     let mut regs = RegisterSet::new();
-    regs.write_text('"', Pieces::of(["a\r\nb".to_string(), "c\rd".to_string()]));
+    regs.write_text('"', ps(&["a\r\nb", "c\rd"]));
     assert_eq!(
         regs.read('"').unwrap().as_pieces(),
         Some(&ps(&["a\nb", "c\nd"]))
@@ -140,7 +126,7 @@ fn read_empty_register_returns_none() {
 #[test]
 fn black_hole_write_text_is_discarded() {
     let mut regs = RegisterSet::new();
-    regs.write_text(BLACK_HOLE_REGISTER, Pieces::of(["ignored".to_string()]));
+    regs.write_text(BLACK_HOLE_REGISTER, vs("ignored"));
     assert!(regs.read(BLACK_HOLE_REGISTER).is_none());
 }
 
@@ -157,8 +143,8 @@ fn black_hole_write_macro_is_discarded() {
 #[test]
 fn named_registers_are_independent() {
     let mut regs = RegisterSet::new();
-    regs.write_text('1', Pieces::of(["one".to_string()]));
-    regs.write_text('2', Pieces::of(["two".to_string()]));
+    regs.write_text('1', vs("one"));
+    regs.write_text('2', vs("two"));
     assert_eq!(regs.read('1').unwrap().as_pieces(), Some(&ps(&["one"])));
     assert_eq!(regs.read('2').unwrap().as_pieces(), Some(&ps(&["two"])));
 }
@@ -178,7 +164,7 @@ fn write_macro_and_read_back() {
 fn macro_overwrites_text_last_write_wins() {
     use termina::event::{KeyCode, Modifiers};
     let mut regs = RegisterSet::new();
-    regs.write_text('0', Pieces::of(["hello".to_string()]));
+    regs.write_text('0', vs("hello"));
     let keys = vec![KeyEvent::new(KeyCode::Char('j'), Modifiers::NONE)];
     regs.write_macro('0', keys.clone());
     // now holds a macro, not text
@@ -192,7 +178,7 @@ fn text_overwrites_macro_last_write_wins() {
     let mut regs = RegisterSet::new();
     let keys = vec![KeyEvent::new(KeyCode::Char('j'), Modifiers::NONE)];
     regs.write_macro('0', keys);
-    regs.write_text('0', Pieces::of(["text".to_string()]));
+    regs.write_text('0', vs("text"));
     // now holds text, not a macro
     assert!(regs.read('0').unwrap().as_macro().is_none());
     assert_eq!(regs.read('0').unwrap().as_pieces(), Some(&ps(&["text"])));
@@ -446,7 +432,7 @@ fn pieces_need_text_in_at_least_one_value() {
 #[test]
 fn kill_ring_push_normalizes_line_endings() {
     let mut ring = KillRing::new();
-    ring.push(Pieces::of(["a\r\nb".to_string()]));
+    ring.push(vs("a\r\nb"));
     assert_eq!(ring.head(), Some(&vs("a\nb")));
 }
 
@@ -502,7 +488,7 @@ fn push_overwrites_single_newline_head() {
 #[test]
 fn push_overwrites_all_whitespace_multi_string_entry() {
     let mut ring = KillRing::new();
-    ring.push(Pieces::of([" ".to_string(), "\t\n".to_string()]));
+    ring.push(ps(&[" ", "\t\n"]));
     ring.push(vs("x"));
     assert_eq!(ring.head(), Some(&vs("x")));
     assert_eq!(ring.len(), 1);
@@ -544,7 +530,7 @@ fn push_whitespace_head_when_ring_full_no_eviction() {
 #[test]
 fn push_mixed_entry_not_overwritten() {
     let mut ring = KillRing::new();
-    ring.push(Pieces::of([" ".to_string(), "x".to_string()]));
+    ring.push(ps(&[" ", "x"]));
     ring.push(vs("y"));
     assert_eq!(ring.head(), Some(&vs("y")));
     assert_eq!(ring.slot(1), Some(&ps(&[" ", "x"])));
@@ -617,9 +603,9 @@ fn push_duplicate_reclaims_whitespace_head() {
 #[test]
 fn push_dedupe_compares_whole_entry() {
     let mut ring = KillRing::new();
-    ring.push(Pieces::of(["a".to_string(), "b".to_string()]));
+    ring.push(ps(&["a", "b"]));
     ring.push(vs("a"));
-    ring.push(Pieces::of(["a".to_string(), "b".to_string()])); // equal to slot 1, not slot 0
+    ring.push(ps(&["a", "b"])); // equal to slot 1, not slot 0
     assert_eq!(ring.len(), 2);
     assert_eq!(ring.head(), Some(&ps(&["a", "b"])));
     assert_eq!(ring.slot(1), Some(&vs("a")));

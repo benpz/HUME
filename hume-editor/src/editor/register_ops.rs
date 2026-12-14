@@ -49,11 +49,11 @@ pub(in crate::editor) fn read_register_text<'a>(
                 {
                     return (Some(mem), None);
                 }
-                (Pieces::new(vec![text]).map(Cow::Owned), None)
+                (Pieces::new([text]).map(Cow::Owned), None)
             }
             ClipboardRead::Mirror => (mirror(), None),
             ClipboardRead::Failed(e) => {
-                let warn = clipboard_read_warn(&e);
+                let warn = clipboard_unavailable(&e);
                 match mirror() {
                     Some(mem) => (Some(mem), Some(format!("{warn}, using in-memory 'c'"))),
                     None => (None, Some(warn)),
@@ -83,10 +83,7 @@ pub(in crate::editor) fn write_register(
     pieces: Option<Pieces>,
 ) -> Option<String> {
     if name != CLIPBOARD_REGISTER {
-        match pieces {
-            Some(pieces) => registers.write_text(name, pieces),
-            None => registers.clear(name),
-        }
+        registers.write_text_or_clear(name, pieces);
         return None;
     }
     let (blob, outcome) = match pieces {
@@ -102,7 +99,7 @@ pub(in crate::editor) fn write_register(
     clipboard
         .write(blob)
         .err()
-        .map(|e| format!("system clipboard unavailable ({e}), {outcome}"))
+        .map(|e| format!("{}, {outcome}", clipboard_unavailable(&e)))
 }
 
 /// Take in the OS clipboard when it holds text HUME has not seen (see
@@ -117,11 +114,11 @@ pub(in crate::editor) fn take_in_clipboard(
     match clipboard.read() {
         ClipboardRead::Text(raw) => Ok(registers.take_in_clipboard(raw)),
         ClipboardRead::Mirror => Ok(None),
-        ClipboardRead::Failed(e) => Err(clipboard_read_warn(&e)),
+        ClipboardRead::Failed(e) => Err(clipboard_unavailable(&e)),
     }
 }
 
-fn clipboard_read_warn(err: &str) -> String {
+fn clipboard_unavailable(err: &str) -> String {
     format!("system clipboard unavailable ({err})")
 }
 

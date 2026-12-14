@@ -57,14 +57,13 @@ impl PasteApply {
 
 impl RegisterPaste {
     /// A paste of `values` that lands as `lands` says, each selection of
-    /// `replaced` getting its placed value `count` times over.
+    /// `replaced` getting its placed value as many times over as its count.
     pub(in crate::editor) fn new(
         values: Pieces,
-        count: usize,
         replaced: &Replaced,
         lands: RegisterLanding,
     ) -> Self {
-        let placed = paste_placed(&values, replaced.len(), count);
+        let placed = paste_placed(&values, replaced.len(), lands.args().count);
         Self {
             values,
             placed,
