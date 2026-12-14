@@ -6,6 +6,7 @@
 use hume_engine::pipeline::EngineView;
 use hume_engine::types::EditorMode;
 
+use super::super::event::PendingWork;
 use super::super::minibuf::{self, MiniBuffer, MiniBufferEvent};
 use super::super::replay::{Answer, InputOpener, PendingAnswer, WaitingInput};
 use super::super::{Editor, EditorState};
@@ -34,14 +35,17 @@ pub(in crate::editor) fn open_prompt(
     prefill: String,
     callback: hume_scripting::Callback,
 ) -> Result<(), String> {
-    if let Some(replay) = state.dot_replay.as_mut() {
-        return replay
+    if state.dot_replay.is_some() {
+        return state
             .answer_call(
                 |a| match a {
                     Answer::Prompt(text) => Ok(text),
                     other => Err(other),
                 },
-                |text| Ok(PendingAnswer::Calls(vec![prompt_call(callback, text)])),
+                |text, scope| {
+                    let call = prompt_call(callback, text);
+                    Ok(PendingAnswer::Calls(vec![PendingWork::answer(call, scope)]))
+                },
             )
             .map_err(|refusal| refusal.to_string());
     }
@@ -82,7 +86,7 @@ impl PromptLayer {
     /// its answer ticket, if it has one. Every way a prompt closes ends here.
     fn fire(&mut self, state: &mut EditorState, text: Option<String>) {
         let call = prompt_call(self.callback.clone(), text.clone());
-        state.queue_answered_call(self.input.take_answer(), Answer::Prompt(text), call);
+        state.queue_answered_call(self.input.take_scope(), Answer::Prompt(text), call);
     }
 }
 

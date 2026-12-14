@@ -148,11 +148,11 @@ pub(in crate::editor) fn cmd_yank(
 ) -> Result<(), CommandError> {
     let text = super::doc(state, view, t).text();
     let yanked = yank_selections(&t.state(&state.panes.entries, view).state(text));
-    let prefix = state.take_command_register();
+    let register = state.take_command_register();
     if yanked.iter().all(Piece::is_empty) {
         return Ok(());
     }
-    match prefix {
+    match register {
         None => {
             // The clipboard write already took in the copy it replaces.
             state.write_register(CLIPBOARD_REGISTER, yanked.clone());

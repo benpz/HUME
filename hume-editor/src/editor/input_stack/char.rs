@@ -26,7 +26,7 @@ use super::super::error::CommandError;
 use super::super::event::PendingWork;
 use super::super::input::is_plain;
 use super::super::paste_plan::PlannedPaste;
-use super::super::replay::{Answer, AnswerTicket, InputOpener, PendingAnswer, ReplayRefusal};
+use super::super::replay::{Answer, InputOpener, InputScope, PendingAnswer, ReplayRefusal};
 use super::super::{Editor, EditorState};
 use super::base::Prefix;
 use super::paste::PastedText;
@@ -63,13 +63,13 @@ pub(in crate::editor) enum MacroRead {
 /// input: only [`read_command_char`] and [`read_script_char`] make one.
 pub(in crate::editor) struct CharRead {
     then: CharThen,
-    /// Where this read's answer records, if it belongs to a recorded change:
-    /// see `EditorState::waiting_input`. `None` for a register/macro-name
+    /// The scope its answer runs in: see `EditorState::waiting_input`. Its
+    /// ticket, where the answer records, is `None` for a register/macro-name
     /// read (edits no text), a read made during `.` replay, or a read opened
     /// outside a repeatable change's code. Such a read ends the change
     /// in flight, unless it is a repeatable native command's operand a key
     /// collects, which seeds that command's own change.
-    source: Option<AnswerTicket>,
+    source: InputScope,
 }
 
 impl CharRead {
@@ -77,7 +77,7 @@ impl CharRead {
     pub(in crate::editor) fn register(prefix: Prefix) -> Self {
         Self {
             then: CharThen::Register { prefix },
-            source: None,
+            source: InputScope::default(),
         }
     }
 
@@ -85,7 +85,7 @@ impl CharRead {
     pub(in crate::editor) fn macro_register(read: MacroRead) -> Self {
         Self {
             then: CharThen::Macro(read),
-            source: None,
+            source: InputScope::default(),
         }
     }
 }
@@ -122,16 +122,16 @@ fn read_interactive(
     then: CharThen,
     opener: InputOpener,
 ) -> Result<(), ReplayRefusal> {
-    if let Some(replay) = state.dot_replay.as_mut() {
-        return replay.answer_call(
+    if state.dot_replay.is_some() {
+        return state.answer_call(
             |a| match a {
                 Answer::Char(c) => Ok(c),
                 other => Err(other),
             },
-            |answer| Ok(PendingAnswer::Read(CharRead { then, source: None }, answer)),
+            |answer, source| Ok(PendingAnswer::Read(CharRead { then, source }, answer)),
         );
     }
-    let source = state.waiting_input(opener)?.take_answer();
+    let source = state.waiting_input(opener)?.take_scope();
     let read = CharRead { then, source };
     read_char(state, view, read);
     Ok(())
@@ -144,10 +144,9 @@ pub(in crate::editor) enum Resolved {
     Command {
         pending: PendingDispatch,
         ch: char,
-        source: Option<AnswerTicket>,
+        source: InputScope,
     },
-    /// Call the callback: a `PendingWork::Call` carrying the read's answer
-    /// ticket.
+    /// Call the callback: a `PendingWork::Call` carrying the read's scope.
     Call(PendingWork),
 }
 
@@ -170,7 +169,7 @@ pub(in crate::editor) fn resolve(
             Resolved::Call(state.answered_call(source, Answer::Char(answer), call))
         }
         (CharThen::Dispatch(pending), answer) => {
-            if let Some(ticket) = &source {
+            if let Some(ticket) = &source.ticket {
                 state.record_answer(ticket, Answer::Char(answer));
             }
             match answer {

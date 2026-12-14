@@ -166,7 +166,7 @@ fn handle_sift_event(ed: &mut Editor, r: LayerRef, event: MiniBufferEvent) {
             // `call!` would.
             let mut sift = ed.state.take_layer::<SiftLayer>(&ed.view, r);
             sift.end(&mut ed.state, Some(&pattern));
-            commands::finish_text_operand(ed, sift.then, sift.input.take_answer(), Some(pattern));
+            commands::finish_text_operand(ed, sift.then, sift.input.take_scope(), Some(pattern));
         }
         // Sift stays open here. The restore undoes a click made under the
         // empty prompt; an edit that empties the line has restored already.

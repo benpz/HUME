@@ -142,7 +142,7 @@ fn handle_search_event(ed: &mut Editor, r: LayerRef, event: MiniBufferEvent) {
             commands::finish_text_operand(
                 ed,
                 search.then,
-                search.input.take_answer(),
+                search.input.take_scope(),
                 Some(pattern),
             );
         }

@@ -1290,13 +1290,94 @@ fn a_script_command_takes_the_register_typed_before_its_key() {
         r#"(define-command! "yank-it" ""
                  (lambda (bid) (call! "yank" bid)))"#,
     );
+    bind_z(&mut ed, "yank-it");
+    ed.feed_keys([key('"'), key('0'), key('Z')]);
+    assert_eq!(reg(&ed, '0'), &["hello"]);
+}
+
+/// Binds `Z` to the script command `name`.
+fn bind_z(ed: &mut Editor, name: &str) {
     ed.state.config.keymap.bind(
         hume_core::BindMode::Normal,
         &[key('Z')],
-        "yank-it".into(),
+        name.into(),
         false,
         hume_core::ConfigOrigin::User,
     );
-    ed.feed_keys([key('"'), key('0'), key('Z')]);
+}
+
+/// The `"<reg>` typed before a script command's key reaches a `call!` made
+/// from the callback of a read the command opens.
+#[test]
+fn a_register_reaches_the_callback_of_a_read_its_command_opens() {
+    let mut ed = editor_from("-[hello]>\n");
+    attach_script(
+        &mut ed,
+        r#"(define-command! "yank-on-char" ""
+                 (lambda (pane) (on-next-char! (lambda (c) (call! "yank" pane)))))"#,
+    );
+    bind_z(&mut ed, "yank-on-char");
+    ed.feed_events([key('"'), key('0'), key('Z'), key('x')]);
     assert_eq!(reg(&ed, '0'), &["hello"]);
+}
+
+/// The `"<reg>` typed before a script command's key reaches a `call!` made
+/// from the callback of a prompt the command opens.
+#[test]
+fn a_register_reaches_the_callback_of_a_prompt_its_command_opens() {
+    let mut ed = editor_from("-[hello]>\n");
+    attach_script(
+        &mut ed,
+        r#"(define-command! "yank-on-answer" ""
+                 (lambda (pane) (prompt! pane "x: " (lambda (text) (call! "yank" pane)))))"#,
+    );
+    bind_z(&mut ed, "yank-on-answer");
+    ed.feed_events([key('"'), key('0'), key('Z'), key_enter()]);
+    assert_eq!(reg(&ed, '0'), &["hello"]);
+}
+
+/// The `"<reg>` typed before `.` reaches a `call!` the replayed command's
+/// read callback makes.
+#[test]
+fn a_register_typed_before_dot_reaches_a_replayed_read_callback() {
+    let mut ed = editor_from("-[a]>bc\n");
+    attach_script(
+        &mut ed,
+        r#"(define-command! "delete-on-char" ""
+                 (lambda (pane) (on-next-char! (lambda (c) (call! "delete" pane))))
+                 #:repeatable #t)"#,
+    );
+    bind_z(&mut ed, "delete-on-char");
+    ed.feed_events([key('Z'), key('x')]);
+    assert_eq!(state(&ed), "-[b]>c\n", "setup: the live run deletes");
+    ed.feed_events([key('"'), key('1'), key('.')]);
+    assert_eq!(state(&ed), "-[c]>\n", "setup: the replay deletes");
+    assert_eq!(reg(&ed, '1'), &["b"]);
+}
+
+/// During `.`, a picker's keymap binding runs without the register typed
+/// before `.`, as it runs live without the one typed before its command.
+#[test]
+fn a_replayed_picker_binding_runs_without_the_register() {
+    let mut ed = editor_from("-[a]>bc\n");
+    attach_script(
+        &mut ed,
+        r#"(define-command! "delete-on-pick" ""
+                 (lambda (pane)
+                   (picker! pane (list (cons "x" "X"))
+                     (hashmap (make-default-comparator)
+                       "enter" (lambda (p token) (picker-close! token) (call! "delete" pane)))))
+                 #:repeatable #t)"#,
+    );
+    bind_z(&mut ed, "delete-on-pick");
+    ed.feed_events([key('"'), key('0'), key('Z'), key_enter()]);
+    assert_eq!(state(&ed), "-[b]>c\n", "setup: the live run deletes");
+    assert_eq!(
+        ed.state.kill_ring.head(),
+        Some(ps(&["a"]).as_slice()),
+        "setup: live, the binding's delete goes to the kill ring"
+    );
+    ed.feed_events([key('"'), key('1'), key('.')]);
+    assert_eq!(state(&ed), "-[c]>\n", "setup: the replay deletes");
+    assert_eq!(ed.state.kill_ring.head(), Some(ps(&["b"]).as_slice()));
 }

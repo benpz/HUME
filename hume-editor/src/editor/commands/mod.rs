@@ -49,7 +49,7 @@ impl EditorState {
     pub(in crate::editor::commands) fn take_command_register_at_dot(
         &mut self,
     ) -> (Option<char>, bool) {
-        let register = self.command_register.take();
+        let register = self.command_register.0.take();
         let typed = register.is_some_and(|reg| self.spend_typed_register(reg));
         (register, typed)
     }
@@ -70,18 +70,37 @@ impl EditorState {
     }
 
     /// Route a kill (`d`/`c`) yank: bare default and `"k` both go to the kill
-    /// ring; any other explicit register prefix routes through `write_register`.
-    /// The prefix is consumed even when nothing was removed, and an all-empty
-    /// yank writes nowhere.
+    /// ring; any other register the command was given routes through
+    /// `write_register`. The register is taken even when nothing was
+    /// removed, and an all-empty yank writes nowhere.
     pub(in crate::editor::commands) fn route_kill(&mut self, yanked: Vec<Piece>) {
-        let prefix = self.take_command_register();
+        let register = self.take_command_register();
         if yanked.iter().all(Piece::is_empty) {
             return;
         }
-        match prefix {
+        match register {
             None | Some(hume_ops::register::KILL_RING_REGISTER) => self.capture_to_ring(yanked),
             Some(reg) => self.write_register(reg, yanked),
         }
+    }
+}
+
+/// The register of the command running now, which a yank, delete, change
+/// or paste takes. Only [`with_command_register`] sets it, for the extent
+/// of one command, or of the answer to an input that command opened, which
+/// takes the register with it (`EditorState::waiting_input`).
+#[derive(Debug, Default)]
+pub(in crate::editor) struct CommandRegister(Option<char>);
+
+impl CommandRegister {
+    /// The register, left in place: what a change records for `.`.
+    pub(in crate::editor) fn get(&self) -> Option<char> {
+        self.0
+    }
+
+    /// Take the register, so nothing else the command runs gets it.
+    pub(in crate::editor) fn take(&mut self) -> Option<char> {
+        self.0.take()
     }
 }
 
@@ -89,22 +108,18 @@ impl EditorState {
 /// ([`EditorState::take_command_register`]) and the outer command's comes
 /// back after. With none, `body` takes the outer command's, so a `call!` a
 /// script command makes without a register writes where its key's `"`
-/// named. `state_of` reaches the state through `owner`, an [`Editor`] or
-/// the [`EditorState`] itself.
-///
-/// [`Editor`]: crate::editor::Editor
-pub(in crate::editor) fn with_command_register<T, R>(
-    owner: &mut T,
-    state_of: fn(&mut T) -> &mut EditorState,
+/// named.
+pub(in crate::editor) fn with_command_register<H: AsMut<EditorState>, R>(
+    host: &mut H,
     register: Option<char>,
-    body: impl FnOnce(&mut T) -> R,
+    body: impl FnOnce(&mut H) -> R,
 ) -> R {
     let Some(register) = register else {
-        return body(owner);
+        return body(host);
     };
-    let outer = state_of(owner).command_register.replace(register);
-    let out = body(owner);
-    state_of(owner).command_register = outer;
+    let outer = host.as_mut().command_register.0.replace(register);
+    let out = body(host);
+    host.as_mut().command_register.0 = outer;
     out
 }
 
@@ -189,7 +204,7 @@ pub(in crate::editor) fn apply_focused_edit_grouped(
 /// (nothing to increment, nothing to sort), so the caller bails out with
 /// `?` and the dispatch funnel reports the refusal.
 pub(in crate::editor::commands) fn ensure_writable(
-    state: &mut EditorState,
+    state: &EditorState,
     view: &EngineView,
     t: CommandPane,
 ) -> Result<(), CommandError> {

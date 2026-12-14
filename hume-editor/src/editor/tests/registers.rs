@@ -334,7 +334,7 @@ fn digit_register_roundtrip_inmemory() {
     );
 }
 
-// ── Register prefix persistence across non-register commands ────────────────
+// ── A register applies to the next command only ─────────────────────────────
 
 /// `"5` names the register of the command right after it: `l"5y` writes
 /// the yank into register '5', leaving `'"'` empty.

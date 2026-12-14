@@ -508,8 +508,8 @@ impl Editor {
                 }
                 drop(hold);
             }
-            CallGuard::Answer(ticket) => {
-                self.run_answered(Some(ticket), |ed| {
+            CallGuard::Answer(scope) => {
+                self.run_answered(scope, |ed| {
                     ed.run_call_batch(vec![call]);
                 });
             }

@@ -28,7 +28,6 @@ use super::structural::object_spans;
 use super::target::{CommandPane, FocusedPane, TargetError};
 use super::{
     apply_pane_edit, apply_pane_motion, effective_word_chars, line_end_for, seek_pane_motion,
-    with_command_register,
 };
 
 /// A native command's target: the pane its body acts through, typed by
@@ -740,23 +739,16 @@ pub(in crate::editor) fn run(
     // A cursor-moving command runs inside the jump list's capture. Selection
     // commands are excluded from that rule: a large text-object selection is
     // a select-then-act staging step, so only those declaring a jump record.
-    let (outcome, moved) = with_command_register(
-        state,
-        |state| state,
-        ctx.register,
-        |state| {
-            record_change(state, change, |state| {
-                let (outcome, moved) = match meta.jump_rule() {
-                    Some(rule) => with_jump(state, view, pane, rule, |state, view| {
-                        run_body(state, view, bound, &ctx)
-                    }),
-                    None => (run_body(state, view, bound, &ctx), false),
-                };
-                let ran = outcome.is_ok();
-                ((outcome, moved), ran)
-            })
-        },
-    );
+    let (outcome, moved) = record_change(state, change, ctx.register, |state| {
+        let (outcome, moved) = match meta.jump_rule() {
+            Some(rule) => with_jump(state, view, pane, rule, |state, view| {
+                run_body(state, view, bound, &ctx)
+            }),
+            None => (run_body(state, view, bound, &ctx), false),
+        };
+        let ran = outcome.is_ok();
+        ((outcome, moved), ran)
+    });
 
     // AFTER
     step_align_view(state, view, pane, meta.aligns_view, moved);

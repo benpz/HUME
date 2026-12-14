@@ -7,7 +7,7 @@ use hume_engine::pipeline::EngineView;
 use super::super::dispatch::CmdCtx;
 use super::super::input_stack::{open_shell_prompt, read_command_char};
 use super::super::registry::TextPrompt;
-use super::super::replay::{Answer, AnswerTicket, InputOpener, PendingAnswer};
+use super::super::replay::{Answer, InputOpener, InputScope, PendingAnswer};
 use super::super::{Editor, EditorState};
 use super::search::{all_cursors, open_search_prompt, open_sift_prompt};
 use super::{
@@ -75,15 +75,15 @@ fn open_text_prompt(
         }
         _ => {}
     }
-    if let Some(replay) = state.dot_replay.as_mut() {
+    if state.dot_replay.is_some() {
         let name = then.cmd.name().clone();
-        return replay
+        return state
             .answer_call(
                 |a| match a {
                     Answer::Prompt(text) => Ok(text),
                     other => Err(other),
                 },
-                |text| Ok(PendingAnswer::Text(then, text)),
+                |text, scope| Ok(PendingAnswer::Text(then, scope, text)),
             )
             .map_err(|refusal| format!("{name}: {refusal}"));
     }
@@ -102,22 +102,22 @@ fn open_text_prompt(
 
 /// End a text prompt `then` opened for its operand with the `text` it was
 /// confirmed with, `None` when it was cancelled: record that as the
-/// prompt's answer under `ticket`, if there is one, then run `then` with the
-/// text in the prompt's scope. Every text prompt ends here, live or during
+/// prompt's answer under `scope`'s ticket, if there is one, then run `then`
+/// with the text in `scope`. Every text prompt ends here, live or during
 /// `.`. Returns whether the command ran.
 pub(in crate::editor) fn finish_text_operand(
     ed: &mut Editor,
     then: PendingDispatch,
-    ticket: Option<AnswerTicket>,
+    scope: InputScope,
     text: Option<String>,
 ) -> bool {
-    if let Some(ticket) = &ticket {
+    if let Some(ticket) = &scope.ticket {
         ed.state.record_answer(ticket, Answer::Prompt(text.clone()));
     }
     let Some(text) = text else {
         return false;
     };
-    ed.run_answered(ticket, |ed| run_collected(ed, then, CommandArg::Text(text)))
+    ed.run_answered(scope, |ed| run_collected(ed, then, CommandArg::Text(text)))
 }
 
 /// Run `pending` with the operand the user supplied for it, reporting any

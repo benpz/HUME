@@ -337,18 +337,25 @@ pub(in crate::editor) struct NewChange {
 /// recording it replaced is restored, so a refused body leaves nothing
 /// behind. Without one, or with one the running code owns, `body` runs in
 /// whatever scope is already running.
+///
+/// Either way `body` runs as a command given `register`
+/// ([`commands::with_command_register`]), and a change it starts records the
+/// register `body` runs with.
 pub(in crate::editor) fn record_change<H: AsMut<EditorState>, R>(
     host: &mut H,
     change: Option<NewChange>,
+    register: Option<char>,
     body: impl FnOnce(&mut H) -> (R, bool),
 ) -> R {
-    let Some(change) = change.filter(|_| !repeat_slot_owned(host.as_mut())) else {
-        return body(host).0;
-    };
-    let (prev, scope) = host.as_mut().begin_change(change);
-    let (r, succeeded) = with_recording_scope(host, Some(scope), body);
-    host.as_mut().end_change(prev, succeeded);
-    r
+    commands::with_command_register(host, register, |host| {
+        let Some(change) = change.filter(|_| !repeat_slot_owned(host.as_mut())) else {
+            return body(host).0;
+        };
+        let (prev, scope) = host.as_mut().begin_change(change);
+        let (r, succeeded) = with_recording_scope(host, Some(scope), body);
+        host.as_mut().end_change(prev, succeeded);
+        r
+    })
 }
 
 /// Whether a repeatable command dispatched now belongs to something already
@@ -651,6 +658,35 @@ impl EditorState {
             .is_some()
     }
 
+    /// During `.`, answers a re-run interactive input (a read, a picker, a
+    /// prompt, a menu) from the recording instead of opening it: `kind`
+    /// moves its answer out of the next recorded one, and `then` turns it
+    /// into what to run after the re-run body, or the refusal naming why it
+    /// has no fit (a missing item, an unbound action, a forgotten payload).
+    /// Refuses with [`ReplayRefusal::Diverged`] when the next answer is of
+    /// another kind, and queues nothing for an input that never resolved
+    /// live. `then` gets the scope the answer runs in, which takes the
+    /// running command's register as [`Self::waiting_input`]'s does live and
+    /// records nowhere.
+    pub(in crate::editor) fn answer_call<T>(
+        &mut self,
+        kind: impl FnOnce(Answer) -> Result<T, Answer>,
+        then: impl FnOnce(T, InputScope) -> Result<PendingAnswer, ReplayRefusal>,
+    ) -> Result<(), ReplayRefusal> {
+        let scope = InputScope {
+            ticket: None,
+            register: self.command_register.take(),
+        };
+        let replay = self
+            .dot_replay
+            .as_mut()
+            .expect("an input answers from the recording only during `.`");
+        if let Replayed::Answered(answer) = replay.next(kind).ok_or(ReplayRefusal::Diverged)? {
+            replay.pending.push_back(then(answer, scope)?);
+        }
+        Ok(())
+    }
+
     /// Whether [`Self::stop_replays`] stopped the `.` in progress.
     fn dot_replay_stopped(&self) -> bool {
         self.dot_replay
@@ -692,16 +728,17 @@ pub(in crate::editor) enum Replayed<T> {
     Unanswered,
 }
 
-/// A replayed answer waiting to run after the re-run body, as live.
+/// A replayed answer waiting to run after the re-run body, as live, each in
+/// the [`InputScope`] [`EditorState::answer_call`] handed its opener.
 pub(in crate::editor) enum PendingAnswer {
     Read(CharRead, Option<char>),
-    /// A command's text prompt: the command and the text it was confirmed
-    /// with, `None` when it was cancelled.
-    Text(commands::PendingDispatch, Option<String>),
+    /// A command's text prompt: the command, its scope, and the text it was
+    /// confirmed with, `None` when it was cancelled.
+    Text(commands::PendingDispatch, InputScope, Option<String>),
     /// What a picker, prompt or menu answer runs, in order: its callback
     /// called with what the answer gives; for a picker, the binding that
     /// closed it and then its `#:on-close`.
-    Calls(Vec<hume_scripting::ScriptCall>),
+    Calls(Vec<super::event::PendingWork>),
 }
 
 impl DotReplay {
@@ -732,24 +769,6 @@ impl DotReplay {
         self.front.slot = slot;
         self.front.index = 0;
     }
-
-    /// Answers a re-run interactive input (a read, a picker, a prompt, a
-    /// menu) from the recording instead of opening it: `kind` moves its
-    /// answer out of the next recorded one, and `then` turns it into what to
-    /// run after the re-run body, or the refusal naming why it has no fit (a
-    /// missing item, an unbound action, a forgotten payload). Refuses with
-    /// [`ReplayRefusal::Diverged`] when the next answer is of another kind,
-    /// and queues nothing for an input that never resolved live.
-    pub(in crate::editor) fn answer_call<T>(
-        &mut self,
-        kind: impl FnOnce(Answer) -> Result<T, Answer>,
-        then: impl FnOnce(T) -> Result<PendingAnswer, ReplayRefusal>,
-    ) -> Result<(), ReplayRefusal> {
-        if let Replayed::Answered(answer) = self.next(kind).ok_or(ReplayRefusal::Diverged)? {
-            self.pending.push_back(then(answer)?);
-        }
-        Ok(())
-    }
 }
 
 /// Proof that a completion input passed [`EditorState::interactive_input`],
@@ -760,21 +779,37 @@ pub(in crate::editor) struct Interactive(());
 /// Proof that an input resolving on a later key passed
 /// [`EditorState::waiting_input`], which is the only way to get one. Every
 /// such input's layer holds it while open, so none can open without the
-/// check. Carries the [`AnswerTicket`] the input's answer records under, if
-/// it has one.
+/// check. Carries the [`InputScope`] the input's answer runs in.
 #[must_use]
-pub(in crate::editor) struct WaitingInput(Option<AnswerTicket>);
+pub(in crate::editor) struct WaitingInput(InputScope);
 
 impl WaitingInput {
-    /// Takes the ticket the input's answer records under, if it has one.
-    pub(in crate::editor) fn take_answer(&mut self) -> Option<AnswerTicket> {
-        self.0.take()
+    /// Takes the scope the input's answer runs in.
+    pub(in crate::editor) fn take_scope(&mut self) -> InputScope {
+        std::mem::take(&mut self.0)
     }
 
     /// An input opened directly, for a test of the layer itself.
     #[cfg(test)]
     pub(in crate::editor) fn for_test() -> Self {
-        Self(None)
+        Self(InputScope::default())
+    }
+}
+
+/// What an interactive input's answer runs in ([`Editor::run_answered`]):
+/// the [`AnswerTicket`] it records under, if it has one, and the register
+/// of the command that opened the input, which the answer's commands take
+/// as that command's own `call!`s would.
+#[derive(Debug, Default)]
+pub(in crate::editor) struct InputScope {
+    pub(in crate::editor) ticket: Option<AnswerTicket>,
+    register: Option<char>,
+}
+
+impl InputScope {
+    /// Whether running the answer in this scope changes nothing.
+    pub(in crate::editor) fn is_empty(&self) -> bool {
+        self.ticket.is_none() && self.register.is_none()
     }
 }
 
@@ -839,7 +874,7 @@ impl EditorState {
         let action = RepeatableAction {
             command: change.command,
             count: change.count,
-            register: self.command_register,
+            register: self.command_register.get(),
             selection_recipe: change.recipe,
             answers: change.seed.into_iter().collect(),
             transcript: Vec::new(),
@@ -1070,30 +1105,30 @@ impl EditorState {
     }
 
     /// The callback call an interactive input queues once it resolves:
-    /// records `answer` in the place `ticket` took, if any, and hands the
-    /// ticket to the call, which then runs in the input's scope. Every
-    /// picker, prompt, menu and `on-next-char!` callback is built here.
+    /// records `answer` in the place `scope`'s ticket took, if any, and
+    /// hands `scope` to the call, which then runs in it. Every picker,
+    /// prompt, menu and `on-next-char!` callback is built here.
     pub(in crate::editor) fn answered_call(
         &mut self,
-        ticket: Option<AnswerTicket>,
+        scope: InputScope,
         answer: Answer,
         call: hume_scripting::ScriptCall,
     ) -> super::event::PendingWork {
-        if let Some(ticket) = &ticket {
+        if let Some(ticket) = &scope.ticket {
             self.record_answer(ticket, answer);
         }
-        super::event::PendingWork::answer(call, ticket)
+        super::event::PendingWork::answer(call, scope)
     }
 
     /// [`Self::answered_call`], queued: how a picker, prompt or menu fires
     /// its callback once it closes.
     pub(in crate::editor) fn queue_answered_call(
         &mut self,
-        ticket: Option<AnswerTicket>,
+        scope: InputScope,
         answer: Answer,
         call: hume_scripting::ScriptCall,
     ) {
-        let work = self.answered_call(ticket, answer, call);
+        let work = self.answered_call(scope, answer, call);
         self.push_work(work);
     }
 
@@ -1135,6 +1170,11 @@ impl EditorState {
     /// is a key collecting a repeatable native command's operand
     /// ([`InputOpener::RepeatableOperand`]), which seeds that command's own
     /// change.
+    ///
+    /// The input takes the running command's register with it, so a
+    /// command that waits for an answer gets its register where the answer
+    /// runs, not in its body. The register moves: a `call!` the body makes
+    /// after opening the input takes none.
     pub(in crate::editor) fn waiting_input(
         &mut self,
         opener: InputOpener,
@@ -1142,32 +1182,36 @@ impl EditorState {
         if self.dot_replay.is_some() {
             return Err(ReplayRefusal::Diverged);
         }
-        let Some(scope) = self.recording_scope.running() else {
-            if !matches!(opener, InputOpener::RepeatableOperand) {
-                self.stop_recording(None);
+        let ticket = 'ticket: {
+            let Some(scope) = self.recording_scope.running() else {
+                if !matches!(opener, InputOpener::RepeatableOperand) {
+                    self.stop_recording(None);
+                }
+                break 'ticket None;
+            };
+            let slot = scope.slot;
+            if let AnswerSlot::UnrecordedBinding(binding) = slot {
+                self.stop_recording(Some(binding));
+                break 'ticket None;
             }
-            return Ok(WaitingInput(None));
-        };
-        let slot = scope.slot;
-        if let AnswerSlot::UnrecordedBinding(binding) = slot {
-            self.stop_recording(Some(binding));
-            return Ok(WaitingInput(None));
-        }
-        let ticket = self
-            .recording
-            .as_mut()
-            .filter(|rec| rec.feeds(&scope.source))
-            .and_then(|rec| {
-                let index = rec.push_answer(slot, Answer::Unanswered)?;
-                Some(AnswerTicket {
-                    scope: RecordingScope {
-                        source: rec.open_ticket(),
-                        slot,
-                    },
-                    index,
+            self.recording
+                .as_mut()
+                .filter(|rec| rec.feeds(&scope.source))
+                .and_then(|rec| {
+                    let index = rec.push_answer(slot, Answer::Unanswered)?;
+                    Some(AnswerTicket {
+                        scope: RecordingScope {
+                            source: rec.open_ticket(),
+                            slot,
+                        },
+                        index,
+                    })
                 })
-            });
-        Ok(WaitingInput(ticket))
+        };
+        Ok(WaitingInput(InputScope {
+            ticket,
+            register: self.command_register.take(),
+        }))
     }
 
     /// End the change in flight, if any, at an input it cannot answer on
@@ -1243,14 +1287,17 @@ impl EditorState {
 impl Editor {
     /// Runs `f`, what an interactive input does once it has its answer (its
     /// callback, or the native command it read an operand for), inside the
-    /// scope the input opened in, so what `f` does belongs to the same
-    /// change. Outside every scope with no `ticket`.
+    /// scope the input opened in: what `f` does belongs to the same change,
+    /// and its commands take the register of the command that opened the
+    /// input. Outside every recording scope with no ticket.
     pub(in crate::editor) fn run_answered<R>(
         &mut self,
-        ticket: Option<AnswerTicket>,
+        InputScope { ticket, register }: InputScope,
         f: impl FnOnce(&mut Self) -> R,
     ) -> R {
-        with_recording_scope(self, ticket.map(|t| t.scope), f)
+        with_recording_scope(self, ticket.map(|t| t.scope), |ed| {
+            commands::with_command_register(ed, register, f)
+        })
     }
 
     /// End the Insert session the replayed change entered, through
@@ -1293,7 +1340,7 @@ impl Editor {
             stopped: false,
         };
         let prev = self.state.dot_replay.replace(replay);
-        self.replay_action(&recording.action, count);
+        self.replay_action(&recording.action, count, register);
         self.state.dot_replay = prev;
         self.state.recording = Some(recording);
     }
@@ -1336,7 +1383,9 @@ impl Editor {
     /// the transcript, feeding each input into the path it names (see
     /// [`Input`]). The command and each [`Input::Binding`] run through
     /// [`Editor::dispatch`], the funnel their live keypress went through.
-    fn replay_action(&mut self, action: &RepeatableAction, count: Count) {
+    ///
+    /// `register`, typed before `.`, replaces the one the change was given.
+    fn replay_action(&mut self, action: &RepeatableAction, count: Count, register: Option<char>) {
         // Read once, at entry: recipe steps never move focus.
         let fp = commands::FocusedPane::current(&self.view);
         let pid = fp.pid();
@@ -1356,12 +1405,7 @@ impl Editor {
             return;
         }
 
-        let register = self
-            .state
-            .dot_replay
-            .as_ref()
-            .and_then(|replay| replay.typed_register)
-            .or(action.register);
+        let register = register.or(action.register);
         let dispatched = self.dispatch(
             edit_cmd,
             CmdCtx {
@@ -1462,14 +1506,11 @@ impl Editor {
                         AfterRead::Call(call) => vec![call],
                     }
                 }
-                PendingAnswer::Text(then, text) => {
-                    ran = commands::finish_text_operand(self, then, None, text);
+                PendingAnswer::Text(then, scope, text) => {
+                    ran = commands::finish_text_operand(self, then, scope, text);
                     Vec::new()
                 }
-                PendingAnswer::Calls(calls) => calls
-                    .into_iter()
-                    .map(|call| super::event::PendingWork::answer(call, None))
-                    .collect(),
+                PendingAnswer::Calls(calls) => calls,
             };
             // One batch each, as live: a raise in a picker's binding still
             // runs its `#:on-close`.

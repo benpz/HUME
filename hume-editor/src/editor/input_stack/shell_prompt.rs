@@ -88,5 +88,5 @@ fn finish_shell_prompt(ed: &mut Editor, r: LayerRef, command: Option<String>) {
     let ShellPromptLayer {
         then, mut input, ..
     } = *ed.state.take_layer::<ShellPromptLayer>(&ed.view, r);
-    commands::finish_text_operand(ed, then, input.take_answer(), command);
+    commands::finish_text_operand(ed, then, input.take_scope(), command);
 }

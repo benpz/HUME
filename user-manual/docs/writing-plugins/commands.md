@@ -147,6 +147,8 @@ To make the following `(call! …)`s in a command body target a register, call `
 
 The prefix persists for the rest of the command body.
 
+A register the user types before the command's key, as in `"5` and then the key, goes to the first `call!` that yanks, deletes, changes or pastes, whether the command body makes it or the callback of an `on-next-char!`, `prompt!`, `show-menu!` or picker `#:on-close` it opens.
+
 The black hole register (`"b"`) discards a selection without touching the kill ring or clipboard, for a command that throws text away as a side effect:
 
 ```scheme

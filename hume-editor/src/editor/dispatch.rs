@@ -28,8 +28,9 @@ pub(in crate::editor) struct CmdCtx {
     /// no-arg `call!`).
     pub count: Count,
     /// The register a `"` typed before the command's key named, or the one
-    /// a script's `call!` passes. The command takes it while it runs: see
-    /// `commands::with_command_register`.
+    /// a script's `call!` passes. The command takes it while it runs, or
+    /// an input it opens takes it for its answer: see
+    /// `replay::record_change`.
     pub register: Option<char>,
     /// Whether this command runs in Extend mode.
     pub extend: bool,
@@ -113,23 +114,16 @@ impl Editor {
         });
 
         // BODY.
-        let ran = commands::with_command_register(
-            self,
-            |ed| &mut ed.state,
-            ctx.register,
-            |ed| {
-                replay::record_change(ed, change, |ed| {
-                    let ran = match ed.run_script_command(&cmd, &ctx) {
-                        Ok(()) => true,
-                        Err(e) => {
-                            ed.report_error(&e);
-                            false
-                        }
-                    };
-                    (ran, ran)
-                })
-            },
-        );
+        let ran = replay::record_change(self, change, ctx.register, |ed| {
+            let ran = match ed.run_script_command(&cmd, &ctx) {
+                Ok(()) => true,
+                Err(e) => {
+                    ed.report_error(&e);
+                    false
+                }
+            };
+            (ran, ran)
+        });
 
         // AFTER
         self.state.close_script_recipe(opened, ran, meta.repeatable);

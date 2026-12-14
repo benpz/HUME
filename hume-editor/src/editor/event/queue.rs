@@ -7,7 +7,7 @@ use hume_scripting::host::JobHandle;
 
 use super::EditorEvent;
 use crate::editor::lsp::{ResponseAnchor, SupersedeTicket};
-use crate::editor::replay::{AnswerTicket, PickerKeyRun};
+use crate::editor::replay::{InputScope, PickerKeyRun};
 use crate::editor::{Editor, EditorState};
 use hume_core::TimerId;
 
@@ -67,13 +67,13 @@ pub(in crate::editor) enum CallGuard {
         hold: Option<hume_scripting::host::TrackedHold>,
         supersede: Option<SupersedeTicket>,
     },
-    /// The ticket of the interactive input this call answers (a read,
-    /// picker, prompt or menu callback), when that input belongs to a
-    /// recorded change; see [`crate::editor::replay::AnswerTicket`]. Keeps
-    /// the change open until the call has run, inside the input's scope
+    /// The scope of the interactive input this call answers (a read,
+    /// picker, prompt or menu callback), when the input belongs to a
+    /// recorded change or carries a register. A ticket keeps the change
+    /// open until the call has run, inside the input's scope
     /// (`Editor::run_answered`), so only this call's own work belongs to the
     /// change.
-    Answer(AnswerTicket),
+    Answer(InputScope),
     /// A picker keymap binding's call. The call is dropped when its picker
     /// closed before its turn, and runs inside `replay::run_picker_key`.
     PickerKey(PickerKeyRun),
@@ -93,12 +93,12 @@ pub(in crate::editor) enum CallGuard {
 }
 
 impl PendingWork {
-    /// The `Call` an interactive input's callback queues, answering
-    /// `ticket`'s input if any.
-    pub(in crate::editor) fn answer(call: ScriptCall, ticket: Option<AnswerTicket>) -> Self {
+    /// The `Call` an interactive input's callback queues, run in the
+    /// input's `scope`.
+    pub(in crate::editor) fn answer(call: ScriptCall, scope: InputScope) -> Self {
         Self::Call {
             call,
-            guard: ticket.map(CallGuard::Answer),
+            guard: (!scope.is_empty()).then_some(CallGuard::Answer(scope)),
         }
     }
 }

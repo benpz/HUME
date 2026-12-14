@@ -705,7 +705,8 @@ fn a_stale_answer_never_lands_in_a_later_bindings_entry() {
             state
                 .waiting_input(InputOpener::Code)
                 .expect("not during `.`")
-                .take_answer()
+                .take_scope()
+                .ticket
         })
         .expect("a repeatable binding's input records")
     }

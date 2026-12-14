@@ -524,7 +524,7 @@ pub(in crate::editor) fn typed_sort(
     let opts = parse_sort_flags(arg)?;
 
     let t = fp.pane();
-    super::ensure_writable(&mut ed.state, &ed.view, t)?;
+    super::ensure_writable(&ed.state, &ed.view, t)?;
 
     // Computing the sort before touching the buffer lets a refusal
     // (`SortRefusal`) say why nothing moved and leave the selections as they
@@ -575,7 +575,7 @@ pub(in crate::editor) fn typed_reflow(
             .overrides
             .reflow_width(&ed.state.settings),
     };
-    super::ensure_writable(&mut ed.state, &ed.view, t)?;
+    super::ensure_writable(&ed.state, &ed.view, t)?;
 
     let sites = reflow_comment_sites(super::pane_view(&ed.state, &ed.view, t));
     let comments = super::site_comments(&mut ed.state, &mut ed.view.registry, bid, sites);

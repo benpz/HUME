@@ -371,11 +371,11 @@ fn resolve(
     state: &mut EditorState,
     bare: fn(&mut EditorState) -> Result<ResolvedPaste, CommandError>,
 ) -> Result<ResolvedPaste, CommandError> {
-    let (prefix, typed) = state.take_command_register_at_dot();
+    let (register, typed) = state.take_command_register_at_dot();
     if let Some(replayed) = resolve_replayed(state, typed) {
         return replayed;
     }
-    match prefix {
+    match register {
         None => bare(state),
         Some(reg) => resolve_explicit_register(state, reg),
     }

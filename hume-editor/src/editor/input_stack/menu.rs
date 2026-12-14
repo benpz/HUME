@@ -8,6 +8,7 @@ use hume_engine::types::EditorMode;
 use hume_scripting::host::{RowDisplay, SetError};
 use hume_scripting::{ScriptCall, ScriptValue};
 
+use super::super::event::PendingWork;
 use super::super::mouse::is_fresh_gesture;
 use super::super::replay::{Answer, Choice, InputOpener, PendingAnswer, WaitingInput};
 use super::super::{Editor, EditorState};
@@ -62,14 +63,14 @@ pub(in crate::editor) fn open_menu(
     items: NonEmpty<(RowDisplay, hume_scripting::Rooted)>,
     callback: hume_scripting::Callback,
 ) -> Result<Option<HostToken>, SetError> {
-    if let Some(replay) = state.dot_replay.as_mut() {
-        replay
+    if state.dot_replay.is_some() {
+        state
             .answer_call(
                 |a| match a {
                     Answer::Menu(choice) => Ok(choice),
                     other => Err(other),
                 },
-                |choice| {
+                |choice, scope| {
                     let index = choice
                         .map(|choice| {
                             choice
@@ -77,10 +78,8 @@ pub(in crate::editor) fn open_menu(
                                 .ok_or_else(|| choice.missing())
                         })
                         .transpose()?;
-                    Ok(PendingAnswer::Calls(vec![menu_call(
-                        callback,
-                        index.map(|i| &items[i].1),
-                    )]))
+                    let call = menu_call(callback, index.map(|i| &items[i].1));
+                    Ok(PendingAnswer::Calls(vec![PendingWork::answer(call, scope)]))
                 },
             )
             .map_err(|refusal| SetError::Call(refusal.to_string()))?;
@@ -149,7 +148,7 @@ impl MenuLayer {
     fn fire(&mut self, state: &mut EditorState, choice: Option<usize>) {
         let picked = choice.map(|i| Choice::of(&self.rows, i, |row| row.main.text()));
         state.queue_answered_call(
-            self.input.take_answer(),
+            self.input.take_scope(),
             Answer::Menu(picked),
             menu_call(self.callback.clone(), choice.map(|i| &self.payloads[i])),
         );

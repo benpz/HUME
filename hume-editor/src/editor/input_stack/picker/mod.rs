@@ -16,11 +16,12 @@ use hume_ui::picker_panel::PanelGeometry;
 
 use super::super::commands::half_page;
 use super::super::error::CommandError;
+use super::super::event::PendingWork;
 use super::super::keymap::CanonicalKey;
 use super::super::paste_plan::PlannedPaste;
 use super::super::replay::{
-    Answer, AnswerTicket, InputOpener, PendingAnswer, Pick, Picked, PickerKeyRun, ReplayRefusal,
-    WaitingInput,
+    Answer, AnswerTicket, InputOpener, InputScope, PendingAnswer, Pick, Picked, PickerKeyRun,
+    ReplayRefusal, WaitingInput,
 };
 use super::super::{Editor, EditorState};
 use super::paste::PastedText;
@@ -253,14 +254,14 @@ pub(in crate::editor) fn open_picker(
     session: PickerSession,
 ) -> Result<Option<HostToken>, String> {
     let token = session.token();
-    if let Some(replay) = state.dot_replay.as_mut() {
-        replay
+    if state.dot_replay.is_some() {
+        state
             .answer_call(
                 |a| match a {
                     Answer::Pick(pick) => Ok(pick),
                     other => Err(other),
                 },
-                |pick: Pick| {
+                |pick: Pick, scope| {
                     let mut calls = Vec::new();
                     if let Some(key) = pick.closing_key {
                         let binding = session
@@ -279,9 +280,12 @@ pub(in crate::editor) fn open_picker(
                                 return Err(ReplayRefusal::ForgottenPayload);
                             }
                         };
-                        calls.push(binding_call(binding, None, item));
+                        let call = binding_call(binding, None, item);
+                        calls.push(PendingWork::answer(call, InputScope::default()));
                     }
-                    calls.extend(session.on_close().map(on_close_call));
+                    if let Some(on_close) = session.on_close() {
+                        calls.push(PendingWork::answer(on_close_call(on_close), scope));
+                    }
                     Ok(PendingAnswer::Calls(calls))
                 },
             )
@@ -315,27 +319,27 @@ fn on_close_call(on_close: &hume_scripting::Callback) -> ScriptCall {
 /// `#:on-close`. `closer` is the pick of the keymap binding that closed it
 /// ([`ScopeSlot::closing_binding`](super::super::replay::ScopeSlot::closing_binding)),
 /// `None` when no binding did. The answer records under the picker's
-/// ticket, if it has one; the ticket then goes to `#:on-close`'s call, and
-/// the rest of a closing binding runs in a second hold on the same scope, so
-/// what both do after the close belongs to the change.
+/// ticket, if it has one; the picker's scope then goes to `#:on-close`'s
+/// call, and the rest of a closing binding runs in a second hold on the same
+/// recording scope, so what both do after the close belongs to the change.
 fn fire_close(
     state: &mut super::super::EditorState,
     PickerLayer { session, input }: &mut PickerLayer,
     closer: Option<Pick>,
 ) {
-    let ticket = input.take_answer();
+    let scope = input.take_scope();
     if closer.is_some() {
         state
             .recording_scope
-            .picker_key_closed(ticket.as_ref().map(AnswerTicket::reopen_scope));
+            .picker_key_closed(scope.ticket.as_ref().map(AnswerTicket::reopen_scope));
     }
     let pick = closer.unwrap_or_default();
     match session.on_close() {
         Some(on_close) => {
-            state.queue_answered_call(ticket, Answer::Pick(pick), on_close_call(on_close));
+            state.queue_answered_call(scope, Answer::Pick(pick), on_close_call(on_close));
         }
         None => {
-            if let Some(ticket) = &ticket {
+            if let Some(ticket) = &scope.ticket {
                 state.record_answer(ticket, Answer::Pick(pick));
             }
         }

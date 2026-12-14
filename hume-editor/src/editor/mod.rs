@@ -264,10 +264,7 @@ pub(crate) struct EditorState {
     pub(super) kill_ring: KillRing,
     /// The `c` register's clipboard: native (`arboard`) or terminal OSC 52.
     pub(super) clipboard: clipboard::SystemClipboard,
-    /// The register of the command running now, which a yank, delete,
-    /// change or paste takes. Only `commands::with_command_register` sets it,
-    /// for the extent of one command.
-    pub(super) command_register: Option<char>,
+    pub(in crate::editor) command_register: commands::CommandRegister,
     pub(super) should_quit: bool,
     /// The exit code the platform terminator thread sets when a signal asks
     /// the editor to quit; `0` means none was requested. Polled by the run
@@ -457,7 +454,7 @@ impl EditorState {
             registers: RegisterSet::new(),
             kill_ring: KillRing::new(),
             clipboard: clipboard::SystemClipboard::osc52(),
-            command_register: None,
+            command_register: commands::CommandRegister::default(),
             should_quit: false,
             terminate_exit_code: Arc::new(AtomicI32::new(0)),
             headless: false,

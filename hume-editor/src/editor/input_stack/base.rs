@@ -47,8 +47,7 @@ pub(in crate::editor) struct Prefix {
     pub(in crate::editor) register: Option<char>,
 }
 
-/// A multi-key sequence in progress (max depth 3): never empty, started in
-/// `buffer`. `ctrl_extend` is whether it began with a kitty one-shot Ctrl
+/// A multi-key sequence in progress: never empty, started in `buffer`. `ctrl_extend` is whether it began with a kitty one-shot Ctrl
 /// key that resolved to a prefix node; at Leaf resolution that intent
 /// applies only if the command is extendable.
 struct KeySequence {
@@ -319,9 +318,9 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
                 return;
             }
             KeyCode::Char('"') => {
-                // Register prefix: `"<reg>` selects the named register for the
-                // upcoming yank/delete/change/paste. A count typed before it
-                // is kept for that command.
+                // Register prefix: `"<reg>` names the register of the command
+                // right after it. A count typed before it is kept for that
+                // command.
                 let prefix = ed.state.pending.finish();
                 read_char(&mut ed.state, &ed.view, CharRead::register(prefix));
                 return;
