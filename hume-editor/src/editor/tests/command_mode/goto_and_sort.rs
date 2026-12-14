@@ -285,7 +285,7 @@ fn sort_bang_is_rejected() {
 }
 
 /// `:sort` on a read-only buffer is refused like any other edit: the text is
-/// untouched and an armed `"<reg>` prefix is cleared.
+/// untouched, and a `"<reg>` typed before `:` does not reach the next yank.
 #[test]
 fn sort_on_read_only_buffer_is_blocked() {
     let mut ed = editor_from("-[h]>ello\n");
@@ -293,7 +293,9 @@ fn sort_on_read_only_buffer_is_blocked() {
     ed.report(Severity::Warning, "two");
     ed.execute_typed("messages", None).unwrap();
     let before = state(&ed);
-    ed.state.register_prefix = Some('a');
+    ed.handle_key(key('"'));
+    ed.handle_key(key('3'));
+    ed.handle_key(key(':'));
 
     let err = ed
         .execute_typed("sort", None)
@@ -304,7 +306,9 @@ fn sort_on_read_only_buffer_is_blocked() {
         before,
         ":sort must not mutate a read-only buffer"
     );
-    assert_eq!(ed.state.register_prefix, None);
+    ed.handle_key(key_esc());
+    ed.handle_key(key('y'));
+    assert!(reg(&ed, '3').is_empty());
 }
 
 #[test]

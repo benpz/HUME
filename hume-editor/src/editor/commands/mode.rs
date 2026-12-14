@@ -321,6 +321,9 @@ pub(in crate::editor) fn cmd_repeat(
         state.pending_repeat.is_none(),
         "one key queues at most one repeat"
     );
-    state.pending_repeat = Some(PendingRepeat { count: effective });
+    state.pending_repeat = Some(PendingRepeat {
+        count: effective,
+        register: state.take_command_register(),
+    });
     Ok(())
 }

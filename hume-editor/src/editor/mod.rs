@@ -258,17 +258,16 @@ pub(crate) struct EditorState {
     /// `EditorState::reset_input` drops the rest without firing their Scheme
     /// callbacks.
     pub(in crate::editor) input: input_stack::InputStack,
-    pub(in crate::editor) pending: input_stack::PendingSequence,
-    /// Accumulated numeric prefix for the next command (e.g. `3` in `3w`).
-    pub(super) count: hume_core::Count,
+    pub(in crate::editor) pending: input_stack::PendingInput,
     pub(super) registers: RegisterSet,
     /// Kill ring: bounded history of yanked / deleted text.
     pub(super) kill_ring: KillRing,
     /// The `c` register's clipboard: native (`arboard`) or terminal OSC 52.
     pub(super) clipboard: clipboard::SystemClipboard,
-    /// The register a `"<reg>` prefix named, armed for the next
-    /// yank/delete/change/paste.
-    pub(super) register_prefix: Option<char>,
+    /// The register of the command running now, which a yank, delete,
+    /// change or paste takes. Only `commands::with_command_register` sets it,
+    /// for the extent of one command.
+    pub(super) command_register: Option<char>,
     pub(super) should_quit: bool,
     /// The exit code the platform terminator thread sets when a signal asks
     /// the editor to quit; `0` means none was requested. Polled by the run
@@ -454,12 +453,11 @@ impl EditorState {
             config: ConfigState::new(false, 0, &library_wait),
             library_wait,
             input: input_stack::InputStack::new(),
-            pending: input_stack::PendingSequence::default(),
-            count: hume_core::Count::UNTYPED,
+            pending: input_stack::PendingInput::default(),
             registers: RegisterSet::new(),
             kill_ring: KillRing::new(),
             clipboard: clipboard::SystemClipboard::osc52(),
-            register_prefix: None,
+            command_register: None,
             should_quit: false,
             terminate_exit_code: Arc::new(AtomicI32::new(0)),
             headless: false,
@@ -514,12 +512,6 @@ impl EditorState {
         self.terminate_exit_code
             .load(std::sync::atomic::Ordering::Acquire)
             != 0
-    }
-
-    /// Drop a half-typed key sequence and its count.
-    pub(in crate::editor) fn discard_pending_keys(&mut self) {
-        self.pending.clear();
-        self.count = hume_core::Count::UNTYPED;
     }
 
     /// Whether code of `visibility` acts on buffer `bid`

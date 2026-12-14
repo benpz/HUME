@@ -219,37 +219,14 @@ pub(super) fn begin_typed_run(
     insert.step_back_on_exit = matches!(exit, ExitCursor::StepBack);
 }
 
-/// Enter Insert mode as a repeatable insert action.
-///
-/// Refused if the focused buffer is read-only. Clears any pending `"<reg>`
-/// prefix: `i`/`a`/`o` write no register, and a register spec applies only
-/// to the command immediately after `"`. The clear is unconditional, so a
-/// read-only refusal and a normal session agree.
-///
-/// `cmd_change` (`c`) is the one caller for which this would be wrong: it's
-/// itself a genuine register-consuming operator that delegates its mode
-/// switch here before its own `state.route_kill` reads the prefix. See
-/// [`begin_insert_session_preserving_register`], which it calls instead.
-pub(super) fn begin_insert_session(
-    state: &mut EditorState,
-    view: &EngineView,
-    fp: FocusedPane,
-    place: impl FnOnce(EditState) -> EditState,
-) -> Result<InsertEntry, CommandError> {
-    state.register_prefix = None;
-    begin_insert_session_preserving_register(state, view, fp, place)
-}
-
-/// [`begin_insert_session`] without clearing `register_prefix` first, for a
-/// caller that is itself about to consume it. Do not call this for a plain
-/// `i`/`a`/`o` entry; use [`begin_insert_session`], which clears the prefix
-/// as those commands require.
+/// Enter Insert mode as a repeatable insert action. Refused if the focused
+/// buffer is read-only.
 ///
 /// `place` moves the cursors to where typing starts. It runs after every
 /// refusal (read-only, another pane's session), so a refused entry moves
 /// nothing, and undo restores the selections from before it. Returns the
 /// entry the rest of the command's setup takes.
-pub(super) fn begin_insert_session_preserving_register(
+pub(super) fn begin_insert_session(
     state: &mut EditorState,
     view: &EngineView,
     fp: FocusedPane,

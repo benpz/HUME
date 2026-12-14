@@ -1348,6 +1348,18 @@ fn plain_paste_opens_ring_cycle_session() {
     assert!(!buf.contains("RING"));
 }
 
+/// Runs `paste-after` as a key does after `"<register>`.
+fn paste_after_with_register(ed: &mut Editor, register: char) {
+    ed.run_keymap_command(
+        "paste-after",
+        crate::editor::dispatch::CmdCtx {
+            count: Count::UNTYPED,
+            register: Some(register),
+            extend: false,
+        },
+    );
+}
+
 /// An explicit register prefix on a plain paste reads that register, same as
 /// on smart paste.
 #[test]
@@ -1356,9 +1368,7 @@ fn plain_paste_honors_register_prefix() {
     ed.state.registers.write_text('3', vec!["REG3".to_string()]);
     seed_ring(&mut ed, &["RING"]);
 
-    ed.handle_key(key('"'));
-    ed.handle_key(key('3'));
-    call(&mut ed, "paste-after");
+    paste_after_with_register(&mut ed, '3');
 
     let buf = ed.doc().text().to_string();
     assert!(
@@ -1374,9 +1384,7 @@ fn plain_paste_black_hole_is_noop() {
     let mut ed = editor_from("-[x]>\n");
     seed_ring(&mut ed, &["RING"]);
 
-    ed.handle_key(key('"'));
-    ed.handle_key(key('b'));
-    call(&mut ed, "paste-after");
+    paste_after_with_register(&mut ed, 'b');
 
     assert_eq!(
         ed.doc().text().to_string(),

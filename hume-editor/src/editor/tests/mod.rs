@@ -2125,6 +2125,14 @@ impl Editor {
         self.settle();
     }
 
+    /// [`Self::feed_event`] for each of `keys`, so each key's queued work
+    /// runs before the next.
+    fn feed_events(&mut self, keys: impl IntoIterator<Item = KeyEvent>) {
+        for k in keys {
+            self.feed_event(k);
+        }
+    }
+
     /// Feed a whole pasted string through `handle_input`, the same terminal
     /// boundary a real bracketed paste arrives at. No `settle()`, mirroring
     /// `feed_key`/`step`'s own choice not to settle after every input.

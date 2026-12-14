@@ -337,16 +337,14 @@ fn read_only_buffer_blocks_change_kill() {
     );
 }
 
-/// A refused `"3` + `d` on a read-only buffer must not leave register `3`
-/// populated, and must not leave the `"<reg>` prefix armed for the next
-/// command. `3`, not `a`: `a` is not a valid register name
-/// (`is_valid_register_name` accepts only `0`–`9`, `k`, `c`, `b`), so
-/// `input_stack/base.rs` would already have dropped the prefix on `"a` alone,
-/// and a register that never armed can't tell this test whether the refusal
-/// itself cleared anything. A prefix left armed would redirect the next
-/// yank or kill into register `3`.
+/// A `"3` + `d` refused on a read-only buffer writes nothing to register
+/// `3`, and the register goes with the refused command, so the next yank
+/// does not write `3` either. `3`, not `a`: `a` is not a valid register
+/// name (`is_valid_register_name` accepts only `0`–`9`, `k`, `c`, `b`), so
+/// `"a` alone names no register, and the test could not tell whether the
+/// register outlives the refused command.
 #[test]
-fn read_only_refusal_clears_register_prefix_on_delete() {
+fn a_refused_read_only_delete_spends_its_register() {
     let mut ed = editor_from("-[hell]>o\n");
 
     ed.report(Severity::Warning, "test message");
@@ -361,17 +359,15 @@ fn read_only_refusal_clears_register_prefix_on_delete() {
         reg(&ed, '3').is_empty(),
         "a refused \"3d must not write register '3'"
     );
-    assert!(
-        ed.state.register_prefix.is_none(),
-        "a refused \"3d must not leave the register prefix armed"
-    );
+    ed.handle_key(key('y'));
+    assert!(reg(&ed, '3').is_empty(), "the next yank takes no register");
 }
 
-/// A refused `"3` + `p` on a read-only buffer must not leave the `"<reg>`
-/// prefix armed for the next command. `3`, not `a`: see the comment on
-/// `read_only_refusal_clears_register_prefix_on_delete`.
+/// The register of a `"3` + `p` refused on a read-only buffer goes with
+/// the refused command, so the next yank does not write `3`. `3`, not `a`:
+/// see `a_refused_read_only_delete_spends_its_register`.
 #[test]
-fn read_only_refusal_clears_register_prefix_on_paste() {
+fn a_refused_read_only_paste_spends_its_register() {
     let mut ed = editor_from("-[hell]>o\n");
 
     ed.report(Severity::Warning, "test message");
@@ -382,10 +378,8 @@ fn read_only_refusal_clears_register_prefix_on_paste() {
     ed.handle_key(key('3'));
     ed.handle_key(key('p'));
 
-    assert!(
-        ed.state.register_prefix.is_none(),
-        "a refused \"ap must not leave the register prefix armed"
-    );
+    ed.handle_key(key('y'));
+    assert!(reg(&ed, '3').is_empty(), "the next yank takes no register");
 }
 
 /// `:w` on a read-only view buffer ([messages]) must error with

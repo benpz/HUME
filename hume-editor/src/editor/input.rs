@@ -156,7 +156,7 @@ impl Editor {
         // Runs after macro recording so the `.` key itself is captured,
         // but the replayed command executes as a fresh dispatch with &mut Editor.
         if let Some(pending) = self.state.pending_repeat.take() {
-            self.replay_dot(pending.count);
+            self.replay_dot(pending);
         }
         debug_assert!(
             !self.state.recording_scope.is_set(),

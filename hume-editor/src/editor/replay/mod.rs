@@ -308,6 +308,7 @@ pub(in crate::editor) fn run_picker_key(
 fn dispatch_key_binding(ed: &mut Editor, running: Running, cmd: Dispatchable) -> bool {
     let ctx = CmdCtx {
         count: Count::UNTYPED,
+        register: None,
         extend: false,
     };
     with_running(ed, Some(running), |ed| ed.dispatch(cmd, ctx))
@@ -805,6 +806,9 @@ pub(crate) struct PendingRepeat {
     /// Effective replay count, with the explicit-count override already
     /// applied.
     pub(super) count: Count,
+    /// The register typed before `.`, which replaces the one the change was
+    /// given.
+    pub(super) register: Option<char>,
 }
 
 // ── Recording lifecycle (EditorState) ─────────────────────────────────────────
@@ -835,7 +839,7 @@ impl EditorState {
         let action = RepeatableAction {
             command: change.command,
             count: change.count,
-            register: self.register_prefix,
+            register: self.command_register,
             selection_recipe: change.recipe,
             answers: change.seed.into_iter().collect(),
             transcript: Vec::new(),
@@ -1269,7 +1273,10 @@ impl Editor {
     /// Takes the recording out for the whole replay and restores it afterward
     /// so `.` chains, which is also what keeps the replay from recording into
     /// it. Sets [`EditorState::dot_replay`] for the same extent.
-    pub(in crate::editor) fn replay_dot(&mut self, count: Count) {
+    pub(in crate::editor) fn replay_dot(
+        &mut self,
+        PendingRepeat { count, register }: PendingRepeat,
+    ) {
         let Some(recording) = self.state.recording.take() else {
             return;
         };
@@ -1280,7 +1287,7 @@ impl Editor {
                 slot: AnswerSlot::Command,
                 index: 0,
             },
-            typed_register: self.state.register_prefix.take(),
+            typed_register: register,
             pending: VecDeque::new(),
             runs_from: self.state.pipe_runs.mark(),
             stopped: false,
@@ -1349,7 +1356,7 @@ impl Editor {
             return;
         }
 
-        self.state.register_prefix = self
+        let register = self
             .state
             .dot_replay
             .as_ref()
@@ -1359,10 +1366,10 @@ impl Editor {
             edit_cmd,
             CmdCtx {
                 count,
+                register,
                 extend: false,
             },
         );
-        self.state.register_prefix = None;
         let ran = self.finish_replayed_answers(dispatched);
         if !ran {
             // An Insert session the command opened before it failed ends

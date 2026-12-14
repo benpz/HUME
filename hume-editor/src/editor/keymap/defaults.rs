@@ -293,7 +293,7 @@ pub(super) fn default_normal_keymap() -> KeyTrie {
     //
     // NOTE: Ctrl-h/j/k/l/w/b (kitty one-shot extend) are NOT bound in the trie.
     // The dispatcher normalises them: strips CONTROL and passes extend=true to
-    // execute_keymap_command when kitty_enabled is true. Commands without an
+    // run_keymap_command when kitty_enabled is true. Commands without an
     // extend variant in the registry are suppressed (no-op). In legacy mode
     // these are a silent no-op.
     // See `handle_normal` in `input_stack/base.rs` for the normalisation logic.
@@ -472,7 +472,7 @@ pub(super) fn default_normal_keymap() -> KeyTrie {
 /// Keys bound here dispatch their command directly (with `extend = false`),
 /// bypassing the normal trie entirely. Keys *not* bound here fall through to
 /// the normal trie with `extend = true`; the extend-variant resolution in
-/// `execute_keymap_command` then applies as usual.
+/// `run_keymap_command` then applies as usual.
 ///
 /// Empty by default: `Ctrl-e` already flips selections in both Normal and
 /// Extend mode (see `default_normal_keymap`), so no Extend-only override is

@@ -120,9 +120,9 @@ impl Editor {
     // ── Click ─────────────────────────────────────────────────────────────────
 
     fn mouse_left_down(&mut self, x: u16, y: u16) {
-        // A press starts fresh: it drops a half-typed key sequence
-        // (`pending`/`count`) and the status line.
-        self.state.discard_pending_keys();
+        // A press starts fresh: it drops what was typed toward the next
+        // command (count, register, half-typed keys) and the status line.
+        self.state.pending.clear();
         self.state.status_msg.clear();
 
         // A tabline click is handled separately (and unconditionally, even

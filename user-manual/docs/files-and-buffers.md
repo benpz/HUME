@@ -26,7 +26,7 @@ If something else changes a file you have open (another program, a formatter, `g
 - **`k`** (keep) leaves the buffer as-is, and HUME doesn't ask again about that change. The file stays flagged as changed until you reload it or overwrite it with `:w!`.
 - **Any other key**, or `Esc`, dismisses the prompt without answering, and HUME asks again the next time you land on the buffer. A key other than `Esc` still does its usual job.
 
-The prompt only appears when it can't interrupt something else. While you're typing at a prompt, or in Insert mode, HUME warns instead and asks the next time you land on the buffer.
+The prompt only appears when it can't interrupt something else. While you're typing at a prompt, in Insert mode, or partway through a command (a count, a `"` register or the first keys of a sequence), HUME warns instead and asks the next time you land on the buffer.
 
 Turn the prompt off with `:set global file-reload-prompt=false` (or `:set buffer file-reload-prompt=false` for the current buffer only). HUME still warns you, without asking.
 

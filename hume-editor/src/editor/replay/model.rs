@@ -181,8 +181,8 @@ pub(crate) struct RepeatableAction {
     /// The count prefix the change ran with. A count given to `.` overrides
     /// it.
     pub count: Count,
-    /// The register prefix pending when the change began, which its
-    /// command reads or writes. A register given to `.` overrides it.
+    /// The register the change's command was given, which it reads or
+    /// writes. A register given to `.` overrides it.
     pub register: Option<char>,
     /// Selection-building steps replayed before the command, taken from
     /// `EditorState::selection_recipe` when the change starts. Empty when the

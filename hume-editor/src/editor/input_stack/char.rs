@@ -28,6 +28,7 @@ use super::super::input::is_plain;
 use super::super::paste_plan::PlannedPaste;
 use super::super::replay::{Answer, AnswerTicket, InputOpener, PendingAnswer, ReplayRefusal};
 use super::super::{Editor, EditorState};
+use super::base::Prefix;
 use super::paste::PastedText;
 use super::stack::{
     InputEvent, Layer, LayerHandler, LayerRef, PasteHandler, PopupEviction, Removal,
@@ -42,8 +43,11 @@ enum CharThen {
     Script(hume_scripting::Callback),
     /// The macro register `Q` records into or `q` replays.
     Macro(MacroRead),
-    /// The register a `"` prefix names for the next yank/delete/change/paste.
-    Register,
+    /// The register a `"` prefix names for the command right after it,
+    /// holding what was typed before `"` until the read gets a name. A read
+    /// that ends without one drops it, as Normal mode drops its input on a
+    /// key it has no binding for.
+    Register { prefix: Prefix },
 }
 
 /// What a macro register name read after `Q` or `q` is for.
@@ -69,10 +73,10 @@ pub(in crate::editor) struct CharRead {
 }
 
 impl CharRead {
-    /// The register a `"` prefix names.
-    pub(in crate::editor) fn register() -> Self {
+    /// The register a `"` prefix names, carrying what was typed before it.
+    pub(in crate::editor) fn register(prefix: Prefix) -> Self {
         Self {
-            then: CharThen::Register,
+            then: CharThen::Register { prefix },
             source: None,
         }
     }
@@ -187,11 +191,15 @@ pub(in crate::editor) fn resolve(
             state.enqueue_macro_replay(ch, count);
             Resolved::Nothing
         }
-        (CharThen::Register, Some(ch)) => {
-            state.register_prefix = Some(ch);
+        (CharThen::Register { prefix }, Some(ch)) => {
+            state.pending.restore(Prefix {
+                register: Some(ch),
+                ..prefix
+            });
             Resolved::Nothing
         }
-        (CharThen::Macro(_) | CharThen::Register, None) => Resolved::Nothing,
+        (CharThen::Register { .. }, None) => Resolved::Nothing,
+        (CharThen::Macro(_), None) => Resolved::Nothing,
     }
 }
 
@@ -244,7 +252,7 @@ impl Layer for CharLayer {
         PopupEviction::LayerOnly
     }
     /// Ends every read still pending without a character. A script callback
-    /// hears `#f`. A count typed before `"` stays for the next command.
+    /// hears `#f`. What was typed before `"` stays for the next command.
     fn tear_down(mut self: Box<Self>, state: &mut EditorState, _view: &EngineView, _why: Removal) {
         for read in self.reads.drain(..) {
             if let Resolved::Call(call) = resolve(state, read, None) {
@@ -268,7 +276,6 @@ pub(in crate::editor) fn read_char(state: &mut EditorState, view: &EngineView, r
 }
 
 fn char_input(ed: &mut Editor, r: LayerRef, ev: InputEvent) {
-    let escape = matches!(&ev, InputEvent::Key(key) if key.code == KeyCode::Escape);
     let read = match ev {
         InputEvent::Key(key) => {
             let plain = is_plain(key.modifiers);
@@ -300,10 +307,6 @@ fn char_input(ed: &mut Editor, r: LayerRef, ev: InputEvent) {
         .expect("char_input runs for its own CharLayer");
     let front = &layer.reads.front().expect("a CharLayer holds a read").then;
     let Some((ch, _)) = read.filter(|&(ch, plain)| fits(front, ch, plain)) else {
-        // Esc resets a count typed before `"`, as it does in Normal mode.
-        if escape && matches!(front, CharThen::Register) {
-            ed.state.count = Count::UNTYPED;
-        }
         ed.state.truncate_layers(&ed.view, r);
         return;
     };
@@ -336,7 +339,7 @@ fn fits(then: &CharThen, ch: char, plain: bool) -> bool {
     match then {
         CharThen::Macro(MacroRead::Record) => plain && (ch == 'Q' || is_valid_macro_register(ch)),
         CharThen::Macro(MacroRead::Replay { .. }) => plain && is_valid_macro_register(ch),
-        CharThen::Register => plain && is_valid_register_name(ch),
+        CharThen::Register { .. } => plain && is_valid_register_name(ch),
         CharThen::Dispatch(_) | CharThen::Script(_) => true,
     }
 }

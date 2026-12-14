@@ -577,12 +577,11 @@ fn try_ensure_errors_for_a_closed_pane_whose_slot_is_not_reused() {
     );
 }
 
-/// A `"<reg>` prefix armed before a `d` that is refused (another pane has an
-/// insert session open on the buffer) is cleared by the refusal, like a
-/// read-only refusal clears it, so it cannot redirect the next command. The
-/// register stays empty.
+/// The register a `delete` call is given applies to that call only: when
+/// the call is refused (another pane has an insert session open on the
+/// buffer), the register stays empty and the next call takes no register.
 #[test]
-fn a_refused_delete_clears_the_register_prefix_and_writes_nothing() {
+fn a_refused_delete_writes_nothing_and_its_register_ends_with_it() {
     let mut ed = editor_from("-[a]>aaa\n");
     let pid_a = ed.view.focused_pane();
     let bid = ed.focused_buffer_id();
@@ -591,19 +590,30 @@ fn a_refused_delete_clears_the_register_prefix_and_writes_nothing() {
     ed.feed_key(key('i'));
     ed.feed_key(key('X'));
 
-    ed.state.register_prefix = Some('3');
     let ran = live_host!(ed)
         .run_command_sync(
             "delete",
             PaneHandle::with_pane(bid, pid_b),
             NativeCall {
                 count: Count::typed(1),
+                register: Some('3'),
                 ..NativeCall::default()
             },
         )
         .expect("a refused command is still a successful dispatch");
 
     assert!(!ran, "setup: the delete must be refused");
-    assert_eq!(ed.state.register_prefix, None);
     assert!(reg(&ed, '3').is_empty());
+    let ran = live_host!(ed)
+        .run_command_sync(
+            "yank",
+            PaneHandle::with_pane(bid, pid_a),
+            NativeCall {
+                count: Count::typed(1),
+                ..NativeCall::default()
+            },
+        )
+        .expect("a yank dispatches");
+    assert!(ran, "setup: the yank must run");
+    assert!(reg(&ed, '3').is_empty(), "the next call takes no register");
 }

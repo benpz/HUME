@@ -308,6 +308,50 @@ fn confirm_does_not_open_mid_pending_key_sequence() {
     assert!(ed.state.input.confirm().is_none());
 }
 
+/// A count typed toward the next command holds the confirm back as a
+/// pending sequence does: opening it would drop the count.
+#[test]
+fn confirm_does_not_open_over_a_typed_count() {
+    let (mut ed, tmp) = editor_with_file("-[h]>ello\n", "hello\n");
+    let bid = ed.focused_buffer_id();
+    rewrite_externally(&tmp, "hello, externally changed!\n");
+    ed.feed_key(key('3'));
+
+    ed.check_buffer_disk_state(bid, DiskCheckTrigger::Ambient);
+
+    assert!(ed.state.input.confirm().is_none());
+}
+
+/// A `"<reg>` typed toward the next command holds the confirm back as a
+/// pending sequence does: opening it would drop the register.
+#[test]
+fn confirm_does_not_open_over_a_typed_register() {
+    let (mut ed, tmp) = editor_with_file("-[h]>ello\n", "hello\n");
+    let bid = ed.focused_buffer_id();
+    rewrite_externally(&tmp, "hello, externally changed!\n");
+    ed.feed_keys([key('"'), key('3')]);
+
+    ed.check_buffer_disk_state(bid, DiskCheckTrigger::Ambient);
+
+    assert!(ed.state.input.confirm().is_none());
+}
+
+/// A count typed with a sequence started in another buffer goes with that
+/// sequence on the next key here, so neither holds the confirm back.
+#[test]
+fn confirm_opens_despite_a_count_left_with_a_sequence_in_another_buffer() {
+    let (mut ed, tmp) = editor_with_file("-[h]>ello\n", "hello\n");
+    let bid = ed.focused_buffer_id();
+    open_other_buffer(&mut ed, "other\n");
+    ed.feed_keys([key('3'), key('g')]);
+    ed.enter_buffer(FocusedPane::current(&ed.view), bid);
+    rewrite_externally(&tmp, "hello, externally changed!\n");
+
+    ed.check_buffer_disk_state(bid, DiskCheckTrigger::Ambient);
+
+    assert!(ed.state.input.confirm().is_some());
+}
+
 /// A sequence started in another buffer can't take the next key here, so it
 /// doesn't hold the confirm back.
 #[test]

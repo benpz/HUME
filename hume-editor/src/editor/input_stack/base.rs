@@ -10,6 +10,7 @@ use hume_engine::types::EditorMode;
 use hume_ops::MotionMode;
 
 use super::super::commands::cmd_clear_search;
+use super::super::dispatch::CmdCtx;
 use super::super::error::CommandError;
 use super::super::keymap::WalkResult;
 use super::super::paste_plan::PlannedPaste;
@@ -28,38 +29,64 @@ pub(in crate::editor) struct BaseLayer {
     pub(in crate::editor) sticky_popup: Option<PopupLayer>,
 }
 
-/// The keys of the current multi-key Normal/Extend sequence (max depth 3),
-/// whether it began with a kitty one-shot Ctrl key that resolved to a
-/// prefix node, and the buffer its first key was pressed in. The three are
-/// one state: clearing the keys drops the extend intent and the buffer too,
-/// so an abandoned sequence never extends the next one. At Leaf resolution
-/// the intent applies only if the command is extendable.
+/// The Normal/Extend input typed toward the next command: its prefix and
+/// the multi-key sequence in progress. Clearing it drops both, so an
+/// abandoned sequence never counts, names a register for or extends the
+/// next command.
 #[derive(Default)]
-pub(in crate::editor) struct PendingSequence {
-    keys: Vec<KeyEvent>,
-    ctrl_extend: bool,
-    /// `Some` while `keys` is non-empty, `None` otherwise.
-    buffer: Option<BufferId>,
+pub(in crate::editor) struct PendingInput {
+    prefix: Prefix,
+    sequence: Option<KeySequence>,
 }
 
-impl PendingSequence {
+/// What is typed before a command's keys: a count, and the register a `"`
+/// named. [`PendingInput::finish`] hands it to the command the keys reach.
+#[derive(Debug, Default, Clone, Copy)]
+pub(in crate::editor) struct Prefix {
+    pub(in crate::editor) count: Count,
+    pub(in crate::editor) register: Option<char>,
+}
+
+/// A multi-key sequence in progress (max depth 3): never empty, started in
+/// `buffer`. `ctrl_extend` is whether it began with a kitty one-shot Ctrl
+/// key that resolved to a prefix node; at Leaf resolution that intent
+/// applies only if the command is extendable.
+struct KeySequence {
+    keys: Vec<KeyEvent>,
+    ctrl_extend: bool,
+    buffer: BufferId,
+}
+
+impl PendingInput {
     pub(in crate::editor) fn keys(&self) -> &[KeyEvent] {
-        &self.keys
+        self.sequence.as_ref().map_or(&[], |seq| &seq.keys)
     }
 
     /// Add `key`, pressed in `buffer`, which must be where the sequence
     /// started.
     pub(in crate::editor) fn push(&mut self, key: KeyEvent, buffer: BufferId) {
-        debug_assert!(self.buffer.is_none_or(|started| started == buffer));
-        self.buffer = Some(buffer);
-        self.keys.push(key);
+        match &mut self.sequence {
+            Some(seq) => {
+                debug_assert_eq!(seq.buffer, buffer);
+                seq.keys.push(key);
+            }
+            None => {
+                self.sequence = Some(KeySequence {
+                    keys: vec![key],
+                    ctrl_extend: false,
+                    buffer,
+                });
+            }
+        }
     }
 
     /// Whether the sequence started in a buffer other than `buffer`. Its
     /// keys were resolved against that buffer's keymaps, so it can't go on
     /// here.
     pub(in crate::editor) fn started_outside(&self, buffer: BufferId) -> bool {
-        self.buffer.is_some_and(|started| started != buffer)
+        self.sequence
+            .as_ref()
+            .is_some_and(|seq| seq.buffer != buffer)
     }
 
     /// The keys still pending for a key pressed in `buffer`: none with no
@@ -69,15 +96,27 @@ impl PendingSequence {
         if self.started_outside(buffer) {
             &[]
         } else {
-            &self.keys
+            self.keys()
         }
+    }
+
+    /// Whether something is typed toward the next command a key pressed in
+    /// `buffer` runs: a count, a register or keys. A sequence started in
+    /// another buffer holds nothing, since the next key here drops the whole
+    /// input with it.
+    pub(in crate::editor) fn holds_input_in(&self, buffer: BufferId) -> bool {
+        !self.started_outside(buffer)
+            && (self.prefix.count.is_typed()
+                || self.prefix.register.is_some()
+                || self.sequence.is_some())
     }
 
     /// The keys as the user typed them. A kitty one-shot Ctrl prefix is
     /// stored as its bare key, so its CONTROL comes back here.
     pub(in crate::editor) fn pressed(&self) -> impl Iterator<Item = KeyEvent> + '_ {
-        self.keys.iter().enumerate().map(|(i, &key)| {
-            if i == 0 && self.ctrl_extend {
+        let ctrl_extend = self.ctrl_extend();
+        self.keys().iter().enumerate().map(move |(i, &key)| {
+            if i == 0 && ctrl_extend {
                 KeyEvent::new(key.code, key.modifiers | Modifiers::CONTROL)
             } else {
                 key
@@ -86,17 +125,37 @@ impl PendingSequence {
     }
 
     pub(in crate::editor) fn ctrl_extend(&self) -> bool {
-        self.ctrl_extend
+        self.sequence.as_ref().is_some_and(|seq| seq.ctrl_extend)
     }
 
     fn mark_ctrl_extend(&mut self) {
-        self.ctrl_extend = true;
+        self.sequence
+            .as_mut()
+            .expect("a one-shot Ctrl key is pushed before it is marked")
+            .ctrl_extend = true;
     }
 
+    pub(in crate::editor) fn count(&self) -> Count {
+        self.prefix.count
+    }
+
+    fn type_digit(&mut self, digit: u32) {
+        self.prefix.count = self.prefix.count.append_digit(digit);
+    }
+
+    /// Put back the prefix a read carried while it waited for its key.
+    pub(in crate::editor) fn restore(&mut self, prefix: Prefix) {
+        self.prefix = prefix;
+    }
+
+    /// End the input, handing back its prefix for the command it reached.
+    pub(in crate::editor) fn finish(&mut self) -> Prefix {
+        std::mem::take(self).prefix
+    }
+
+    /// Drop the prefix and the keys typed so far.
     pub(in crate::editor) fn clear(&mut self) {
-        self.keys.clear();
-        self.ctrl_extend = false;
-        self.buffer = None;
+        *self = Self::default();
     }
 }
 
@@ -186,13 +245,12 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
 
     let buffer = ed.focused_buffer_id();
     if ed.state.pending.started_outside(buffer) {
-        ed.state.discard_pending_keys();
+        ed.state.pending.clear();
     }
 
     // ── Hard-reset on Esc ─────────────────────────────────────────────────
     if key.code == KeyCode::Escape {
-        ed.state.discard_pending_keys();
-        ed.state.register_prefix = None; // drop a "<reg> prefix not yet used
+        ed.state.pending.clear();
         // Esc exits Extend mode; Normal is the reset state.
         ed.state.input.set_extend(false);
         let t = crate::editor::commands::FocusedPane::current(&ed.view).pane();
@@ -216,8 +274,8 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
     // handler takes the key before it gets here.
     if ed.state.pending.keys().is_empty() && key.modifiers == Modifiers::NONE {
         match key.code {
-            KeyCode::Char(d @ '0'..='9') if d != '0' || ed.state.count.is_typed() => {
-                ed.state.count = ed.state.count.append_digit(d as u32 - '0' as u32);
+            KeyCode::Char(d @ '0'..='9') if d != '0' || ed.state.pending.count().is_typed() => {
+                ed.state.pending.type_digit(d as u32 - '0' as u32);
                 return;
             }
             _ => {}
@@ -236,9 +294,10 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
                 if let Some((reg, keys)) = ed.state.macros.stop_recording() {
                     ed.state.registers.write_macro(reg, keys);
                 } else if !ed.state.macros.is_replaying() {
-                    // A count before `Q<reg>` has no meaning for recording,
-                    // and would otherwise reach the first recorded key.
-                    ed.state.count = Count::UNTYPED;
+                    // What was typed before `Q<reg>` (a count, a register)
+                    // has no meaning for recording, and would otherwise
+                    // reach the first recorded key.
+                    ed.state.pending.clear();
                     read_char(
                         &mut ed.state,
                         &ed.view,
@@ -250,7 +309,7 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
             KeyCode::Char('q') => {
                 if !ed.state.macros.is_replaying() && ed.state.macros.recording_register().is_none()
                 {
-                    let count = std::mem::take(&mut ed.state.count);
+                    let count = ed.state.pending.finish().count;
                     read_char(
                         &mut ed.state,
                         &ed.view,
@@ -263,7 +322,8 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
                 // Register prefix: `"<reg>` selects the named register for the
                 // upcoming yank/delete/change/paste. A count typed before it
                 // is kept for that command.
-                read_char(&mut ed.state, &ed.view, CharRead::register());
+                let prefix = ed.state.pending.finish();
+                read_char(&mut ed.state, &ed.view, CharRead::register(prefix));
                 return;
             }
             _ => {}
@@ -323,7 +383,7 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
                         WalkResult::NoMatch => false,
                     };
                     if !ctrl_extend {
-                        ed.state.discard_pending_keys();
+                        ed.state.pending.clear();
                         return;
                     }
                     (resolved, true)
@@ -360,7 +420,7 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
     // a normal one, so it never extends.
     match resolved.walk {
         WalkResult::Leaf(cmd) => {
-            ed.state.pending.clear();
+            let prefix = ed.state.pending.finish();
             // Only extend if the command supports it.
             let extend = !resolved.extend_override
                 && (ed.state.mode() == EditorMode::Extend || ctrl_extend || cmd.force_extend)
@@ -370,14 +430,20 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
                     .registry
                     .get_mappable(cmd.name.as_ref())
                     .is_some_and(|r| r.is_extendable());
-            let count = std::mem::take(&mut ed.state.count);
-            ed.execute_keymap_command(&cmd.name, count, extend);
+            ed.run_keymap_command(
+                &cmd.name,
+                CmdCtx {
+                    count: prefix.count,
+                    register: prefix.register,
+                    extend,
+                },
+            );
         }
         WalkResult::Interior => {
             // More keys needed. The pending sequence stays populated.
         }
         WalkResult::NoMatch => {
-            ed.state.discard_pending_keys();
+            ed.state.pending.clear();
         }
     }
 }

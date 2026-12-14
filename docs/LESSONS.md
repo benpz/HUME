@@ -975,7 +975,7 @@ session is open.
 **Files:** `hume-editor/src/editor/edit_session.rs` (`check_can_open`,
 `open_insert`, `open_paste`),
 `hume-editor/src/editor/commands/insert_session.rs`
-(`begin_insert_session_preserving_register`),
+(`begin_insert_session`),
 `hume-editor/src/editor/tests/paste.rs`
 (`paste_during_an_empty_open_insert_session_is_refused_and_leaves_the_session_intact`).
 

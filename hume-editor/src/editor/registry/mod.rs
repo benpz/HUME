@@ -1,7 +1,7 @@
 //! Command registry: the single namespace for all user-facing commands.
 //!
 //! - [`MappableCommand`]: bindable to keys. The keymap trie stores names,
-//!   resolved here at dispatch time by `execute_keymap_command`.
+//!   resolved here at dispatch time by `run_keymap_command`.
 //! - [`TypedCommand`]: invoked from the `:` command line via
 //!   [`CommandRegistry::get_typed`], which accepts aliases.
 //!
@@ -52,7 +52,7 @@ use hume_scripting::command_name::fold;
 /// Built once via [`CommandRegistry::with_defaults`] and stored on the editor.
 ///
 /// - **Mappable commands** are bound to keys. The keymap dispatcher
-///   (`execute_keymap_command` in `dispatch.rs`) resolves them via
+///   (`run_keymap_command` in `dispatch.rs`) resolves them via
 ///   [`Self::get_mappable`].
 /// - **Typed commands** are invoked from the `:` command line. The dispatcher
 ///   (`run_command_line` in `input_stack/command.rs`) resolves them via

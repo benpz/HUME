@@ -17,8 +17,9 @@ pub struct NativeCall {
     /// run once. `parse_native_args` decodes a script count of `0` to it.
     pub count: Count,
     pub extend: bool,
-    /// Armed as `state.register_prefix` before dispatch, for register-aware
-    /// commands (`yank`, `delete`, `paste-after`, …).
+    /// The register the command, and the commands it runs without one of
+    /// their own, take: register-aware commands (`yank`, `delete`,
+    /// `paste-after`, …) read it.
     pub register: Option<char>,
     /// The command's operand. It must match what the command takes: a
     /// character command (`find-forward`, `replace`, …) needs one, a prompt

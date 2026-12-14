@@ -674,7 +674,7 @@ fn macro_count_prefix_before_record_does_not_leak() {
     );
     // Count must be consumed/cleared.
     assert!(
-        !ed.state.count.is_typed(),
+        !ed.state.pending.count().is_typed(),
         "count must be cleared after Q<reg> sequence"
     );
 

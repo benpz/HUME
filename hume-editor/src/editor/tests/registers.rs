@@ -3,19 +3,6 @@ use pretty_assertions::assert_eq;
 
 // ── Register prefix `"<reg>` ────────────────────────────────────────────────
 
-/// `"5y` must write text into register '5', leaving `'"'` empty.
-#[test]
-fn register_prefix_routes_yank_to_named_register() {
-    let mut ed = editor_from("-[hell]>o\n");
-    ed.handle_key(key('"'));
-    ed.handle_key(key('5'));
-    ed.handle_key(key('y'));
-
-    assert_eq!(state(&ed), "-[hell]>o\n", "buffer unchanged");
-    assert_eq!(reg(&ed, '5'), &["hell"], "register '5' populated");
-    assert!(reg(&ed, '"').is_empty(), "'\"' register untouched");
-}
-
 /// After `"5y`, the prefix is consumed. The next bare `y` writes to clipboard
 /// and the kill ring (not to register '5').
 #[test]
@@ -89,39 +76,6 @@ fn esc_cancels_register_prefix() {
         "kill ring head populated"
     );
     assert!(reg(&ed, '5').is_empty(), "register '5' untouched");
-}
-
-/// The state `keys` leave on a line of six words, from its first char.
-fn after_keys(keys: &[KeyEvent]) -> String {
-    let mut ed = editor_from("-[o]>ne two three four five six\n");
-    for &k in keys {
-        ed.handle_key(k);
-    }
-    state(&ed)
-}
-
-/// A count typed before `"` survives a key that names no register: the
-/// prefix is cancelled, the count goes to the next command.
-#[test]
-fn an_invalid_register_name_keeps_the_count() {
-    let counted = after_keys(&[key('3'), key('w')]);
-    assert_eq!(
-        after_keys(&[key('3'), key('"'), key('!'), key('w')]),
-        counted
-    );
-    assert_eq!(
-        after_keys(&[key('3'), key('"'), key_ctrl('a'), key('w')]),
-        counted
-    );
-}
-
-/// Esc after `"` resets the count with the prefix, as Esc does in Normal.
-#[test]
-fn esc_after_register_prefix_clears_the_count() {
-    assert_eq!(
-        after_keys(&[key('3'), key('"'), key_esc(), key('w')]),
-        after_keys(&[key('w')])
-    );
 }
 
 /// `"by` discards the yank: `'"'` must remain empty.
@@ -382,22 +336,37 @@ fn digit_register_roundtrip_inmemory() {
 
 // ── Register prefix persistence across non-register commands ────────────────
 
-/// `"5` arms the prefix; `l` (a motion) does not consume it; the next `y` writes
-/// to register 5. This is the intended sticky behaviour: the prefix persists
-/// until a register-consuming command runs or Esc cancels it.
+/// `"5` names the register of the command right after it: `l"5y` writes
+/// the yank into register '5', leaving `'"'` empty.
 #[test]
-fn register_prefix_persists_across_motion() {
+fn a_register_reaches_the_command_right_after_it() {
+    let mut ed = editor_from("-[hell]>o\n");
+    ed.handle_key(key('l'));
+    ed.handle_key(key('"'));
+    ed.handle_key(key('5'));
+    ed.handle_key(key('y'));
+
+    assert_eq!(state(&ed), "hell-[o]>\n", "buffer unchanged");
+    assert_eq!(reg(&ed, '5'), &["o"], "register '5' populated");
+    assert!(reg(&ed, '"').is_empty(), "'\"' register untouched");
+}
+
+/// A command that writes no register still takes the one typed before it:
+/// `"5ly` yanks where a bare `y` does.
+#[test]
+fn a_register_is_spent_by_the_command_right_after_it() {
     let mut ed = editor_from("-[hell]>o\n");
     ed.handle_key(key('"'));
     ed.handle_key(key('5'));
-    ed.handle_key(key('l')); // motion, does not consume the prefix
-    ed.handle_key(key('y')); // yank targets register 5, not '"'
+    ed.handle_key(key('l'));
+    ed.handle_key(key('y'));
 
-    assert!(
-        !reg(&ed, '5').is_empty(),
-        "register '5' written after motion"
+    assert!(reg(&ed, '5').is_empty(), "register '5' untouched");
+    assert_eq!(
+        ed.state.kill_ring.head(),
+        Some(ps(&["o"]).as_slice()),
+        "the yank goes where a bare y goes"
     );
-    assert!(reg(&ed, '"').is_empty(), "'\"' register untouched");
 }
 
 /// A `d` that removes nothing still consumes the `"<reg>` prefix.
@@ -408,8 +377,9 @@ fn register_prefix_is_consumed_by_a_delete_that_removes_nothing() {
     ed.handle_key(key('5'));
     ed.handle_key(key('d'));
 
-    assert!(ed.state.register_prefix.is_none(), "prefix consumed by d");
     assert!(reg(&ed, '5').is_empty(), "register '5' untouched");
+    ed.handle_key(key('y'));
+    assert!(reg(&ed, '5').is_empty(), "prefix consumed by d");
 }
 
 /// A `c` that removes nothing leaves the kill ring as it was.
@@ -425,4 +395,52 @@ fn change_that_removes_nothing_leaves_the_kill_ring_alone() {
         Some(ps(&["hell"]).as_slice()),
         "kill ring head still the earlier yank"
     );
+}
+
+/// A picker that opens without a key takes a `"<reg>` typed just before it
+/// with it, so the next yank goes where a bare yank goes.
+#[test]
+fn a_layer_opened_without_a_key_drops_the_named_register() {
+    let mut ed = editor_from("-[hell]>o\n");
+    ed.handle_key(key('"'));
+    ed.handle_key(key('5'));
+    open_test_picker(&mut ed, &["x"]);
+    crate::editor::input_stack::picker::close_picker(&mut ed.state, &ed.view);
+    ed.handle_key(key('y'));
+    assert!(reg(&ed, '5').is_empty(), "register '5' untouched");
+}
+
+/// A `"` that ends without a register name drops what was typed before it,
+/// as Normal mode drops its input on a key it has no binding for: a count
+/// does not reach the next motion, nor an earlier register the next yank.
+#[test]
+fn a_register_read_ending_without_a_name_drops_the_typed_prefix() {
+    let enders = [
+        ("`!`, not a register name", TerminalEvent::Key(key('!'))),
+        ("Ctrl-a", TerminalEvent::Key(key_ctrl('a'))),
+        (
+            "F1",
+            TerminalEvent::Key(KeyEvent::new(KeyCode::Function(1), Modifiers::NONE)),
+        ),
+        ("a click", mouse_left_down(0, 0)),
+        ("a paste", TerminalEvent::Paste("x".to_string())),
+        ("Esc", TerminalEvent::Key(key_esc())),
+    ];
+    for (ender, event) in enders {
+        let mut ed = editor_from("-[a]>bcd\n");
+        ed.feed_events([key('3'), key('"')]);
+        ed.handle_input(event.clone());
+        ed.feed_event(key('l'));
+        assert_eq!(state(&ed), "a-[b]>cd\n", "the count after {ender}");
+
+        let mut ed = editor_from("-[a]>bcd\n");
+        ed.feed_events([key('"'), key('3'), key('"')]);
+        ed.handle_input(event);
+        ed.feed_event(key('y'));
+        assert_eq!(
+            ed.state.kill_ring.head(),
+            Some(ps(&["a"]).as_slice()),
+            "the register after {ender}"
+        );
+    }
 }

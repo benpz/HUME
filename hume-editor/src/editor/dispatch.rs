@@ -27,6 +27,10 @@ pub(in crate::editor) struct CmdCtx {
     /// explicit `n`, or a non-keybind origin's default (insert-mode leaf,
     /// no-arg `call!`).
     pub count: Count,
+    /// The register a `"` typed before the command's key named, or the one
+    /// a script's `call!` passes. The command takes it while it runs: see
+    /// `commands::with_command_register`.
+    pub register: Option<char>,
     /// Whether this command runs in Extend mode.
     pub extend: bool,
 }
@@ -109,16 +113,23 @@ impl Editor {
         });
 
         // BODY.
-        let ran = replay::record_change(self, change, |ed| {
-            let ran = match ed.run_script_command(&cmd, &ctx) {
-                Ok(()) => true,
-                Err(e) => {
-                    ed.report_error(&e);
-                    false
-                }
-            };
-            (ran, ran)
-        });
+        let ran = commands::with_command_register(
+            self,
+            |ed| &mut ed.state,
+            ctx.register,
+            |ed| {
+                replay::record_change(ed, change, |ed| {
+                    let ran = match ed.run_script_command(&cmd, &ctx) {
+                        Ok(()) => true,
+                        Err(e) => {
+                            ed.report_error(&e);
+                            false
+                        }
+                    };
+                    (ran, ran)
+                })
+            },
+        );
 
         // AFTER
         self.state.close_script_recipe(opened, ran, meta.repeatable);
@@ -191,18 +202,29 @@ impl Editor {
     /// Delegates to [`Editor::dispatch`] which handles all bookkeeping (paste
     /// session, jump list, dot-repeat) for both native and script-backed
     /// commands.
+    pub(in crate::editor) fn run_keymap_command(&mut self, name: &str, ctx: CmdCtx) {
+        if let Some(reg_cmd) = self.resolve_mappable(name) {
+            self.dispatch(reg_cmd, ctx);
+        }
+    }
+
+    /// [`Self::run_keymap_command`] with no register, as a key pressed
+    /// without a `"` before it runs the command.
+    #[cfg(any(test, feature = "test-util"))]
     pub(in crate::editor) fn execute_keymap_command(
         &mut self,
         name: &str,
         count: Count,
         extend: bool,
     ) {
-        let Some(reg_cmd) = self.resolve_mappable(name) else {
-            return;
-        };
-
-        let ctx = CmdCtx { count, extend };
-        self.dispatch(reg_cmd, ctx);
+        self.run_keymap_command(
+            name,
+            CmdCtx {
+                count,
+                register: None,
+                extend,
+            },
+        );
     }
 
     /// Activates the `:` line's current target command's owning plugin, if

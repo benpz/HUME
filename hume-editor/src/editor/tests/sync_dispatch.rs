@@ -1279,3 +1279,24 @@ fn native_call_bang_at_init_top_level_raises_naming_the_command() {
     assert_ne!(ed.state.settings.prompt_history_levels.get(), 77);
     assert_eq!(state(&ed), "-[a]>bc\n");
 }
+
+/// A script command run by a key takes the `"<reg>` typed before that key
+/// for the `call!`s in its body that name no register.
+#[test]
+fn a_script_command_takes_the_register_typed_before_its_key() {
+    let mut ed = editor_from("-[hello]>\n");
+    attach_script(
+        &mut ed,
+        r#"(define-command! "yank-it" ""
+                 (lambda (bid) (call! "yank" bid)))"#,
+    );
+    ed.state.config.keymap.bind(
+        hume_core::BindMode::Normal,
+        &[key('Z')],
+        "yank-it".into(),
+        false,
+        hume_core::ConfigOrigin::User,
+    );
+    ed.feed_keys([key('"'), key('0'), key('Z')]);
+    assert_eq!(reg(&ed, '0'), &["hello"]);
+}

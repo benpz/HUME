@@ -16,8 +16,8 @@ use super::super::{EditorState, doc_ops};
 use super::comment::site_comments;
 use super::{
     CommandPane, ExitCursor, FocusedPane, apply_focused_edit_grouped, apply_pane_edit,
-    apply_pane_motion, begin_insert_session_preserving_register, begin_typed_run, doc,
-    indent_format, pane_view, seek_pane_motion, word_chars_owned,
+    apply_pane_motion, begin_insert_session, begin_typed_run, doc, indent_format, pane_view,
+    seek_pane_motion, word_chars_owned,
 };
 use crate::editor::buffer::{Buffer, HistoryWalkResult};
 use crate::editor::error::CommandError;
@@ -62,10 +62,7 @@ pub(in crate::editor) fn cmd_change(
     _count: Count,
     _mode: MotionMode,
 ) -> Result<(), CommandError> {
-    // Preserving, not `begin_insert_session`: `c` is itself a register-
-    // consuming operator (see `state.route_kill` below), so clearing the
-    // prefix here would consume it a step too early.
-    let entry = begin_insert_session_preserving_register(state, view, fp, std::convert::identity)?;
+    let entry = begin_insert_session(state, view, fp, std::convert::identity)?;
     let mut yanked = Vec::new();
     apply_focused_edit_grouped(state, view, fp, |s| {
         let removal = delete_selection_content(s);
@@ -151,7 +148,7 @@ pub(in crate::editor) fn cmd_yank(
 ) -> Result<(), CommandError> {
     let text = super::doc(state, view, t).text();
     let yanked = yank_selections(&t.state(&state.panes.entries, view).state(text));
-    let prefix = state.take_register_prefix();
+    let prefix = state.take_command_register();
     if yanked.iter().all(Piece::is_empty) {
         return Ok(());
     }

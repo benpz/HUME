@@ -49,11 +49,10 @@ fn editor_state_fields_are_classified() {
             // sticky-popup slot)
             input: _,
             pending: _,             // preserved
-            count: _,               // preserved
             registers: _,           // preserved
             kill_ring: _,           // preserved
             clipboard: _,           // preserved
-            register_prefix: _,     // preserved
+            command_register: _,    // preserved
             should_quit: _,         // preserved
             terminate_exit_code: _, // preserved
             headless: _,            // preserved

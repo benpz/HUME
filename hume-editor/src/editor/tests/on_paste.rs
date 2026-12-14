@@ -600,6 +600,7 @@ fn planned_by(ed: &mut Editor, name: &str) -> PlannedPaste {
     };
     let ctx = CmdCtx {
         count: Count::typed(1),
+        register: None,
         extend: false,
     };
     let Ok(planned) = commands::run(&mut ed.state, &mut ed.view, bound, ctx) else {

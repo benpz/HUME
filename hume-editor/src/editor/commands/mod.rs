@@ -7,7 +7,7 @@
 //! (find/till/replace).
 //!
 //! They are registered in [`super::registry`] and called via function pointer
-//! from `execute_keymap_command`, exactly like the pure `cmd_*` functions in
+//! from `run_keymap_command`, exactly like the pure `cmd_*` functions in
 //! `hume-ops`'s `motion`, `edit`, etc. modules.
 //!
 //! The `count` parameter is the user's numeric prefix (default 1). Commands
@@ -37,21 +37,21 @@ use hume_ops::register::Piece;
 // ── EditorState helpers ───────────────────────────────────────────────────────
 
 impl EditorState {
-    /// Consume the pending `"<reg>` prefix and return the explicit register name,
-    /// or `None` if no prefix was typed (bare default case).
-    pub(in crate::editor::commands) fn take_register_prefix(&mut self) -> Option<char> {
-        self.take_register_prefix_at_dot().0
+    /// Take the running command's register, or `None` when it was given
+    /// none (bare default case).
+    pub(in crate::editor::commands) fn take_command_register(&mut self) -> Option<char> {
+        self.take_command_register_at_dot().0
     }
 
-    /// [`Self::take_register_prefix`], and whether the prefix taken is the
-    /// register typed before the `.` in progress. Taking that register spends
+    /// [`Self::take_command_register`], and whether the register taken is
+    /// the one typed before the `.` in progress. Taking that register spends
     /// it, so only the first command to take it gets it.
-    pub(in crate::editor::commands) fn take_register_prefix_at_dot(
+    pub(in crate::editor::commands) fn take_command_register_at_dot(
         &mut self,
     ) -> (Option<char>, bool) {
-        let prefix = self.register_prefix.take();
-        let typed = prefix.is_some_and(|reg| self.spend_typed_register(reg));
-        (prefix, typed)
+        let register = self.command_register.take();
+        let typed = register.is_some_and(|reg| self.spend_typed_register(reg));
+        (register, typed)
     }
 
     /// Write `values` into `name`, routing `'c'` through the OS clipboard.
@@ -74,7 +74,7 @@ impl EditorState {
     /// The prefix is consumed even when nothing was removed, and an all-empty
     /// yank writes nowhere.
     pub(in crate::editor::commands) fn route_kill(&mut self, yanked: Vec<Piece>) {
-        let prefix = self.take_register_prefix();
+        let prefix = self.take_command_register();
         if yanked.iter().all(Piece::is_empty) {
             return;
         }
@@ -83,6 +83,29 @@ impl EditorState {
             Some(reg) => self.write_register(reg, yanked),
         }
     }
+}
+
+/// Run `body` as a command given `register`: with one, `body` takes it
+/// ([`EditorState::take_command_register`]) and the outer command's comes
+/// back after. With none, `body` takes the outer command's, so a `call!` a
+/// script command makes without a register writes where its key's `"`
+/// named. `state_of` reaches the state through `owner`, an [`Editor`] or
+/// the [`EditorState`] itself.
+///
+/// [`Editor`]: crate::editor::Editor
+pub(in crate::editor) fn with_command_register<T, R>(
+    owner: &mut T,
+    state_of: fn(&mut T) -> &mut EditorState,
+    register: Option<char>,
+    body: impl FnOnce(&mut T) -> R,
+) -> R {
+    let Some(register) = register else {
+        return body(owner);
+    };
+    let outer = state_of(owner).command_register.replace(register);
+    let out = body(owner);
+    state_of(owner).command_register = outer;
+    out
 }
 
 // ── Free helpers for EditorCmd handlers ──────────────────────────────────────
@@ -165,19 +188,12 @@ pub(in crate::editor) fn apply_focused_edit_grouped(
 /// refusal of its own planning that would otherwise be reported instead
 /// (nothing to increment, nothing to sort), so the caller bails out with
 /// `?` and the dispatch funnel reports the refusal.
-///
-/// Clearing `register_prefix` is part of the refusal: for `c`/`p`, the
-/// command consumed the `"<reg>` keystrokes, so leaving the prefix armed
-/// would redirect the *next* yank/kill into that register. (Insert session
-/// entry clears the prefix itself before ever reaching here, for a
-/// different reason (see `begin_insert_session`), so this is a no-op on
-/// that path, not a second clear of the same kind.)
 pub(in crate::editor::commands) fn ensure_writable(
     state: &mut EditorState,
     view: &EngineView,
     t: CommandPane,
 ) -> Result<(), CommandError> {
-    doc_ops::text_gate(&state.buffers, t.bid(view)).inspect_err(|_| state.register_prefix = None)
+    doc_ops::text_gate(&state.buffers, t.bid(view))
 }
 
 /// The refusal of a close that would stop `running`, naming `way_out`, the

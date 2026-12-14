@@ -149,10 +149,11 @@ impl Editor {
     ///   buffer focus left, so this only guards against a different buffer's
     ///   check. A `Scrollable` popup does not block: it is evicted on landing.
     /// - Not headless: scripted keys would be taken as the answer.
-    /// - No pending keys started in `bid` and no character read: the next
-    ///   keystroke is already spoken for. A sequence started in another
-    ///   buffer can't continue in `bid`, and the next Normal-mode key drops
-    ///   it, so it does not block.
+    /// - Nothing typed toward the next command in `bid` (a count, a register,
+    ///   keys) and no character read: the next keystroke is already spoken
+    ///   for, and opening would drop what was typed. A sequence started in
+    ///   another buffer can't continue in `bid`, and the next Normal-mode key
+    ///   drops it with whatever was typed before it, so it does not block.
     /// - Not replaying a macro: replayed keys can't answer a prompt, so those
     ///   checks warn and the prompt waits for the next real buffer-enter.
     /// - For `BufferEnter` only, no warning or error logged by this input
@@ -176,7 +177,7 @@ impl Editor {
             && self.state.input.picker().is_none()
             && self.state.input.menu().is_none()
             && self.state.input.drawer().is_none()
-            && self.state.pending.live_in(bid).is_empty()
+            && !self.state.pending.holds_input_in(bid)
             && self.state.input.find::<super::CharLayer>().is_none()
             && !self.state.macros.is_replaying()
             && (trigger != DiskCheckTrigger::BufferEnter || !self.state.message_logged_this_input);

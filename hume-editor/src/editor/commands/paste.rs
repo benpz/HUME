@@ -371,7 +371,7 @@ fn resolve(
     state: &mut EditorState,
     bare: fn(&mut EditorState) -> Result<ResolvedPaste, CommandError>,
 ) -> Result<ResolvedPaste, CommandError> {
-    let (prefix, typed) = state.take_register_prefix_at_dot();
+    let (prefix, typed) = state.take_command_register_at_dot();
     if let Some(replayed) = resolve_replayed(state, typed) {
         return replayed;
     }
