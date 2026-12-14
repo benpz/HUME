@@ -12,7 +12,6 @@
 //! while it waits for its `on-paste` handlers can end the session it lands
 //! in.
 
-use std::borrow::Cow;
 use std::rc::Rc;
 
 use hume_core::{BufferId, Count, PaneId, Severity};
@@ -21,7 +20,7 @@ use hume_engine::pipeline::EngineView;
 use hume_editing::selection::SelectionSet;
 use hume_ops::MotionMode;
 use hume_ops::edit::{collapse_if_repeat, paste_after, paste_before};
-use hume_ops::register::{BLACK_HOLE_REGISTER, KILL_RING_REGISTER, Piece, Pieces, Placed};
+use hume_ops::register::{Piece, Pieces, Placed};
 
 use super::super::{EditorState, doc_ops, register_ops};
 use super::FocusedPane;
@@ -44,14 +43,6 @@ enum TakeIn {
 // ── EditorState helpers ───────────────────────────────────────────────────────
 
 impl EditorState {
-    /// Push a bare or `"k`-prefixed capture onto the kill ring, after taking
-    /// in a clipboard HUME has not seen, so the capture is the head and the
-    /// outside copy sits below it.
-    pub(in crate::editor) fn capture_to_ring(&mut self, yanked: Pieces) {
-        self.take_in_clipboard_at_edit();
-        self.kill_ring.push(yanked);
-    }
-
     /// [`Self::take_in_clipboard`] at [`TakeIn::Edit`]. A clipboard that
     /// cannot be read leaves the edit to proceed without a warning: arboard
     /// reports a clipboard holding an image as a failed read, and every `d`
@@ -282,33 +273,22 @@ fn empty_register(reg: char) -> CommandError {
 
 /// Resolve values for a fresh paste against an explicit `"<reg>` prefix.
 /// An explicit register bypasses the smart-paste heuristic entirely.
-/// `Err` when there is nothing to paste: the black-hole register, an empty
-/// register, or a system clipboard that could not be read with nothing in
-/// its in-memory mirror.
+/// `Err` when there is nothing to paste: an empty register (the black-hole
+/// register and an empty kill ring included), or a system clipboard that
+/// could not be read with nothing in its in-memory mirror.
 fn resolve_explicit_register(
     state: &mut EditorState,
     reg: char,
 ) -> Result<ResolvedPaste, CommandError> {
-    let values = match reg {
-        KILL_RING_REGISTER => kill_ring_head(state)?,
-        BLACK_HOLE_REGISTER => return Err(empty_register(reg)),
-        c => {
-            // Digits and clipboard. Digits read in-memory RegisterSet (symmetric
-            // with "Ny writes). Clipboard routes through the OS clipboard.
-            let (cow, warn) =
-                register_ops::read_register_text(&state.registers, &mut state.clipboard, c);
-            let values = cow.map(Cow::into_owned); // end borrow of state.registers
-            match (values, warn) {
-                (Some(values), warn) => {
-                    if let Some(w) = warn {
-                        state.report(Severity::Warning, w);
-                    }
-                    values
-                }
-                (None, Some(w)) => return Err(CommandError::warning(w)),
-                (None, None) => return Err(empty_register(c)),
+    let values = match state.read_register(reg) {
+        (Some(values), warn) => {
+            if let Some(w) = warn {
+                state.report(Severity::Warning, w);
             }
+            values
         }
+        (None, Some(w)) => return Err(CommandError::warning(w)),
+        (None, None) => return Err(empty_register(reg)),
     };
     Ok(ResolvedPaste {
         values,

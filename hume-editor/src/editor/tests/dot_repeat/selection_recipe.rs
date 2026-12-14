@@ -290,7 +290,7 @@ fn dot_after_find_is_noop() {
 /// A dot-repeated delete is itself a capture: a bare `p` right after `.`
 /// reads what `.` just deleted, not the clipboard. `replay_dot` runs the
 /// replayed edit through the same `commands::run_body` → `route_kill` →
-/// `capture_to_ring` path a typed `d` takes.
+/// `write_register` path a typed `d` takes.
 #[test]
 fn a_dot_repeated_delete_is_what_p_pastes() {
     let mut ed = editor_from("-[foo]> bar\n");

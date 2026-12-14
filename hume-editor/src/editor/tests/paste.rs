@@ -1530,6 +1530,19 @@ fn smart_paste_black_hole_is_noop() {
     assert_eq!(status(&ed), "register 'b' is empty");
 }
 
+/// `"k` on an empty kill ring is refused as any empty register is.
+#[test]
+fn kill_ring_register_paste_on_an_empty_ring_is_an_empty_register() {
+    let mut ed = editor_from("-[x]>\n");
+
+    ed.handle_key(key('"'));
+    ed.handle_key(key('k'));
+    ed.feed_key(key('p'));
+
+    assert_eq!(ed.doc().text().to_string(), "x\n");
+    assert_eq!(status(&ed), "register 'k' is empty");
+}
+
 /// A smart paste right after a plain paste appends: both read the ring head,
 /// and it matches what's now selected.
 #[test]

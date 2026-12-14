@@ -16,6 +16,8 @@
 /// Display label used when the compiled-in fallback theme is active.
 pub(in crate::editor::commands) const FALLBACK_THEME_LABEL: &str = "fallback (built-in)";
 
+use std::borrow::Cow;
+
 use hume_core::{BufferId, PaneId, Severity};
 use hume_editing::selection::SelectionSet;
 use hume_editing::tab_style::IndentFormat;
@@ -32,7 +34,7 @@ use super::register_ops;
 use crate::editor::error::CommandError;
 use crate::editor::settings::EditorSettings;
 use hume_ops::LineEnd;
-use hume_ops::register::{Piece, Pieces};
+use hume_ops::register::{CLIPBOARD_REGISTER, KILL_RING_REGISTER, Piece, Pieces};
 
 // ── EditorState helpers ───────────────────────────────────────────────────────
 
@@ -54,12 +56,33 @@ impl EditorState {
         (register, typed)
     }
 
-    /// Write `pieces` into `name`, or empty it when there are none, routing
-    /// `'c'` through the OS clipboard. A clipboard write first takes in what
-    /// the clipboard holds, so an outside copy HUME has not seen lands on the
-    /// kill ring instead of being lost.
+    /// Read the text in register `name`, with the warning a clipboard that
+    /// could not be read leaves. `'k'` reads the kill-ring head; `'c'` and
+    /// every other register read as [`register_ops::read_register_text`]
+    /// says.
+    pub(super) fn read_register(&mut self, name: char) -> (Option<Pieces>, Option<String>) {
+        if name == KILL_RING_REGISTER {
+            return (self.kill_ring.head().cloned(), None);
+        }
+        let (pieces, warn) =
+            register_ops::read_register_text(&self.registers, &mut self.clipboard, name);
+        (pieces.map(Cow::into_owned), warn)
+    }
+
+    /// Write `pieces` into `name`, or empty it when there are none. `'k'`
+    /// pushes them onto the kill ring, which is never emptied; `'c'` routes
+    /// through the OS clipboard. Both first take in what the clipboard holds,
+    /// so an outside copy HUME has not seen lands on the kill ring, below the
+    /// new head, instead of being lost.
     pub(super) fn write_register(&mut self, name: char, pieces: Option<Pieces>) {
-        if name == hume_ops::register::CLIPBOARD_REGISTER {
+        if name == KILL_RING_REGISTER {
+            if let Some(pieces) = pieces {
+                self.take_in_clipboard_at_edit();
+                self.kill_ring.push(pieces);
+            }
+            return;
+        }
+        if name == CLIPBOARD_REGISTER {
             self.take_in_clipboard_at_edit();
         }
         if let Some(w) =
@@ -78,10 +101,7 @@ impl EditorState {
         let Some(yanked) = Pieces::new(yanked) else {
             return;
         };
-        match register {
-            None | Some(hume_ops::register::KILL_RING_REGISTER) => self.capture_to_ring(yanked),
-            Some(reg) => self.write_register(reg, Some(yanked)),
-        }
+        self.write_register(register.unwrap_or(KILL_RING_REGISTER), Some(yanked));
     }
 }
 
