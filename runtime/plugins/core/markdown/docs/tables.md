@@ -35,8 +35,10 @@ row, such as a shell pipeline in a code block, is not a table.
 
 An offset falls in the first cell whose end, its closing pipe or the line end, is at or
 after it: a pipe belongs to the cell before it, the prefix and a leading pipe to the first
-cell, and anything past the last cell to the last cell. An empty cell has nothing to
-select, so `m i |` drops a selection on it and `m |` counts its row as skipped.
+cell, and anything past the last cell to the last cell. An empty cell, two pipes with
+nothing between them, has nothing to select, so `m i |` and `m a |` drop a selection on it
+and `m |` counts its row as skipped. A cell of blanks only is not empty: `m i |` trims its
+blanks to a cursor in it.
 
 ## Whole columns
 

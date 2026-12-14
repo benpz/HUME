@@ -153,14 +153,14 @@ Lines count as a table only below a header with a `---` row. Cells follow the te
 
 ### Selecting cells
 
-`m i |` selects the text of the cell each selection is in, without the blanks around it. A blank cell gets a cursor instead. `m a |` also takes the `|` before the cell and the blanks after it, so `d` removes the cell from its row. `m i |` and `m a |` drop the selections outside a table.
+`m i |` selects the text of the cell each selection is in, without the blanks around it. A cell of blanks only gets a cursor instead. An empty cell, `||` with nothing between the pipes, has nothing to select, so `m i |` and `m a |` drop a selection in one. `m a |` also takes the `|` before the cell and the blanks after it, so `d` removes the cell from its row. `m i |` and `m a |` drop the selections outside a table.
 
 ### Selecting a column
 
 `m |` selects the cells of the main selection's column, one per row, the header included.
 
-- A blank cell gets a cursor instead.
-- It leaves out a row with no cell in that column, or an empty one, and tells you how many it left out.
+- A cell of blanks only gets a cursor instead.
+- It leaves out a row with no cell in that column, or with an empty cell (`||`) there, and tells you how many it left out.
 - `m a |` on the whole column `m |` selects takes the column's `---` too, so `m |`, `m a |`, `d` deletes the column.
 
 `m |` keeps the cell you were in as the main selection, so with the cursor in a header cell, `m |` then `Ctrl-,` (kitty only) selects the column in every row below the header; `x` then grows each selection to its whole row.
