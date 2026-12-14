@@ -266,6 +266,34 @@ fn clearing_the_clipboard_register_makes_the_text_it_held_new_again() {
 }
 
 #[test]
+fn text_a_failed_clipboard_write_left_is_not_new() {
+    let mut regs = RegisterSet::new();
+    let blob = regs.write_clipboard(ps(&["a"])).to_owned();
+    regs.clipboard_write_failed("X".to_string());
+    assert_eq!(regs.take_in_clipboard("X".to_string()), None);
+    assert_eq!(regs.take_in_clipboard(blob), None);
+    assert_eq!(clipboard_pieces(&regs), Some(&ps(&["a"])));
+}
+
+#[test]
+fn a_later_clipboard_write_makes_the_leftover_text_new_again() {
+    let mut regs = RegisterSet::new();
+    regs.write_clipboard(ps(&["a"]));
+    regs.clipboard_write_failed("X".to_string());
+    regs.write_clipboard(ps(&["b"]));
+    assert_eq!(regs.take_in_clipboard("X".to_string()), Some(ps(&["X"])));
+}
+
+#[test]
+fn taking_in_other_text_makes_the_leftover_text_new_again() {
+    let mut regs = RegisterSet::new();
+    regs.write_clipboard(ps(&["a"]));
+    regs.clipboard_write_failed("X".to_string());
+    assert_eq!(regs.take_in_clipboard("Q".to_string()), Some(ps(&["Q"])));
+    assert_eq!(regs.take_in_clipboard("X".to_string()), Some(ps(&["X"])));
+}
+
+#[test]
 fn an_empty_search_pattern_leaves_no_search_register() {
     let mut regs = RegisterSet::new();
     regs.set_search_register("foo".to_string());

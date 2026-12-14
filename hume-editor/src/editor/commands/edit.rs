@@ -9,7 +9,7 @@ use hume_ops::edit::{
     delete_selection, delete_selection_content, delete_word_backward, indent_lines,
     join_comment_sites, plan_increment, plan_join_lines, replace_selections, unindent_lines,
 };
-use hume_ops::register::{CLIPBOARD_REGISTER, KILL_RING_REGISTER, Pieces};
+use hume_ops::register::Pieces;
 use hume_ops::surround::wrap_each_selection;
 
 use super::super::{EditorState, doc_ops};
@@ -137,7 +137,8 @@ pub(in crate::editor) fn cmd_select_last_insertion(
 
 /// Yank selections without deleting.
 ///
-/// **Bare default**: writes to the system clipboard AND pushes to the kill ring.
+/// **Bare default**: writes to the system clipboard AND pushes to the kill
+/// ring (`write_bare_yank`).
 /// **Explicit register**: routes through `write_register`.
 pub(in crate::editor) fn cmd_yank(
     state: &mut EditorState,
@@ -153,10 +154,7 @@ pub(in crate::editor) fn cmd_yank(
         return Ok(());
     };
     match register {
-        None => {
-            state.write_register(CLIPBOARD_REGISTER, Some(yanked.clone()));
-            state.write_register(KILL_RING_REGISTER, Some(yanked));
-        }
+        None => state.write_bare_yank(yanked),
         Some(reg) => state.write_register(reg, Some(yanked)),
     }
     Ok(())

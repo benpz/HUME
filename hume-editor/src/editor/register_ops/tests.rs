@@ -213,3 +213,17 @@ fn unavailable_emptying_write_warns_without_a_kept_copy() {
     insta::assert_snapshot!(warn.unwrap_or_default(), @"system clipboard unavailable (The selected clipboard is not supported with the current system configuration.), emptied through the terminal (OSC 52)");
     assert_eq!(cb.take_pending_osc52().as_deref(), Some(""));
 }
+
+#[test]
+fn text_a_failed_write_leaves_on_the_clipboard_is_not_taken_in() {
+    let mut regs = RegisterSet::new();
+    let mut cb = SystemClipboard::new_unavailable();
+    cb.set_read_only_content("X");
+    super::write_register(
+        &mut regs,
+        &mut cb,
+        CLIPBOARD_REGISTER,
+        Some(Pieces::of(["a"])),
+    );
+    assert_eq!(super::take_in_clipboard(&mut regs, &mut cb), Ok(None));
+}

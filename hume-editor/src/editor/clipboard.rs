@@ -27,6 +27,9 @@ enum Backend {
     /// In-process virtual clipboard; `None` until first written or seeded.
     #[cfg(test)]
     Mock(Option<String>),
+    /// Reads give this text and every write fails.
+    #[cfg(test)]
+    ReadOnly(String),
 }
 
 /// Outcome of [`SystemClipboard::read`].
@@ -79,7 +82,9 @@ impl SystemClipboard {
             },
             Backend::Osc52 => ClipboardRead::Mirror,
             #[cfg(test)]
-            Backend::Mock(Some(text)) => ClipboardRead::Text(text.clone()),
+            Backend::Mock(Some(text)) | Backend::ReadOnly(text) => {
+                ClipboardRead::Text(text.clone())
+            }
             #[cfg(test)]
             Backend::Unavailable | Backend::Mock(None) => {
                 ClipboardRead::Failed(arboard::Error::ClipboardNotSupported.to_string())
@@ -95,7 +100,9 @@ impl SystemClipboard {
                 return Ok(());
             }
             #[cfg(test)]
-            Backend::Unavailable => Err(arboard::Error::ClipboardNotSupported.to_string()),
+            Backend::Unavailable | Backend::ReadOnly(_) => {
+                Err(arboard::Error::ClipboardNotSupported.to_string())
+            }
             #[cfg(test)]
             Backend::Mock(content) => {
                 *content = Some(text.to_string());
@@ -138,6 +145,12 @@ impl SystemClipboard {
     #[cfg(test)]
     pub(in crate::editor) fn set_mock_content(&mut self, text: &str) {
         self.backend = Backend::Mock(Some(text.to_string()));
+    }
+
+    /// Engage a clipboard that holds `text` and refuses every write.
+    #[cfg(test)]
+    pub(in crate::editor) fn set_read_only_content(&mut self, text: &str) {
+        self.backend = Backend::ReadOnly(text.to_string());
     }
 }
 

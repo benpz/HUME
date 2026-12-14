@@ -18,7 +18,7 @@ pub(in crate::editor::commands) const FALLBACK_THEME_LABEL: &str = "fallback (bu
 
 use std::borrow::Cow;
 
-use hume_core::{BufferId, PaneId, Severity};
+use hume_core::{BufferId, PaneId};
 use hume_editing::selection::SelectionSet;
 use hume_editing::tab_style::IndentFormat;
 use hume_engine::display_lines::DisplayColTarget;
@@ -34,7 +34,7 @@ use super::register_ops;
 use crate::editor::error::CommandError;
 use crate::editor::settings::EditorSettings;
 use hume_ops::LineEnd;
-use hume_ops::register::{CLIPBOARD_REGISTER, KILL_RING_REGISTER, Piece, Pieces};
+use hume_ops::register::{KILL_RING_REGISTER, Piece, Pieces};
 
 // ── EditorState helpers ───────────────────────────────────────────────────────
 
@@ -67,29 +67,6 @@ impl EditorState {
         let (pieces, warn) =
             register_ops::read_register_text(&self.registers, &mut self.clipboard, name);
         (pieces.map(Cow::into_owned), warn)
-    }
-
-    /// Write `pieces` into `name`, or empty it when there are none. `'k'`
-    /// pushes them onto the kill ring, which is never emptied; `'c'` routes
-    /// through the OS clipboard. Both first take in what the clipboard holds,
-    /// so an outside copy HUME has not seen lands on the kill ring, below the
-    /// new head, instead of being lost.
-    pub(super) fn write_register(&mut self, name: char, pieces: Option<Pieces>) {
-        if name == KILL_RING_REGISTER {
-            if let Some(pieces) = pieces {
-                self.take_in_clipboard_at_edit();
-                self.kill_ring.push(pieces);
-            }
-            return;
-        }
-        if name == CLIPBOARD_REGISTER {
-            self.take_in_clipboard_at_edit();
-        }
-        if let Some(w) =
-            register_ops::write_register(&mut self.registers, &mut self.clipboard, name, pieces)
-        {
-            self.report(Severity::Warning, w);
-        }
     }
 
     /// Route a kill (`d`/`c`) yank: bare default and `"k` both go to the kill
@@ -427,6 +404,7 @@ mod pane;
 mod paste;
 mod pipe;
 mod pipeline;
+mod register_write;
 mod scroll;
 mod search;
 mod selection_history;

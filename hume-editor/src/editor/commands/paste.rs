@@ -257,15 +257,6 @@ fn do_paste(
     plan_register_paste(state, focused, buf, replaced, values, lands)
 }
 
-/// The kill-ring head, or the refusal for an empty ring.
-fn kill_ring_head(state: &EditorState) -> Result<Pieces, CommandError> {
-    state
-        .kill_ring
-        .head()
-        .cloned()
-        .ok_or_else(|| CommandError::transient("kill ring is empty"))
-}
-
 /// The refusal for a register with nothing in it.
 fn empty_register(reg: char) -> CommandError {
     CommandError::transient(format!("register '{reg}' is empty"))
@@ -336,8 +327,13 @@ fn resolve(
 /// Bare `paste-*` resolution: the kill-ring head. The clipboard is not taken
 /// in.
 fn resolve_plain_bare(state: &mut EditorState) -> Result<ResolvedPaste, CommandError> {
+    let values = state
+        .kill_ring
+        .head()
+        .cloned()
+        .ok_or_else(|| CommandError::transient("kill ring is empty"))?;
     Ok(ResolvedPaste {
-        values: kill_ring_head(state)?,
+        values,
         bare: true,
         recorded: None,
     })

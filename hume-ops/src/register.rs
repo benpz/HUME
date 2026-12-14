@@ -354,6 +354,10 @@ pub struct RegisterSet {
     /// its pieces (preserving multi-selection boundaries and shapes) are
     /// preferred over the flattened single-string OS clipboard representation.
     clipboard_blob: Option<String>,
+    /// The text a failed write of `clipboard_blob` left on the OS clipboard,
+    /// raw. The clipboard may hold either text after such a write, the blob
+    /// when the terminal set it instead, so neither is an outside copy.
+    clipboard_unreplaced: Option<String>,
 }
 
 impl RegisterSet {
@@ -395,6 +399,7 @@ impl RegisterSet {
     /// is new whatever it is.
     pub fn clear_clipboard(&mut self) -> &str {
         self.write_text_or_clear(CLIPBOARD_REGISTER, None);
+        self.clipboard_unreplaced = None;
         self.clipboard_blob.insert(String::new())
     }
 
@@ -411,7 +416,15 @@ impl RegisterSet {
             blob.push_str(v.text());
         }
         self.write_text(CLIPBOARD_REGISTER, values);
+        self.clipboard_unreplaced = None;
         self.clipboard_blob.insert(blob)
+    }
+
+    /// Record that the write of the text [`Self::write_clipboard`] or
+    /// [`Self::clear_clipboard`] returned failed and left `held`, the OS
+    /// clipboard's text as read, in place.
+    pub fn clipboard_write_failed(&mut self, held: String) {
+        self.clipboard_unreplaced = Some(held);
     }
 
     /// Take in `raw`, the OS clipboard's text as read, when HUME has not seen
@@ -424,6 +437,7 @@ impl RegisterSet {
         let pieces = Pieces::new([raw.as_str()])?;
         self.write_text(CLIPBOARD_REGISTER, pieces.clone());
         self.clipboard_blob = Some(raw);
+        self.clipboard_unreplaced = None;
         Some(pieces)
     }
 
@@ -442,10 +456,13 @@ impl RegisterSet {
     }
 
     /// Whether `raw`, the OS clipboard's text as read, is the text HUME last
-    /// wrote or took in. Compared before line endings are normalized, so the
-    /// same CRLF text is never new twice.
+    /// wrote or took in, or the text a failed write left there. Compared
+    /// before line endings are normalized, so the same CRLF text is never new
+    /// twice.
     pub fn is_own_clipboard(&self, raw: &str) -> bool {
-        self.clipboard_blob.as_deref() == Some(raw)
+        [&self.clipboard_blob, &self.clipboard_unreplaced]
+            .into_iter()
+            .any(|seen| seen.as_deref() == Some(raw))
     }
 
     #[cfg(any(test, feature = "test-util"))]

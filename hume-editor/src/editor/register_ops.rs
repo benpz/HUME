@@ -24,8 +24,9 @@ use hume_ops::register::{CLIPBOARD_REGISTER, Pieces, RegisterSet};
 ///   holding no text reads as an empty register.
 /// - All others (`'0'`–`'9'`, etc.) → in-memory `RegisterSet`.
 ///
-/// The kill-ring register (`'k'`) and black-hole register (`'b'`) are handled
-/// upstream in `resolve_explicit_register`; this function is not called for them.
+/// The kill-ring register (`'k'`) is not read here: `EditorState::read_register`
+/// reads the ring's head. The black-hole register (`'b'`) holds nothing in the
+/// `RegisterSet`, so it reads as empty.
 pub(in crate::editor) fn read_register_text<'a>(
     registers: &'a RegisterSet,
     clipboard: &mut SystemClipboard,
@@ -74,8 +75,9 @@ pub(in crate::editor) fn read_register_text<'a>(
 /// leaves holding no text.
 ///
 /// Returns `Some(warning)` if the native clipboard write failed; the text, or
-/// the emptying, is then sent through OSC 52 instead. The in-memory mirror is
-/// always updated.
+/// the emptying, is then sent through OSC 52 instead, and the text the
+/// clipboard still holds is recorded as seen, so no take-in reads it as an
+/// outside copy. The in-memory mirror is always updated.
 pub(in crate::editor) fn write_register(
     registers: &mut RegisterSet,
     clipboard: &mut SystemClipboard,
@@ -96,10 +98,11 @@ pub(in crate::editor) fn write_register(
             "emptied through the terminal (OSC 52)",
         ),
     };
-    clipboard
-        .write(blob)
-        .err()
-        .map(|e| format!("{}, {outcome}", clipboard_unavailable(&e)))
+    let failure = clipboard.write(blob).err()?;
+    if let ClipboardRead::Text(held) = clipboard.read() {
+        registers.clipboard_write_failed(held);
+    }
+    Some(format!("{}, {outcome}", clipboard_unavailable(&failure)))
 }
 
 /// Take in the OS clipboard when it holds text HUME has not seen (see

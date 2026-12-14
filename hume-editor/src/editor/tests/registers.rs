@@ -219,6 +219,60 @@ fn kill_ring_register_yank_pushes_ring_only() {
     );
 }
 
+/// A bare `y` whose clipboard write fails keeps its text in the in-memory
+/// `c` register, above the other application's text on the kill ring.
+#[test]
+fn a_bare_yank_keeps_its_text_in_memory_when_the_clipboard_write_fails() {
+    use hume_ops::register::CLIPBOARD_REGISTER;
+
+    let mut ed = editor_from("-[hell]>o\n");
+    ed.state.clipboard.set_read_only_content("X");
+
+    ed.feed_key(key('y'));
+
+    assert_eq!(reg(&ed, CLIPBOARD_REGISTER), ["hell"]);
+    assert_eq!(ed.state.kill_ring.head(), Some(&ps(&["hell"])));
+    assert_eq!(ed.state.kill_ring.len(), 2);
+}
+
+/// After a bare `y` whose clipboard write failed, the text the clipboard
+/// still holds is not new: `p` pastes the yank.
+#[test]
+fn p_after_a_yank_whose_clipboard_write_failed_pastes_the_yank() {
+    let mut ed = editor_from("-[hell]>o\n");
+    ed.state.clipboard.set_read_only_content("X");
+
+    ed.feed_keys([key('y'), key('p')]);
+
+    assert_eq!(state(&ed), "hell-[hell]>o\n");
+}
+
+/// A kill after such a yank leaves the yank in the in-memory `c` register.
+#[test]
+fn a_kill_after_a_yank_whose_clipboard_write_failed_keeps_the_yank_in_memory() {
+    use hume_ops::register::CLIPBOARD_REGISTER;
+
+    let mut ed = editor_from("-[ab]>cd\n");
+    ed.state.clipboard.set_read_only_content("X");
+
+    ed.feed_keys([key('y'), key('d')]);
+
+    assert_eq!(reg(&ed, CLIPBOARD_REGISTER), ["ab"]);
+}
+
+/// `"cp` after such a yank gives each cursor its own piece from memory.
+#[test]
+fn a_clipboard_register_paste_after_a_failed_write_reads_the_yank_from_memory() {
+    use hume_ops::register::CLIPBOARD_REGISTER;
+
+    let mut ed = editor_from("-{a}>b-[c]>d\n");
+    ed.state.clipboard.set_read_only_content("X");
+
+    ed.feed_keys([key('y'), key('"'), key(CLIPBOARD_REGISTER), key('p')]);
+
+    assert_eq!(state(&ed), "a-{a}>bc-[c]>d\n");
+}
+
 /// `"kd` deletes and pushes to the ring, identical to bare `d`.
 #[test]
 fn kill_ring_register_delete_pushes_ring() {
