@@ -8,8 +8,6 @@
 //! `commands::insert_default_key`. See that function's own doc (`commands/
 //! insert_keys.rs`) for why it's a free function rather than inlined here.
 
-use std::rc::Rc;
-
 use termina::event::KeyEvent;
 
 use hume_core::{BindMode, BufferId, PaneId};
@@ -137,9 +135,8 @@ fn insert_paste(
     _r: LayerRef,
     text: PastedText,
 ) -> Result<PlannedPaste, CommandError> {
-    let values = text.into_values();
-    let planned = state.plan_insert_mode_paste(view, Rc::clone(&values))?;
-    state.record_paste(values);
+    let planned = state.plan_insert_mode_paste(view, &text)?;
+    state.record_paste(text);
     Ok(planned)
 }
 
@@ -206,7 +203,7 @@ fn handle_insert(ed: &mut Editor, key: KeyEvent) {
 impl EditorState {
     // ── Insert mode ───────────────────────────────────────────────────────────
 
-    /// Plan inserting `values` into the focused buffer as one grouped edit,
+    /// Plan inserting `text` into the focused buffer as one grouped edit,
     /// placed at the selections as `p` places them: the
     /// Insert-mode paste path. Also used by dot-repeat replay so a replayed
     /// paste re-runs as one edit rather than as synthesized per-char keys
@@ -219,9 +216,9 @@ impl EditorState {
     pub(in crate::editor) fn plan_insert_mode_paste(
         &mut self,
         view: &EngineView,
-        values: Rc<[String]>,
+        text: &PastedText,
     ) -> Result<PlannedPaste, CommandError> {
-        let planned = self.plan_selections_paste(view, values)?;
+        let planned = self.plan_selections_paste(view, text)?;
         self.dismiss_completion(view);
         Ok(planned)
     }

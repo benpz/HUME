@@ -24,12 +24,13 @@ use super::stack::LayerRef;
 /// minibuffer (`flatten_single_line` takes normalized input) and the
 /// insert-session replay log, which no changeset builder normalizes.
 /// Terminals commonly send CR or CRLF for a newline in a bracketed paste.
-pub(in crate::editor) struct PastedText(Vec<String>);
+#[derive(Debug, Clone)]
+pub(in crate::editor) struct PastedText(Rc<[String]>);
 
 impl PastedText {
     /// `None` when every value is empty, which pastes nothing.
     pub(in crate::editor) fn new(values: Vec<String>) -> Option<Self> {
-        let values: Vec<String> = values
+        let values: Rc<[String]> = values
             .into_iter()
             .map(normalize_line_endings_owned)
             .collect();
@@ -38,15 +39,16 @@ impl PastedText {
 
     /// Every value in order, joined and flattened to one line.
     pub(in crate::editor) fn single_line(&self) -> String {
-        let joined = match self.0.as_slice() {
+        let joined = match self.values() {
             [one] => Cow::Borrowed(one.as_str()),
             values => Cow::Owned(values.concat()),
         };
         flatten_single_line(&joined)
     }
 
-    pub(in crate::editor) fn into_values(self) -> Rc<[String]> {
-        self.0.into()
+    /// Every value in order, at least one of them with text.
+    pub(in crate::editor) fn values(&self) -> &[String] {
+        &self.0
     }
 }
 

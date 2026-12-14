@@ -1,11 +1,10 @@
 //! `on-paste` handlers: what each paste path hands them, how their answers
 //! land, and what a handler may not do.
 
-use std::rc::Rc;
-
 use super::*;
 use crate::editor::commands;
 use crate::editor::dispatch::CmdCtx;
+use crate::editor::input_stack::PastedText;
 use crate::editor::paste_plan::{PastePlan, PlannedPaste};
 use crate::editor::registry::MappableCommand;
 use pretty_assertions::assert_eq;
@@ -608,9 +607,10 @@ fn planned_by(ed: &mut Editor, name: &str) -> PlannedPaste {
 
 /// A terminal paste of `values` planned at the focused pane's selections.
 fn planned_paste_of(ed: &mut Editor, values: &[&str]) -> PlannedPaste {
-    let values: Rc<[String]> = values.iter().map(|v| (*v).to_owned()).collect();
+    let text = PastedText::new(values.iter().map(|v| (*v).to_owned()).collect())
+        .expect("a paste with text");
     ed.state
-        .plan_selections_paste(&ed.view, values)
+        .plan_selections_paste(&ed.view, &text)
         .expect("the buffer may change")
 }
 

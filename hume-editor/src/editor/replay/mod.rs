@@ -38,8 +38,8 @@ use std::rc::{Rc, Weak};
 
 use super::dispatch::CmdCtx;
 use super::edit_session::InsertSession;
-use super::input_stack::PaneSnapshot;
 use super::input_stack::char::{AfterRead, CharRead};
+use super::input_stack::{PaneSnapshot, PastedText};
 use super::keymap::CanonicalKey;
 use super::pipe_run::RunId;
 use super::registry::{Dispatchable, MappableCommand};
@@ -962,11 +962,11 @@ impl EditorState {
         }
     }
 
-    /// Append a paste of `values` to the open Insert session's recording, if
+    /// Append a paste of `text` to the open Insert session's recording, if
     /// any, unless the code running now belongs to that same change: `.`
     /// re-runs that code (a binding, a command, an answered callback), which
     /// pastes again, so recording the paste too would replay it twice.
-    pub(in crate::editor) fn record_paste(&mut self, values: Rc<[String]>) {
+    pub(in crate::editor) fn record_paste(&mut self, text: PastedText) {
         let Some(session) = self.input.insert_session() else {
             return;
         };
@@ -980,7 +980,7 @@ impl EditorState {
         {
             return;
         }
-        rec.action.transcript.push(Input::Paste(values));
+        rec.action.transcript.push(Input::Paste(text));
     }
 
     /// Record the Insert-key binding `name` about to dispatch, before its
@@ -1439,10 +1439,8 @@ impl Editor {
                         .expect("a replayed Insert key runs in the replayed Insert session");
                     commands::insert_default_key(&mut self.state, &mut self.view, &entry, fp, *key);
                 }
-                Input::Paste(values) => {
-                    let planned = self
-                        .state
-                        .plan_insert_mode_paste(&self.view, Rc::clone(values));
+                Input::Paste(text) => {
+                    let planned = self.state.plan_insert_mode_paste(&self.view, text);
                     self.finish_planned_paste(planned);
                 }
                 Input::Result(r) => {

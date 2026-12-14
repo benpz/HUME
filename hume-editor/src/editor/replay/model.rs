@@ -10,6 +10,7 @@ use hume_ops::register::Pieces;
 use termina::event::KeyEvent;
 
 use super::{BindingId, SelectionStep};
+use crate::editor::input_stack::PastedText;
 use crate::editor::keymap::CanonicalKey;
 
 /// The user's choice at one interactive input: a character read, a picker,
@@ -138,7 +139,7 @@ pub(crate) enum Input {
     /// ([`EditorState::record_paste`](crate::editor::EditorState::record_paste)),
     /// replayed as one bulk insert rather than synthetic per-char keys: a
     /// synthesized `Enter` would auto-indent, which a real paste never does.
-    Paste(Rc<[String]>),
+    Paste(PastedText),
     /// A key bound in the Insert keymap, re-run on replay through
     /// [`Editor::dispatch`](crate::editor::Editor::dispatch) as the live key
     /// was, so it decides again at the new cursor, its own `call!`s, register

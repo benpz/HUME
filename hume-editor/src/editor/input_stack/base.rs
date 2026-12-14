@@ -206,7 +206,7 @@ fn paste_over_selections(
     _r: LayerRef,
     text: PastedText,
 ) -> Result<PlannedPaste, CommandError> {
-    state.plan_selections_paste(view, text.into_values())
+    state.plan_selections_paste(view, &text)
 }
 
 // ── Normal mode ───────────────────────────────────────────────────────────

@@ -29,6 +29,7 @@ use super::buffer::store::BufferStore;
 use super::commands::{RegisterLanding, RegisterPaste};
 use super::error::CommandError;
 use super::event::ON_PASTE;
+use super::input_stack::PastedText;
 use super::{Editor, EditorState, commands, doc_ops};
 
 /// What a planned paste pastes, and how it lands.
@@ -259,19 +260,19 @@ impl EditorState {
         }
     }
 
-    /// Plan the paste of `values` at the focused pane's selections, placed
+    /// Plan the paste of `text` at the focused pane's selections, placed
     /// as `p` places them. `Err` when the buffer's text may not change.
     pub(in crate::editor) fn plan_selections_paste(
         &mut self,
         view: &EngineView,
-        values: Rc<[String]>,
+        text: &PastedText,
     ) -> Result<PlannedPaste, CommandError> {
         let pane = view.focused_pane();
         let buf = view.panes[pane].buffer_id();
         doc_ops::text_gate(&self.buffers, buf)?;
         let sels = self.panes.entries.seeded(pane, buf).selections().clone();
         let replaced = Rc::new(Replaced::new(self.buffers.get(buf).text(), sels));
-        let placed = insert_placed(&values, replaced.len());
+        let placed = insert_placed(text.values(), replaced.len());
         Ok(PlannedPaste::new(
             &self.buffers,
             pane,
