@@ -1,7 +1,5 @@
 //! Character/string insertion, auto-indent on Enter/`o`/`O`, and Tab.
 
-use std::borrow::Cow;
-
 use hume_editing::edit::Edited;
 use hume_editing::edit::Landing;
 use hume_editing::indent::BreakIndent;
@@ -9,10 +7,11 @@ use hume_editing::selection::{EditView, SelectionView};
 use hume_editing::state::EditState;
 use hume_editing::tab_style::{IndentFormat, TabStyle};
 use hume_editing::text::{BufferText, TextVersion};
-use hume_rope::cluster::{ClusterRange, ClusterStart};
+use hume_rope::cluster::{ClusterBound, ClusterRange, ClusterStart};
+use hume_rope::column::BufferLineCol;
 use hume_rope::line::ContentLine;
 use hume_rope::offset::{CharOffset, ExclusiveRange};
-use hume_rope::width::{indent_stop, str_width, tab_advance};
+use hume_rope::width::{indent_stop, tab_advance};
 
 use super::apply_edit;
 use super::comment::{CommentSites, SiteComments};
@@ -496,23 +495,20 @@ pub fn insert_tab(state: EditState, format: IndentFormat) -> Edited {
 /// stop, not from where it stood before the spaces went in.
 fn spaces_to_stops(state: EditState, tab_width: u8) -> Edited {
     // The previous cursor's line, where it inserted, and the column it left.
-    let mut prev: Option<(ContentLine, CharOffset, usize)> = None;
+    let mut prev: Option<(ContentLine, ClusterBound, BufferLineCol)> = None;
     apply_edit(state, |b, sel| {
         let text = b.text();
         let at = sel.start();
         let line = text.char_to_line(at.offset());
-        let col = match prev {
-            Some((prev_line, prev_at, prev_col)) if prev_line == line => {
-                let between = text.slice(ExclusiveRange::new(prev_at, at.offset()));
-                prev_col + str_width(&Cow::from(between), prev_col, tab_width)
-            }
-            _ => text
-                .columns()
-                .display_col(line, at.offset(), tab_width)
-                .get() as usize,
+        let (from, from_col) = match prev {
+            Some((prev_line, prev_at, prev_col)) if prev_line == line => (prev_at, prev_col),
+            _ => (text.lines().start(line).into(), BufferLineCol::new(0)),
         };
-        let n = tab_advance(col, tab_width);
-        prev = Some((line, at.offset(), col + n));
+        let col = text
+            .columns()
+            .display_col_after(from, at.offset(), from_col, tab_width);
+        let n = tab_advance(col.get() as usize, tab_width);
+        prev = Some((line, at.into(), col.advance_saturating(n as u32)));
         let mark = b.insert(at, &" ".repeat(n));
         Landing::cursor(mark.end())
     })

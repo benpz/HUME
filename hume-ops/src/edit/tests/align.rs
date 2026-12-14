@@ -437,6 +437,17 @@ fn align_leaves_a_selection_of_only_whitespace_out_of_the_slots() {
 }
 
 #[test]
+fn align_measures_a_later_slot_across_a_selection_of_only_whitespace() {
+    // On the second line "b" sits on column 4, past the selected space
+    // between the slots: one space takes it to the primary's column 5.
+    assert_state!(
+        "-{a}>    -[b]>\n-[a]> -[ ]> -[b]>\n",
+        |(text, sels)| align_selections(test_fixtures::testing::state(text, sels), 4),
+        "-{a}>    -[b]>\n-[a]> -[ ]>  -[b]>\n"
+    );
+}
+
+#[test]
 fn align_with_a_multiline_primary_changes_nothing() {
     // The primary ends on a line that holds another selection, which must
     // not become the baseline.
