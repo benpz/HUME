@@ -73,6 +73,26 @@ fn a_blank_cell_gives_a_cursor_in_it() {
 }
 
 #[test]
+fn a_cell_trims_no_break_and_ideographic_spaces() {
+    assert_eq!(
+        cell("| \u{3000}中-[文]>\u{3000} | \u{a0}b\u{a0} |\n|---|---|\n"),
+        "| \u{3000}-[中文]>\u{3000} | \u{a0}b\u{a0} |\n|---|---|\n"
+    );
+    assert_eq!(
+        cell("| \u{3000}中文\u{3000} | \u{a0}-[b]>\u{a0} |\n|---|---|\n"),
+        "| \u{3000}中文\u{3000} | \u{a0}-[b]>\u{a0} |\n|---|---|\n"
+    );
+}
+
+#[test]
+fn a_cell_of_no_break_spaces_gives_a_cursor_in_it() {
+    assert_eq!(
+        cell("| a |-[\u{a0}]>\u{a0}| c |\n|---|---|---|\n"),
+        "| a |\u{a0}-[\u{a0}]>| c |\n|---|---|---|\n"
+    );
+}
+
+#[test]
 fn a_cell_of_the_delimiter_row() {
     assert_eq!(
         cell("| aa | bb |\n|----|-[-]>---|\n"),

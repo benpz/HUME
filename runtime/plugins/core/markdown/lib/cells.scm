@@ -4,6 +4,12 @@
 (define md-cells/prefix-pattern "^(?:[ \\t]|>|[-+*][ \\t]|[0-9]{1,9}[.)][ \\t])+")
 (define md-cells/run-pattern "(?:\\\\.|[^|\\n])+")
 (define md-cells/inner-pattern (string-append md-cells/prefix-pattern "|" md-cells/run-pattern))
+;;; The blanks `m i |` trims from a cell's ends, the ones `trim-selection-whitespace` trims within a line.
+(define md-cells/trimmed-blanks (list #\space #\tab #\xA0 #\x3000))
+;;; Within one cell: its text without the blanks at its ends, and its last blank. See docs/tables.md's "Selecting".
+(define md-cells/trimmed-pattern
+  (let ([blanks (list->string md-cells/trimmed-blanks)])
+    (string-append "(?:\\\\.|[^|\\n" blanks "])(?:(?:\\\\.|[^|\\n])*(?:\\\\.|[^|\\n" blanks "]))?|[" blanks "]$")))
 (define md-cells/around-pattern
   (string-append md-cells/prefix-pattern "|\\|(?:\\\\.|[^|\\n])*|" md-cells/run-pattern))
 
@@ -26,6 +32,22 @@
 (define (md-cells/around-start cell) (or (md-cells/cell-pipe-before cell) (md-cells/cell-text-start cell)))
 
 (define (md-cells/empty? cell) (= (md-cells/cell-text-start cell) (md-cells/cell-text-end cell)))
+
+;;; The `(start . end)` columns of `cell` that `m a |` selects, and those between its pipes. `text` is unused,
+;;; for the shape `md-cells/trimmed-span` has.
+(define (md-cells/around-span text cell) (cons (md-cells/around-start cell) (md-cells/cell-text-end cell)))
+(define (md-cells/text-span text cell) (cons (md-cells/cell-text-start cell) (md-cells/cell-text-end cell)))
+
+;;; The columns `m i |` selects in `cell` of the row `text`: its text without the blanks at its ends, an escaped
+;;; character counting as text, or its last blank when it holds only blanks.
+(define (md-cells/trimmed-span text cell)
+  (let ([to (md-cells/cell-text-end cell)])
+    (let loop ([col (md-cells/cell-text-start cell)] [start #f] [end #f])
+      (cond
+        [(>= col to) (if start (cons start end) (cons (- to 1) to))]
+        [(memv (string-ref text col) md-cells/trimmed-blanks) (loop (+ col 1) start end)]
+        [else (let ([next (min to (+ col (if (char=? (string-ref text col) #\\) 2 1)))])
+                (loop next (or start col) next))]))))
 
 (define (md-cells/delimiter-text? text)
   (let* ([from (md-preview/skip-blanks text 0)]

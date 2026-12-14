@@ -35,12 +35,11 @@
 (define (md-tables/cell reader target)
   (list-ref (md-cells/row-cells ((md-tables/rows-row-at reader) (car target))) (cdr target)))
 
-;;; The `(start . end)` chars of the cell `target`, as `m a |` finds it when `around?`, else as `m i |` does.
-(define (md-tables/range reader target around?)
-  (let ([start (car ((md-tables/info reader) (car target)))]
-        [cell (md-tables/cell reader target)])
-    (cons (+ start (if around? (md-cells/around-start cell) (md-cells/cell-text-start cell)))
-          (+ start (md-cells/cell-text-end cell)))))
+;;; The `(start . end)` chars of the cell `target` whose columns `span` gives for the row's text and the cell.
+(define (md-tables/range reader target span)
+  (let* ([info ((md-tables/info reader) (car target))]
+         [cols (span (cdr info) (md-tables/cell reader target))])
+    (cons (+ (car info) (car cols)) (+ (car info) (cdr cols)))))
 
 (define (md-tables/has-cell? reader line index)
   (< index (length (md-cells/row-cells ((md-tables/rows-row-at reader) line)))))
@@ -59,13 +58,25 @@
 
 ;;; One selection per cell of the sorted `targets`, `primary`'s cell primary. See docs/tables.md's "Selecting".
 (define (md-tables/select! pane reader line-command targets primary around?)
-  (let ([wanted (list->set (make-default-comparator) (map (lambda (target) (md-tables/range reader target around?)) targets))]
-        [primary (if (member primary targets) primary (car targets))]
-        [n (length targets)])
+  (let* ([primary (if (member primary targets) primary (car targets))]
+         [narrow! (lambda (pattern span)
+                    (md-tables/narrow! pane pattern
+                                       (map (lambda (target) (md-tables/range reader target span)) targets)
+                                       (md-tables/range reader primary span)))])
     (call! "collapse-selection" pane)
     (call! line-command pane)
     (call! "split-selection-on-newlines" pane)
-    (call! "sift-within" pane (if around? md-cells/around-pattern md-cells/inner-pattern))
+    (if around?
+        (narrow! md-cells/around-pattern md-cells/around-span)
+        (begin
+          (narrow! md-cells/inner-pattern md-cells/text-span)
+          (narrow! md-cells/trimmed-pattern md-cells/trimmed-span)))))
+
+;;; Sifts the selections with `pattern`, then keeps one per range of the sorted `ranges`, with `primary` primary.
+(define (md-tables/narrow! pane pattern ranges primary)
+  (let ([wanted (list->set (make-default-comparator) ranges)]
+        [n (length ranges)])
+    (call! "sift-within" pane pattern)
     (let* ([sels (buffer-selections pane)]
            [flags (map (lambda (sel)
                          (set-contains? wanted (cons (selection-start-char sel) (selection-end-char sel))))
@@ -75,9 +86,8 @@
       (unless (= n (count (lambda (flag) flag) flags))
         (error "markdown: sift-within did not find every table cell"))
       (md-tables/keep! pane flags from)
-      (let ([delta (modulo (- (list-index (lambda (t) (equal? t primary)) targets) kept-before) n)])
-        (when (> delta 0) (call! "cycle-primary-forward" pane delta)))
-      (unless around? (call! "trim-selection-whitespace" pane)))))
+      (let ([delta (modulo (- (list-index (lambda (range) (equal? range primary)) ranges) kept-before) n)])
+        (when (> delta 0) (call! "cycle-primary-forward" pane delta))))))
 
 (define (md-tables/empty-cell? reader cell)
   (md-cells/empty? (md-tables/cell reader cell)))
