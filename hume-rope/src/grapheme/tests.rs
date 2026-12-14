@@ -334,32 +334,47 @@ fn display_col_tab_mid_line_uses_current_display_col() {
     ); // past 'c'
 }
 
-// ── display_col_after ─────────────────────────────────────────────────────
+// ── ColumnWalk ────────────────────────────────────────────────────────────
 
 #[test]
-fn display_col_after_expands_a_tab_from_the_given_column() {
+fn column_walk_expands_a_tab_from_the_given_column() {
     // "a\tb\n" with tw=4: the tab alone reaches the stop after the column it
     // starts on, so starting it on a stop advances a whole stop.
     let buf = rope("a\tb\n");
     let tab = ClusterBound::mint(co(1));
-    assert_eq!(
-        display_col_after(buf.slice(..), tab, co(2), dc(1), 4),
-        dc(4)
-    );
-    assert_eq!(
-        display_col_after(buf.slice(..), tab, co(2), dc(4), 4),
-        dc(8)
-    );
-    assert_eq!(
-        display_col_after(buf.slice(..), tab, co(2), dc(6), 4),
-        dc(8)
-    );
+    let after_tab = ClusterBound::mint(co(2));
+    for (from, to) in [(1, 4), (4, 8), (6, 8)] {
+        let mut walk = ColumnWalk::new(buf.slice(..), tab, dc(from), 4);
+        assert_eq!(walk.advance_to(after_tab), dc(to), "tab from col {from}");
+    }
+}
+
+#[test]
+fn column_walk_continues_from_where_it_stopped() {
     // 'a' (0→1), '\t' (1→4), 'b' (4→5).
-    let line = ClusterBound::TEXT_START;
-    assert_eq!(
-        display_col_after(buf.slice(..), line, co(3), dc(0), 4),
-        dc(5)
-    );
+    let buf = rope("a\tb\n");
+    let mut walk = ColumnWalk::new(buf.slice(..), ClusterBound::TEXT_START, dc(0), 4);
+    assert_eq!(walk.advance_to(ClusterBound::mint(co(1))), dc(1));
+    assert_eq!(walk.col(), dc(1));
+    assert_eq!(walk.advance_to(ClusterBound::mint(co(3))), dc(5));
+}
+
+#[test]
+fn column_walk_yields_each_cluster_with_its_columns() {
+    // tw=4: 'a' 0→1, '\t' 1→4, '漢' 4→6, 'b' 6→7, '\n' at 7.
+    let buf = rope("a\t\u{6f22}b\n");
+    let placed: Vec<(usize, u32, u32)> =
+        ColumnWalk::new(buf.slice(..), ClusterBound::TEXT_START, dc(0), 4)
+            .take(4)
+            .map(|c| {
+                (
+                    c.cluster.start().offset().index(),
+                    c.col.get(),
+                    c.end_col.get(),
+                )
+            })
+            .collect();
+    assert_eq!(placed, [(0, 0, 1), (1, 1, 4), (2, 4, 6), (3, 6, 7)]);
 }
 
 #[test]

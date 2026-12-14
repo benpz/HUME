@@ -605,45 +605,105 @@ pub fn display_col_in_line(
     tab_width: u8,
 ) -> BufferLineCol {
     let line_start = crate::lines::slice_line_start_char(slice, line_idx.into());
-    display_col_after(
+    ColumnWalk::new(
         slice,
         ClusterBound::mint(line_start),
-        char_pos,
         BufferLineCol::new(0),
         tab_width,
     )
+    .walk_until(char_pos)
 }
 
-/// Display column reached by walking from `start` to `end` when `start`
-/// sits on display column `start_col`, with the same tab and width rules as
-/// [`display_col_in_line`]. A tab's width depends on the column it starts
-/// on, so this measures text at a column it does not sit at yet, such as
-/// after spaces are inserted before it. A cluster that straddles `end` is
-/// not counted.
-pub fn display_col_after(
-    slice: RopeSlice<'_>,
-    start: ClusterBound,
-    end: CharOffset,
-    start_col: BufferLineCol,
+/// A walk over clusters that knows the display column each one starts on,
+/// with the same tab and width rules as [`display_col_in_line`]. It starts
+/// from any position and column: a tab's width depends on the column it
+/// starts on, so this measures text at a column it does not sit at yet, such
+/// as after spaces are inserted before it.
+pub struct ColumnWalk<'a> {
+    walk: Graphemes<'a>,
+    col: BufferLineCol,
     tab_width: u8,
-) -> BufferLineCol {
-    let mut display_col = start_col;
-    let mut walk = graphemes_at(slice, start);
-    while walk.char < end {
-        let skipped = walk.skip_plain(end.chars_since(walk.char));
-        display_col = display_col.advance_saturating(skipped as u32);
-        if skipped == 0 {
-            let Some((cluster, text)) = walk.next_with_text() else {
-                break;
-            };
-            if cluster.end > end {
-                break;
-            }
-            let w = crate::width::grapheme_width(&text, display_col.get() as usize, tab_width);
-            display_col = display_col.advance_saturating(w as u32);
+}
+
+/// One cluster of a [`ColumnWalk`] and the columns it spans.
+pub struct PlacedCluster {
+    pub cluster: Cluster,
+    pub col: BufferLineCol,
+    pub end_col: BufferLineCol,
+}
+
+impl<'a> ColumnWalk<'a> {
+    /// The walk from `start`, which sits on column `col`.
+    pub fn new(
+        slice: RopeSlice<'a>,
+        start: ClusterBound,
+        col: BufferLineCol,
+        tab_width: u8,
+    ) -> Self {
+        Self {
+            walk: graphemes_at(slice, start),
+            col,
+            tab_width,
         }
     }
-    display_col
+
+    /// The column the next cluster starts on.
+    pub fn col(&self) -> BufferLineCol {
+        self.col
+    }
+
+    /// Walks every cluster before `end` and returns the column `end` sits on.
+    /// `end` is a bound of the same text at or after the walk's position.
+    pub fn advance_to(&mut self, end: ClusterBound) -> BufferLineCol {
+        let col = self.walk_until(end.offset());
+        debug_assert_eq!(
+            self.walk.char(),
+            end.offset(),
+            "ColumnWalk::advance_to overshot its bound"
+        );
+        col
+    }
+
+    /// Steps over up to `max` plain clusters, one column each, and returns
+    /// how many. See [`Graphemes::skip_plain`].
+    fn skip_plain(&mut self, max: usize) -> usize {
+        let skipped = self.walk.skip_plain(max);
+        self.col = self.col.advance_saturating(skipped as u32);
+        skipped
+    }
+
+    /// Walks the clusters that end by `end` and returns the column reached.
+    /// A cluster that straddles `end` is stepped over but not counted, which
+    /// leaves the walk past its column: only a walk that is then dropped
+    /// calls this with an offset that may fall inside a cluster.
+    fn walk_until(&mut self, end: CharOffset) -> BufferLineCol {
+        while self.walk.char() < end {
+            if self.skip_plain(end.chars_since(self.walk.char())) == 0 {
+                match self.next() {
+                    Some(placed) if placed.cluster.end <= end => {}
+                    Some(placed) => return placed.col,
+                    None => break,
+                }
+            }
+        }
+        self.col
+    }
+}
+
+impl Iterator for ColumnWalk<'_> {
+    type Item = PlacedCluster;
+
+    fn next(&mut self) -> Option<PlacedCluster> {
+        let (cluster, text) = self.walk.next_with_text()?;
+        let col = self.col;
+        let width = crate::width::grapheme_width(&text, col.get() as usize, self.tab_width);
+        self.col = col.advance_saturating(width as u32);
+        Some(PlacedCluster {
+            cluster,
+            col,
+            end_col: self.col,
+        })
+    }
 }
 
 /// Return the char offset on `line_idx` at which the display column first
@@ -679,34 +739,33 @@ pub fn char_pos_at_display_col(
     if target_display_col == BufferLineCol::new(0) {
         return ClusterStart::mint(line_start);
     }
-    let mut display_col = BufferLineCol::new(0);
+    let mut walk = ColumnWalk::new(
+        slice,
+        ClusterBound::mint(line_start),
+        BufferLineCol::new(0),
+        tab_width,
+    );
     let mut pos = line_start;
-    let mut walk = walk_from(slice, line_start);
-    while display_col < target_display_col {
+    while walk.col() < target_display_col {
         // A plain cluster is one column, and none is a `\n`.
-        let skipped = walk.skip_plain(target_display_col.cells_since(display_col) as usize);
-        if skipped > 0 {
-            display_col = display_col.advance_saturating(skipped as u32);
-            pos = walk.char;
+        if walk.skip_plain(target_display_col.cells_since(walk.col()) as usize) > 0 {
+            pos = walk.walk.char();
             continue;
         }
-        let Some((cluster, text)) = walk.next_with_text() else {
+        let Some(placed) = walk.next() else {
             break;
         };
         debug_assert!(
-            cluster.first != '\r',
+            placed.cluster.first != '\r',
             "char_pos_at_display_col: text must be LF-normalized, found a '\\r'"
         );
-        if cluster.first == '\n' {
+        if placed.cluster.first == '\n' {
             break; // end of line: never walk onto the next line
         }
-        let w = crate::width::grapheme_width(&text, display_col.get() as usize, tab_width);
-        let advanced = display_col.advance_saturating(w as u32);
-        if advanced > target_display_col {
+        if placed.end_col > target_display_col {
             break; // this grapheme would overshoot, stop here
         }
-        display_col = advanced;
-        pos = cluster.end;
+        pos = placed.cluster.end;
     }
     // A cluster start: the line's start, or the end of a cluster before the
     // line's `\n`.

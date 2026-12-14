@@ -4,7 +4,7 @@
 
 use hume_rope::cluster::{ClusterBound, ClusterRange, ClusterStart};
 use hume_rope::column::{BufferLineCol, ByteCol, CharCol, GraphemeCol};
-use hume_rope::grapheme::{ClustersBefore, Graphemes};
+use hume_rope::grapheme::{ClustersBefore, ColumnWalk, Graphemes};
 use hume_rope::line::{ContentLine, RopeyLine};
 use hume_rope::offset::{CharOffset, ExclusiveRange};
 
@@ -139,21 +139,9 @@ impl<'a> ColumnView<'a> {
         hume_rope::grapheme::display_col_in_line(self.0.full_slice(), line, char_pos, tab_width)
     }
 
-    /// See [`hume_rope::grapheme::display_col_after`].
-    pub fn display_col_after(
-        self,
-        start: ClusterBound,
-        end: CharOffset,
-        start_col: BufferLineCol,
-        tab_width: u8,
-    ) -> BufferLineCol {
-        hume_rope::grapheme::display_col_after(
-            self.0.full_slice(),
-            start,
-            end,
-            start_col,
-            tab_width,
-        )
+    /// The [`ColumnWalk`] from `start`, which sits on column `col`.
+    pub fn walk(self, start: ClusterBound, col: BufferLineCol, tab_width: u8) -> ColumnWalk<'a> {
+        ColumnWalk::new(self.0.full_slice(), start, col, tab_width)
     }
 
     /// See [`hume_rope::grapheme::char_pos_at_display_col`].

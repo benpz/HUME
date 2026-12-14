@@ -506,7 +506,8 @@ fn spaces_to_stops(state: EditState, tab_width: u8) -> Edited {
         };
         let col = text
             .columns()
-            .display_col_after(from, at.offset(), from_col, tab_width);
+            .walk(from, from_col, tab_width)
+            .advance_to(at.into());
         let n = tab_advance(col.get() as usize, tab_width);
         prev = Some((line, at.into(), col.advance_saturating(n as u32)));
         let mark = b.insert(at, &" ".repeat(n));

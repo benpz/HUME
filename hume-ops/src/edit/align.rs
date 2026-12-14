@@ -8,8 +8,8 @@ use hume_editing::selection::Facing;
 use hume_editing::state::EditState;
 use hume_rope::cluster::{ClusterBound, ClusterRange, ClusterStart};
 use hume_rope::column::BufferLineCol;
+use hume_rope::grapheme::ColumnWalk;
 use hume_rope::line::ContentLine;
-use hume_rope::width::tab_advance;
 
 use super::apply_edit;
 use crate::text_object::trim_blank;
@@ -20,10 +20,10 @@ struct Slotted {
     /// The selection's index in the set.
     index: usize,
     line: ContentLine,
-    /// The whitespace clusters just before `text` that may be deleted, left
-    /// to right, none of them before the end of the previous selection. The
-    /// run they end keeps its first cluster, which is not here.
-    run: Vec<ClusterRange>,
+    /// Where the whitespace just before `text` that may be deleted starts,
+    /// or `text`'s start when none may. That run stops at the end of the
+    /// previous selection and keeps its first cluster.
+    run_start: ClusterStart,
     /// The selection without the blanks at its ends.
     text: ClusterRange,
     /// The column `text` starts on.
@@ -76,9 +76,10 @@ pub fn align_selections(state: EditState, tab_width: u8) -> Edited {
     let columns = text.columns();
 
     // Selections are sorted, so each line's single-line selections are
-    // contiguous, in slot order.
+    // contiguous, in slot order, and one walk measures a line's slots.
     let mut slotted: Vec<Slotted> = Vec::new();
     let mut previous_end = ClusterBound::TEXT_START;
+    let mut line_walk: Option<(ContentLine, ColumnWalk)> = None;
     for sel in view.iter() {
         let covered = sel.covered();
         let floor = previous_end;
@@ -93,36 +94,28 @@ pub fn align_selections(state: EditState, tab_width: u8) -> Edited {
         };
         let line_start = ClusterBound::from(text.lines().start(line));
         let floor = floor.max(line_start);
-        let mut run: Vec<ClusterRange> = clusters
+        let run_start = clusters
             .before(sel_text.start().into())
             .take_while(|c| ClusterBound::from(c.start()) >= floor && is_space_char(c.first()))
-            .map(|c| c.range())
-            .collect();
-        run.pop();
-        run.reverse();
-        let (from, from_col) = match slotted.last() {
-            Some(prev) if prev.line == line => {
-                (prev.text.end(), prev.col.advance_saturating(prev.width))
-            }
-            _ => (line_start, BufferLineCol::new(0)),
+            .last()
+            .and_then(|kept| clusters.next(kept.start()))
+            .unwrap_or(sel_text.start());
+        let mut walk = match line_walk.take() {
+            Some((walk_line, walk)) if walk_line == line => walk,
+            _ => columns.walk(line_start, BufferLineCol::new(0), tab_width),
         };
-        let col = columns.display_col_after(from, sel_text.start().offset(), from_col, tab_width);
+        let col = walk.advance_to(sel_text.start().into());
         let aligned = match sel.facing() {
             Facing::Forward => sel_text.start(),
             Facing::Backward => sel_text.last(),
         };
-        let anchor_col =
-            columns.display_col_after(sel_text.start().into(), aligned.offset(), col, tab_width);
-        let end_col = columns.display_col_after(
-            aligned.into(),
-            sel_text.end().offset(),
-            anchor_col,
-            tab_width,
-        );
+        let anchor_col = walk.advance_to(aligned.into());
+        let end_col = walk.advance_to(sel_text.end());
+        line_walk = Some((line, walk));
         slotted.push(Slotted {
             index: sel.index(),
             line,
-            run,
+            run_start,
             text: sel_text,
             col,
             anchor_width: anchor_col.cells_since(col),
@@ -142,85 +135,71 @@ pub fn align_selections(state: EditState, tab_width: u8) -> Edited {
         .iter()
         .map(|s| s.col.advance_saturating(s.anchor_width))
         .collect();
-    // Where each line's next slot starts walking from, and the column it
-    // lands on once the slots before it have moved. Text from there to the
-    // next slot's removable run is unedited.
-    let mut walk_from: Vec<(ClusterBound, BufferLineCol)> = lines
+    // Each line's walk, on the column it reaches once the slots before it
+    // have moved. Text from there to the next slot's removable run is
+    // unedited.
+    let mut walks: Vec<ColumnWalk> = lines
         .iter()
-        .map(|l| (text.lines().start(l[0].line).into(), BufferLineCol::new(0)))
+        .map(|l| {
+            columns.walk(
+                text.lines().start(l[0].line).into(),
+                BufferLineCol::new(0),
+                tab_width,
+            )
+        })
         .collect();
     let mut shims: Vec<Option<Shim>> = (0..view.len()).map(|_| None).collect();
 
     for (k, &base) in baseline.iter().enumerate() {
-        // Each line's slot-k selection, with the column its text starts on
-        // once its whole removable run is gone.
-        let slot: Vec<Option<(&Slotted, BufferLineCol)>> = lines
+        // Each walk stops where its slot-k text starts once its whole
+        // removable run is gone.
+        for (l, walk) in lines.iter().zip(&mut walks) {
+            if let Some(s) = l.get(k) {
+                walk.advance_to(s.run_start.into());
+            }
+        }
+        let target = lines
             .iter()
-            .zip(&walk_from)
-            .map(|(l, &(at, at_col))| {
-                let s = l.get(k)?;
-                let run_start = s.run.first().map_or(s.text.start(), |c| c.start());
-                let low = columns.display_col_after(at, run_start.offset(), at_col, tab_width);
-                Some((s, low))
-            })
-            .collect();
-        let target = slot
-            .iter()
-            .flatten()
-            .map(|&(s, low)| low.advance_saturating(s.anchor_width))
+            .zip(&walks)
+            .filter_map(|(l, walk)| Some(walk.col().advance_saturating(l.get(k)?.anchor_width)))
             .fold(base, BufferLineCol::max);
 
-        for (&slot, from) in slot.iter().zip(&mut walk_from) {
-            let Some((s, low)) = slot else { continue };
-            // Keep as much of the removable run as still fits before target.
-            let mut start_col = low;
-            let mut kept = 0;
-            for c in &s.run {
-                let col = columns.display_col_after(
-                    c.start().into(),
-                    c.end().offset(),
-                    start_col,
-                    tab_width,
-                );
-                if col.advance_saturating(s.anchor_width) > target {
-                    break;
-                }
-                start_col = col;
-                kept += 1;
-            }
+        for (l, walk) in lines.iter().zip(&mut walks) {
+            let Some(s) = l.get(k) else { continue };
+            // Keep as much of the removable run as still fits before target:
+            // the walk stops on the first cluster that does not, or on the text.
+            let stop = walk
+                .find(|c| {
+                    c.cluster.start() >= s.text.start()
+                        || c.end_col.advance_saturating(s.anchor_width) > target
+                })
+                .expect("a slot's walk reaches its text");
             let landing = target.retreat_saturating(s.anchor_width);
             let moved_width = columns
-                .display_col_after(
-                    s.text.start().into(),
-                    s.text.end().offset(),
-                    landing,
-                    tab_width,
-                )
+                .walk(s.text.start().into(), landing, tab_width)
+                .advance_to(s.text.end())
                 .cells_since(landing);
-            let mut retab = Vec::new();
-            if moved_width != s.width {
-                let mut bound = ClusterBound::from(s.text.start());
-                let mut col = s.col;
-                for tab in clusters
-                    .graphemes_at(s.text.start().into())
-                    .take_while(|c| c.start() <= s.text.last())
-                    .filter(|c| c.as_char() == Some('\t'))
-                {
-                    let tab_col =
-                        columns.display_col_after(bound, tab.start().offset(), col, tab_width);
-                    let cells = tab_advance(tab_col.get() as usize, tab_width);
-                    retab.push((tab.range(), cells));
-                    bound = tab.end();
-                    col = tab_col.advance_saturating(cells as u32);
-                }
-            }
+            let retab = if moved_width == s.width {
+                Vec::new()
+            } else {
+                columns
+                    .walk(s.text.start().into(), s.col, tab_width)
+                    .take_while(|c| c.cluster.start() <= s.text.last())
+                    .filter(|c| c.cluster.as_char() == Some('\t'))
+                    .map(|c| (c.cluster.range(), c.end_col.cells_since(c.col) as usize))
+                    .collect()
+            };
             shims[s.index] = Some(Shim {
-                remove: s.run[kept..].iter().copied().reduce(ClusterRange::hull),
+                remove: ClusterRange::between(
+                    text.full_slice(),
+                    stop.cluster.start(),
+                    s.text.start().into(),
+                ),
                 retab,
                 at: s.text.start(),
-                pad: landing.cells_since(start_col) as usize,
+                pad: landing.cells_since(stop.col) as usize,
             });
-            *from = (s.text.end(), landing.advance_saturating(s.width));
+            *walk = columns.walk(s.text.end(), landing.advance_saturating(s.width), tab_width);
         }
     }
 
