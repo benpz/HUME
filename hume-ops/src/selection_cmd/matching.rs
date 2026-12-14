@@ -72,21 +72,15 @@ pub fn cmd_split_selection_on_newlines(
 /// Returns `None` when no matches are found in any selection; the caller
 /// should keep the original selections unchanged.
 pub fn sift_matches_within(state: EditState, regex: &Regex) -> Option<EditState> {
-    let mut matches: Vec<Vec<Selection>> = state
-        .view()
-        .iter()
-        .map(|sel| {
+    state
+        .try_flat_map(|sel| {
             sel.content()
                 .into_iter()
                 .flat_map(|content| find_matches_in_range(sel.text(), regex, content))
                 .map(|span| Selection::covering(span, Facing::Forward))
-                .collect()
+                .collect::<Vec<_>>()
         })
-        .collect();
-    if matches.iter().all(Vec::is_empty) {
-        return None;
-    }
-    Some(state.flat_map(|sel| std::mem::take(&mut matches[sel.index()])))
+        .ok()
 }
 
 // ── Trim whitespace ───────────────────────────────────────────────────────────
@@ -103,16 +97,12 @@ pub fn cmd_trim_selection_whitespace(
     _count: usize,
     _mode: MotionMode,
 ) -> EditState {
-    let all_blank = state
-        .view()
-        .iter()
-        .all(|sel| trim_blank(sel.text(), sel.covered()).is_none());
-    if all_blank {
-        return state.map(|sel| sel.selection().to_head());
-    }
-    state.flat_map(|sel| {
-        trim_blank(sel.text(), sel.covered()).map(|range| Selection::covering(range, sel.facing()))
-    })
+    state
+        .try_flat_map(|sel| {
+            trim_blank(sel.text(), sel.covered())
+                .map(|range| Selection::covering(range, sel.facing()))
+        })
+        .unwrap_or_else(|state| state.map(|sel| sel.selection().to_head()))
 }
 
 #[cfg(test)]

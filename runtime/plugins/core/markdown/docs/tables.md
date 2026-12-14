@@ -63,10 +63,11 @@ target from the text, so one with no target changes nothing, then `md-tables/sel
    the selections the sift leaves, or the command raises.
 4. `m i |` and `m |` narrow once more, inside the kept cells, with the trimmed pattern. It
    matches a cell's text without the blanks at its ends (spaces, tabs, no-break and
-   ideographic spaces, the ones `trim-selection-whitespace` trims), and also each cell's
-   last blank, as `$` ends the selection. That blank is a target only in a cell of blanks
-   only, so in a cell with text `md-tables/keep!` drops it. `trim-selection-whitespace`
-   would drop a cell of blanks only when another cell has text.
+   ideographic spaces, the ones `trim-selection-whitespace` trims), then the cell's last
+   blank, which `$` anchors. A cell's target is its first match, so the last blank is the
+   target only of a cell of blanks only, and `md-tables/keep!` drops it from a cell with
+   text. `trim-selection-whitespace` would drop a cell of blanks only when another cell has
+   text.
 
 `md-tables/keep!` walks the selections once from the primary, in order and wrapping,
 passing a run to keep with one counted `cycle-primary-forward` and dropping a run with one

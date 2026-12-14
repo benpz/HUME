@@ -78,6 +78,15 @@ fn flat_map_passes_a_dropped_primary_to_the_next_selection() {
 }
 
 #[test]
+fn try_flat_map_returns_the_state_when_every_selection_is_dropped() {
+    let dropped = parse("-[a]>b-{c}>\n").try_flat_map(|_| None);
+    let shown_either = dropped
+        .map(|state| shown(&state))
+        .map_err(|state| shown(&state));
+    assert_eq!(shown_either, Err("-[a]>b-{c}>\n".to_owned()));
+}
+
+#[test]
 fn keep_primary_drops_the_others() {
     let state = parse("-{a}>b-[c]>d\n")
         .cycle_primary_forward(1)

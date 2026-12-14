@@ -58,11 +58,11 @@
 
 ;;; One selection per cell of the sorted `targets`, `primary`'s cell primary. See docs/tables.md's "Selecting".
 (define (md-tables/select! pane reader line-command targets primary around?)
-  (let* ([primary (if (member primary targets) primary (car targets))]
+  (let* ([primary-at (or (list-index (lambda (target) (equal? target primary)) targets) 0)]
          [narrow! (lambda (pattern span)
                     (md-tables/narrow! pane pattern
                                        (map (lambda (target) (md-tables/range reader target span)) targets)
-                                       (md-tables/range reader primary span)))])
+                                       primary-at))])
     (call! "collapse-selection" pane)
     (call! line-command pane)
     (call! "split-selection-on-newlines" pane)
@@ -72,8 +72,9 @@
           (narrow! md-cells/inner-pattern md-cells/text-span)
           (narrow! md-cells/trimmed-pattern md-cells/trimmed-span)))))
 
-;;; Sifts the selections with `pattern`, then keeps one per range of the sorted `ranges`, with `primary` primary.
-(define (md-tables/narrow! pane pattern ranges primary)
+;;; Sifts the selections with `pattern`, then keeps one per range of the sorted `ranges`, the one at index
+;;; `primary-at` primary.
+(define (md-tables/narrow! pane pattern ranges primary-at)
   (let ([wanted (list->set (make-default-comparator) ranges)]
         [n (length ranges)])
     (call! "sift-within" pane pattern)
@@ -86,7 +87,7 @@
       (unless (= n (count (lambda (flag) flag) flags))
         (error "markdown: sift-within did not find every table cell"))
       (md-tables/keep! pane flags from)
-      (let ([delta (modulo (- (list-index (lambda (range) (equal? range primary)) ranges) kept-before) n)])
+      (let ([delta (modulo (- primary-at kept-before) n)])
         (when (> delta 0) (call! "cycle-primary-forward" pane delta))))))
 
 (define (md-tables/empty-cell? reader cell)

@@ -80,7 +80,7 @@ impl CommandRegistry {
         super::selection!(
             self,
             "trim-selection-whitespace",
-            "Trim whitespace; drop blanks unless all are blank.",
+            "Trim whitespace; drop blank selections if not all.",
             cmd_trim_selection_whitespace,
             composes
         );

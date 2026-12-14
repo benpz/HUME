@@ -132,17 +132,29 @@ impl EditState {
 
     /// Each selection replaced by the selections `f` returns for it. A
     /// selection `f` returns nothing for is dropped. The primary becomes the
-    /// first selection produced for the primary. When nothing was, it passes
-    /// on as `remove_primary` passes it: to the first selection produced for
-    /// one after the primary, wrapping to the first selection overall.
+    /// first selection produced for the primary or, when nothing was, for the
+    /// next selection after it that produced one, wrapping to the first
+    /// selection overall.
     ///
     /// # Panics
     /// Panics if `f` returns nothing for every selection.
     #[must_use]
     pub fn flat_map<I: IntoIterator<Item = Selection>>(
         self,
-        mut f: impl FnMut(SelectionView<'_>) -> I,
+        f: impl FnMut(SelectionView<'_>) -> I,
     ) -> Self {
+        match self.try_flat_map(f) {
+            Ok(state) => state,
+            Err(_) => panic!("flat_map: every selection was dropped"),
+        }
+    }
+
+    /// [`flat_map`](Self::flat_map), or `Err` with the state unchanged when
+    /// `f` returns nothing for every selection.
+    pub fn try_flat_map<I: IntoIterator<Item = Selection>>(
+        self,
+        mut f: impl FnMut(SelectionView<'_>) -> I,
+    ) -> Result<Self, Self> {
         let old_primary = self.selections.primary_pos();
         let mut selections = Vec::new();
         let mut primary = None;
@@ -153,7 +165,10 @@ impl EditState {
                 primary = Some(before);
             }
         }
-        self.with_selections(selections, primary.unwrap_or(0))
+        if selections.is_empty() {
+            return Err(self);
+        }
+        Ok(self.with_selections(selections, primary.unwrap_or(0)))
     }
 
     /// The same text with `selections`, which must have been computed for
@@ -186,17 +201,9 @@ impl EditState {
     pub fn remove_primary(self, count: usize) -> Self {
         let len = self.selections.selections().len();
         let removed = count.min(len - 1);
-        if removed == 0 {
-            return self;
-        }
-        self.edit_parts(|selections, primary| {
-            let end = *primary + removed;
-            selections.drain(*primary..end.min(len));
-            // A run past the last selection goes on from the first.
-            selections.drain(..end.saturating_sub(len));
-            if end >= len {
-                *primary = 0;
-            }
+        let primary = self.selections.primary_pos();
+        self.flat_map(|view| {
+            ((view.index() + len - primary) % len >= removed).then(|| view.selection())
         })
     }
 
