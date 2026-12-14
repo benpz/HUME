@@ -72,8 +72,7 @@
           (narrow! md-cells/inner-pattern md-cells/text-span)
           (narrow! md-cells/trimmed-pattern md-cells/trimmed-span)))))
 
-;;; Sifts the selections with `pattern`, then keeps one per range of the sorted `ranges`, the one at index
-;;; `primary-at` primary.
+;;; Sifts with `pattern` and keeps one selection per range of the sorted `ranges`. See docs/tables.md's "Selecting".
 (define (md-tables/narrow! pane pattern ranges primary-at)
   (let ([wanted (list->set (make-default-comparator) ranges)]
         [n (length ranges)])

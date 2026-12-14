@@ -59,13 +59,19 @@ target from the text, so one with no target changes nothing, then `md-tables/sel
    would step display lines, and a wide row wraps.
 3. `md-tables/narrow!` with the inner or around pattern: `sift-within`, then
    `md-tables/keep!` drops the selections that are not targets, and one counted
-   `cycle-primary-forward` makes the primary target primary. Every target must be one of
-   the selections the sift leaves, or the command raises.
+   `cycle-primary-forward` makes the target at index `primary-at` primary. Every target
+   must be one of the selections the sift leaves, or the command raises.
 4. `m i |` and `m |` narrow once more, inside the kept cells, with the trimmed pattern. It
    matches a cell's text without the blanks at its ends (spaces, tabs, no-break and
    ideographic spaces, the ones `trim-selection-whitespace` trims), or a cell of blanks
    only whole, so each cell gives one selection. `trim-selection-whitespace` would drop a
    cell of blanks only when another cell has text.
+
+Each narrow is told the range to keep for every target by a span procedure, which takes
+the row's text and the cell and gives the cell's columns to keep: `md-cells/around-span`,
+`md-cells/text-span` or `md-cells/trimmed-span`. Only the trimmed one reads the text: it
+takes the trimmed pattern's first match in the cell's text, the one `sift-within` keeps
+for that cell. The other two take the text for the same shape.
 
 `md-tables/keep!` walks the selections once from the primary, in order and wrapping,
 passing a run to keep with one counted `cycle-primary-forward` and dropping a run with one

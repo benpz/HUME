@@ -4,8 +4,7 @@
 (define md-cells/prefix-pattern "^(?:[ \\t]|>|[-+*][ \\t]|[0-9]{1,9}[.)][ \\t])+")
 (define md-cells/run-pattern "(?:\\\\.|[^|\\n])+")
 (define md-cells/inner-pattern (string-append md-cells/prefix-pattern "|" md-cells/run-pattern))
-;;; Within one cell: its text without the blanks at its ends, or a cell of blanks only whole. The blanks are the ones
-;;; `trim-selection-whitespace` trims within a line. See docs/tables.md's "Selecting".
+;;; One cell's text without the blanks at its ends, or a cell of blanks only whole. See docs/tables.md's "Selecting".
 (define md-cells/trimmed-pattern
   (let ([blanks (list->string (list #\space #\tab #\xA0 #\x3000))])
     (string-append "(?:\\\\.|[^|\\n" blanks "])(?:(?:\\\\.|[^|\\n])*(?:\\\\.|[^|\\n" blanks "]))?|^[" blanks "]+$")))
@@ -33,13 +32,11 @@
 
 (define (md-cells/empty? cell) (= (md-cells/cell-text-start cell) (md-cells/cell-text-end cell)))
 
-;;; The `(start . end)` columns of `cell` that `m a |` selects, and those between its pipes. `text` is unused,
-;;; for the shape `md-cells/trimmed-span` has.
+;;; The `(start . end)` columns `m a |` selects in `cell`, and those between its pipes. See docs/tables.md's "Selecting".
 (define (md-cells/around-span text cell) (cons (md-cells/around-start cell) (md-cells/cell-text-end cell)))
 (define (md-cells/text-span text cell) (cons (md-cells/cell-text-start cell) (md-cells/cell-text-end cell)))
 
-;;; The columns `m i |` selects in `cell` of the row `text`: the first match of `md-cells/trimmed-pattern` in the
-;;; cell's text, the one `sift-within` keeps for it.
+;;; The `(start . end)` columns `m i |` selects in `cell` of the row `text`. See docs/tables.md's "Selecting".
 (define (md-cells/trimmed-span text cell)
   (let* ([start (md-cells/cell-text-start cell)]
          [found (car (string-matches (substring text start (md-cells/cell-text-end cell)) md-cells/trimmed-regex))])
