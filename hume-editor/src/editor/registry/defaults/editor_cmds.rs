@@ -176,7 +176,7 @@ impl CommandRegistry {
         .reg(self);
         ecmd_pane(
             "align-selections",
-            "Align selections to the primary's anchor column.",
+            "Align the text of each selection in one column.",
             cmd_align_selections,
         )
         .repeatable()

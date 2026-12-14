@@ -113,12 +113,12 @@ When no selection has anything to change, or a result doesn't fit (past the larg
 
 `&` lines up your selections in one column, using the primary selection's line as the starting point:
 
-- Spaces and tabs at either end of a selection don't count: what lines up is the text between them.
+- Blanks at either end of a selection don't count: what lines up is the text between them. Blanks are spaces, tabs, no-break spaces and ideographic spaces.
 - It inserts spaces before each selection's text to reach that column.
 - If another line needs more room, the column widens for all of them, so the primary selection can shift right too.
-- Where a selection's text already sits too far right, the run of spaces or tabs before it shrinks instead (never below one).
+- Where a selection's text already sits too far right, the run of blanks before it shrinks instead (never below one).
 - A selection's text keeps its look as it moves: a tab inside it turns into spaces when moving would change its width.
-- Multi-line selections and selections of only spaces or tabs are left alone.
+- Multi-line selections and selections of only blanks are left alone.
 
 Which end of the selection is the anchor decides whether it aligns to the left or the right; `Ctrl-e` swaps anchor and head. See [Selections](selections.md#flipping-and-collapsing-the-selection).
 

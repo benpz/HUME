@@ -1349,14 +1349,15 @@ old-server-3.example.com
 --------------------
 
 +---+---------------------------------------------------------+
-| & | align all cursors to the column of the primary's anchor |
+| & | align the text of the selections in one column          |
 +---+---------------------------------------------------------+
 
-Spaces are inserted or removed just before each selection until its left
-edge sits in the same column as the primary's, never removing the last
-space between a selection and the text before it. When another selection
-sits too far right to be reached, the primary moves right as well.
-Multi-line selections are left unchanged.
+Spaces are inserted, or blanks removed, just before each selection's text
+until it sits in the same column as the primary's. Blanks at a selection's
+ends are not part of its text, and one blank always stays between a text
+and what comes before it. When another selection sits too far right to be
+reached, the primary moves right as well. Multi-line selections are left
+unchanged.
 
 Exercise
 ~~~~~~~~

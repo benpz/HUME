@@ -171,7 +171,7 @@ Modify buffer text.
 
 | Command | Default key | Effect |
 |---------|-------------|--------|
-| `align-selections` | `&` | Align each selection's anchor to the primary selection's anchor column. |
+| `align-selections` | `&` | Line up the text of each selection in one column, starting from the primary selection's line. |
 | `cancel-pipe` | `Ctrl-c` | Stop the shell command `pipe` is running in the buffer and change nothing. Says so when none is running there. |
 | `change` | `c` | Delete selections onto the kill ring, then enter Insert mode (one undo step). |
 | `decrement` | `Ctrl-s` | Subtract the count from the number, date or time at each selection. |

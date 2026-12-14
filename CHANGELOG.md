@@ -37,7 +37,7 @@
 - `"cp` with an empty system clipboard reports an empty register, rather than deleting the selection.
 - Pasting one piece per selection leaves a selection alone when its piece has no text, rather than deleting it. A yank whose last cursor sat on the end of the last line gives such a piece.
 - `p` after a yank that included a cursor on the buffer's last line break adds a copy beside the other selections, rather than pasting over them.
-- `&` lines up the text of each selection, ignoring the spaces and tabs at its ends, including selections with tabs inside or between them, such as columns of tab-separated text.
+- `&` lines up the text of each selection, ignoring the blanks at its ends, including selections with tabs inside or between them, such as columns of tab-separated text.
 
 ## [0.24.0] - 2026-12-12
 

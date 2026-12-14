@@ -448,6 +448,50 @@ fn align_measures_a_later_slot_across_a_selection_of_only_whitespace() {
 }
 
 #[test]
+fn align_removes_blanks_a_selection_covers_before_its_text() {
+    // The second line's '=' sits on col 4 after three selected spaces: the
+    // first stays and two go, so it reaches col 2 and the primary moves there.
+    assert_state!(
+        "a-{=}>\na-[   =]>\n",
+        |(text, sels)| align_selections(test_fixtures::testing::state(text, sels), 4),
+        "a -{=}>\na-[ =]>\n"
+    );
+}
+
+#[test]
+fn align_removes_a_run_that_starts_before_the_selection() {
+    // Four spaces before '=', two of them selected: the first stays and
+    // three go, so the selection is left covering '=' alone on col 2.
+    assert_state!(
+        "a-{=}>\na  -[  =]>\n",
+        |(text, sels)| align_selections(test_fixtures::testing::state(text, sels), 4),
+        "a -{=}>\na -[=]>\n"
+    );
+}
+
+#[test]
+fn align_removes_no_break_spaces_from_the_run() {
+    // The run before '=' is a space and two no-break spaces: the space
+    // stays and both no-break spaces go.
+    assert_state!(
+        "a-{=}>\na \u{a0}\u{a0}-[=]>\n",
+        |(text, sels)| align_selections(test_fixtures::testing::state(text, sels), 4),
+        "a -{=}>\na -[=]>\n"
+    );
+}
+
+#[test]
+fn align_leaves_a_selected_ideographic_space_out_of_the_text() {
+    // The ideographic space is two columns wide and no part of the text, so
+    // '=' aligns from col 3 and the primary's moves there from col 2.
+    assert_state!(
+        "ab-{=}>\na-[\u{3000}=]>\n",
+        |(text, sels)| align_selections(test_fixtures::testing::state(text, sels), 4),
+        "ab -{=}>\na-[\u{3000}=]>\n"
+    );
+}
+
+#[test]
 fn align_with_a_multiline_primary_changes_nothing() {
     // The primary ends on a line that holds another selection, which must
     // not become the baseline.
