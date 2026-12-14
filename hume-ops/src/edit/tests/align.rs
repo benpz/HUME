@@ -54,10 +54,10 @@ fn align_forward_two_secondaries_insert() {
 
 #[test]
 fn align_forward_remove_spaces() {
-    // Line 0 (primary): '=' at col 3, avail=1, rem=0. Floor = 3−0 = 3.
-    // Line 1:           '=' at col 6, avail=3, rem=2. Floor = 6−2 = 4.
-    // target[0] = max(baseline=3, max_floor=4) = 4.
-    // Line 0: insert 1 space → col 4. Line 1: remove 2 spaces → col 4.
+    // Line 0 (primary): '=' at col 3 after one space, which stays.
+    // Line 1: '=' at col 6 after three spaces, of which two can go, so it
+    // reaches col 4 at best. The target is col 4: line 0 gains a space,
+    // line 1 loses two.
     assert_state!(
         "fo -{=}> 1\nfoo   -[=]> 2\n",
         |(text, sels)| align_selections(test_fixtures::testing::state(text, sels), 4),
@@ -67,10 +67,10 @@ fn align_forward_remove_spaces() {
 
 #[test]
 fn align_forward_clamped_removal_one_space_left() {
-    // Line 0 (primary): '=' at col 2, avail=0, rem=0. Floor = 2.
-    // Line 1:           '=' at col 7, avail=2, rem=1. Floor = 7−1 = 6.
-    // target[0] = max(baseline=2, max_floor=6) = 6.
-    // Line 0: insert 4 spaces → col 6. Line 1: remove 1 space → col 6.
+    // Line 0 (primary): '=' at col 2, with no space before it.
+    // Line 1: '=' at col 7 after two spaces, of which one can go, so it
+    // reaches col 6 at best. The target is col 6: line 0 gains four spaces,
+    // line 1 loses one.
     assert_state!(
         "ab-{=}>\nabcde  -[=]>\n",
         |(text, sels)| align_selections(test_fixtures::testing::state(text, sels), 4),
@@ -80,10 +80,9 @@ fn align_forward_clamped_removal_one_space_left() {
 
 #[test]
 fn align_clamped_exactly_one_space_available_removes_nothing() {
-    // Line 0 (primary): '=' at col 3, avail=1, rem=0. Floor = 3.
-    // Line 1:           '=' at col 4, avail=1, rem=0. Floor = 4.
-    // target[0] = max(baseline=3, max_floor=4) = 4.
-    // Line 0: insert 1 space → col 4. Line 1: amount=0 → unchanged.
+    // Line 0 (primary): '=' at col 3 after one space, which stays.
+    // Line 1: '=' at col 4 after one space, which stays too, so the target
+    // is col 4: line 0 gains a space and line 1 is unchanged.
     assert_state!(
         "fo -{=}>\nfoo -[=]>\n",
         |(text, sels)| align_selections(test_fixtures::testing::state(text, sels), 4),
@@ -95,8 +94,8 @@ fn align_clamped_exactly_one_space_available_removes_nothing() {
 fn align_bidirectional_insert_and_remove() {
     // Primary (first sel) '=' at col 4.
     // Second sel '=' at col 3: insert 1 space → col 4.
-    // Third sel '=' at col 6 with 3 spaces before it: need -2, avail=3,
-    // max_remove = N-1 = 2 → remove 2, col 4.
+    // Third sel '=' at col 6 with 3 spaces before it: 2 of them go, one
+    // stays, col 4.
     assert_state!(
         "foo -{=}>\nfo -[=]>\nfoo   -[=]>\n",
         |(text, sels)| align_selections(test_fixtures::testing::state(text, sels), 4),
@@ -140,7 +139,7 @@ fn align_multiline_passthrough() {
 
 #[test]
 fn align_primary_unchanged() {
-    // Primary selection itself is never modified (amount == 0).
+    // Both '=' already share a column, so nothing changes.
     assert_state!(
         "foo -{=}>\nfoo -[=]>\n",
         |(text, sels)| align_selections(test_fixtures::testing::state(text, sels), 4),
@@ -150,25 +149,21 @@ fn align_primary_unchanged() {
 
 #[test]
 fn align_remove_tab_before_selection() {
-    // The reverse scan must treat a tab as whitespace, not a chain-breaker:
-    // checking `== Some(' ')` alone would stop the scan at the tab and yield
-    // rem=0, silently skipping all removal.
+    // A tab counts as whitespace in the run before a selection.
     //
     // Buffer " =\n  \t=\n", tab_width 4:
     //   Line 0: ' '+'=', primary '=' at display col 1.
     //   Line 1: ' ',' ','\t','=', secondary '=' at display col 4 (the tab
     //     at position 2 advances only to column 4, `tab_advance(2, 4)`).
     //
-    // Compression is measured in display cells, not chars: line 1's
-    // removable run (' ', '\t') is worth col(4) − col(1) = 3 cells, so
-    // fit_0 = max(line 0: 1, line 1: 4 − 3 = 1) = 1, matching the primary's
-    // own baseline exactly. target[0] stays 1, so the primary never moves.
+    // Removing line 1's removable run (' ', '\t') brings its '=' back from
+    // col 4 to col 1, the primary's own column, so the primary never moves.
     let text = BufferText::from(" =\n  \t=\n");
     let sels = SelectionSet::new(
         &text,
         vec![
             test_fixtures::testing::cursor(&text, 1), // primary: '=' col 1
-            test_fixtures::testing::cursor(&text, 6), // secondary: '=' col 3
+            test_fixtures::testing::cursor(&text, 6), // secondary: '=' col 4
         ],
         0,
     );
@@ -187,16 +182,15 @@ fn align_remove_tab_before_selection() {
 #[test]
 fn align_tab_in_removable_run_pads_to_exact_target() {
     // Primary "aa =" has '=' at display col 3. Secondary "a \t=" has '=' at
-    // display col 4 (tab_width 4: 'a' col 0→1, ' ' col 1→2, '\t' col 2→4),
-    // with a 2-char removable run (' ', '\t') worth col(4) − col(2) = 2
-    // cells, rem = 1 (keep 1 char, so only the rightmost, the tab, is
-    // eligible).
+    // display col 4 (tab_width 4: 'a' col 0→1, ' ' col 1→2, '\t' col 2→4).
+    // The run before it keeps its first char, the space, so only the tab
+    // can go.
     //
-    // target[0] = baseline[0] = 3 (primary's own floor; secondary's own
-    // fit_0 = 4 − 2 = 2 is lower). Secondary needs to lose 1 cell, but its
-    // only removable unit is the whole tab, which frees 2 (col 2→4), one
-    // more than needed. Deleting the tab and padding 1 space back lands '='
-    // exactly on col 3, not one column left of it.
+    // The target stays the primary's col 3, since the secondary can reach
+    // col 2. Secondary needs to lose 1 cell, but its only removable unit is
+    // the whole tab, which frees 2 (col 2→4), one more than needed. Deleting
+    // the tab and padding 1 space back lands '=' on col 3, not one column
+    // left of it.
     let text = BufferText::from("aa =\na \t=\n");
     let sels = SelectionSet::new(
         &text,
@@ -311,8 +305,8 @@ fn align_two_slots_static_text_between() {
 #[test]
 fn align_extras_on_same_line_pass_through() {
     // When a non-primary line has more selections than the primary line (N=1 here),
-    // the extra selections (slot >= N) pass through shifted by the accumulated
-    // edit delta; selection count is preserved.
+    // the extra selections (slot >= N) only move with the edits before them;
+    // selection count is preserved.
     assert_state!(
         "foo -{x}>\na -[b]> -[c]>\n",
         |(text, sels)| align_selections(test_fixtures::testing::state(text, sels), 4),
@@ -321,6 +315,29 @@ fn align_extras_on_same_line_pass_through() {
 }
 
 // ── Wide chars, tabs and clusters ─────────────────────────────────────────
+
+#[test]
+fn align_measures_a_later_slot_after_padding_pushes_a_tab_to_the_next_stop() {
+    // Right-aligning "1" under "1234" fills its line up to the first stop,
+    // so the tab after it reaches 8, where "5" already sits: "2" needs no
+    // padding.
+    assert_state!(
+        "<{1}-\t<[2]-\n<[1234]-\t<[5]-\n",
+        |(text, sels)| align_selections(test_fixtures::testing::state(text, sels), 4),
+        "   <{1}-\t<[2]-\n<[1234]-\t<[5]-\n"
+    );
+}
+
+#[test]
+fn align_measures_a_later_slot_after_a_tab_absorbs_the_padding() {
+    // Right-aligning "1" under "12" adds one space, which the tab after it
+    // absorbs: "2" and "5" both stay on column 4.
+    assert_state!(
+        "<{1}-\t<[2]-\n<[12]-\t<[5]-\n",
+        |(text, sels)| align_selections(test_fixtures::testing::state(text, sels), 4),
+        " <{1}-\t<[2]-\n<[12]-\t<[5]-\n"
+    );
+}
 
 #[test]
 fn align_counts_a_wide_char_as_two_columns() {
@@ -354,12 +371,78 @@ fn align_measures_a_tab_before_a_wide_char_by_display_column() {
 
 #[test]
 fn align_keeps_the_whitespace_a_previous_selection_covers() {
-    // On the second line the first slot is a selected space, so the run
+    // On the second line the first selection ends on a space, so the run
     // before the second slot starts after it: one space of that run stays
-    // and one goes, and both lines end with their slots on columns 1 and 3.
+    // and one goes, and both lines end with their slots on columns 1 and 4.
     assert_state!(
-        "-{a}>  -[b]>\nc-[ ]>  -[d]>\n",
+        "-{a}>  -[b]>\nc-[x ]>  -[d]>\n",
         |(text, sels)| align_selections(test_fixtures::testing::state(text, sels), 4),
-        " -{a}> -[b]>\nc-[ ]> -[d]>\n"
+        " -{a}>  -[b]>\nc-[x ]> -[d]>\n"
+    );
+}
+
+// ── Whitespace at a selection's ends and tabs inside it ───────────────────
+
+#[test]
+fn align_keeps_a_tab_inside_a_moved_selection_at_its_width() {
+    // "a\tb" moves two columns, so its tab, 3 columns wide at col 1, would
+    // shrink to 1 at col 3: it becomes 3 spaces and 'b' lands on col 6.
+    assert_state!(
+        "abcdef<{x}-\n<[a\tb]-\n",
+        |(text, sels)| align_selections(test_fixtures::testing::state(text, sels), 4),
+        "abcdef<{x}-\n  <[a   b]-\n"
+    );
+}
+
+#[test]
+fn align_keeps_a_tab_when_a_selection_moves_a_whole_tab_stop() {
+    // "ab\tc" moves four columns, so its tab keeps its width.
+    assert_state!(
+        "abcdefgh<{x}-\n<[ab\tc]-\n",
+        |(text, sels)| align_selections(test_fixtures::testing::state(text, sels), 4),
+        "abcdefgh<{x}-\n    <[ab\tc]-\n"
+    );
+}
+
+#[test]
+fn align_pads_after_a_selected_leading_tab() {
+    // The selected tab is whitespace before the text "b": the padding goes
+    // after it, so it cannot absorb the padding.
+    assert_state!(
+        "abcdef<{x}-\na<[\tb]-\n",
+        |(text, sels)| align_selections(test_fixtures::testing::state(text, sels), 4),
+        "abcdef<{x}-\na<[\t  b]-\n"
+    );
+}
+
+#[test]
+fn align_right_aligns_the_text_before_a_selected_trailing_space() {
+    // The right edge of "= " is '=' on col 4, one short of the primary's.
+    assert_state!(
+        "foo  <{=}- 1\nfoo <[= ]-2\n",
+        |(text, sels)| align_selections(test_fixtures::testing::state(text, sels), 4),
+        "foo  <{=}- 1\nfoo  <[= ]-2\n"
+    );
+}
+
+#[test]
+fn align_leaves_a_selection_of_only_whitespace_out_of_the_slots() {
+    // The selected space has no text, so the '=' after it is the line's
+    // first slot.
+    assert_state!(
+        "foo -{=}>\n-[ ]>f -[=]>\n",
+        |(text, sels)| align_selections(test_fixtures::testing::state(text, sels), 4),
+        "foo -{=}>\n-[ ]>f  -[=]>\n"
+    );
+}
+
+#[test]
+fn align_with_a_multiline_primary_changes_nothing() {
+    // The primary ends on a line that holds another selection, which must
+    // not become the baseline.
+    assert_state!(
+        "a<{b\nc}- -[d]>\nxy -[e]>\n",
+        |(text, sels)| align_selections(test_fixtures::testing::state(text, sels), 4),
+        "a<{b\nc}- -[d]>\nxy -[e]>\n"
     );
 }

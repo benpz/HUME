@@ -36,6 +36,7 @@
 - Pressing `p` again after pasting text yanked from several selections at one cursor, or one selection's text at several cursors, adds another copy instead of pasting over the first.
 - `"cp` with an empty system clipboard reports an empty register, rather than deleting the selection.
 - Pasting one piece per selection leaves a selection alone when its piece has no text, rather than deleting it. A yank whose last cursor sat on the end of the last line gives such a piece.
+- `&` lines up the text of each selection, ignoring the spaces and tabs at its ends, including selections with tabs inside or between them, such as columns of tab-separated text.
 
 ## [0.24.0] - 2026-12-12
 

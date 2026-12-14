@@ -334,6 +334,34 @@ fn display_col_tab_mid_line_uses_current_display_col() {
     ); // past 'c'
 }
 
+// ── display_col_after ─────────────────────────────────────────────────────
+
+#[test]
+fn display_col_after_expands_a_tab_from_the_given_column() {
+    // "a\tb\n" with tw=4: the tab alone reaches the stop after the column it
+    // starts on, so starting it on a stop advances a whole stop.
+    let buf = rope("a\tb\n");
+    let tab = ClusterBound::mint(co(1));
+    assert_eq!(
+        display_col_after(buf.slice(..), tab, co(2), dc(1), 4),
+        dc(4)
+    );
+    assert_eq!(
+        display_col_after(buf.slice(..), tab, co(2), dc(4), 4),
+        dc(8)
+    );
+    assert_eq!(
+        display_col_after(buf.slice(..), tab, co(2), dc(6), 4),
+        dc(8)
+    );
+    // 'a' (0→1), '\t' (1→4), 'b' (4→5).
+    let line = ClusterBound::TEXT_START;
+    assert_eq!(
+        display_col_after(buf.slice(..), line, co(3), dc(0), 4),
+        dc(5)
+    );
+}
+
 #[test]
 fn display_col_tab_width_8() {
     // "\t\n" with tw=8: tab → display col 8.

@@ -605,16 +605,38 @@ pub fn display_col_in_line(
     tab_width: u8,
 ) -> BufferLineCol {
     let line_start = crate::lines::slice_line_start_char(slice, line_idx.into());
-    let mut display_col = BufferLineCol::new(0);
-    let mut walk = walk_from(slice, line_start);
-    while walk.char < char_pos {
-        let skipped = walk.skip_plain(char_pos.chars_since(walk.char));
+    display_col_after(
+        slice,
+        ClusterBound::mint(line_start),
+        char_pos,
+        BufferLineCol::new(0),
+        tab_width,
+    )
+}
+
+/// Display column reached by walking from `start` to `end` when `start`
+/// sits on display column `start_col`, with the same tab and width rules as
+/// [`display_col_in_line`]. A tab's width depends on the column it starts
+/// on, so this measures text at a column it does not sit at yet, such as
+/// after spaces are inserted before it. A cluster that straddles `end` is
+/// not counted.
+pub fn display_col_after(
+    slice: RopeSlice<'_>,
+    start: ClusterBound,
+    end: CharOffset,
+    start_col: BufferLineCol,
+    tab_width: u8,
+) -> BufferLineCol {
+    let mut display_col = start_col;
+    let mut walk = graphemes_at(slice, start);
+    while walk.char < end {
+        let skipped = walk.skip_plain(end.chars_since(walk.char));
         display_col = display_col.advance_saturating(skipped as u32);
         if skipped == 0 {
             let Some((cluster, text)) = walk.next_with_text() else {
                 break;
             };
-            if cluster.end > char_pos {
+            if cluster.end > end {
                 break;
             }
             let w = crate::width::grapheme_width(&text, display_col.get() as usize, tab_width);
@@ -635,10 +657,7 @@ pub fn display_col_in_line(
 /// stop along the way is hit. Otherwise the result is the closest position
 /// not exceeding `target_display_col`: a grapheme that would overshoot (a
 /// tab when not aligned, a double-width cluster straddling the target)
-/// leaves the walk at the position before it. `hume-ops`'s
-/// `align_selections` relies on exactly this non-tab-stop case to resolve
-/// its removable-run cell target back to a char position, padding any
-/// resulting overshoot with spaces.
+/// leaves the walk at the position before it.
 ///
 /// The text must be LF-normalized and end with a `\n`, as every buffer
 /// does: a `\r\n` is one grapheme cluster, so the walk could not tell where
