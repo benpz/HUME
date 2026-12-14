@@ -56,3 +56,18 @@ fn a_layer_opened_without_a_key_drops_the_typed_count() {
     ed.handle_key(key('w'));
     assert_eq!(state(&ed), state(&uncounted));
 }
+
+/// A Ctrl key with no binding ends the input on a terminal without the
+/// kitty protocol too, as any other unbound key does.
+#[test]
+fn an_unbound_ctrl_key_drops_the_typed_count_without_kitty() {
+    let mut uncounted = editor_from("-[o]>ne two three four\n");
+    uncounted.handle_key(key('w'));
+
+    let mut ed = editor_from("-[o]>ne two three four\n");
+    assert!(!ed.kitty_enabled);
+    ed.handle_key(key('3'));
+    ed.handle_key(key_ctrl('z'));
+    ed.handle_key(key('w'));
+    assert_eq!(state(&ed), state(&uncounted));
+}

@@ -251,7 +251,7 @@ impl Layer for CharLayer {
         PopupEviction::LayerOnly
     }
     /// Ends every read still pending without a character. A script callback
-    /// hears `#f`. What was typed before `"` stays for the next command.
+    /// hears `#f`. What a `"` read holds from before it is dropped.
     fn tear_down(mut self: Box<Self>, state: &mut EditorState, _view: &EngineView, _why: Removal) {
         for read in self.reads.drain(..) {
             if let Resolved::Call(call) = resolve(state, read, None) {

@@ -336,9 +336,9 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
     //    have a dedicated trie entry, used as-is regardless of kitty mode.
     // 2. Implicit Ctrl-motion (Ctrl-h/j/k/l/w/b, …): no explicit binding.
     //    With kitty enabled, one-shot extend: strip CONTROL, look up the
-    //    bare key, dispatch extend=true. Without kitty, no-op: legacy
-    //    terminals can't reliably distinguish Ctrl-letter from control
-    //    codes.
+    //    bare key, dispatch extend=true. Without kitty it runs nothing:
+    //    legacy terminals can't reliably distinguish Ctrl-letter from
+    //    control codes.
     //
     // Detection: try the key as-is first; on NoMatch with CONTROL set,
     // strip it and retry only if kitty is enabled.
@@ -387,7 +387,11 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
                     }
                     (resolved, true)
                 }
-                WalkResult::NoMatch => return, // Legacy: no-op.
+                // Legacy: the key runs nothing and ends the input.
+                WalkResult::NoMatch => {
+                    ed.state.pending.clear();
+                    return;
+                }
                 // Explicit Ctrl-letter binding. Pressing Ctrl is not a
                 // request to extend here: only the binding's own
                 // force_extend (e.g. Ctrl-x → select-line) extends it, and
