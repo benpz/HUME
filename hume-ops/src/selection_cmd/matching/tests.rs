@@ -244,6 +244,19 @@ fn trim_drops_a_selection_of_only_whitespace_beside_one_with_text() {
 }
 
 #[test]
+fn trim_passes_a_dropped_primary_to_the_next_selection() {
+    assert_state!(
+        "-[x]> -{ }> -[y]>\n",
+        |(text, sels)| cmd_trim_selection_whitespace(
+            test_fixtures::testing::state(text, sels),
+            0,
+            MotionMode::Move
+        ),
+        "-[x]>   -{y}>\n"
+    );
+}
+
+#[test]
 fn trim_collapses_every_selection_when_all_are_whitespace() {
     assert_state!(
         "-[  ]>x-{  }>\n",

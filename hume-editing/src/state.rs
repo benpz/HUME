@@ -132,8 +132,9 @@ impl EditState {
 
     /// Each selection replaced by the selections `f` returns for it. A
     /// selection `f` returns nothing for is dropped. The primary becomes the
-    /// first selection produced for the primary, or the first selection
-    /// overall when nothing was produced for it.
+    /// first selection produced for the primary. When nothing was, it passes
+    /// on as `remove_primary` passes it: to the first selection produced for
+    /// one after the primary, wrapping to the first selection overall.
     ///
     /// # Panics
     /// Panics if `f` returns nothing for every selection.
@@ -142,12 +143,13 @@ impl EditState {
         self,
         mut f: impl FnMut(SelectionView<'_>) -> I,
     ) -> Self {
+        let old_primary = self.selections.primary_pos();
         let mut selections = Vec::new();
         let mut primary = None;
         for view in self.view().iter() {
             let before = selections.len();
             selections.extend(f(view));
-            if view.is_primary() && selections.len() > before {
+            if primary.is_none() && view.index() >= old_primary && selections.len() > before {
                 primary = Some(before);
             }
         }

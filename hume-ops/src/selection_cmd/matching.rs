@@ -66,7 +66,8 @@ pub fn cmd_split_selection_on_newlines(
 /// searched as a text of its own. A selection covering only a line break has
 /// no content and no matches. Each match becomes a new forward
 /// `Selection`. The new primary is the first match within the original primary
-/// selection's range.
+/// selection's range or, when it has none, the first match in a selection
+/// after it, wrapping.
 ///
 /// Returns `None` when no matches are found in any selection; the caller
 /// should keep the original selections unchanged.

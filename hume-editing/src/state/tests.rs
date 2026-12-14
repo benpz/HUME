@@ -71,6 +71,13 @@ fn flat_map_moves_the_primary_to_the_first_selection_it_produced() {
 }
 
 #[test]
+fn flat_map_passes_a_dropped_primary_to_the_next_selection() {
+    let state = parse("-[a]>b-{c}>d-[e]>\n");
+    let kept = state.flat_map(|v| (!v.is_primary()).then(|| v.selection()));
+    assert_eq!(shown(&kept), "-[a]>bcd-{e}>\n");
+}
+
+#[test]
 fn keep_primary_drops_the_others() {
     let state = parse("-{a}>b-[c]>d\n")
         .cycle_primary_forward(1)
