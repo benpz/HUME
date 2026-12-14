@@ -141,7 +141,7 @@ One `u` takes back the whole change. `G H` needs the `markdown` grammar, and wit
 | `M S` | strikethrough | `~~` |
 
 - When the main selection is inside text with that style, the key removes the style around every selection inside it, and leaves the other selections alone.
-- Otherwise it wraps each selection in the style's marker, leaving the blanks at its ends outside, so a word selected with its space gets the style without the space.
+- Otherwise it wraps each selection in the style's marker, leaving the blanks at its ends outside, so a word selected with its space gets the style without the space. A selection of only blanks gets no style when another selection has text.
 - With a bare cursor the character under it gets the style.
 - In `***word***`, `M B` leaves `*word*` and `M I` leaves `**word**`.
 

@@ -231,6 +231,32 @@ fn trim_all_whitespace_collapses_to_cursor_at_head() {
 }
 
 #[test]
+fn trim_drops_a_selection_of_only_whitespace_beside_one_with_text() {
+    assert_state!(
+        "-[  ]>x-{ ab }>\n",
+        |(text, sels)| cmd_trim_selection_whitespace(
+            test_fixtures::testing::state(text, sels),
+            0,
+            MotionMode::Move
+        ),
+        "  x -[ab]> \n"
+    );
+}
+
+#[test]
+fn trim_collapses_every_selection_when_all_are_whitespace() {
+    assert_state!(
+        "-[  ]>x-{  }>\n",
+        |(text, sels)| cmd_trim_selection_whitespace(
+            test_fixtures::testing::state(text, sels),
+            0,
+            MotionMode::Move
+        ),
+        " -[ ]>x -{ }>\n"
+    );
+}
+
+#[test]
 fn trim_no_whitespace_is_noop() {
     assert_state!(
         "-[hell]>o\n",

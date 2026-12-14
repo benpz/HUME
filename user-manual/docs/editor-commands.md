@@ -103,7 +103,7 @@ Create, refine, or manipulate the selection set.
 | `select-last-insertion` | `m i i` | Select the text typed during the most recently completed insert session. |
 | `sift-within` | `s` | Narrow each selection down to its regex matches. From `call!`, the pattern is required. |
 | `split-selection-on-newlines` | `S` | Split each multi-line selection into one per line. |
-| `trim-selection-whitespace` | `_` | Trim leading and trailing whitespace from each selection. |
+| `trim-selection-whitespace` | `_` | Trim leading and trailing whitespace from each selection, dropping selections of only whitespace unless all of them are: then each becomes a cursor. |
 | `undo-selection-change` | `m u` | Go back to the selections last built, then to earlier ones. |
 
 ## Text objects

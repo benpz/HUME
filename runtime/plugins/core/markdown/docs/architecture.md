@@ -51,7 +51,7 @@
   every head is on one (a delimiter in its span's second half), `move-left` follows the
   edit; it moves every selection, so it waits for all of them. Otherwise
   `trim-selection-whitespace` drops the blanks at the selections' ends, since `**foo **`
-  is not bold, and the style is added with
+  is not bold, and the selections of only blanks when another one has text, and the style is added with
   `surround-add`, once with the marker's character and the marker's length as
   its count.
 - **Column scans:** `md-preview/skip-while` walks a line in Scheme rather than calling

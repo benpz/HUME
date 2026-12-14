@@ -63,7 +63,7 @@ After `f`/`F`/`t`/`T`, HUME waits for the target character. `Tab` counts as a ta
 | `Ctrl-Shift-x` | `select-line-backward` (extend) | ✓ | Same as `X` but always extends |
 | `S` | `split-selection-on-newlines` |  | Split multi-line selections on newlines |
 | `C` | `copy-selection-on-next-line` |  | Copy each selection one selection-height down (a count adds that many copies, e.g. `3C`) |
-| `_` | `trim-selection-whitespace` |  | Shrink each selection to exclude leading/trailing whitespace (text unchanged) |
+| `_` | `trim-selection-whitespace` |  | Shrink each selection to exclude leading/trailing whitespace (text unchanged); drop selections of only whitespace unless all are, then each becomes a cursor |
 | `,` | `keep-primary-selection` |  | Keep only the primary selection |
 | `Ctrl-,` | `remove-primary-selection` | ✓ | Remove primary, promote next |
 | `(` / `)` | `cycle-primary-backward` / `cycle-primary-forward` |  | Cycle primary backward / forward |

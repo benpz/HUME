@@ -65,7 +65,8 @@ target from the text, so one with no target changes nothing, then `md-tables/sel
    matches a cell's text without the blanks at its ends (spaces, tabs, no-break and
    ideographic spaces, the ones `trim-selection-whitespace` trims), and also each cell's
    last blank, as `$` ends the selection. That blank is a target only in a cell of blanks
-   only, so in a cell with text `md-tables/keep!` drops it.
+   only, so in a cell with text `md-tables/keep!` drops it. `trim-selection-whitespace`
+   would drop a cell of blanks only when another cell has text.
 
 `md-tables/keep!` walks the selections once from the primary, in order and wrapping,
 passing a run to keep with one counted `cycle-primary-forward` and dropping a run with one

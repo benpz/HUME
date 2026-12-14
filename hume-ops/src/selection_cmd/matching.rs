@@ -92,18 +92,25 @@ pub fn sift_matches_within(state: EditState, regex: &Regex) -> Option<EditState>
 
 /// Trim leading and trailing whitespace from every selection's range.
 ///
-/// "Whitespace" here means space (` `), tab (`\t`), and newline (`\n`). The
-/// range shrinks inward until both ends sit on non-whitespace characters. If
-/// the entire selection is whitespace the selection collapses to a cursor at
-/// the original `head`.
+/// "Whitespace" here is what `blank_class` names: space, tab, no-break space,
+/// ideographic space, and newline. The range shrinks inward until both ends
+/// sit on non-whitespace characters. A selection of only whitespace is
+/// dropped, unless every selection is, and then each collapses to a cursor
+/// at its `head`.
 pub fn cmd_trim_selection_whitespace(
     state: EditState,
     _count: usize,
     _mode: MotionMode,
 ) -> EditState {
-    state.map(|sel| match trim_blank(sel.text(), sel.covered()) {
-        Some(range) => Selection::covering(range, sel.facing()),
-        None => sel.selection().to_head(),
+    let all_blank = state
+        .view()
+        .iter()
+        .all(|sel| trim_blank(sel.text(), sel.covered()).is_none());
+    if all_blank {
+        return state.map(|sel| sel.selection().to_head());
+    }
+    state.flat_map(|sel| {
+        trim_blank(sel.text(), sel.covered()).map(|range| Selection::covering(range, sel.facing()))
     })
 }
 

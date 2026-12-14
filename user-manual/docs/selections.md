@@ -167,7 +167,7 @@ HUME can hold several selections at once. Editing commands act on all of them, e
 | Sift within selection | `s` | Enter a regex pattern; each selection is narrowed to its sub-matches |
 | Split on newlines | `S` | Split multi-line selections into one selection per line |
 | Copy to next line | `C` | Add a copy of each selection on the line below, at the same columns. No text is copied |
-| Trim whitespace | `_` | Shrink each selection so it starts and ends on non-whitespace; the text is unchanged |
+| Trim whitespace | `_` | Shrink each selection so it starts and ends on non-whitespace; the text is unchanged. A selection of only whitespace is dropped, unless all of them are: then each becomes a cursor |
 | Keep primary | `,` | Remove all selections except the primary |
 | Remove primary | `Ctrl-,` | Remove the primary selection, promote next (kitty only) |
 | Cycle primary forward | `)` | Make the next selection the primary |

@@ -57,6 +57,11 @@ fn every_selection_leaves_its_blanks_outside() {
 }
 
 #[test]
+fn a_selection_of_blanks_beside_one_with_text_gets_no_style() {
+    assert_eq!(after("-[ab]> -{  }>x\n", "MB"), "**-[ab]>**   x\n");
+}
+
+#[test]
 fn dot_leaves_the_blank_of_a_word_selection_outside() {
     assert_eq!(
         after("-[a ]>x\nb c\n", "MBjghMM."),
