@@ -775,6 +775,15 @@ fn p_again_adds_a_copy_of_a_joined_or_shared_entry() {
     }
 }
 
+/// A yank with a cursor on the buffer's last line break has no text for it:
+/// `p` adds a copy beside the other selection and leaves that cursor.
+#[test]
+fn p_adds_a_copy_beside_a_selection_yanked_with_a_cursor_on_the_last_break() {
+    let mut ed = editor_from("-{ab}>-[\n]>");
+    ed.feed_keys([key('y'), key('p')]);
+    assert_eq!(state(&ed), "ab-{ab}>-[\n]>");
+}
+
 /// The equal-text rule applies to a linewise entry over a matching linewise
 /// selection too, not just charwise.
 #[test]

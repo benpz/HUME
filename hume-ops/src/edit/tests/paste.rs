@@ -715,7 +715,7 @@ fn a_placement_for_other_selections_is_refused() {
 
 #[test]
 fn a_selection_holding_its_placed_piece_collapses_and_any_other_stays() {
-    let cases: [(&str, &[&str], bool, &str); 7] = [
+    let cases: [(&str, &[&str], bool, &str); 9] = [
         ("-[XYZ]>b\n", &["X", "Y", "Z"], false, "XY-[Z]>b\n"),
         ("-[XYZ]>b\n", &["X", "Y", "Z"], true, "-[X]>YZb\n"),
         ("-{XX}>b-[X]>\n", &["X"], false, "X-{X}>b-[X]>\n"),
@@ -723,6 +723,8 @@ fn a_selection_holding_its_placed_piece_collapses_and_any_other_stays() {
         ("-{XX}>b-[Y]>\n", &["X"], false, "-{XX}>b-[Y]>\n"),
         ("-{ab}>x-[cd]>\n", &["ab", "ZZ"], false, "-{ab}>x-[cd]>\n"),
         ("-[XYX]>\n", &["XY"], false, "-[XYX]>\n"),
+        ("-{ab}>x-[cd]>\n", &["ab", ""], false, "a-{b}>x-[cd]>\n"),
+        ("-{ab}>x-[cd]>\n", &["ab", ""], true, "-{a}>bx-[cd]>\n"),
     ];
     for (initial, values, before, expected) in cases {
         let values = Pieces::of(values.iter().copied());

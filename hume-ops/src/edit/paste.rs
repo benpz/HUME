@@ -151,25 +151,28 @@ pub fn paste_placed(values: &Pieces, selections: usize, count: usize) -> Placed<
     }
 }
 
-/// `state` with every selection collapsed to a cursor on its last cluster,
-/// or its first when `before`, when each selection's text is the piece a
-/// paste of `values` places there, once or more times over; otherwise
-/// `state` unchanged. The check is all-or-nothing, since a paste applies one
-/// mode to every selection.
+/// `state` with each selection collapsed to a cursor on its last cluster, or
+/// its first when `before`, when each selection's text is the piece a paste
+/// of `values` places there, once or more times over; otherwise `state`
+/// unchanged. A selection whose piece has no text takes no part: the paste
+/// leaves it as it is, and so does this. The check is all-or-nothing over the
+/// others, since a paste applies one mode to every selection.
 pub fn collapse_if_repeat(state: EditState, values: &Pieces, before: bool) -> EditState {
     let placed = paste_placed(values, state.view().len(), 1);
     let repeats = state.view().iter().zip(placed.iter()).all(|(sel, piece)| {
         let (text, unit) = (sel.slice(), piece.text());
         let unit_chars = unit.chars().count();
-        unit_chars > 0
-            && text.len_chars() % unit_chars == 0
-            && text.chars().zip(unit.chars().cycle()).all(|(a, b)| a == b)
+        unit_chars == 0
+            || (text.len_chars() % unit_chars == 0
+                && text.chars().zip(unit.chars().cycle()).all(|(a, b)| a == b))
     });
     if !repeats {
         return state;
     }
     state.map(|s| {
-        if before {
+        if placed.get(s.index()).is_empty() {
+            s.selection()
+        } else if before {
             Selection::cursor(s.start())
         } else {
             Selection::cursor(s.last())
