@@ -5,7 +5,7 @@ use super::super::*;
 use super::{paste_values_after, paste_values_before};
 use crate::auto_pairs::insert_pair_close;
 use crate::edit::yank_selections;
-use crate::register::Piece;
+use crate::register::Pieces;
 use crate::surround::wrap_each_selection;
 use test_fixtures::assert_state;
 use test_fixtures::testing::parse_state;
@@ -89,7 +89,7 @@ fn paste_after_lands_past_the_whole_cluster() {
             &format!("x\n-[{s}]>b\n"),
             |(text, sels)| paste_values_after(
                 test_fixtures::testing::state(text, sels),
-                &[Piece::from("Z")]
+                &Pieces::of(["Z"])
             ),
             &format!("x\n{s}-[Z]>b\n")
         );
@@ -108,7 +108,7 @@ fn paste_before_selects_the_pasted_cluster() {
             &format!("x\n-[{s}]>b\n"),
             |(text, sels)| paste_values_before(
                 test_fixtures::testing::state(text, sels),
-                &[Piece::from("Z")]
+                &Pieces::of(["Z"])
             ),
             &expected
         );

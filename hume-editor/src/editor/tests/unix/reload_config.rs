@@ -903,7 +903,7 @@ fn reload_config_preserves_undo_jumplist_history_registers_mode_and_focus() {
     // doesn't also depend on knowing which register a plain `yy` targets.
     ed.state
         .registers
-        .write_text('5', vec!["preserved-register-text".to_string()]);
+        .write_text('5', Pieces::of(["preserved-register-text".to_string()]));
 
     // Minibuf command history: a real command dispatch, not a buffer- or
     // focus-changing one (`:messages`/`:ls` would open a new view and

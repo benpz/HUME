@@ -1374,10 +1374,10 @@ fn a_replayed_picker_binding_runs_without_the_register() {
     assert_eq!(state(&ed), "-[b]>c\n", "setup: the live run deletes");
     assert_eq!(
         ed.state.kill_ring.head(),
-        Some(ps(&["a"]).as_slice()),
+        Some(&ps(&["a"])),
         "setup: live, the binding's delete goes to the kill ring"
     );
     ed.feed_events([key('"'), key('1'), key('.')]);
     assert_eq!(state(&ed), "-[c]>\n", "setup: the replay deletes");
-    assert_eq!(ed.state.kill_ring.head(), Some(ps(&["b"]).as_slice()));
+    assert_eq!(ed.state.kill_ring.head(), Some(&ps(&["b"])));
 }

@@ -72,7 +72,7 @@ fn esc_cancels_register_prefix() {
     );
     assert_eq!(
         ed.state.kill_ring.head(),
-        Some(ps(&["hell"]).as_slice()),
+        Some(&ps(&["hell"])),
         "kill ring head populated"
     );
     assert!(reg(&ed, '5').is_empty(), "register '5' untouched");
@@ -180,7 +180,7 @@ fn unreadable_clipboard_paste_warns_of_the_copy_only_when_it_used_it() {
 
     ed.state
         .registers
-        .write_text(CLIPBOARD_REGISTER, vec!["MIRROR"]);
+        .write_text(CLIPBOARD_REGISTER, Pieces::of(["MIRROR"]));
     ed.feed_keys([key('"'), key(CLIPBOARD_REGISTER), key('p')]);
     assert_eq!(state(&ed), "x-[MIRROR]>\n");
     assert!(
@@ -210,7 +210,7 @@ fn kill_ring_register_yank_pushes_ring_only() {
 
     assert_eq!(
         ed.state.kill_ring.head(),
-        Some(ps(&["hello"]).as_slice()),
+        Some(&ps(&["hello"])),
         "ring head set by \"ky"
     );
     assert!(
@@ -235,7 +235,7 @@ fn kill_ring_register_delete_pushes_ring() {
     );
     assert_eq!(
         ed.state.kill_ring.head(),
-        Some(ps(&["hello"]).as_slice()),
+        Some(&ps(&["hello"])),
         "ring head set by \"kd"
     );
 }
@@ -364,7 +364,7 @@ fn a_register_is_spent_by_the_command_right_after_it() {
     assert!(reg(&ed, '5').is_empty(), "register '5' untouched");
     assert_eq!(
         ed.state.kill_ring.head(),
-        Some(ps(&["o"]).as_slice()),
+        Some(&ps(&["o"])),
         "the yank goes where a bare y goes"
     );
 }
@@ -392,7 +392,7 @@ fn change_that_removes_nothing_leaves_the_kill_ring_alone() {
 
     assert_eq!(
         ed.state.kill_ring.head(),
-        Some(ps(&["hell"]).as_slice()),
+        Some(&ps(&["hell"])),
         "kill ring head still the earlier yank"
     );
 }
@@ -439,7 +439,7 @@ fn a_register_read_ending_without_a_name_drops_the_typed_prefix() {
         ed.feed_event(key('y'));
         assert_eq!(
             ed.state.kill_ring.head(),
-            Some(ps(&["a"]).as_slice()),
+            Some(&ps(&["a"])),
             "the register after {ender}"
         );
     }

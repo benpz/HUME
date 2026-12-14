@@ -399,13 +399,13 @@ For example, a key that inserts the working directory, in Insert mode and on the
 
 | Call | Effect |
 |------|--------|
-| `write-register!` | `(write-register! name values)`{.sig} Store `values` (a list of strings, one per selection) in register `name` |
+| `write-register!` | `(write-register! name values)`{.sig} Store `values` (a list of strings, one per selection) in register `name`. Values with no text empty the register |
 | `read-register` | `(read-register name)`{.sig} The contents of register `name` as a list of strings, or `#f` if it's empty |
 | `register-name?` | `(register-name? name)`{.sig} `#t` when `name` is a register these two accept, `#f` for any other string |
 
 Both use the same list shape. A string a script writes pastes as whole lines when it ends in a newline, inline otherwise. So `(write-register! "3" (read-register "3"))` keeps the text but loses the shape of an entry that was yanked inline and happens to end in a newline.
 
-Valid names are `0`–`9`, `k` (kill-ring head), `c` (system clipboard), and `b` (black hole), the set the [`"` register prefix](copy-and-paste.md#register-prefix) accepts. Writing `k` acts like a yank to the kill ring. Writing `b` discards the values, with no message. Reading an unwritten register, `b`, or a register holding a recorded macro answers `#f`.
+Valid names are `0`–`9`, `k` (kill-ring head), `c` (system clipboard), and `b` (black hole), the set the [`"` register prefix](copy-and-paste.md#register-prefix) accepts. Writing `k` acts like a yank to the kill ring, so values with no text add nothing to it. Writing `b` discards the values, with no message. Reading an unwritten register, `b`, a register holding a recorded macro, or `c` while the system clipboard holds no text answers `#f`.
 
 ## Language & syntax
 

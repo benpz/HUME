@@ -635,17 +635,17 @@ fn macros_and_numbered_registers_come_back() {
         key('é'),
     ];
     ed.state.registers.write_macro('q', keys.clone());
-    let pieces = vec![
+    let pieces = Pieces::of([
         hume_ops::register::Piece::new("one\n", hume_ops::register::Shape::Linewise),
         hume_ops::register::Piece::new("two", hume_ops::register::Shape::Charwise),
-    ];
+    ]);
     ed.state.registers.write_text('3', pieces.clone());
     ed.state.registers.write_macro('7', vec![key('x')]);
 
     let again = restart(&project, ed);
     let read = |name| again.state.registers.read(name);
     assert_eq!(read('q').and_then(|r| r.as_macro()), Some(&keys[..]));
-    assert_eq!(read('3').and_then(|r| r.as_pieces()), Some(&pieces[..]));
+    assert_eq!(read('3').and_then(|r| r.as_pieces()), Some(&pieces));
     assert_eq!(read('7').and_then(|r| r.as_macro()), Some(&[key('x')][..]));
 }
 

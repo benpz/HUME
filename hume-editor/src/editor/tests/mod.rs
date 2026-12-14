@@ -1,6 +1,7 @@
 // Shared imports and harness helpers used by all test submodules.
 // Each submodule does `use super::*;` to access these.
 
+use hume_ops::register::Pieces;
 use hume_platform::dirs::Dirs;
 use hume_platform::path::AbsolutePath;
 use hume_platform::wake::no_op_wake;
@@ -1335,12 +1336,8 @@ fn scope_name(ed: &Editor, id: ScopeId) -> &str {
 
 /// `values` as text from outside the selection model: linewise when it ends
 /// with a `\n`.
-fn ps(values: &[&str]) -> Vec<hume_ops::register::Piece> {
-    values
-        .iter()
-        .copied()
-        .map(hume_ops::register::Piece::from)
-        .collect()
+fn ps(values: &[&str]) -> Pieces {
+    Pieces::of(values.iter().copied())
 }
 
 fn reg(ed: &Editor, name: char) -> Vec<String> {
@@ -1348,10 +1345,8 @@ fn reg(ed: &Editor, name: char) -> Vec<String> {
         .registers
         .read(name)
         .and_then(|r| r.as_pieces())
+        .map(|pieces| pieces.iter().map(|piece| piece.text().to_owned()).collect())
         .unwrap_or_default()
-        .iter()
-        .map(|piece| piece.text().to_owned())
-        .collect()
 }
 
 /// Put `text` on the clipboard as another program would: a virtual
@@ -1364,7 +1359,7 @@ fn seed_clipboard(ed: &mut Editor, text: &str) {
 /// so the last one is the head.
 fn seed_ring(ed: &mut Editor, entries: &[&str]) {
     for &entry in entries {
-        ed.state.kill_ring.push(vec![entry]);
+        ed.state.kill_ring.push(Pieces::of([entry]));
     }
 }
 

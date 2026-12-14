@@ -127,7 +127,7 @@ Return the text to paste instead, or `#f` to leave it as it is. This one puts a 
 - The paste is still one undo step.
 - `[` and `]` run the handlers again for each kill-ring entry, with the text the first paste replaced. `.` runs them again on the new selections.
 - The kill ring and the registers keep the text as it was copied.
-- When the pasted text is whole lines and the returned text doesn't end with a line break, it gets one. Return `""` to paste nothing.
+- When the pasted text is whole lines and the returned text doesn't end with a line break, it gets one. Return `""` to paste nothing there, which leaves that selection as it is.
 - A handler that raises, or returns something other than a string or `#f`, is reported in `:messages`, and the paste goes on as if it had returned `#f`.
 - A handler may read the editor but not change it:
   - Any call that changes the editor raises, such as pasting, editing a buffer, moving the cursor, setting an option, writing a register, opening or moving a picker, or running a built-in editor command. An editor command from a plugin is held to the same rule.

@@ -1,11 +1,11 @@
 use super::read_register_text;
 use crate::editor::clipboard::SystemClipboard;
-use hume_ops::register::{CLIPBOARD_REGISTER, Piece, RegisterSet, Shape};
+use hume_ops::register::{CLIPBOARD_REGISTER, Piece, Pieces, RegisterSet, Shape};
 
 /// Registers after HUME wrote `values` to the clipboard.
 fn seeded_registers(values: &[&str]) -> RegisterSet {
     let mut regs = RegisterSet::new();
-    regs.write_clipboard(values.iter().map(|&s| Piece::from(s)).collect());
+    regs.write_clipboard(Pieces::of(values.iter().copied()));
     regs
 }
 
@@ -70,11 +70,7 @@ fn write_cb<'a>(
     cb: &mut SystemClipboard,
     values: Vec<String>,
 ) -> &'a RegisterSet {
-    let values = values
-        .into_iter()
-        .map(hume_ops::register::Piece::from)
-        .collect();
-    super::write_register(regs, cb, CLIPBOARD_REGISTER, values);
+    super::write_register(regs, cb, CLIPBOARD_REGISTER, Pieces::new(values));
     regs
 }
 
@@ -137,11 +133,11 @@ fn write_register_mixed_linewise_then_charwise_no_double_newline() {
 fn write_register_charwise_piece_ending_in_newline_gets_no_extra_separator() {
     let mut regs = RegisterSet::new();
     let mut cb = SystemClipboard::new_unavailable();
-    let values = vec![
+    let values = Pieces::of([
         Piece::new("bc\n", Shape::Charwise),
         Piece::new("ef\n", Shape::Charwise),
-    ];
-    super::write_register(&mut regs, &mut cb, CLIPBOARD_REGISTER, values);
+    ]);
+    super::write_register(&mut regs, &mut cb, CLIPBOARD_REGISTER, Some(values));
     assert_eq!(regs.clipboard_blob(), Some("bc\nef\n"));
 }
 
@@ -167,7 +163,7 @@ fn osc52_write_queues_blob_without_warning() {
         &mut regs,
         &mut cb,
         CLIPBOARD_REGISTER,
-        vec![Piece::from("a"), Piece::from("b")],
+        Some(Pieces::of(["a", "b"])),
     );
     assert!(warn.is_none());
     assert_eq!(cb.take_pending_osc52().as_deref(), Some("a\nb"));
@@ -203,8 +199,17 @@ fn unavailable_write_warns_and_queues_osc52() {
         &mut regs,
         &mut cb,
         CLIPBOARD_REGISTER,
-        vec![Piece::from("x")],
+        Some(Pieces::of(["x"])),
     );
     assert!(warn.is_some());
     assert_eq!(cb.take_pending_osc52().as_deref(), Some("x"));
+}
+
+#[test]
+fn unavailable_emptying_write_warns_without_a_kept_copy() {
+    let mut regs = RegisterSet::new();
+    let mut cb = SystemClipboard::new_unavailable();
+    let warn = super::write_register(&mut regs, &mut cb, CLIPBOARD_REGISTER, None);
+    insta::assert_snapshot!(warn.unwrap_or_default(), @"system clipboard unavailable (The selected clipboard is not supported with the current system configuration.), emptied through the terminal (OSC 52)");
+    assert_eq!(cb.take_pending_osc52().as_deref(), Some(""));
 }

@@ -345,7 +345,9 @@ fn macro_replay_of_text_register_is_noop() {
     let before = state(&ed);
 
     // Write text (not a macro) directly into register '0', then try to replay.
-    ed.state.registers.write_text('0', vec!["some text"]);
+    ed.state
+        .registers
+        .write_text('0', Pieces::of(["some text"]));
     ed.handle_key(key('q'));
     assert!(reading_char(&ed));
     ed.handle_key(key('0'));

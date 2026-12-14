@@ -37,19 +37,21 @@ pub fn insert_char(state: EditState, ch: char) -> Edited {
 /// [`insert_char`], used for pasted text so a paste is one edit rather than
 /// one `insert_char` call per character.
 pub fn insert_str(state: EditState, inserted: &str) -> Edited {
-    insert_with(state, |_| inserted)
+    insert_with(state, |_| Some(inserted))
 }
 
 /// Insert each selection's value of `placed` at it, replacing what a
-/// non-cursor selection covers. Panics unless `placed` has a value for each
-/// selection.
+/// non-cursor selection covers. A value with no text leaves its selection as
+/// it is. Panics unless `placed` has a value for each selection.
 pub fn insert_values(state: EditState, placed: &Placed<String>) -> Edited {
     assert_eq!(
         placed.selections(),
         state.view().len(),
         "an insert needs a value for each selection"
     );
-    insert_with(state, |i| placed.get(i))
+    insert_with(state, |i| {
+        Some(placed.get(i).as_str()).filter(|v| !v.is_empty())
+    })
 }
 
 /// The value each of `selections` gets from `values`, placed as `p` places
@@ -60,10 +62,12 @@ pub fn insert_placed(values: &[String], selections: usize) -> Placed<String> {
 }
 
 /// Insert `text_of(i)` at selection `i`, replacing what a non-cursor
-/// selection covers.
-fn insert_with<'t>(state: EditState, text_of: impl Fn(usize) -> &'t str) -> Edited {
+/// selection covers; `None` leaves the selection as it is.
+fn insert_with<'t>(state: EditState, text_of: impl Fn(usize) -> Option<&'t str>) -> Edited {
     apply_edit(state, |b, sel| {
-        let inserted = text_of(sel.index());
+        let Some(inserted) = text_of(sel.index()) else {
+            return Landing::kept(sel.selection());
+        };
         let mark = if sel.is_cursor() {
             b.insert(sel.start(), inserted)
         } else {

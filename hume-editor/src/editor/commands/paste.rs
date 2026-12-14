@@ -21,7 +21,7 @@ use hume_engine::pipeline::EngineView;
 use hume_editing::selection::SelectionSet;
 use hume_ops::MotionMode;
 use hume_ops::edit::{collapse_if_repeat, paste_after, paste_before};
-use hume_ops::register::{BLACK_HOLE_REGISTER, KILL_RING_REGISTER, Piece, Placed};
+use hume_ops::register::{BLACK_HOLE_REGISTER, KILL_RING_REGISTER, Piece, Pieces, Placed};
 
 use super::super::{EditorState, doc_ops, register_ops};
 use super::FocusedPane;
@@ -47,7 +47,7 @@ impl EditorState {
     /// Push a bare or `"k`-prefixed capture onto the kill ring, after taking
     /// in a clipboard HUME has not seen, so the capture is the head and the
     /// outside copy sits below it.
-    pub(in crate::editor) fn capture_to_ring(&mut self, yanked: Vec<Piece>) {
+    pub(in crate::editor) fn capture_to_ring(&mut self, yanked: Pieces) {
         self.take_in_clipboard_at_edit();
         self.kill_ring.push(yanked);
     }
@@ -115,7 +115,7 @@ impl EditorState {
 pub(in crate::editor) struct RegisterPaste {
     /// The pieces resolved for the paste, which the kill ring's cycle and
     /// `.` keep whatever the handlers answer.
-    pub(in crate::editor) values: Vec<Piece>,
+    pub(in crate::editor) values: Pieces,
     /// What each selection gets, in document order: its placed value as
     /// many times over as the paste's count, or the handlers' text.
     pub(in crate::editor) placed: Placed<Piece>,
@@ -212,7 +212,7 @@ fn plan_register_paste(
     pane: PaneId,
     buf: BufferId,
     replaced: Rc<Replaced>,
-    values: Vec<Piece>,
+    values: Pieces,
     count: usize,
     lands: RegisterLanding,
 ) -> PlannedPaste {
@@ -222,7 +222,7 @@ fn plan_register_paste(
 
 /// A resolved paste, ready for [`do_paste`] to execute.
 struct ResolvedPaste {
-    values: Vec<Piece>,
+    values: Pieces,
     /// No `"<reg>` prefix was given.
     bare: bool,
     /// Where `.` recorded these values, when a `.` replays them.
@@ -261,11 +261,11 @@ fn do_paste(
 }
 
 /// The kill-ring head, or the refusal for an empty ring.
-fn kill_ring_head(state: &EditorState) -> Result<Vec<Piece>, CommandError> {
+fn kill_ring_head(state: &EditorState) -> Result<Pieces, CommandError> {
     state
         .kill_ring
         .head()
-        .map(<[Piece]>::to_vec)
+        .cloned()
         .ok_or_else(|| CommandError::transient("kill ring is empty"))
 }
 
@@ -362,14 +362,10 @@ fn resolve_plain_bare(state: &mut EditorState) -> Result<ResolvedPaste, CommandE
 /// the clipboard's own warning when it could not be read.
 fn resolve_smart_bare(state: &mut EditorState) -> Result<ResolvedPaste, CommandError> {
     let warn = state.take_in_clipboard(TakeIn::Paste);
-    let values = state
-        .kill_ring
-        .head()
-        .map(<[Piece]>::to_vec)
-        .ok_or_else(|| match warn {
-            Some(w) => CommandError::warning(w),
-            None => CommandError::transient("nothing to paste"),
-        })?;
+    let values = state.kill_ring.head().cloned().ok_or_else(|| match warn {
+        Some(w) => CommandError::warning(w),
+        None => CommandError::transient("nothing to paste"),
+    })?;
     Ok(ResolvedPaste {
         values,
         bare: true,
@@ -506,14 +502,14 @@ fn do_paste_cycle(
     else {
         return Err(CommandError::transient("no paste to cycle"));
     };
-    // Eagerly convert to owned Vec so the borrow of state.kill_ring ends before
-    // state.buffers and state.panes.entries are borrowed mutably below.
+    // Cloned so the borrow of state.kill_ring ends before state.buffers and
+    // state.panes.entries are borrowed mutably below.
     let values = if older {
         state.kill_ring.cycle_older()
     } else {
         state.kill_ring.cycle_newer()
     }
-    .map(|v| v.to_vec())
+    .cloned()
     .ok_or_else(|| {
         CommandError::transient(if older {
             "no older entry"

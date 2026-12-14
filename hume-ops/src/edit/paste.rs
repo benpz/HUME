@@ -7,7 +7,7 @@ use hume_editing::state::EditState;
 use hume_rope::cluster::ClusterRange;
 
 use super::apply_edit;
-use crate::register::{Piece, Placed, Shape};
+use crate::register::{Piece, Pieces, Placed};
 
 /// `before` governs insert position for cursors (collapsed selections):
 ///
@@ -26,6 +26,8 @@ use crate::register::{Piece, Placed, Shape};
 ///   selection ends right before it (avoiding a spurious blank line). Multiple
 ///   selections on the same line or with overlapping line ranges are each replaced
 ///   independently; the gap between them becomes its own line.
+///
+/// A piece with no text leaves its selection as it is.
 ///
 /// The replaced selection is discarded; it is never pushed to the kill ring or
 /// clipboard (rule: "when pasting over a selection the replaced text is not copied").
@@ -58,6 +60,9 @@ fn paste_impl(state: EditState, placement: &Placed<Piece>, before: bool) -> Edit
     apply_edit(state, |b, sel| {
         let piece = placement.get(sel.index());
         let content = piece.text();
+        if content.is_empty() {
+            return Landing::kept(sel.selection());
+        }
         let text = b.text();
 
         if sel.is_cursor() {
@@ -71,9 +76,6 @@ fn paste_impl(state: EditState, placement: &Placed<Piece>, before: bool) -> Edit
                 };
                 let mark = b.insert(insert_at, content);
                 return Landing::covering(mark, Facing::Forward);
-            }
-            if content.is_empty() {
-                return Landing::kept(sel.selection());
             }
             // Charwise: before the cursor, or after it without crossing its
             // line break.
@@ -132,9 +134,9 @@ pub fn paste_before(state: EditState, placed: &Placed<Piece>) -> Edited {
 /// The piece each of `selections` gets from `values`, `count` times over:
 /// one per selection when the counts match, otherwise all of them joined, in
 /// the shape of the last.
-pub fn paste_placed(values: &[Piece], selections: usize, count: usize) -> Placed<Piece> {
+pub fn paste_placed(values: &Pieces, selections: usize, count: usize) -> Placed<Piece> {
+    let shape = values.last().shape();
     let placed = Placed::new(values, selections, |values| {
-        let shape = values.last().map_or(Shape::Charwise, Piece::shape);
         Piece::new(values.iter().map(Piece::text).collect::<String>(), shape)
     });
     if count == 1 {
@@ -154,7 +156,7 @@ pub fn paste_placed(values: &[Piece], selections: usize, count: usize) -> Placed
 /// paste of `values` places there, once or more times over; otherwise
 /// `state` unchanged. The check is all-or-nothing, since a paste applies one
 /// mode to every selection.
-pub fn collapse_if_repeat(state: EditState, values: &[Piece], before: bool) -> EditState {
+pub fn collapse_if_repeat(state: EditState, values: &Pieces, before: bool) -> EditState {
     let placed = paste_placed(values, state.view().len(), 1);
     let repeats = state.view().iter().zip(placed.iter()).all(|(sel, piece)| {
         let (text, unit) = (sel.slice(), piece.text());

@@ -31,7 +31,7 @@
 
 use hume_core::{Count, HostToken};
 use hume_engine::pipeline::EngineView;
-use hume_ops::register::Piece;
+use hume_ops::register::Pieces;
 use hume_scripting::ScriptValue;
 use std::collections::VecDeque;
 use std::rc::{Rc, Weak};
@@ -711,7 +711,7 @@ pub(in crate::editor) enum ReplayedPaste {
     /// The pieces the paste pasted live, and whether it was bare; `at` is
     /// where they are recorded.
     Recorded {
-        pieces: Vec<Piece>,
+        pieces: Pieces,
         bare: bool,
         at: AnswerPlace,
     },
@@ -1047,7 +1047,7 @@ impl EditorState {
     /// scope's.
     pub(in crate::editor) fn record_paste_answer(
         &mut self,
-        pieces: &[Piece],
+        pieces: &Pieces,
         bare: bool,
     ) -> Option<AnswerPlace> {
         let scope = self.recording_scope.running()?;
@@ -1056,7 +1056,7 @@ impl EditorState {
             .recording
             .as_mut()
             .filter(|rec| rec.feeds(&scope.source))?;
-        let pieces = pieces.to_vec();
+        let pieces = pieces.clone();
         let index = rec.push_answer(slot, Answer::Paste { pieces, bare })?;
         Some(AnswerPlace {
             sources: Rc::downgrade(&rec.sources),
@@ -1067,7 +1067,7 @@ impl EditorState {
 
     /// Replace the pieces `at` recorded with `pieces`, the entry a `[`/`]`
     /// cycle pasted, while that change is still the one `.` replays.
-    pub(in crate::editor) fn replace_paste_answer(&mut self, at: &AnswerPlace, pieces: Vec<Piece>) {
+    pub(in crate::editor) fn replace_paste_answer(&mut self, at: &AnswerPlace, pieces: Pieces) {
         if let Some(Answer::Paste {
             pieces: recorded, ..
         }) = self

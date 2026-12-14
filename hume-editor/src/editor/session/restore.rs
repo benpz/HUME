@@ -10,7 +10,7 @@ use std::path::Path;
 use hume_core::{BufferId, OnUnsaved, PaneId, Severity};
 use hume_engine::display_lines::DisplayLinePos;
 use hume_engine::pipeline::{SplitShare, SplitTooSmall};
-use hume_ops::register::{Piece, is_valid_macro_register};
+use hume_ops::register::{Piece, Pieces, is_valid_macro_register};
 use hume_platform::path::AbsolutePath;
 use hume_rope::line::ContentLine;
 use termina::event::KeyEvent;
@@ -65,7 +65,9 @@ impl Editor {
                         .into_iter()
                         .map(|(text, shape)| Piece::new(text, shape.into()))
                         .collect();
-                    self.state.registers.write_text(name, pieces);
+                    if let Some(pieces) = Pieces::new(pieces) {
+                        self.state.registers.write_text(name, pieces);
+                    }
                 }
                 RegisterSnapshot::Macro(keys) => {
                     let keys = keys.into_iter().map(KeyEvent::from).collect();

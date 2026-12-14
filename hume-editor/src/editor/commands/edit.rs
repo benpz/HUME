@@ -9,7 +9,7 @@ use hume_ops::edit::{
     delete_selection, delete_selection_content, delete_word_backward, indent_lines,
     join_comment_sites, plan_increment, plan_join_lines, replace_selections, unindent_lines,
 };
-use hume_ops::register::{CLIPBOARD_REGISTER, KILL_RING_REGISTER, Piece};
+use hume_ops::register::{CLIPBOARD_REGISTER, KILL_RING_REGISTER, Pieces};
 use hume_ops::surround::wrap_each_selection;
 
 use super::super::{EditorState, doc_ops};
@@ -149,18 +149,18 @@ pub(in crate::editor) fn cmd_yank(
     let text = super::doc(state, view, t).text();
     let yanked = yank_selections(&t.state(&state.panes.entries, view).state(text));
     let register = state.take_command_register();
-    if yanked.iter().all(Piece::is_empty) {
+    let Some(yanked) = Pieces::new(yanked) else {
         return Ok(());
-    }
+    };
     match register {
         None => {
             // The clipboard write already took in the copy it replaces.
-            state.write_register(CLIPBOARD_REGISTER, yanked.clone());
+            state.write_register(CLIPBOARD_REGISTER, Some(yanked.clone()));
             state.kill_ring.push(yanked);
         }
         // "ky: push to ring only (no clipboard).
         Some(KILL_RING_REGISTER) => state.capture_to_ring(yanked),
-        Some(reg) => state.write_register(reg, yanked),
+        Some(reg) => state.write_register(reg, Some(yanked)),
     }
     Ok(())
 }

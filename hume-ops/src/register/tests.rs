@@ -107,22 +107,16 @@ fn repeated_piece_keeps_its_shape_and_repeats_its_text() {
 #[test]
 fn write_and_read() {
     let mut regs = RegisterSet::new();
-    regs.write_text('"', vec!["hello".to_string()]);
-    assert_eq!(
-        regs.read('"').unwrap().as_pieces(),
-        Some(ps(&["hello"]).as_slice())
-    );
+    regs.write_text('"', Pieces::of(["hello".to_string()]));
+    assert_eq!(regs.read('"').unwrap().as_pieces(), Some(&ps(&["hello"])));
 }
 
 #[test]
 fn overwrite_replaces_previous() {
     let mut regs = RegisterSet::new();
-    regs.write_text('0', vec!["first".to_string()]);
-    regs.write_text('0', vec!["second".to_string()]);
-    assert_eq!(
-        regs.read('0').unwrap().as_pieces(),
-        Some(ps(&["second"]).as_slice())
-    );
+    regs.write_text('0', Pieces::of(["first".to_string()]));
+    regs.write_text('0', Pieces::of(["second".to_string()]));
+    assert_eq!(regs.read('0').unwrap().as_pieces(), Some(&ps(&["second"])));
 }
 
 #[test]
@@ -130,10 +124,10 @@ fn write_text_normalizes_line_endings() {
     // `write_text` keeps register text `\r`-free, same as buffer content.
     // A plugin or the OS clipboard can write either convention.
     let mut regs = RegisterSet::new();
-    regs.write_text('"', vec!["a\r\nb".to_string(), "c\rd".to_string()]);
+    regs.write_text('"', Pieces::of(["a\r\nb".to_string(), "c\rd".to_string()]));
     assert_eq!(
         regs.read('"').unwrap().as_pieces(),
-        Some(ps(&["a\nb", "c\nd"]).as_slice())
+        Some(&ps(&["a\nb", "c\nd"]))
     );
 }
 
@@ -146,7 +140,7 @@ fn read_empty_register_returns_none() {
 #[test]
 fn black_hole_write_text_is_discarded() {
     let mut regs = RegisterSet::new();
-    regs.write_text(BLACK_HOLE_REGISTER, vec!["ignored".to_string()]);
+    regs.write_text(BLACK_HOLE_REGISTER, Pieces::of(["ignored".to_string()]));
     assert!(regs.read(BLACK_HOLE_REGISTER).is_none());
 }
 
@@ -163,16 +157,10 @@ fn black_hole_write_macro_is_discarded() {
 #[test]
 fn named_registers_are_independent() {
     let mut regs = RegisterSet::new();
-    regs.write_text('1', vec!["one".to_string()]);
-    regs.write_text('2', vec!["two".to_string()]);
-    assert_eq!(
-        regs.read('1').unwrap().as_pieces(),
-        Some(ps(&["one"]).as_slice())
-    );
-    assert_eq!(
-        regs.read('2').unwrap().as_pieces(),
-        Some(ps(&["two"]).as_slice())
-    );
+    regs.write_text('1', Pieces::of(["one".to_string()]));
+    regs.write_text('2', Pieces::of(["two".to_string()]));
+    assert_eq!(regs.read('1').unwrap().as_pieces(), Some(&ps(&["one"])));
+    assert_eq!(regs.read('2').unwrap().as_pieces(), Some(&ps(&["two"])));
 }
 
 #[test]
@@ -190,7 +178,7 @@ fn write_macro_and_read_back() {
 fn macro_overwrites_text_last_write_wins() {
     use termina::event::{KeyCode, Modifiers};
     let mut regs = RegisterSet::new();
-    regs.write_text('0', vec!["hello".to_string()]);
+    regs.write_text('0', Pieces::of(["hello".to_string()]));
     let keys = vec![KeyEvent::new(KeyCode::Char('j'), Modifiers::NONE)];
     regs.write_macro('0', keys.clone());
     // now holds a macro, not text
@@ -204,13 +192,10 @@ fn text_overwrites_macro_last_write_wins() {
     let mut regs = RegisterSet::new();
     let keys = vec![KeyEvent::new(KeyCode::Char('j'), Modifiers::NONE)];
     regs.write_macro('0', keys);
-    regs.write_text('0', vec!["text".to_string()]);
+    regs.write_text('0', Pieces::of(["text".to_string()]));
     // now holds text, not a macro
     assert!(regs.read('0').unwrap().as_macro().is_none());
-    assert_eq!(
-        regs.read('0').unwrap().as_pieces(),
-        Some(ps(&["text"]).as_slice())
-    );
+    assert_eq!(regs.read('0').unwrap().as_pieces(), Some(&ps(&["text"])));
 }
 
 #[test]
@@ -246,7 +231,7 @@ fn constants_have_expected_values() {
 
 // -- take_in_clipboard --------------------------------------------------------
 
-fn clipboard_pieces(regs: &RegisterSet) -> Option<&[Piece]> {
+fn clipboard_pieces(regs: &RegisterSet) -> Option<&Pieces> {
     regs.read(CLIPBOARD_REGISTER).and_then(Register::as_pieces)
 }
 
@@ -254,8 +239,11 @@ fn clipboard_pieces(regs: &RegisterSet) -> Option<&[Piece]> {
 fn take_in_clipboard_returns_new_text_and_mirrors_it() {
     let mut regs = RegisterSet::new();
     let taken = regs.take_in_clipboard("foo\n".to_string());
-    assert_eq!(taken, Some(vec![Piece::new("foo\n", Shape::Linewise)]));
-    assert_eq!(clipboard_pieces(&regs), taken.as_deref());
+    assert_eq!(
+        taken,
+        Some(Pieces::of([Piece::new("foo\n", Shape::Linewise)]))
+    );
+    assert_eq!(clipboard_pieces(&regs), taken.as_ref());
     assert_eq!(regs.clipboard_blob(), Some("foo\n"));
 }
 
@@ -271,7 +259,7 @@ fn take_in_clipboard_skips_text_hume_wrote() {
     let mut regs = RegisterSet::new();
     let blob = regs.write_clipboard(ps(&["a", "b"])).to_owned();
     assert_eq!(regs.take_in_clipboard(blob), None);
-    assert_eq!(clipboard_pieces(&regs), Some(ps(&["a", "b"]).as_slice()));
+    assert_eq!(clipboard_pieces(&regs), Some(&ps(&["a", "b"])));
 }
 
 #[test]
@@ -280,6 +268,24 @@ fn take_in_clipboard_compares_crlf_text_as_read() {
     let taken = regs.take_in_clipboard("a\r\nb".to_string());
     assert_eq!(taken, Some(vs("a\nb")));
     assert_eq!(regs.take_in_clipboard("a\r\nb".to_string()), None);
+}
+
+#[test]
+fn clearing_the_clipboard_register_makes_the_text_it_held_new_again() {
+    let mut regs = RegisterSet::new();
+    let blob = regs.write_clipboard(ps(&["a"])).to_owned();
+    assert_eq!(regs.clear_clipboard(), "");
+    assert_eq!(clipboard_pieces(&regs), None);
+    assert_eq!(regs.take_in_clipboard(blob), Some(ps(&["a"])));
+}
+
+#[test]
+fn an_empty_search_pattern_leaves_no_search_register() {
+    let mut regs = RegisterSet::new();
+    regs.set_search_register("foo".to_string());
+    assert_eq!(regs.search_register(), Some("foo"));
+    regs.set_search_register(String::new());
+    assert_eq!(regs.search_register(), None);
 }
 
 #[test]
@@ -417,19 +423,31 @@ fn an_empty_piece_pastes_charwise() {
 
 // ── KillRing ──────────────────────────────────────────────────────────────
 
-fn vs(s: &str) -> Vec<Piece> {
+fn vs(s: &str) -> Pieces {
     ps(&[s])
 }
 
-fn ps(values: &[&str]) -> Vec<Piece> {
-    values.iter().copied().map(Piece::from).collect()
+fn ps(values: &[&str]) -> Pieces {
+    Pieces::of(values.iter().copied())
+}
+
+// ── Pieces ────────────────────────────────────────────────────────────────
+
+#[test]
+fn pieces_need_text_in_at_least_one_value() {
+    let textless: [&[&str]; 3] = [&[], &[""], &["", ""]];
+    for values in textless {
+        assert_eq!(Pieces::new(values.to_vec()), None, "{values:?}");
+    }
+    let kept = Pieces::new(vec!["", "a"]).expect("one value has text");
+    assert_eq!(*kept, [Piece::from(""), Piece::from("a")]);
 }
 
 #[test]
 fn kill_ring_push_normalizes_line_endings() {
     let mut ring = KillRing::new();
-    ring.push(vec!["a\r\nb".to_string()]);
-    assert_eq!(ring.head(), Some(vs("a\nb").as_slice()));
+    ring.push(Pieces::of(["a\r\nb".to_string()]));
+    assert_eq!(ring.head(), Some(&vs("a\nb")));
 }
 
 #[test]
@@ -439,8 +457,8 @@ fn kill_ring_push_head_eviction() {
         ring.push(vs(&i.to_string()));
     }
     assert_eq!(ring.len(), KILL_RING_DEPTH);
-    assert_eq!(ring.head(), Some(vs("14").as_slice()));
-    assert_eq!(ring.slot(KILL_RING_DEPTH - 1), Some(vs("5").as_slice()));
+    assert_eq!(ring.head(), Some(&vs("14")));
+    assert_eq!(ring.slot(KILL_RING_DEPTH - 1), Some(&vs("5")));
 }
 
 #[test]
@@ -455,9 +473,9 @@ fn kill_ring_slot_access() {
     ring.push(vs("a"));
     ring.push(vs("b"));
     ring.push(vs("c")); // head = slot 0
-    assert_eq!(ring.slot(0), Some(vs("c").as_slice()));
-    assert_eq!(ring.slot(1), Some(vs("b").as_slice()));
-    assert_eq!(ring.slot(2), Some(vs("a").as_slice()));
+    assert_eq!(ring.slot(0), Some(&vs("c")));
+    assert_eq!(ring.slot(1), Some(&vs("b")));
+    assert_eq!(ring.slot(2), Some(&vs("a")));
     assert!(ring.slot(3).is_none());
 }
 
@@ -468,7 +486,7 @@ fn push_overwrites_whitespace_head() {
     let mut ring = KillRing::new();
     ring.push(vs(" "));
     ring.push(vs("x"));
-    assert_eq!(ring.head(), Some(vs("x").as_slice()));
+    assert_eq!(ring.head(), Some(&vs("x")));
     assert_eq!(ring.len(), 1);
 }
 
@@ -477,16 +495,16 @@ fn push_overwrites_single_newline_head() {
     let mut ring = KillRing::new();
     ring.push(vs("\n"));
     ring.push(vs("x"));
-    assert_eq!(ring.head(), Some(vs("x").as_slice()));
+    assert_eq!(ring.head(), Some(&vs("x")));
     assert_eq!(ring.len(), 1);
 }
 
 #[test]
 fn push_overwrites_all_whitespace_multi_string_entry() {
     let mut ring = KillRing::new();
-    ring.push(vec![" ".to_string(), "\t\n".to_string()]);
+    ring.push(Pieces::of([" ".to_string(), "\t\n".to_string()]));
     ring.push(vs("x"));
-    assert_eq!(ring.head(), Some(vs("x").as_slice()));
+    assert_eq!(ring.head(), Some(&vs("x")));
     assert_eq!(ring.len(), 1);
 }
 
@@ -495,25 +513,16 @@ fn push_keeps_non_whitespace_head_when_new_is_whitespace() {
     let mut ring = KillRing::new();
     ring.push(vs("hello"));
     ring.push(vs(" "));
-    assert_eq!(ring.head(), Some(vs(" ").as_slice()));
-    assert_eq!(ring.slot(1), Some(vs("hello").as_slice()));
+    assert_eq!(ring.head(), Some(&vs(" ")));
+    assert_eq!(ring.slot(1), Some(&vs("hello")));
     assert_eq!(ring.len(), 2);
-}
-
-#[test]
-fn push_drops_an_all_empty_entry() {
-    let mut ring = KillRing::new();
-    ring.push(vs("a"));
-    ring.push(ps(&["", ""]));
-    assert_eq!(ring.len(), 1);
-    assert_eq!(ring.head(), Some(vs("a").as_slice()));
 }
 
 #[test]
 fn push_on_empty_ring_just_inserts() {
     let mut ring = KillRing::new();
     ring.push(vs(" "));
-    assert_eq!(ring.head(), Some(vs(" ").as_slice()));
+    assert_eq!(ring.head(), Some(&vs(" ")));
     assert_eq!(ring.len(), 1);
 }
 
@@ -527,21 +536,18 @@ fn push_whitespace_head_when_ring_full_no_eviction() {
     }
     ring.push(vs(" ")); // normal push: evicts entry0, head=" ", oldest=entry1
     ring.push(vs("new")); // whitespace collapse: reclaims " " slot, no eviction
-    assert_eq!(ring.head(), Some(vs("new").as_slice()));
+    assert_eq!(ring.head(), Some(&vs("new")));
     assert_eq!(ring.len(), KILL_RING_DEPTH);
-    assert_eq!(
-        ring.slot(KILL_RING_DEPTH - 1),
-        Some(vs("entry1").as_slice())
-    );
+    assert_eq!(ring.slot(KILL_RING_DEPTH - 1), Some(&vs("entry1")));
 }
 
 #[test]
 fn push_mixed_entry_not_overwritten() {
     let mut ring = KillRing::new();
-    ring.push(vec![" ".to_string(), "x".to_string()]);
+    ring.push(Pieces::of([" ".to_string(), "x".to_string()]));
     ring.push(vs("y"));
-    assert_eq!(ring.head(), Some(vs("y").as_slice()));
-    assert_eq!(ring.slot(1), Some(ps(&[" ", "x"]).as_slice()));
+    assert_eq!(ring.head(), Some(&vs("y")));
+    assert_eq!(ring.slot(1), Some(&ps(&[" ", "x"])));
     assert_eq!(ring.len(), 2);
 }
 
@@ -554,7 +560,7 @@ fn push_consecutive_whitespace_kills_collapse() {
     ring.push(vs("\t"));
     ring.push(vs("x"));
     assert_eq!(ring.len(), 1);
-    assert_eq!(ring.head(), Some(vs("x").as_slice()));
+    assert_eq!(ring.head(), Some(&vs("x")));
 }
 
 // -- push: content dedupe ------------------------------------------------------
@@ -565,7 +571,7 @@ fn push_duplicate_head_is_noop() {
     ring.push(vs("a"));
     ring.push(vs("a"));
     assert_eq!(ring.len(), 1);
-    assert_eq!(ring.head(), Some(vs("a").as_slice()));
+    assert_eq!(ring.head(), Some(&vs("a")));
 }
 
 #[test]
@@ -576,9 +582,9 @@ fn push_duplicate_deeper_moves_to_front() {
     ring.push(vs("c")); // head = slot 0
     ring.push(vs("a")); // re-capture: moves to head, no new slot
     assert_eq!(ring.len(), 3);
-    assert_eq!(ring.slot(0), Some(vs("a").as_slice()));
-    assert_eq!(ring.slot(1), Some(vs("c").as_slice()));
-    assert_eq!(ring.slot(2), Some(vs("b").as_slice()));
+    assert_eq!(ring.slot(0), Some(&vs("a")));
+    assert_eq!(ring.slot(1), Some(&vs("c")));
+    assert_eq!(ring.slot(2), Some(&vs("b")));
 }
 
 #[test]
@@ -589,11 +595,8 @@ fn push_duplicate_at_capacity_does_not_evict() {
     }
     ring.push(vs("entry5")); // dedupe is net-zero on length: nothing should fall off
     assert_eq!(ring.len(), KILL_RING_DEPTH);
-    assert_eq!(ring.head(), Some(vs("entry5").as_slice()));
-    assert_eq!(
-        ring.slot(KILL_RING_DEPTH - 1),
-        Some(vs("entry0").as_slice())
-    );
+    assert_eq!(ring.head(), Some(&vs("entry5")));
+    assert_eq!(ring.slot(KILL_RING_DEPTH - 1), Some(&vs("entry0")));
 }
 
 #[test]
@@ -607,26 +610,26 @@ fn push_duplicate_reclaims_whitespace_head() {
     ring.push(vs(" ")); // head = slot 0, whitespace
     ring.push(vs("a")); // dedupe removes the old "a", then collapses into " "'s slot
     assert_eq!(ring.len(), 2);
-    assert_eq!(ring.head(), Some(vs("a").as_slice()));
-    assert_eq!(ring.slot(1), Some(vs("b").as_slice()));
+    assert_eq!(ring.head(), Some(&vs("a")));
+    assert_eq!(ring.slot(1), Some(&vs("b")));
 }
 
 #[test]
 fn push_dedupe_compares_whole_entry() {
     let mut ring = KillRing::new();
-    ring.push(vec!["a".to_string(), "b".to_string()]);
+    ring.push(Pieces::of(["a".to_string(), "b".to_string()]));
     ring.push(vs("a"));
-    ring.push(vec!["a".to_string(), "b".to_string()]); // equal to slot 1, not slot 0
+    ring.push(Pieces::of(["a".to_string(), "b".to_string()])); // equal to slot 1, not slot 0
     assert_eq!(ring.len(), 2);
-    assert_eq!(ring.head(), Some(ps(&["a", "b"]).as_slice()));
-    assert_eq!(ring.slot(1), Some(vs("a").as_slice()));
+    assert_eq!(ring.head(), Some(&ps(&["a", "b"])));
+    assert_eq!(ring.slot(1), Some(&vs("a")));
 }
 
 // -- seed_cycle ---------------------------------------------------------------
 
 /// Seed the cycle as a paste of the ring head does.
 fn paste_head(ring: &mut KillRing) {
-    let head = ring.head().expect("ring has a head").to_vec();
+    let head = ring.head().expect("ring has a head").clone();
     ring.seed_cycle(&head);
 }
 
@@ -646,7 +649,7 @@ fn seed_cycle_with_the_heads_text_starts_at_the_head() {
     ring.push(vs("b")); // slot 0 = head
     ring.seed_cycle(&vs("b"));
     assert_eq!(ring.cycle, Some(0));
-    assert_eq!(ring.cycle_older(), Some(vs("a").as_slice()));
+    assert_eq!(ring.cycle_older(), Some(&vs("a")));
 }
 
 #[test]
@@ -661,8 +664,8 @@ fn seed_cycle_with_the_only_entrys_text_leaves_nothing_older() {
 #[test]
 fn seed_cycle_compares_shape_too() {
     let mut ring = KillRing::new();
-    ring.push(vec![Piece::new("a\n", Shape::Linewise)]);
-    ring.seed_cycle(&[Piece::new("a\n", Shape::Charwise)]);
+    ring.push(Pieces::of([Piece::new("a\n", Shape::Linewise)]));
+    ring.seed_cycle(&Pieces::of([Piece::new("a\n", Shape::Charwise)]));
     assert_eq!(ring.cycle, None);
 }
 
@@ -674,7 +677,7 @@ fn cycle_older_from_none_reads_slot0() {
     let mut ring = KillRing::new();
     ring.push(vs("a")); // slot 0 = head
     ring.seed_cycle(&vs("z"));
-    assert_eq!(ring.cycle_older(), Some(vs("a").as_slice()));
+    assert_eq!(ring.cycle_older(), Some(&vs("a")));
     assert_eq!(ring.cycle, Some(0));
 }
 
@@ -685,7 +688,7 @@ fn cycle_older_from_head_reads_slot1() {
     ring.push(vs("a")); // slot 1
     ring.push(vs("b")); // slot 0 = head
     paste_head(&mut ring);
-    assert_eq!(ring.cycle_older(), Some(vs("a").as_slice()));
+    assert_eq!(ring.cycle_older(), Some(&vs("a")));
     assert_eq!(ring.cycle, Some(1));
 }
 
@@ -738,7 +741,7 @@ fn cycle_newer_retreats_toward_head() {
     paste_head(&mut ring);
     ring.cycle_older();
     ring.cycle_older();
-    assert_eq!(ring.cycle_newer(), Some(vs("b").as_slice()));
+    assert_eq!(ring.cycle_newer(), Some(&vs("b")));
     assert_eq!(ring.cycle, Some(1));
 }
 
@@ -752,8 +755,8 @@ fn cycle_round_trip_clipboard_origin() {
     ring.push(vs("linewise\n")); // slot 0 = head
     ring.seed_cycle(&vs("z")); // a paste from outside the ring
 
-    assert_eq!(ring.cycle_older(), Some(vs("linewise\n").as_slice())); // slot 0
-    assert_eq!(ring.cycle_older(), Some(vs("charwise").as_slice())); // slot 1
+    assert_eq!(ring.cycle_older(), Some(&vs("linewise\n"))); // slot 0
+    assert_eq!(ring.cycle_older(), Some(&vs("charwise"))); // slot 1
     assert!(ring.cycle_older().is_none()); // noop (at oldest)
     assert_eq!(ring.cycle, Some(1)); // unchanged after noop
 }
@@ -768,7 +771,7 @@ fn cycle_round_trip_older_then_newer() {
 
     ring.cycle_older(); // None→0: "c"
     ring.cycle_older(); // 0→1:   "b"
-    assert_eq!(ring.cycle_newer(), Some(vs("c").as_slice())); // 1→0: "c"
+    assert_eq!(ring.cycle_newer(), Some(&vs("c"))); // 1→0: "c"
     assert_eq!(ring.cycle, Some(0));
     assert!(ring.cycle_newer().is_none()); // noop at head
 }
@@ -793,7 +796,7 @@ fn order(ring: &KillRing) -> Vec<&str> {
 fn the_cycled_entry_reads_as_the_head() {
     let mut ring = ring_abc_showing_head();
     ring.cycle_older();
-    assert_eq!(ring.head(), Some(vs("b").as_slice()));
+    assert_eq!(ring.head(), Some(&vs("b")));
 }
 
 #[test]
@@ -810,7 +813,7 @@ fn a_new_paste_after_a_cycle_starts_from_the_cycled_entry() {
     ring.cycle_older();
     ring.seed_cycle(&vs("z"));
     assert_eq!(order(&ring), ["b", "a", "c"]);
-    assert_eq!(ring.cycle_older(), Some(vs("b").as_slice()));
+    assert_eq!(ring.cycle_older(), Some(&vs("b")));
 }
 
 #[test]

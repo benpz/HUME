@@ -351,7 +351,9 @@ fn register_typed_before_dot_reaches_only_the_paste_that_takes_it() {
     );
     ed.feed_keys([key('y'), f2]);
     assert_eq!(state(&ed), "aa-[a]>bc\n");
-    ed.state.registers.write_text('5', vec!["R".to_string()]);
+    ed.state
+        .registers
+        .write_text('5', Pieces::of(["R".to_string()]));
     seed_ring(&mut ed, &["Q"]);
     ed.feed_keys([key('"'), key('5'), key('.')]);
     assert_eq!(state(&ed), "aaaR-[a]>bc\n");
@@ -371,11 +373,17 @@ fn a_register_typed_before_dot_skips_a_paste_with_its_own_register() {
              #:repeatable #t)"#,
         "script-paste-5",
     );
-    ed.state.registers.write_text('5', vec!["Q".to_string()]);
+    ed.state
+        .registers
+        .write_text('5', Pieces::of(["Q".to_string()]));
     ed.feed_key(f2);
     assert_eq!(state(&ed), "a-[Q]>bc\n");
-    ed.state.registers.write_text('5', vec!["R".to_string()]);
-    ed.state.registers.write_text('3', vec!["Z".to_string()]);
+    ed.state
+        .registers
+        .write_text('5', Pieces::of(["R".to_string()]));
+    ed.state
+        .registers
+        .write_text('3', Pieces::of(["Z".to_string()]));
     ed.feed_keys([key('"'), key('3'), key('.')]);
     assert_eq!(state(&ed), "aQ-[Q]>bc\n");
 }

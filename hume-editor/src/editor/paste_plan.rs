@@ -21,7 +21,7 @@ use hume_editing::selection::{EditView, SelectionSet};
 use hume_editing::text::{BufferText, TextVersion};
 use hume_engine::pipeline::EngineView;
 use hume_ops::edit::{insert_placed, paste_placed, replaced_texts};
-use hume_ops::register::{Piece, Placed};
+use hume_ops::register::{Piece, Pieces, Placed};
 use hume_scripting::Audience;
 use hume_scripting::host::{PasteAudience, PasteQuestion};
 
@@ -59,7 +59,7 @@ impl RegisterPaste {
     /// A paste of `values` that lands as `lands` says, each selection of
     /// `replaced` getting its placed value `count` times over.
     pub(in crate::editor) fn new(
-        values: Vec<Piece>,
+        values: Pieces,
         count: usize,
         replaced: &Replaced,
         lands: RegisterLanding,

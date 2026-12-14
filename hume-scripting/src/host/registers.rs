@@ -15,6 +15,8 @@ pub trait RegisterWrites {
     /// Store `values` in register `name`. Routes exactly like a keyboard
     /// write: `'k'` pushes onto the kill ring (stamped for smart-paste, same
     /// as `"ky`), `'c'` mirrors to the OS clipboard, `'b'` discards silently.
+    /// Values with no text push nothing onto the kill ring and empty any
+    /// other register.
     fn write_register(&mut self, name: char, values: Vec<String>);
 }
 

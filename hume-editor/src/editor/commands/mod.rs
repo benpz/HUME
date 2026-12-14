@@ -32,7 +32,7 @@ use super::register_ops;
 use crate::editor::error::CommandError;
 use crate::editor::settings::EditorSettings;
 use hume_ops::LineEnd;
-use hume_ops::register::Piece;
+use hume_ops::register::{Piece, Pieces};
 
 // ── EditorState helpers ───────────────────────────────────────────────────────
 
@@ -54,16 +54,16 @@ impl EditorState {
         (register, typed)
     }
 
-    /// Write `values` into `name`, routing `'c'` through the OS clipboard.
-    /// A clipboard write first takes in what the clipboard holds, so an
-    /// outside copy HUME has not seen lands on the kill ring instead of being
-    /// lost.
-    pub(super) fn write_register(&mut self, name: char, values: Vec<Piece>) {
+    /// Write `pieces` into `name`, or empty it when there are none, routing
+    /// `'c'` through the OS clipboard. A clipboard write first takes in what
+    /// the clipboard holds, so an outside copy HUME has not seen lands on the
+    /// kill ring instead of being lost.
+    pub(super) fn write_register(&mut self, name: char, pieces: Option<Pieces>) {
         if name == hume_ops::register::CLIPBOARD_REGISTER {
             self.take_in_clipboard_at_edit();
         }
         if let Some(w) =
-            register_ops::write_register(&mut self.registers, &mut self.clipboard, name, values)
+            register_ops::write_register(&mut self.registers, &mut self.clipboard, name, pieces)
         {
             self.report(Severity::Warning, w);
         }
@@ -72,15 +72,15 @@ impl EditorState {
     /// Route a kill (`d`/`c`) yank: bare default and `"k` both go to the kill
     /// ring; any other register the command was given routes through
     /// `write_register`. The register is taken even when nothing was
-    /// removed, and an all-empty yank writes nowhere.
+    /// removed, and a yank with no text writes nowhere.
     pub(in crate::editor::commands) fn route_kill(&mut self, yanked: Vec<Piece>) {
         let register = self.take_command_register();
-        if yanked.iter().all(Piece::is_empty) {
+        let Some(yanked) = Pieces::new(yanked) else {
             return;
-        }
+        };
         match register {
             None | Some(hume_ops::register::KILL_RING_REGISTER) => self.capture_to_ring(yanked),
-            Some(reg) => self.write_register(reg, yanked),
+            Some(reg) => self.write_register(reg, Some(yanked)),
         }
     }
 }

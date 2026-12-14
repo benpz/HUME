@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::ops::Deref;
 
 use rustc_hash::FxHashMap;
 use termina::event::KeyEvent;
@@ -147,6 +148,47 @@ impl Piece {
     }
 }
 
+/// One [`Piece`] per selection, in document order, at least one of them with
+/// text: what a register or a kill-ring entry holds, and what a paste pastes.
+/// A piece with no text pastes nothing and leaves its selection as it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pieces(Vec<Piece>);
+
+impl Pieces {
+    /// The first piece.
+    pub fn first(&self) -> &Piece {
+        self.0.first().expect("Pieces holds at least one piece")
+    }
+
+    /// The last piece.
+    pub fn last(&self) -> &Piece {
+        self.0.last().expect("Pieces holds at least one piece")
+    }
+
+    /// `None` when no value has text. Values are [`Piece`]s, or text from
+    /// outside the selection model, which converts as [`Piece`]'s `From`
+    /// impls say.
+    pub fn new<P: Into<Piece>>(values: Vec<P>) -> Option<Self> {
+        let pieces: Vec<Piece> = values.into_iter().map(Into::into).collect();
+        pieces.iter().any(|p| !p.is_empty()).then_some(Self(pieces))
+    }
+
+    /// The pieces of `values` for a test fixture. Panics when no value has
+    /// text.
+    #[cfg(any(test, feature = "test-util"))]
+    pub fn of<P: Into<Piece>>(values: impl IntoIterator<Item = P>) -> Self {
+        Self::new(values.into_iter().collect()).expect("a fixture's pieces have text")
+    }
+}
+
+impl Deref for Pieces {
+    type Target = [Piece];
+
+    fn deref(&self) -> &[Piece] {
+        &self.0
+    }
+}
+
 /// What each selection of one edit gets, in document order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Placed<T> {
@@ -257,8 +299,8 @@ impl From<&str> for Piece {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RegisterContent {
     /// Yanked text: one [`Piece`] per selection that was active at yank time,
-    /// in document order. A single-cursor yank produces a `Vec` of length 1.
-    Text(Vec<Piece>),
+    /// in document order. A single-cursor yank produces one piece.
+    Text(Pieces),
     /// A recorded macro: the raw sequence of key events captured during recording.
     Macro(Vec<KeyEvent>),
 }
@@ -282,7 +324,7 @@ impl Register {
     /// If this register holds text, borrow its pieces. Returns `None` for macro registers.
     ///
     /// Callers that try to paste a macro register get `None` and treat it as a no-op.
-    pub fn as_pieces(&self) -> Option<&[Piece]> {
+    pub fn as_pieces(&self) -> Option<&Pieces> {
         match &self.content {
             RegisterContent::Text(v) => Some(v),
             RegisterContent::Macro(_) => None,
@@ -335,21 +377,31 @@ impl RegisterSet {
         self.registers.get(&name)
     }
 
-    /// Write text to a register, replacing its previous contents. `values`
-    /// are [`Piece`]s, or text from outside the selection model, which
-    /// converts as [`Piece`]'s `From` impls say.
+    /// Write text to a register, replacing its previous contents.
     ///
     /// Writes to the black-hole register (`'b'`) are silently discarded.
-    pub fn write_text<P: Into<Piece>>(&mut self, name: char, values: Vec<P>) {
-        let pieces = values.into_iter().map(Into::into).collect();
+    pub fn write_text(&mut self, name: char, pieces: Pieces) {
         self.write(name, RegisterContent::Text(pieces));
+    }
+
+    /// Empty a register, which then reads as one never written.
+    pub fn clear(&mut self, name: char) {
+        self.registers.remove(&name);
+    }
+
+    /// Empty the clipboard register and record that the OS clipboard is to
+    /// hold no text, which is returned, so text copied elsewhere afterwards
+    /// is new whatever it is.
+    pub fn clear_clipboard(&mut self) -> &str {
+        self.clear(CLIPBOARD_REGISTER);
+        self.clipboard_blob.insert(String::new())
     }
 
     /// Write `values` to the clipboard register and record the flattened
     /// text the OS clipboard should hold, which is returned. Pieces are
     /// separated by a '\n' unless the previous piece's text already ends in
     /// one, whatever its shape.
-    pub fn write_clipboard(&mut self, values: Vec<Piece>) -> &str {
+    pub fn write_clipboard(&mut self, values: Pieces) -> &str {
         let mut blob = String::new();
         for (i, v) in values.iter().enumerate() {
             if i > 0 && !values[i - 1].text().ends_with('\n') {
@@ -364,11 +416,11 @@ impl RegisterSet {
     /// Take in `raw`, the OS clipboard's text as read, when HUME has not seen
     /// it: mirror it into the clipboard register and return its pieces.
     /// `None` when [`Self::is_own_clipboard`], or when `raw` is empty.
-    pub fn take_in_clipboard(&mut self, raw: String) -> Option<Vec<Piece>> {
-        if raw.is_empty() || self.is_own_clipboard(&raw) {
+    pub fn take_in_clipboard(&mut self, raw: String) -> Option<Pieces> {
+        if self.is_own_clipboard(&raw) {
             return None;
         }
-        let pieces = vec![Piece::from(raw.as_str())];
+        let pieces = Pieces::new(vec![raw.as_str()])?;
         self.write_text(CLIPBOARD_REGISTER, pieces.clone());
         self.clipboard_blob = Some(raw);
         Some(pieces)
@@ -406,12 +458,16 @@ impl RegisterSet {
     pub fn search_register(&self) -> Option<&str> {
         self.read(SEARCH_REGISTER)
             .and_then(Register::as_pieces)
-            .and_then(|v| v.first())
-            .map(Piece::text)
+            .map(|v| v.first().text())
     }
 
+    /// Record `pattern` as the last search pattern; an empty one leaves
+    /// none.
     pub fn set_search_register(&mut self, pattern: String) {
-        self.write_text(SEARCH_REGISTER, vec![pattern]);
+        match Pieces::new(vec![pattern]) {
+            Some(pieces) => self.write_text(SEARCH_REGISTER, pieces),
+            None => self.clear(SEARCH_REGISTER),
+        }
     }
 }
 
@@ -432,7 +488,7 @@ impl RegisterSet {
 pub struct KillRing {
     /// Entries newest-first, except that the entry `cycle` names is the
     /// head; max `KILL_RING_DEPTH` entries.
-    entries: VecDeque<Vec<Piece>>,
+    entries: VecDeque<Pieces>,
     /// The `[`/`]` cycle position, kept after the paste session ends as the
     /// pending move of that entry to the front.
     /// `Some(n)` = the paste shows slot `n`.
@@ -462,13 +518,7 @@ impl KillRing {
     /// (every string, every char `is_whitespace`), the new entry overwrites
     /// it in place instead of taking a fresh slot. This keeps from filling the
     /// ring with entries you never want to cycle back to.
-    ///
-    /// An entry with no text is not pushed: it would paste nothing.
-    pub fn push<P: Into<Piece>>(&mut self, values: Vec<P>) {
-        let values: Vec<Piece> = values.into_iter().map(Into::into).collect();
-        if values.iter().all(Piece::is_empty) {
-            return;
-        }
+    pub fn push(&mut self, values: Pieces) {
         self.settle();
         if let Some(pos) = self.entries.iter().position(|entry| *entry == values) {
             if pos == 0 {
@@ -495,18 +545,17 @@ impl KillRing {
     /// Pieces equal to the head's start the cycle at the head, so the first
     /// `[` steps past the text the paste already shows instead of pasting it
     /// again. Any other text starts it before the head.
-    pub fn seed_cycle(&mut self, pasted: &[Piece]) {
+    pub fn seed_cycle(&mut self, pasted: &Pieces) {
         self.settle();
         self.cycle = (self.head() == Some(pasted)).then_some(0);
     }
 
     /// Borrow the head entry, if any: the one a paste shows, or the most
     /// recently pushed.
-    pub fn head(&self) -> Option<&[Piece]> {
+    pub fn head(&self) -> Option<&Pieces> {
         self.cycle
             .and_then(|n| self.entries.get(n))
             .or_else(|| self.entries.front())
-            .map(Vec::as_slice)
     }
 
     /// Move the entry the cycle shows to the front, keeping the others in
@@ -524,8 +573,8 @@ impl KillRing {
     /// Borrow ring slot `n` (0-based) in the order the open paste cycles
     /// through, where 0 = the newest entry when the paste started.
     #[cfg(test)]
-    pub fn slot(&self, n: usize) -> Option<&[Piece]> {
-        self.entries.get(n).map(Vec::as_slice)
+    pub fn slot(&self, n: usize) -> Option<&Pieces> {
+        self.entries.get(n)
     }
 
     /// Advance the cycle cursor one step older and return that entry.
@@ -533,7 +582,7 @@ impl KillRing {
     /// `None → 0`, `Some(n) → n+1`. Noop (returns `None`, leaves `cycle`
     /// unchanged) when the next slot would be out of bounds or the ring is
     /// empty.
-    pub fn cycle_older(&mut self) -> Option<&[Piece]> {
+    pub fn cycle_older(&mut self) -> Option<&Pieces> {
         let next = match self.cycle {
             None => 0,
             Some(n) => n + 1,
@@ -542,7 +591,7 @@ impl KillRing {
             return None;
         }
         self.cycle = Some(next);
-        self.entries.get(next).map(Vec::as_slice)
+        self.entries.get(next)
     }
 
     /// Retreat the cycle cursor one step newer and return that entry.
@@ -550,13 +599,13 @@ impl KillRing {
     /// Noop (returns `None`, leaves `cycle` unchanged) when `cycle` is `None`
     /// or `Some(0)`: there is nowhere newer to go. Otherwise
     /// `Some(n) → Some(n-1)`.
-    pub fn cycle_newer(&mut self) -> Option<&[Piece]> {
+    pub fn cycle_newer(&mut self) -> Option<&Pieces> {
         let prev = match self.cycle {
             None | Some(0) => return None,
             Some(n) => n - 1,
         };
         self.cycle = Some(prev);
-        self.entries.get(prev).map(Vec::as_slice)
+        self.entries.get(prev)
     }
 
     /// Number of entries currently in the ring. Used in tests, including

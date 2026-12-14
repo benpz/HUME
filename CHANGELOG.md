@@ -18,6 +18,8 @@
 ### Plugins & scripting
 - `define-typed-command!` takes `#:usage`, how the command's argument is written, which the `:` prompt shows in the command's help.
 - `define-typed-command!` refuses `#:complete` on a procedure that takes no argument: give the procedure an `arg` parameter, or drop `#:complete`.
+- `write-register!` with no text empties the register, and `read-register` then answers `#f`.
+- An `on-paste` handler that returns `""` leaves that selection as it is, rather than deleting it.
 
 ### Performance
 - Files with very long lines, such as minified JSON or JavaScript, draw and scroll much faster: with `wrap-mode` set to `none` a frame no longer slows down with the length of the line.
@@ -30,6 +32,8 @@
 - A `"` that gets no register name, such as when you press a key that names none or click, drops the count or register typed before it, as `Esc` does.
 - The prompt about a file changed on disk waits while you're partway through a count or `"` register, as it does for half-typed keys, rather than dropping what you typed.
 - Pressing `p` again after pasting text yanked from several selections at one cursor, or one selection's text at several cursors, adds another copy instead of pasting over the first.
+- `"cp` with an empty system clipboard reports an empty register, rather than deleting the selection.
+- Pasting one piece per selection leaves a selection alone when its piece has no text, rather than deleting it. A yank whose last cursor sat on the end of the last line gives such a piece.
 
 ## [0.24.0] - 2026-12-12
 

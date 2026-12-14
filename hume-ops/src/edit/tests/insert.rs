@@ -294,6 +294,15 @@ fn insert_values_leaves_a_cursor_whose_value_is_empty_in_place() {
 }
 
 #[test]
+fn insert_values_leaves_a_selection_whose_value_is_empty() {
+    assert_state!(
+        "-{he}>l-[lo]>\n",
+        |(text, sels)| iv(text, sels, &["", "CD"]),
+        "-{he}>lCD-[\n]>"
+    );
+}
+
+#[test]
 fn insert_values_replaces_each_selection_with_its_own_value() {
     assert_state!(
         "-{he}>l-[lo]>\n",

@@ -4,13 +4,13 @@ use crate::editor::register_ops;
 use hume_core::Severity;
 
 use super::EditorHostImpl;
-use hume_ops::register::Piece;
+use hume_ops::register::{KILL_RING_REGISTER, Pieces};
 use hume_scripting::host::{RegisterReads, RegisterWrites};
 
 impl<'a> RegisterReads for EditorHostImpl<'a> {
     fn read_register(&mut self, name: char) -> Option<Vec<String>> {
         match name {
-            hume_ops::register::KILL_RING_REGISTER => self
+            KILL_RING_REGISTER => self
                 .state
                 .kill_ring
                 .head()
@@ -37,16 +37,13 @@ impl<'a> RegisterReads for EditorHostImpl<'a> {
 }
 
 impl<'a> RegisterWrites for EditorHostImpl<'a> {
+    /// A script's text has no selection, so it converts as text from outside
+    /// the selection model.
     fn write_register(&mut self, name: char, values: Vec<String>) {
-        match name {
-            hume_ops::register::KILL_RING_REGISTER => self.state.capture_to_ring(pieces(values)),
-            _ => self.state.write_register(name, pieces(values)),
+        match (name, Pieces::new(values)) {
+            (KILL_RING_REGISTER, Some(pieces)) => self.state.capture_to_ring(pieces),
+            (KILL_RING_REGISTER, None) => {}
+            (_, pieces) => self.state.write_register(name, pieces),
         }
     }
-}
-
-/// Text a script wrote: it has no selection, so it converts as text from
-/// outside the selection model.
-fn pieces(values: Vec<String>) -> Vec<Piece> {
-    values.into_iter().map(Piece::from).collect()
 }

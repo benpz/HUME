@@ -73,16 +73,13 @@ fn the_kill_ring_keeps_the_pasted_text() {
     let mut ed = editor_with_script("-[foo]>\n", LINK);
     seed_ring(&mut ed, &["url"]);
     ed.feed_key(key('p'));
-    assert_eq!(
-        ed.state.kill_ring.head().map(<[_]>::to_vec),
-        Some(vec!["url".into()])
-    );
+    assert_eq!(ed.state.kill_ring.head(), Some(&ps(&["url"])));
 }
 
 #[test]
 fn each_selection_gets_its_own_value_and_replaced_text() {
     let mut ed = editor_with_script("-[ab]> -{cd}>\n", TAG);
-    ed.state.kill_ring.push(vec!["X", "Y"]);
+    ed.state.kill_ring.push(Pieces::of(["X", "Y"]));
     ed.feed_key(key('p'));
     assert_eq!(state(&ed), "-[X<ab>]> -{Y<cd>}>\n");
 }
@@ -90,7 +87,7 @@ fn each_selection_gets_its_own_value_and_replaced_text() {
 #[test]
 fn a_joined_value_reaches_each_selection_with_its_own_replaced_text() {
     let mut ed = editor_with_script("-[ab]> -[cd]> -{ef}>\n", TAG);
-    ed.state.kill_ring.push(vec!["X", "Y"]);
+    ed.state.kill_ring.push(Pieces::of(["X", "Y"]));
     ed.feed_key(key('p'));
     assert_eq!(state(&ed), "-[XY<ab>]> -[XY<cd>]> -{XY<ef>}>\n");
 }
@@ -118,14 +115,14 @@ fn an_empty_whole_lines_answer_pastes_nothing() {
 }
 
 #[test]
-fn an_empty_whole_lines_answer_over_a_mid_line_selection_keeps_the_line_whole() {
+fn an_empty_answer_over_a_whole_lines_paste_leaves_the_selection() {
     let mut ed = editor_with_script(
         "a-[bc]>d\n",
         "(register-hook! 'on-paste (lambda (pane pasted previous) \"\"))",
     );
     seed_ring(&mut ed, &["line\n"]);
     ed.feed_key(key('p'));
-    assert_eq!(text(&ed), "ad\n");
+    assert_eq!(state(&ed), "a-[bc]>d\n");
 }
 
 // ── [ / ] ─────────────────────────────────────────────────────────────────────
@@ -421,7 +418,9 @@ fn a_handler_can_read_a_register() {
         r#"(register-hook! 'on-paste
              (lambda (pane pasted previous) (string-append pasted (car (read-register "3")))))"#,
     );
-    ed.state.registers.write_text('3', vec!["R".to_string()]);
+    ed.state
+        .registers
+        .write_text('3', Pieces::of(["R".to_string()]));
     seed_ring(&mut ed, &["X"]);
     ed.feed_key(key('p'));
     assert_eq!(state(&ed), "a-[XR]>\n");

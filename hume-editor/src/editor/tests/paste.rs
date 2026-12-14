@@ -130,17 +130,17 @@ fn paste_cycle_step_repeating_the_previous_deletion_keeps_selections_valid() {
     let mut ed = editor_from("-[hello]>world\n");
     ed.state
         .kill_ring
-        .push(vec![Piece::new("a\n", Shape::Charwise)]);
+        .push(Pieces::of([Piece::new("a\n", Shape::Charwise)]));
     ed.state
         .kill_ring
-        .push(vec![Piece::new("a\n", Shape::Linewise)]);
+        .push(Pieces::of([Piece::new("a\n", Shape::Linewise)]));
 
     ed.feed_key(key('p'));
     assert_eq!(ed.doc().text().to_string(), "a\nworld\n");
     ed.feed_key(key('['));
     assert_eq!(
         ed.state.kill_ring.head(),
-        Some([Piece::new("a\n", Shape::Charwise)].as_slice()),
+        Some(&Pieces::of([Piece::new("a\n", Shape::Charwise)])),
         "setup: the cycle pasted the inline entry"
     );
 
@@ -168,7 +168,9 @@ fn undo_after_a_cycle_reverts_the_paste_and_the_cycle_together() {
 #[test]
 fn register_prefix_overrides_the_ring() {
     let mut ed = editor_from("-[x]>\n");
-    ed.state.registers.write_text('5', vec!["REG5".to_string()]);
+    ed.state
+        .registers
+        .write_text('5', Pieces::of(["REG5".to_string()]));
     seed_ring(&mut ed, &["RING"]);
 
     // Delete 'x' so the ring has "x" at head; RING is at slot 1.
@@ -195,7 +197,9 @@ fn register_prefix_overrides_the_ring() {
 #[test]
 fn register_prefix_consumed_by_paste() {
     let mut ed = editor_from("-[x]>\n");
-    ed.state.registers.write_text('5', vec!["REG5".to_string()]);
+    ed.state
+        .registers
+        .write_text('5', Pieces::of(["REG5".to_string()]));
     seed_ring(&mut ed, &["RING"]);
 
     // Prime the ring with a paste.
@@ -597,7 +601,7 @@ fn an_unreadable_osc52_clipboard_leaves_p_on_the_ring() {
     let mut ed = editor_from("-[x]>\n");
     ed.state
         .registers
-        .write_text(CLIPBOARD_REGISTER, vec!["MIRROR"]);
+        .write_text(CLIPBOARD_REGISTER, Pieces::of(["MIRROR"]));
     seed_ring(&mut ed, &["R"]);
     ed.feed_key(key('p'));
     assert_eq!(state(&ed), "x-[R]>\n");
@@ -633,11 +637,10 @@ fn p_with_an_empty_ring_and_a_failed_clipboard_reports_the_clipboard() {
 // ── Equal-text collapse (repeat vs swap) ───────────────────────────────────────
 //
 // Applies to bare smart pastes only: plain paste and any `"<reg>`-prefixed
-// paste always replace a non-collapsed selection. When the resolved values
-// each selection holds what the paste places there, once or more times
-// over, the selections collapse first so the paste appends alongside the
-// existing text; any mismatch replaces it instead. See
-// `hume_ops::edit::collapse_if_repeat`.
+// paste always replace a non-collapsed selection. When each selection holds
+// what the paste places there, once or more times over, the selections
+// collapse first so the paste appends alongside the existing text; any
+// mismatch replaces it instead. See `hume_ops::edit::collapse_if_repeat`.
 
 /// Pasting different text over a non-collapsed selection replaces it: the
 /// baseline the equal-text rule is contrasted against.
@@ -703,7 +706,7 @@ fn paste_before_repeat_over_backward_selection_collapses_to_start() {
 #[test]
 fn paste_multi_cursor_all_match_appends_each() {
     let mut ed = editor_from("-{ab}>x-[cd]>\n");
-    ed.state.kill_ring.push(vec!["ab", "cd"]);
+    ed.state.kill_ring.push(Pieces::of(["ab", "cd"]));
     ed.feed_key(key('p'));
     let buf = ed.doc().text().to_string();
     assert_eq!(
@@ -723,7 +726,7 @@ fn paste_multi_cursor_all_match_appends_each() {
 #[test]
 fn paste_multi_cursor_partial_match_replaces_all() {
     let mut ed = editor_from("-{ab}>x-[cd]>\n");
-    ed.state.kill_ring.push(vec!["ab", "ZZ"]); // 2nd doesn't match "cd"
+    ed.state.kill_ring.push(Pieces::of(["ab", "ZZ"])); // 2nd doesn't match "cd"
     ed.feed_key(key('p'));
     let buf = ed.doc().text().to_string();
     assert_eq!(
@@ -770,7 +773,7 @@ fn p_again_adds_a_copy_of_a_joined_or_shared_entry() {
     ];
     for (initial, entry, keys, expected) in cases {
         let mut ed = editor_from(initial);
-        ed.state.kill_ring.push(entry.to_vec());
+        ed.state.kill_ring.push(Pieces::of(entry.iter().copied()));
         ed.feed_keys(keys.iter().map(|&c| key(c)));
         assert_eq!(state(&ed), expected, "{initial:?} {entry:?} {keys:?}");
     }
@@ -845,7 +848,9 @@ fn repeat_clipboard_paste_replaces_when_clipboard_changed_externally() {
 #[test]
 fn explicit_register_paste_with_equal_text_replaces() {
     let mut ed = editor_from("-[ab]>cd\n");
-    ed.state.registers.write_text('5', vec!["ab".to_string()]);
+    ed.state
+        .registers
+        .write_text('5', Pieces::of(["ab".to_string()]));
     ed.handle_key(key('"'));
     ed.handle_key(key('5'));
     ed.feed_key(key('p'));
@@ -1407,7 +1412,9 @@ fn paste_after_with_register(ed: &mut Editor, register: char) {
 #[test]
 fn plain_paste_honors_register_prefix() {
     let mut ed = editor_from("-[x]>\n");
-    ed.state.registers.write_text('3', vec!["REG3".to_string()]);
+    ed.state
+        .registers
+        .write_text('3', Pieces::of(["REG3".to_string()]));
     seed_ring(&mut ed, &["RING"]);
 
     paste_after_with_register(&mut ed, '3');
@@ -1434,6 +1441,57 @@ fn plain_paste_black_hole_is_noop() {
         "\"b + plain paste must be a no-op"
     );
     assert_eq!(status(&ed), "register 'b' is empty");
+}
+
+/// A register a script wrote no text to is empty, so a paste from it is
+/// refused: the selection stays and no paste session opens.
+#[test]
+fn a_paste_from_a_register_a_script_wrote_no_text_to_is_refused() {
+    use hume_platform::dirs::Dirs;
+
+    let tmp = tempfile::tempdir().unwrap();
+    for values in ["(list)", r#"(list "")"#, r#"(list "" "")"#] {
+        let mut ed = editor_from("-[abc]>d\n");
+        eval_with_real_host(
+            &mut ed,
+            &mut bare_host(&Dirs::none()),
+            &format!(r#"(write-register! "3" {values})"#),
+            tmp.path(),
+        );
+
+        paste_after_with_register(&mut ed, '3');
+
+        assert_eq!(
+            (state(&ed), status(&ed), ed.state.paste_session.is_some()),
+            (
+                "-[abc]>d\n".to_string(),
+                "register '3' is empty".to_string(),
+                false
+            ),
+            "{values}"
+        );
+    }
+}
+
+/// A system clipboard holding no text is an empty register: `"cp` over a
+/// selection leaves it in place and opens no paste session.
+#[test]
+fn a_paste_from_a_clipboard_holding_no_text_is_refused() {
+    use hume_ops::register::CLIPBOARD_REGISTER;
+
+    let mut ed = editor_from("-[abc]>d\n");
+    seed_clipboard(&mut ed, "");
+
+    paste_after_with_register(&mut ed, CLIPBOARD_REGISTER);
+
+    assert_eq!(
+        (state(&ed), status(&ed), ed.state.paste_session.is_some()),
+        (
+            "-[abc]>d\n".to_string(),
+            "register 'c' is empty".to_string(),
+            false
+        )
+    );
 }
 
 /// A paste with nothing to paste is refused, so a `.`, a macro or a `call!`
@@ -1705,7 +1763,7 @@ fn a_count_pastes_the_entry_that_many_times() {
     ];
     for (initial, entry, count, paste, expected) in cases {
         let mut ed = editor_from(initial);
-        ed.state.kill_ring.push(entry.to_vec());
+        ed.state.kill_ring.push(Pieces::of(entry.iter().copied()));
         ed.feed_keys([key(count), key(paste)]);
         assert_eq!(state(&ed), expected, "{initial:?} {entry:?} {count}{paste}");
     }

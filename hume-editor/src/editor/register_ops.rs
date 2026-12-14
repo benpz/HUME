@@ -11,7 +11,7 @@
 use std::borrow::Cow;
 
 use crate::editor::clipboard::{ClipboardRead, SystemClipboard};
-use hume_ops::register::{CLIPBOARD_REGISTER, Piece, RegisterSet};
+use hume_ops::register::{CLIPBOARD_REGISTER, Pieces, RegisterSet};
 
 /// Read text from an explicitly named register.
 ///
@@ -20,7 +20,8 @@ use hume_ops::register::{CLIPBOARD_REGISTER, Piece, RegisterSet};
 /// was used instead.
 ///
 /// - `'c'` → OS clipboard; the in-memory mirror on failure (with a warning)
-///   and when the clipboard is write-only OSC 52 (no warning).
+///   and when the clipboard is write-only OSC 52 (no warning). A clipboard
+///   holding no text reads as an empty register.
 /// - All others (`'0'`–`'9'`, etc.) → in-memory `RegisterSet`.
 ///
 /// The kill-ring register (`'k'`) and black-hole register (`'b'`) are handled
@@ -29,7 +30,7 @@ pub(in crate::editor) fn read_register_text<'a>(
     registers: &'a RegisterSet,
     clipboard: &mut SystemClipboard,
     name: char,
-) -> (Option<Cow<'a, [Piece]>>, Option<String>) {
+) -> (Option<Cow<'a, Pieces>>, Option<String>) {
     if name == CLIPBOARD_REGISTER {
         let mirror = || {
             registers
@@ -48,7 +49,7 @@ pub(in crate::editor) fn read_register_text<'a>(
                 {
                     return (Some(mem), None);
                 }
-                (Some(Cow::Owned(vec![Piece::from(text)])), None)
+                (Pieces::new(vec![text]).map(Cow::Owned), None)
             }
             ClipboardRead::Mirror => (mirror(), None),
             ClipboardRead::Failed(e) => {
@@ -68,26 +69,40 @@ pub(in crate::editor) fn read_register_text<'a>(
     }
 }
 
-/// Write `values` into named register `name`, routing `'c'` through the OS clipboard.
+/// Write `pieces` into named register `name`, or empty it when there are
+/// none, routing `'c'` through the OS clipboard, which an emptied `'c'`
+/// leaves holding no text.
 ///
-/// Returns `Some(warning)` if the native clipboard write failed; the text is
-/// then sent through OSC 52 instead. The in-memory mirror is always updated.
+/// Returns `Some(warning)` if the native clipboard write failed; the text, or
+/// the emptying, is then sent through OSC 52 instead. The in-memory mirror is
+/// always updated.
 pub(in crate::editor) fn write_register(
     registers: &mut RegisterSet,
     clipboard: &mut SystemClipboard,
     name: char,
-    values: Vec<Piece>,
+    pieces: Option<Pieces>,
 ) -> Option<String> {
-    if name == CLIPBOARD_REGISTER {
-        let blob = registers.write_clipboard(values);
-        clipboard
-            .write(blob)
-            .err()
-            .map(|e| clipboard_write_warn(&e))
-    } else {
-        registers.write_text(name, values);
-        None
+    if name != CLIPBOARD_REGISTER {
+        match pieces {
+            Some(pieces) => registers.write_text(name, pieces),
+            None => registers.clear(name),
+        }
+        return None;
     }
+    let (blob, outcome) = match pieces {
+        Some(pieces) => (
+            registers.write_clipboard(pieces),
+            "sent to the terminal (OSC 52) and kept in-memory 'c'",
+        ),
+        None => (
+            registers.clear_clipboard(),
+            "emptied through the terminal (OSC 52)",
+        ),
+    };
+    clipboard
+        .write(blob)
+        .err()
+        .map(|e| format!("system clipboard unavailable ({e}), {outcome}"))
 }
 
 /// Take in the OS clipboard when it holds text HUME has not seen (see
@@ -98,7 +113,7 @@ pub(in crate::editor) fn write_register(
 pub(in crate::editor) fn take_in_clipboard(
     registers: &mut RegisterSet,
     clipboard: &mut SystemClipboard,
-) -> Result<Option<Vec<Piece>>, String> {
+) -> Result<Option<Pieces>, String> {
     match clipboard.read() {
         ClipboardRead::Text(raw) => Ok(registers.take_in_clipboard(raw)),
         ClipboardRead::Mirror => Ok(None),
@@ -108,12 +123,6 @@ pub(in crate::editor) fn take_in_clipboard(
 
 fn clipboard_read_warn(err: &str) -> String {
     format!("system clipboard unavailable ({err})")
-}
-
-fn clipboard_write_warn(err: &str) -> String {
-    format!(
-        "system clipboard unavailable ({err}), sent to the terminal (OSC 52) and kept in-memory 'c'"
-    )
 }
 
 #[cfg(test)]

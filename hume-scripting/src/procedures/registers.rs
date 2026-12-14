@@ -44,7 +44,8 @@ pub(crate) fn read_register(
     Ok(run.host.read().registers()?.read_register(reg))
 }
 
-/// Stores `values`, one string per selection, in register `name`.
+/// Stores `values`, one string per selection, in register `name`; values
+/// with no text empty it.
 pub(crate) fn write_register(
     run: &mut RunState<'_>,
     name: &str,

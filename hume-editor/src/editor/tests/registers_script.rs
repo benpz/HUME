@@ -52,7 +52,9 @@ fn write_register_multi_value_preserves_order() {
 fn read_register_returns_text_written_from_rust() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[a]>\n");
-    ed.state.registers.write_text('3', vec!["hi".to_string()]);
+    ed.state
+        .registers
+        .write_text('3', Pieces::of(["hi".to_string()]));
 
     let fired = run_probe(
         &mut ed,
@@ -79,7 +81,7 @@ fn write_register_k_pushes_the_ring() {
         tmp.path(),
     );
 
-    assert_eq!(ed.state.kill_ring.head(), Some(ps(&["x"]).as_slice()));
+    assert_eq!(ed.state.kill_ring.head(), Some(&ps(&["x"])));
 }
 
 /// `(write-register! "k" (list ""))` has no text to push, so the ring keeps
@@ -88,7 +90,7 @@ fn write_register_k_pushes_the_ring() {
 fn write_register_k_with_empty_text_leaves_the_ring() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[a]>\n");
-    ed.state.kill_ring.push(vec!["x"]);
+    ed.state.kill_ring.push(Pieces::of(["x"]));
 
     eval_with_real_host(
         &mut ed,
@@ -98,7 +100,7 @@ fn write_register_k_with_empty_text_leaves_the_ring() {
     );
 
     assert_eq!(ed.state.kill_ring.len(), 1);
-    assert_eq!(ed.state.kill_ring.head(), Some(ps(&["x"]).as_slice()));
+    assert_eq!(ed.state.kill_ring.head(), Some(&ps(&["x"])));
 }
 
 /// `read-register` on `'k'` reads the ring head, round-tripping with the
@@ -184,6 +186,58 @@ fn read_register_holding_a_macro_returns_false() {
     assert!(
         fired,
         "a macro register must read as #f, not raise or panic"
+    );
+}
+
+/// Writing values with no text empties a register: it reads as one never
+/// written.
+#[test]
+fn write_register_with_no_text_empties_the_register() {
+    let tmp = tempfile::tempdir().unwrap();
+    for values in ["(list)", r#"(list "")"#, r#"(list "" "")"#] {
+        let mut ed = editor_from("-[a]>\n");
+
+        let fired = run_probe(
+            &mut ed,
+            bare_host(&Dirs::none()),
+            tmp.path(),
+            &format!(
+                r#"(write-register! "3" (list "hi"))
+                   (write-register! "3" {values})
+                   (eq? (read-register "3") #f)"#
+            ),
+        );
+
+        assert!(fired, "{values}: read-register must answer #f");
+        assert!(ed.state.registers.read('3').is_none(), "{values}");
+    }
+}
+
+/// Writing no text to the clipboard register leaves the system clipboard
+/// holding no text, and no copy of the earlier text in memory.
+#[test]
+fn write_register_with_no_text_empties_the_clipboard() {
+    use crate::editor::clipboard::{ClipboardRead, SystemClipboard};
+    use hume_ops::register::CLIPBOARD_REGISTER;
+
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ed = editor_from("-[a]>\n");
+    ed.state.clipboard = SystemClipboard::new_mock();
+
+    let fired = run_probe(
+        &mut ed,
+        bare_host(&Dirs::none()),
+        tmp.path(),
+        r#"(write-register! "c" (list "hi"))
+           (write-register! "c" (list ""))
+           (eq? (read-register "c") #f)"#,
+    );
+
+    assert!(fired, "read-register must answer #f");
+    assert!(ed.state.registers.read(CLIPBOARD_REGISTER).is_none());
+    assert!(
+        matches!(ed.state.clipboard.read(), ClipboardRead::Text(text) if text.is_empty()),
+        "the system clipboard must hold no text"
     );
 }
 

@@ -486,6 +486,7 @@ impl Editor {
     /// Send the clipboard text queued for OSC 52, if any. A no-op without a
     /// terminal (tests, headless `run_keys`), which leaves the text queued.
     /// A failed write warns; the text stays in the in-memory `c` register.
+    /// Only an emptied `c` queues empty text, so its warning names no copy.
     pub(super) fn flush_osc52(&mut self) {
         let Some(term) = self.tui.terminal() else {
             return;
@@ -493,9 +494,14 @@ impl Editor {
         if let Some(text) = self.state.clipboard.take_pending_osc52()
             && let Err(e) = hume_platform::terminal::set_clipboard(term, &text)
         {
+            let kept = if text.is_empty() {
+                ""
+            } else {
+                ", kept in-memory 'c'"
+            };
             self.state.report(
                 hume_core::Severity::Warning,
-                format!("terminal clipboard (OSC 52) write failed ({e}), kept in-memory 'c'"),
+                format!("terminal clipboard (OSC 52) write failed ({e}){kept}"),
             );
         }
     }
