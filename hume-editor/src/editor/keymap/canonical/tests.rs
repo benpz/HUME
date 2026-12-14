@@ -32,6 +32,18 @@ fn canonical_back_tab_gains_shift() {
 }
 
 #[test]
+fn canonical_shift_tab_becomes_back_tab() {
+    let k = canonical(KeyEvent::new(
+        KeyCode::Tab,
+        Modifiers::SHIFT | Modifiers::CONTROL,
+    ));
+    assert_eq!(
+        k,
+        KeyEvent::new(KeyCode::BackTab, Modifiers::SHIFT | Modifiers::CONTROL)
+    );
+}
+
+#[test]
 fn canonical_scrubs_lock_bits() {
     let k = canonical(KeyEvent::new(
         KeyCode::Char('h'),
@@ -164,4 +176,70 @@ fn equal_canonical_keys_hash_equally() {
     let mut hasher_b = DefaultHasher::new();
     b.hash(&mut hasher_b);
     assert_eq!(hasher_a.finish(), hasher_b.finish());
+}
+
+/// Two keys share a name in the key-hint box if and only if a binding lookup
+/// takes them for the same key.
+#[test]
+fn key_names_tell_binding_identities_apart() {
+    let codes = [
+        KeyCode::Char('a'),
+        KeyCode::Char('g'),
+        KeyCode::Char('G'),
+        KeyCode::Char('é'),
+        KeyCode::Char('É'),
+        KeyCode::Char('<'),
+        KeyCode::Char('>'),
+        KeyCode::Char(':'),
+        KeyCode::Char('-'),
+        KeyCode::Char(' '),
+        KeyCode::Char('1'),
+        KeyCode::Tab,
+        KeyCode::BackTab,
+        KeyCode::Enter,
+        KeyCode::Escape,
+        KeyCode::Backspace,
+        KeyCode::Delete,
+        KeyCode::Insert,
+        KeyCode::Home,
+        KeyCode::End,
+        KeyCode::PageUp,
+        KeyCode::PageDown,
+        KeyCode::Up,
+        KeyCode::Down,
+        KeyCode::Left,
+        KeyCode::Right,
+        KeyCode::Function(1),
+        KeyCode::Function(12),
+        KeyCode::Function(13),
+        KeyCode::Menu,
+    ];
+    let modifier_sets = [
+        Modifiers::NONE,
+        Modifiers::SHIFT,
+        Modifiers::CONTROL,
+        Modifiers::ALT,
+        Modifiers::CONTROL | Modifiers::SHIFT,
+        Modifiers::CONTROL | Modifiers::ALT,
+        Modifiers::SUPER,
+    ];
+    let keys: Vec<(KeyEvent, CanonicalKey, String)> = codes
+        .iter()
+        .flat_map(|&code| {
+            modifier_sets.iter().map(move |&modifiers| {
+                let raw = KeyEvent::new(code, modifiers);
+                let identity = CanonicalKey::from(raw);
+                (raw, identity, hume_scripting::key_name(&identity.key()))
+            })
+        })
+        .collect();
+    for (raw_a, identity_a, name_a) in &keys {
+        for (raw_b, identity_b, name_b) in &keys {
+            assert_eq!(
+                identity_a == identity_b,
+                name_a == name_b,
+                "{raw_a:?} is named {name_a:?} and {raw_b:?} is named {name_b:?}"
+            );
+        }
+    }
 }

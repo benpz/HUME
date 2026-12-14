@@ -13,7 +13,9 @@ use crate::editor::input::LOCK_MODIFIERS;
 /// `KeyEvent`'s `PartialEq`/`Hash` impls perform no case normalization, so
 /// binding lookups normalize uppercase char ⇔ `SHIFT` explicitly at this
 /// boundary, and give `BackTab` the `SHIFT` terminals always report with it,
-/// so `key!(BackTab)` names Shift-Tab. Also scrubs fields that never
+/// so `key!(BackTab)` names Shift-Tab. `Tab | SHIFT` becomes `BackTab | SHIFT`,
+/// the key terminals send for it and the one the key parser makes of
+/// `shift-tab`. Also scrubs fields that never
 /// participate in binding identity:
 /// `kind` (a kitty autorepeat is a `Repeat` event, not `Press`; held keys
 /// must keep matching the same binding under `REPORT_EVENT_TYPES`), protocol
@@ -22,6 +24,9 @@ fn canonical(mut key: KeyEvent) -> KeyEvent {
     key.kind = KeyEventKind::Press;
     key.state = KeyEventState::NONE;
     key.modifiers -= LOCK_MODIFIERS;
+    if key.code == KeyCode::Tab && key.modifiers.contains(Modifiers::SHIFT) {
+        key.code = KeyCode::BackTab;
+    }
     if key.code == KeyCode::BackTab {
         key.modifiers |= Modifiers::SHIFT;
     }
