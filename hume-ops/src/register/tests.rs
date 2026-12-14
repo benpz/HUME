@@ -276,6 +276,15 @@ fn text_a_failed_clipboard_write_left_is_not_new() {
 }
 
 #[test]
+fn reading_the_written_text_makes_the_leftover_text_new_again() {
+    let mut regs = RegisterSet::new();
+    let blob = regs.write_clipboard(ps(&["a"])).to_owned();
+    regs.clipboard_write_failed("X".to_string());
+    assert_eq!(regs.take_in_clipboard(blob), None);
+    assert_eq!(regs.take_in_clipboard("X".to_string()), Some(ps(&["X"])));
+}
+
+#[test]
 fn a_later_clipboard_write_makes_the_leftover_text_new_again() {
     let mut regs = RegisterSet::new();
     regs.write_clipboard(ps(&["a"]));

@@ -21,33 +21,36 @@ use hume_ops::register::{CLIPBOARD_REGISTER, Pieces, RegisterSet};
 ///
 /// - `'c'` → OS clipboard; the in-memory mirror on failure (with a warning)
 ///   and when the clipboard is write-only OSC 52 (no warning). A clipboard
-///   holding no text reads as an empty register.
+///   holding no text reads as an empty register. Reading back the text
+///   HUME wrote makes the text a failed write left an outside copy again.
 /// - All others (`'0'`–`'9'`, etc.) → in-memory `RegisterSet`.
 ///
 /// The kill-ring register (`'k'`) is not read here: `EditorState::read_register`
 /// reads the ring's head. The black-hole register (`'b'`) holds nothing in the
 /// `RegisterSet`, so it reads as empty.
 pub(in crate::editor) fn read_register_text<'a>(
-    registers: &'a RegisterSet,
+    registers: &'a mut RegisterSet,
     clipboard: &mut SystemClipboard,
     name: char,
 ) -> (Option<Cow<'a, Pieces>>, Option<String>) {
     if name == CLIPBOARD_REGISTER {
+        let read = clipboard.read();
+        let own = matches!(&read, ClipboardRead::Text(text) if registers.recognize_clipboard(text));
+        let registers: &'a RegisterSet = registers;
         let mirror = || {
             registers
                 .read(CLIPBOARD_REGISTER)
                 .and_then(|r| r.as_pieces())
                 .map(Cow::Borrowed)
         };
-        match clipboard.read() {
+        match read {
             ClipboardRead::Text(text) => {
-                // When the OS clipboard matches what we last wrote, the in-memory
-                // 'c' register is in sync, so prefer its structured pieces, which
-                // keep multi-selection boundaries and each piece's shape.  When they differ,
-                // the clipboard was externally modified; use its content directly.
-                if registers.is_own_clipboard(&text)
-                    && let Some(mem) = mirror()
-                {
+                // When the OS clipboard holds what HUME last wrote or took in, or
+                // what a failed write left, the in-memory 'c' register holds the
+                // text meant for it, so prefer its pieces, which keep
+                // multi-selection boundaries and each piece's shape. Any other
+                // text is an outside copy; use its content directly.
+                if own && let Some(mem) = mirror() {
                     return (Some(mem), None);
                 }
                 (Pieces::new([text]).map(Cow::Owned), None)

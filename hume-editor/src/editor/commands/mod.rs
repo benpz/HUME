@@ -65,7 +65,7 @@ impl EditorState {
             return (self.kill_ring.head().cloned(), None);
         }
         let (pieces, warn) =
-            register_ops::read_register_text(&self.registers, &mut self.clipboard, name);
+            register_ops::read_register_text(&mut self.registers, &mut self.clipboard, name);
         (pieces.map(Cow::into_owned), warn)
     }
 

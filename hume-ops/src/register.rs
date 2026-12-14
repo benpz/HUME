@@ -356,7 +356,8 @@ pub struct RegisterSet {
     clipboard_blob: Option<String>,
     /// The text a failed write of `clipboard_blob` left on the OS clipboard,
     /// raw. The clipboard may hold either text after such a write, the blob
-    /// when the terminal set it instead, so neither is an outside copy.
+    /// when the terminal set it instead, so neither is an outside copy until
+    /// a read gives the blob.
     clipboard_unreplaced: Option<String>,
 }
 
@@ -429,9 +430,9 @@ impl RegisterSet {
 
     /// Take in `raw`, the OS clipboard's text as read, when HUME has not seen
     /// it: mirror it into the clipboard register and return its pieces.
-    /// `None` when [`Self::is_own_clipboard`], or when `raw` is empty.
+    /// `None` when [`Self::recognize_clipboard`], or when `raw` is empty.
     pub fn take_in_clipboard(&mut self, raw: String) -> Option<Pieces> {
-        if self.is_own_clipboard(&raw) {
+        if self.recognize_clipboard(&raw) {
             return None;
         }
         let pieces = Pieces::new([raw.as_str()])?;
@@ -456,13 +457,16 @@ impl RegisterSet {
     }
 
     /// Whether `raw`, the OS clipboard's text as read, is the text HUME last
-    /// wrote or took in, or the text a failed write left there. Compared
-    /// before line endings are normalized, so the same CRLF text is never new
-    /// twice.
-    pub fn is_own_clipboard(&self, raw: &str) -> bool {
-        [&self.clipboard_blob, &self.clipboard_unreplaced]
-            .into_iter()
-            .any(|seen| seen.as_deref() == Some(raw))
+    /// wrote or took in, or the text a failed write left there. Reading the
+    /// written text shows it replaced what the failed write left, which is
+    /// an outside copy from then on. Compared before line endings are
+    /// normalized, so the same CRLF text is never new twice.
+    pub fn recognize_clipboard(&mut self, raw: &str) -> bool {
+        if self.clipboard_blob.as_deref() == Some(raw) {
+            self.clipboard_unreplaced = None;
+            return true;
+        }
+        self.clipboard_unreplaced.as_deref() == Some(raw)
     }
 
     #[cfg(any(test, feature = "test-util"))]

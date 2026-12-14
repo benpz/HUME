@@ -247,6 +247,24 @@ fn p_after_a_yank_whose_clipboard_write_failed_pastes_the_yank() {
     assert_eq!(state(&ed), "hell-[hell]>o\n");
 }
 
+/// Once the clipboard reads as the yank, the terminal has set it, and the
+/// text the failed write left is new when it is copied again: `p` pastes it
+/// over the yank the first `p` left selected.
+#[test]
+fn text_a_failed_clipboard_write_left_is_new_once_the_yank_is_read_back() {
+    let mut ed = editor_from("-[hell]>o\n");
+    ed.state.clipboard.set_read_only_content("X");
+    ed.feed_key(key('y'));
+
+    ed.state.clipboard.set_read_only_content("hell");
+    ed.feed_key(key('p'));
+    assert_eq!(state(&ed), "hell-[hell]>o\n");
+
+    ed.state.clipboard.set_read_only_content("X");
+    ed.feed_key(key('p'));
+    assert_eq!(state(&ed), "hell-[X]>o\n");
+}
+
 /// A kill after such a yank leaves the yank in the in-memory `c` register.
 #[test]
 fn a_kill_after_a_yank_whose_clipboard_write_failed_keeps_the_yank_in_memory() {
