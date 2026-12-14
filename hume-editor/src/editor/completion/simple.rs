@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use super::{CompletionCtx, CompletionItem, MinibufArg};
-use crate::editor::registry::{CommandRegistry, TypedBody, TypedCommand, not_loaded_doc};
+use crate::editor::registry::CommandRegistry;
 
 // ── Command name ──────────────────────────────────────────────────────────────
 
@@ -26,7 +26,7 @@ pub(super) fn complete_command(
 /// list `toggle-soft-wrap` for its alias `wrap`.
 ///
 /// A row shows the command's aliases beside its name and its
-/// [`shown_doc`].
+/// [`shown_doc`](crate::editor::registry::TypedCommand::shown_doc).
 pub(super) fn command_candidates(registry: &CommandRegistry, typed: &str) -> Vec<CompletionItem> {
     let named = registry.get_typed(typed).map(|tc| &tc.name);
     let mut matches: Vec<_> = registry
@@ -45,20 +45,11 @@ pub(super) fn command_candidates(registry: &CommandRegistry, typed: &str) -> Vec
                 aliases => format!("{} ({})", tc.name, aliases.join(", ")),
             };
             CompletionItem {
-                detail: Some(shown_doc(tc)),
+                detail: Some(tc.shown_doc().into_owned()),
                 ..CompletionItem::plain(label, tc.name.to_string())
             }
         })
         .collect()
-}
-
-/// The doc the `:` line shows for `tc`: its own, or a lazy stub's
-/// [`not_loaded_doc`] until its plugin loads.
-pub(super) fn shown_doc(tc: &TypedCommand) -> String {
-    match &tc.body {
-        TypedBody::Lazy(entry) => not_loaded_doc(entry),
-        TypedBody::Native { .. } | TypedBody::Script(_) => tc.doc.to_string(),
-    }
 }
 
 // ── Buffer name ───────────────────────────────────────────────────────────────

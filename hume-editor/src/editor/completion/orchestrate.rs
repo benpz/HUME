@@ -367,7 +367,7 @@ impl EditorState {
                         || format!(":{}", tc.name),
                         |takes| takes.usage_line(&tc.name),
                     ),
-                    doc: super::simple::shown_doc(tc),
+                    doc: tc.shown_doc().into_owned(),
                     aliases: tc.aliases,
                 })
             }

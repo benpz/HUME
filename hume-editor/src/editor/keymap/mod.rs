@@ -299,24 +299,28 @@ impl Keymap {
                 extend_override,
             })
         };
-        match mode {
-            BindMode::Extend => {
-                found(self.extend.walk(keys), true).or_else(|| found(self.normal.walk(keys), false))
-            }
-            mode => found(self.bindings(mode).walk(keys), false),
-        }
+        self.lookup_order(mode)
+            .find_map(|(bindings, extend_override)| found(bindings.walk(keys), extend_override))
     }
 
     /// Add to `out` the keys that follow `prefix` in this keymap: the ones
     /// [`Keymap::resolve`] would walk in `mode`.
     fn child_keys(&self, mode: BindMode, prefix: &[KeyEvent], out: &mut FxHashSet<CanonicalKey>) {
-        match mode {
-            BindMode::Extend => {
-                self.extend.child_keys(prefix, out);
-                self.normal.child_keys(prefix, out);
-            }
-            mode => self.bindings(mode).child_keys(prefix, out),
+        for (bindings, _) in self.lookup_order(mode) {
+            bindings.child_keys(prefix, out);
         }
+    }
+
+    /// The bindings a key in `mode` is looked up in, first to last, each
+    /// with whether it holds Extend mode's overrides: Extend mode looks in
+    /// its overrides, then the normal bindings.
+    fn lookup_order(&self, mode: BindMode) -> impl Iterator<Item = (&Bindings, bool)> {
+        let overrides = (mode == BindMode::Extend).then_some((&self.extend, true));
+        let base = match mode {
+            BindMode::Extend => &self.normal,
+            mode => self.bindings(mode),
+        };
+        overrides.into_iter().chain(std::iter::once((base, false)))
     }
 
     /// Bind a key sequence to a command name in the given mode, in `by`'s

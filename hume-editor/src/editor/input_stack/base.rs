@@ -62,6 +62,17 @@ impl PendingSequence {
         self.buffer.is_some_and(|started| started != buffer)
     }
 
+    /// The keys still pending for a key pressed in `buffer`: none with no
+    /// sequence, or with one that started in another buffer, which the next
+    /// key there drops.
+    pub(in crate::editor) fn live_in(&self, buffer: BufferId) -> &[KeyEvent] {
+        if self.started_outside(buffer) {
+            &[]
+        } else {
+            &self.keys
+        }
+    }
+
     /// The keys as the user typed them. A kitty one-shot Ctrl prefix is
     /// stored as its bare key, so its CONTROL comes back here.
     pub(in crate::editor) fn pressed(&self) -> impl Iterator<Item = KeyEvent> + '_ {

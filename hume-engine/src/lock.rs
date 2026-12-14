@@ -9,11 +9,11 @@ use std::sync::{Arc, RwLock, RwLockReadGuard};
 /// not in either of those crates, so both share one implementation and one
 /// policy instead of each re-deriving it.
 ///
-/// `read()`/`set()` are the whole API: every real write site in both
-/// crates replaces the entire value rather than mutating it in place (the
-/// one exception, a bracket-match highlight's clear-then-extend, replaces
-/// with a freshly built `Vec` instead), so there is no caller that needs a
-/// write guard. `Clone` bumps the refcount, matching every registration
+/// `read()`/`set()` are the whole API, plus `set_view` for an optional
+/// view: every real write site in both crates replaces the entire value
+/// rather than mutating it in place (the one exception, a bracket-match
+/// highlight's clear-then-extend, replaces with a freshly built `Vec`
+/// instead), so there is no caller that needs a write guard. `Clone` bumps the refcount, matching every registration
 /// site's former `Arc::clone(&x)`.
 pub struct SharedSlot<T>(Arc<RwLock<T>>);
 
@@ -28,6 +28,16 @@ impl<T> SharedSlot<T> {
 
     pub fn set(&self, value: T) {
         *self.0.write().expect("RwLock not poisoned") = value;
+    }
+}
+
+impl<T> SharedSlot<Option<T>> {
+    /// Store `view`, writing only when it or the slot holds one, so a frame
+    /// with nothing open takes no write-lock.
+    pub fn set_view(&self, view: Option<T>) {
+        if view.is_some() || self.read().is_some() {
+            self.set(view);
+        }
     }
 }
 

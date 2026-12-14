@@ -7,7 +7,6 @@ use hume_core::BindMode;
 use hume_engine::pipeline::ScreenLayout;
 use hume_engine::types::EditorMode;
 use hume_ui::key_hints::{KeyHintRow, resolve_key_hints};
-use termina::event::KeyEvent;
 
 use super::Editor;
 use super::dispatch::unknown_command_text;
@@ -16,7 +15,8 @@ use super::keymap::WalkResult;
 
 /// A key that can follow the pending ones, and what pressing it does.
 pub(in crate::editor) struct KeyHint {
-    pub(in crate::editor) key: KeyEvent,
+    /// The key as `bind-key!` spells it.
+    pub(in crate::editor) name: String,
     pub(in crate::editor) target: HintTarget,
 }
 
@@ -29,19 +29,17 @@ pub(in crate::editor) enum HintTarget {
 
 impl Editor {
     /// What each key that can follow the pending keys does, sorted by key
-    /// with a lowercase letter before its uppercase one. `None` with no
+    /// with a lowercase letter before its uppercase one. Empty with no
     /// sequence pending, with the `key-hints` setting off, or once another
     /// buffer has focus, where the next key drops the sequence.
     ///
     /// Each key resolves as the next key press would, so a key an unbinding,
     /// a shorter binding or a higher keymap hides is left out.
-    pub(in crate::editor) fn key_hints(&self) -> Option<Vec<KeyHint>> {
-        let pending = &self.state.pending;
-        if !self.state.settings.key_hints
-            || pending.keys().is_empty()
-            || pending.started_outside(self.focused_buffer_id())
-        {
-            return None;
+    pub(in crate::editor) fn key_hints(&self) -> Vec<KeyHint> {
+        let buffer = self.focused_buffer_id();
+        let pending = self.state.pending.live_in(buffer);
+        if !self.state.settings.key_hints || pending.is_empty() {
+            return Vec::new();
         }
         let mode = self.state.mode();
         let listed_mode = match mode {
@@ -49,13 +47,11 @@ impl Editor {
             _ => BindMode::Normal,
         };
         let config = &self.state.config;
-        let children = config.local_keymaps.child_keys(
-            &config.keymap,
-            self.focused_buffer_id(),
-            listed_mode,
-            pending.keys(),
-        );
-        let mut sequence = pending.keys().to_vec();
+        let children =
+            config
+                .local_keymaps
+                .child_keys(&config.keymap, buffer, listed_mode, pending);
+        let mut sequence = pending.to_vec();
         let mut hints: Vec<KeyHint> = children
             .into_iter()
             .filter_map(|child| {
@@ -70,14 +66,19 @@ impl Editor {
                     WalkResult::Interior => HintTarget::Group,
                     WalkResult::NoMatch => return None,
                 };
-                Some(KeyHint { key, target })
+                Some(KeyHint {
+                    name: hume_scripting::key_name(&key),
+                    target,
+                })
             })
             .collect();
         hints.sort_by_cached_key(|hint| {
-            let name = hume_scripting::key_name(&hint.key);
-            (name.to_lowercase(), name.chars().any(char::is_uppercase))
+            (
+                hint.name.to_lowercase(),
+                hint.name.chars().any(char::is_uppercase),
+            )
         });
-        Some(hints)
+        hints
     }
 
     /// Lay out [`Self::key_hints`] in the key-hint box, or clear it. Each
@@ -85,42 +86,35 @@ impl Editor {
     /// that the name is no command; a further group shows `+…`. The title
     /// is the keys pressed so far, as typed.
     pub(in crate::editor) fn sync_key_hints_view(&self, screen: &ScreenLayout) {
-        let view = self
-            .key_hints()
-            .filter(|hints| !hints.is_empty())
-            .map(|hints| {
-                let registry = &self.state.config.registry;
-                let rows: Vec<KeyHintRow> = hints
-                    .iter()
-                    .map(|hint| KeyHintRow {
-                        key: hume_scripting::key_name(&hint.key),
-                        doc: match &hint.target {
-                            HintTarget::Command(name) => registry.get_mappable(name).map_or_else(
-                                || unknown_command_text(name),
-                                |cmd| cmd.shown_doc().into_owned(),
-                            ),
-                            HintTarget::Group => "+…".to_owned(),
-                        },
-                    })
-                    .collect();
-                let title: Vec<String> = self
-                    .state
-                    .pending
-                    .pressed()
-                    .map(|key| hume_scripting::key_name(&key))
-                    .collect();
-                resolve_key_hints(
-                    &title.join(" "),
-                    &rows,
-                    screen.area_above_statusline(),
-                    self.state.settings.popup_border,
-                )
-            });
-        let slot = &self.state.views.key_hints;
-        // Written only when it holds a view or is about to, so a frame with
-        // no sequence pending takes no write-lock.
-        if view.is_some() || slot.read().is_some() {
-            slot.set(view);
-        }
+        let hints = self.key_hints();
+        let view = (!hints.is_empty()).then(|| {
+            let registry = &self.state.config.registry;
+            let rows: Vec<KeyHintRow> = hints
+                .into_iter()
+                .map(|hint| KeyHintRow {
+                    doc: match &hint.target {
+                        HintTarget::Command(name) => registry.get_mappable(name).map_or_else(
+                            || unknown_command_text(name),
+                            |cmd| cmd.shown_doc().into_owned(),
+                        ),
+                        HintTarget::Group => "+…".to_owned(),
+                    },
+                    key: hint.name,
+                })
+                .collect();
+            let title: Vec<String> = self
+                .state
+                .pending
+                .pressed()
+                .map(|key| hume_scripting::key_name(&key))
+                .collect();
+            resolve_key_hints(
+                &title.join(" "),
+                &rows,
+                screen.area_above_statusline(),
+                self.state.settings.popup_border,
+            )
+        });
+        self.state.views.key_hints.set_view(view);
     }
 }

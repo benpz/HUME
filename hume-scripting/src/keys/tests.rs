@@ -300,8 +300,6 @@ fn a_single_key_refuses_a_sequence_and_a_spec_that_does_not_parse_naming_the_arg
     );
 }
 
-// ── key_name tests ────────────────────────────────────────────────────────
-
 /// Every spelling here parses to a key whose name is that spelling, so the
 /// name parses back to the same key.
 const NAMED: &[&str] = &[

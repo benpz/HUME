@@ -358,27 +358,13 @@ fn child_keys_list_every_origin_layer() {
     let [buf, _] = hume_core::fresh_ids();
     let mut global = Keymap::empty();
     let g = key!('g');
-    global.bind(
-        BindMode::Normal,
-        &[g, key!('a')],
-        "a".into(),
-        false,
-        ConfigOrigin::Bundled,
-    );
-    global.bind(
-        BindMode::Normal,
-        &[g, key!('b')],
-        "b".into(),
-        false,
-        ConfigOrigin::Plugin,
-    );
-    global.bind(
-        BindMode::Normal,
-        &[g, key!('c')],
-        "c".into(),
-        false,
-        ConfigOrigin::User,
-    );
+    for (key, origin) in [
+        (key!('a'), ConfigOrigin::Bundled),
+        (key!('b'), ConfigOrigin::Plugin),
+        (key!('c'), ConfigOrigin::User),
+    ] {
+        global.bind(BindMode::Normal, &[g, key], "cmd".into(), false, origin);
+    }
     let local = LocalKeymaps::default();
     assert_eq!(
         local.child_keys(&global, buf, BindMode::Normal, &[g]),

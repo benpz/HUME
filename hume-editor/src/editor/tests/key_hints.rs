@@ -8,30 +8,25 @@ use hume_grid::Rect;
 use pretty_assertions::assert_eq;
 
 /// The listed keys as `(key, command)`, `"+"` for a key that opens a
-/// further group, or `None` with no list.
-fn listed(ed: &Editor) -> Option<Vec<(String, String)>> {
-    let hints = ed.key_hints()?;
-    Some(
-        hints
-            .into_iter()
-            .map(|hint| {
-                let target = match hint.target {
-                    HintTarget::Command(name) => name.to_string(),
-                    HintTarget::Group => "+".to_owned(),
-                };
-                (hume_scripting::key_name(&hint.key), target)
-            })
-            .collect(),
-    )
+/// further group.
+fn listed(ed: &Editor) -> Vec<(String, String)> {
+    ed.key_hints()
+        .into_iter()
+        .map(|hint| {
+            let target = match hint.target {
+                HintTarget::Command(name) => name.to_string(),
+                HintTarget::Group => "+".to_owned(),
+            };
+            (hint.name, target)
+        })
+        .collect()
 }
 
-fn pairs(expected: &[(&str, &str)]) -> Option<Vec<(String, String)>> {
-    Some(
-        expected
-            .iter()
-            .map(|(key, target)| ((*key).to_owned(), (*target).to_owned()))
-            .collect(),
-    )
+fn pairs(expected: &[(&str, &str)]) -> Vec<(String, String)> {
+    expected
+        .iter()
+        .map(|(key, target)| ((*key).to_owned(), (*target).to_owned()))
+        .collect()
 }
 
 fn bind_global(ed: &mut Editor, mode: BindMode, keys: &[KeyEvent], command: &'static str) {
@@ -64,7 +59,7 @@ fn a_prefix_lists_its_commands_and_groups_sorted() {
 fn a_ctrl_prefix_lists_its_keys() {
     let mut ed = editor_from("-[a]>bc\n");
     ed.feed_key(key_ctrl('p'));
-    let listed = listed(&ed).expect("ctrl-p is a prefix");
+    let listed = listed(&ed);
     assert!(listed.contains(&("s".to_owned(), "pane-split".to_owned())));
     assert!(listed.contains(&("P".to_owned(), "pane-focus-prev".to_owned())));
 }
@@ -98,7 +93,7 @@ fn an_unbound_key_is_not_listed() {
         .keymap
         .unbind(BindMode::Normal, &[key('m'), key('u')], ConfigOrigin::User);
     ed.feed_key(key('m'));
-    let listed = listed(&ed).expect("m is a prefix");
+    let listed = listed(&ed);
     assert!(!listed.iter().any(|(key, _)| key == "u"), "{listed:?}");
     assert!(listed.iter().any(|(key, _)| key == "U"), "{listed:?}");
 }
@@ -136,10 +131,10 @@ fn extend_mode_lists_an_override_in_place_of_the_normal_command() {
 #[test]
 fn nothing_is_listed_without_a_pending_prefix() {
     let mut ed = editor_from("-[a]>bc\n");
-    assert_eq!(listed(&ed), None);
+    assert_eq!(listed(&ed), []);
     ed.feed_key(key('M'));
     ed.feed_key(key('M'));
-    assert_eq!(listed(&ed), None);
+    assert_eq!(listed(&ed), []);
 }
 
 #[test]
@@ -147,7 +142,7 @@ fn nothing_is_listed_with_key_hints_off() {
     let mut ed = editor_from("-[a]>bc\n");
     ed.state.settings.key_hints = false;
     ed.feed_key(key('m'));
-    assert_eq!(listed(&ed), None);
+    assert_eq!(listed(&ed), []);
 }
 
 #[test]
@@ -159,7 +154,7 @@ fn nothing_is_listed_once_another_buffer_has_focus() {
         !ed.state.pending.keys().is_empty(),
         "the sequence is still pending"
     );
-    assert_eq!(listed(&ed), None);
+    assert_eq!(listed(&ed), []);
 }
 
 #[test]
@@ -198,7 +193,7 @@ fn a_picker_opened_over_a_prefix_ends_it() {
     let mut ed = editor_from("-[a]>bc\n");
     ed.feed_key(key('m'));
     open_test_picker(&mut ed, &["x"]);
-    assert_eq!(listed(&ed), None);
+    assert_eq!(listed(&ed), []);
     assert!(ed.state.pending.keys().is_empty());
 }
 
@@ -207,7 +202,7 @@ fn a_drawer_opened_over_a_prefix_keeps_it() {
     let mut ed = editor_from("-[a]>bc\n");
     ed.feed_key(key('m'));
     open_drawer_via_host(&mut ed, &["x"]);
-    let listed = listed(&ed).expect("the drawer leaves the prefix pending");
+    let listed = listed(&ed);
     assert!(listed.contains(&("m".to_owned(), "select-word".to_owned())));
 }
 
@@ -219,5 +214,5 @@ fn a_one_shot_ctrl_prefix_is_titled_as_pressed() {
     frame(&mut ed, 80, 24);
     let view = ed.state.views.key_hints.read();
     let title = &view.as_ref().expect("g is a prefix").title;
-    insta::assert_snapshot!(title, @"ctrl-g");
+    insta::assert_snapshot!(title, @" ctrl-g ");
 }

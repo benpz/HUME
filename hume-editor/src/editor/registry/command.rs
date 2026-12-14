@@ -292,7 +292,7 @@ pub(in crate::editor) enum MappableCommand {
 
 /// What the editor shows in place of a doc for a command whose plugin has
 /// not loaded: the plugin, but not the entry file that defines the command.
-pub(in crate::editor) fn not_loaded_doc(entry: &hume_scripting::attribution::EntryId) -> String {
+fn not_loaded_doc(entry: &hume_scripting::attribution::EntryId) -> String {
     format!("({}, not loaded)", entry.plugin)
 }
 
@@ -596,6 +596,15 @@ impl TypedCommand {
             TypedBody::Native { native, .. } => Some(native.takes()),
             TypedBody::Script(body) => Some(Takes::of_script(body)),
             TypedBody::Lazy(_) => None,
+        }
+    }
+
+    /// The doc the `:` line shows for the command. A lazy stub has none
+    /// until its plugin loads, so it names the plugin instead.
+    pub(in crate::editor) fn shown_doc(&self) -> Cow<'_, str> {
+        match &self.body {
+            TypedBody::Lazy(entry) => Cow::Owned(not_loaded_doc(entry)),
+            TypedBody::Native { .. } | TypedBody::Script(_) => Cow::Borrowed(&self.doc),
         }
     }
 }

@@ -14,7 +14,6 @@ use hume_rope::width::{chrome_width, truncate_marked};
 use crate::menu_box::{
     BoxRows, FRAME_CELLS, FRAME_EDGE, MenuBoxStyles, draw_menu_box, inner_rows, widest,
 };
-use crate::popup::resolve_popup_geometry;
 
 /// The most cells of a doc the box shows. A longer doc is cut with `…`.
 pub const KEY_HINT_DOC_CELLS: usize = 50;
@@ -41,7 +40,8 @@ pub struct KeyHintsState {
     pub rows: Vec<String>,
     /// Outer footprint, frame included.
     pub rect: Rect,
-    /// Painted on the top frame row: the keys pressed so far.
+    /// Painted on the top frame row, a blank on each side: the keys
+    /// pressed so far.
     pub title: String,
     /// Every row, shown or not, for the scrollbar thumb.
     pub total_rows: usize,
@@ -72,7 +72,8 @@ pub fn resolve_key_hints(
     } else {
         key_col
     };
-    let inner_w = row_w.max(chrome_width(title) + 2).min(max_inner);
+    let title = format!(" {title} ");
+    let inner_w = row_w.max(chrome_width(&title)).min(max_inner);
 
     let outer_h = (rows.len() + frame).min(usize::from(area.height));
     let shown = rows.iter().take(inner_rows(outer_h as u16));
@@ -85,16 +86,12 @@ pub fn resolve_key_hints(
         })
         .collect();
 
-    let (x, y, width, height) = resolve_popup_geometry(
-        (inner_w + frame) as u16,
-        outer_h as u16,
-        (area.right(), area.bottom()),
-        area,
-    );
+    let width = ((inner_w + frame) as u16).min(area.width);
+    let height = outer_h as u16;
     KeyHintsState {
         rows: laid_out,
-        rect: Rect::new(x, y, width, height),
-        title: title.to_owned(),
+        rect: Rect::new(area.right() - width, area.bottom() - height, width, height),
+        title,
         total_rows: rows.len(),
         border,
     }
@@ -132,7 +129,7 @@ impl OverlayProvider for KeyHintsOverlay {
         canvas.write_text_run(
             state.rect.x + FRAME_EDGE,
             state.rect.y,
-            &format!(" {} ", state.title),
+            &state.title,
             styles.base,
             state.rect.right().saturating_sub(FRAME_EDGE),
         );

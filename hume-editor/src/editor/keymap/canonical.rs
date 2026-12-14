@@ -1,6 +1,6 @@
 //! Canonical binding identity for key events.
 //!
-//! `CanonicalKey`'s fields are private to this file (not just to `keymap`), so
+//! `CanonicalKey`'s field is private to this file (not just to `keymap`), so
 //! `From<KeyEvent>` (which always canonicalizes) is the only way anywhere
 //! in the crate to construct one. That makes "every `CanonicalKey` is
 //! canonical" a compiler-enforced invariant rather than a convention each new
@@ -94,29 +94,25 @@ fn encode(key: &KeyEvent) -> u64 {
 // caught here at compile time instead of via a runtime collision.
 const _: () = assert!(Modifiers::all().bits() as u64 <= 0xFF);
 
-/// A binding identity: the canonical event ([`canonical`]) and its
-/// [`encode`]d form. termina's `KeyEvent` has no `Hash` and no
-/// case-normalized equality, which binding lookup needs, so equality and
-/// hashing both read `id` alone and cannot disagree; `key` is kept to name
-/// the key back to the user. `From<KeyEvent>` is the only way to build one.
+/// A binding identity: a canonical event ([`canonical`]). termina's
+/// `KeyEvent` has no `Hash` and no case-normalized equality, which binding
+/// lookup needs, so equality and hashing both read its [`encode`]d form and
+/// cannot disagree. `From<KeyEvent>` is the only way to build one.
 #[derive(Debug, Clone, Copy)]
-pub(in crate::editor) struct CanonicalKey {
-    id: u64,
-    key: KeyEvent,
-}
+pub(in crate::editor) struct CanonicalKey(KeyEvent);
 
 impl CanonicalKey {
     /// The canonical event: an uppercase letter carries SHIFT, Shift-Tab is
     /// `BackTab | SHIFT`, and the event kind, state and lock bits are
     /// cleared.
     pub(in crate::editor) fn key(&self) -> KeyEvent {
-        self.key
+        self.0
     }
 }
 
 impl PartialEq for CanonicalKey {
     fn eq(&self, other: &Self) -> bool {
-        self.id == other.id
+        encode(&self.0) == encode(&other.0)
     }
 }
 
@@ -124,17 +120,13 @@ impl Eq for CanonicalKey {}
 
 impl std::hash::Hash for CanonicalKey {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.id.hash(state);
+        encode(&self.0).hash(state);
     }
 }
 
 impl From<KeyEvent> for CanonicalKey {
     fn from(key: KeyEvent) -> Self {
-        let key = canonical(key);
-        Self {
-            id: encode(&key),
-            key,
-        }
+        Self(canonical(key))
     }
 }
 

@@ -147,14 +147,8 @@ impl Editor {
             },
         };
         let views = &self.state.views;
-        // A slot is written only when it holds a view or is about to, so a
-        // frame with nothing open takes no write-lock.
-        if menu_view.is_some() || views.minibuf_completion.read().is_some() {
-            views.minibuf_completion.set(menu_view);
-        }
-        if help_view.is_some() || views.command_help.read().is_some() {
-            views.command_help.set(help_view);
-        }
+        views.minibuf_completion.set_view(menu_view);
+        views.command_help.set_view(help_view);
     }
 }
 

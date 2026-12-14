@@ -51,17 +51,43 @@ pub(crate) fn single_key(spec: &str, ctx_name: &str) -> Result<KeyEvent, String>
     Ok(keys.remove(0))
 }
 
-/// Modifier prefixes accepted before a key name, in both the long form
-/// (`bind-key!`) and the short golf form (inside `<…>`).  No long form starts
-/// with a short one (`"ctrl-"` does not begin `"c-"`), so match order carries
-/// no meaning.
-const MODIFIER_PREFIXES: &[(&str, Modifiers)] = &[
-    ("ctrl-", Modifiers::CONTROL),
-    ("c-", Modifiers::CONTROL),
-    ("shift-", Modifiers::SHIFT),
-    ("s-", Modifiers::SHIFT),
-    ("alt-", Modifiers::ALT),
-    ("a-", Modifiers::ALT),
+/// Each modifier the parser takes: its long spelling (`bind-key!`), which
+/// [`key_name`] shows, then its short golf form (inside `<…>`), in the
+/// order [`key_name`] writes them. No long form starts with a short one
+/// (`"ctrl-"` does not begin `"c-"`), so match order carries no meaning.
+const MODIFIER_PREFIXES: &[(Modifiers, &str, &str)] = &[
+    (Modifiers::CONTROL, "ctrl-", "c-"),
+    (Modifiers::ALT, "alt-", "a-"),
+    (Modifiers::SHIFT, "shift-", "s-"),
+];
+
+/// Each named key's spellings, matched case-insensitively. A key's first
+/// spelling is the one [`key_name`] shows; `lt` names `<` for the golf form,
+/// and [`key_name`] shows a character other than space as itself.
+const NAMED_KEYS: &[(&str, KeyCode)] = &[
+    ("space", KeyCode::Char(' ')),
+    ("tab", KeyCode::Tab),
+    ("enter", KeyCode::Enter),
+    ("return", KeyCode::Enter),
+    ("cr", KeyCode::Enter),
+    ("ret", KeyCode::Enter),
+    ("esc", KeyCode::Escape),
+    ("escape", KeyCode::Escape),
+    ("lt", KeyCode::Char('<')),
+    ("backspace", KeyCode::Backspace),
+    ("bs", KeyCode::Backspace),
+    ("del", KeyCode::Delete),
+    ("delete", KeyCode::Delete),
+    ("ins", KeyCode::Insert),
+    ("insert", KeyCode::Insert),
+    ("home", KeyCode::Home),
+    ("end", KeyCode::End),
+    ("pageup", KeyCode::PageUp),
+    ("pagedown", KeyCode::PageDown),
+    ("up", KeyCode::Up),
+    ("down", KeyCode::Down),
+    ("left", KeyCode::Left),
+    ("right", KeyCode::Right),
 ];
 
 /// Split a key token into its modifier set and the key name that follows.
@@ -73,9 +99,14 @@ fn split_modifiers(token: &str) -> (Modifiers, &str) {
     let mut rest = lower.as_str();
     let mut modifiers = Modifiers::NONE;
 
-    while let Some((modifier, tail)) = MODIFIER_PREFIXES
-        .iter()
-        .find_map(|(prefix, m)| rest.strip_prefix(prefix).map(|t| (*m, t)))
+    while let Some((modifier, tail)) =
+        MODIFIER_PREFIXES
+            .iter()
+            .find_map(|&(modifier, long, short)| {
+                rest.strip_prefix(long)
+                    .or_else(|| rest.strip_prefix(short))
+                    .map(|tail| (modifier, tail))
+            })
     {
         modifiers |= modifier;
         rest = tail;
@@ -107,24 +138,8 @@ fn parse_single_key(token: &str) -> Result<KeyEvent, String> {
 /// case, so `"G"` → `Char('G')` and `"g"` → `Char('g')` stay distinct.
 fn parse_key_code(key_name: &str) -> Result<KeyCode, String> {
     let lower = key_name.to_ascii_lowercase();
-    match lower.as_str() {
-        "space" => return Ok(KeyCode::Char(' ')),
-        "tab" => return Ok(KeyCode::Tab),
-        "enter" | "return" | "cr" | "ret" => return Ok(KeyCode::Enter),
-        "esc" | "escape" => return Ok(KeyCode::Escape),
-        "lt" => return Ok(KeyCode::Char('<')),
-        "backspace" | "bs" => return Ok(KeyCode::Backspace),
-        "delete" | "del" => return Ok(KeyCode::Delete),
-        "insert" | "ins" => return Ok(KeyCode::Insert),
-        "home" => return Ok(KeyCode::Home),
-        "end" => return Ok(KeyCode::End),
-        "pageup" => return Ok(KeyCode::PageUp),
-        "pagedown" => return Ok(KeyCode::PageDown),
-        "up" => return Ok(KeyCode::Up),
-        "down" => return Ok(KeyCode::Down),
-        "left" => return Ok(KeyCode::Left),
-        "right" => return Ok(KeyCode::Right),
-        _ => {}
+    if let Some(&(_, code)) = NAMED_KEYS.iter().find(|(name, _)| *name == lower) {
+        return Ok(code);
     }
 
     // F-keys: f1 … f12.
@@ -206,8 +221,7 @@ pub fn parse_key_stream(s: &str) -> Result<Vec<KeyEvent>, String> {
 pub fn key_name(key: &KeyEvent) -> String {
     let mut modifiers = key.modifiers;
     let name = match key.code {
-        KeyCode::Char(' ') => "space".to_string(),
-        KeyCode::Char(c) => {
+        KeyCode::Char(c) if c != ' ' => {
             if c.is_ascii_uppercase() {
                 modifiers -= Modifiers::SHIFT;
             }
@@ -215,46 +229,28 @@ pub fn key_name(key: &KeyEvent) -> String {
         }
         KeyCode::BackTab => {
             modifiers |= Modifiers::SHIFT;
-            "tab".to_string()
+            "tab".to_owned()
         }
         KeyCode::Function(n) => format!("f{n}"),
-        KeyCode::Tab => "tab".to_string(),
-        KeyCode::Enter => "enter".to_string(),
-        KeyCode::Escape => "esc".to_string(),
-        KeyCode::Backspace => "backspace".to_string(),
-        KeyCode::Delete => "del".to_string(),
-        KeyCode::Insert => "ins".to_string(),
-        KeyCode::Home => "home".to_string(),
-        KeyCode::End => "end".to_string(),
-        KeyCode::PageUp => "pageup".to_string(),
-        KeyCode::PageDown => "pagedown".to_string(),
-        KeyCode::Up => "up".to_string(),
-        KeyCode::Down => "down".to_string(),
-        KeyCode::Left => "left".to_string(),
-        KeyCode::Right => "right".to_string(),
-        code @ (KeyCode::Media(_)
-        | KeyCode::Modifier(_)
-        | KeyCode::KeypadBegin
-        | KeyCode::CapsLock
-        | KeyCode::ScrollLock
-        | KeyCode::NumLock
-        | KeyCode::PrintScreen
-        | KeyCode::Pause
-        | KeyCode::Menu
-        | KeyCode::Null) => format!("{code:?}").to_lowercase(),
+        code => NAMED_KEYS
+            .iter()
+            .find(|&&(_, named)| named == code)
+            .map_or_else(
+                || format!("{code:?}").to_lowercase(),
+                |(name, _)| (*name).to_owned(),
+            ),
     };
-    let prefixes = [
-        (Modifiers::CONTROL, "ctrl-"),
-        (Modifiers::ALT, "alt-"),
-        (Modifiers::SHIFT, "shift-"),
+    let unparsed = [
         (Modifiers::SUPER, "super-"),
         (Modifiers::HYPER, "hyper-"),
         (Modifiers::META, "meta-"),
     ];
-    let mut spelled: String = prefixes
+    let mut spelled: String = MODIFIER_PREFIXES
         .iter()
+        .map(|&(modifier, long, _)| (modifier, long))
+        .chain(unparsed)
         .filter(|(modifier, _)| modifiers.contains(*modifier))
-        .map(|(_, prefix)| *prefix)
+        .map(|(_, prefix)| prefix)
         .collect();
     spelled.push_str(&name);
     spelled

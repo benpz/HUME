@@ -153,9 +153,7 @@ impl Editor {
             Some(ResolvedPopupLayout::Cursor) => self.resolve_cursor_popup(screen, cursor_cell),
             Some(ResolvedPopupLayout::Docked) | None => None,
         };
-        if resolved.is_some() || self.state.views.popup.read().is_some() {
-            self.state.views.popup.set(resolved);
-        }
+        self.state.views.popup.set_view(resolved);
     }
 
     /// The open popup resolved at the cursor against the focused pane's
@@ -206,9 +204,7 @@ impl EditorState {
             Some(ResolvedPopupLayout::Cursor) | None => None,
         };
         let Some(model) = docked else {
-            if self.views.popup_band.read().is_some() {
-                self.views.popup_band.set(None);
-            }
+            self.views.popup_band.set_view(None);
             return;
         };
 

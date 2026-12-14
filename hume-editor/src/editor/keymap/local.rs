@@ -123,10 +123,7 @@ impl LocalKeymaps {
         mode: BindMode,
         keys: &[KeyEvent],
     ) -> Resolved {
-        let attached = self.attached.get(&buffer).into_iter().flatten().rev();
-        attached
-            .map(|name| &self.maps[name])
-            .chain(std::iter::once(global))
+        self.lookup_order(global, buffer)
             .find_map(|keymap| keymap.resolve(mode, keys))
             .unwrap_or(Resolved {
                 walk: WalkResult::NoMatch,
@@ -145,14 +142,23 @@ impl LocalKeymaps {
         keys: &[KeyEvent],
     ) -> FxHashSet<CanonicalKey> {
         let mut out = FxHashSet::default();
-        let attached = self.attached.get(&buffer).into_iter().flatten();
-        for keymap in attached
-            .map(|name| &self.maps[name])
-            .chain(std::iter::once(global))
-        {
+        for keymap in self.lookup_order(global, buffer) {
             keymap.child_keys(mode, keys, &mut out);
         }
         out
+    }
+
+    /// The keymaps a key in `buffer` is looked up in, first to last: its
+    /// attached keymaps, newest first, then `global`.
+    fn lookup_order<'a>(
+        &'a self,
+        global: &'a Keymap,
+        buffer: BufferId,
+    ) -> impl Iterator<Item = &'a Keymap> {
+        let attached = self.attached.get(&buffer).into_iter().flatten().rev();
+        attached
+            .map(|name| &self.maps[name])
+            .chain(std::iter::once(global))
     }
 }
 
