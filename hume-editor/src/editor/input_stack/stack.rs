@@ -125,10 +125,12 @@ pub(in crate::editor) trait Layer: Any {
         None
     }
 
-    /// Whether an async opener's staleness check
-    /// ([`InputStack::is_settled_for`]) counts this layer as the stack having
-    /// moved. `DrawerLayer` and `PopupLayer` answer `false`: a stray key
-    /// falls through the drawer, and a popup owns nothing but Ctrl-u/d.
+    /// Whether this layer takes the keys that would reach the layers below
+    /// it. An async opener's staleness check ([`InputStack::is_settled_for`])
+    /// counts such a layer as the stack having moved, and pushing one ends a
+    /// pending key sequence, whose next key would reach it instead of `Base`.
+    /// `DrawerLayer` and `PopupLayer` answer `false`: a stray key falls
+    /// through the drawer, and a popup owns nothing but Ctrl-u/d.
     fn is_modal(&self) -> bool {
         true
     }
@@ -681,7 +683,8 @@ impl EditorState {
     /// after `setup` so `PickerLayer`'s dismiss-and-replace runs first. A
     /// layer holding a minibuffer, and a mode layer, first retire the open
     /// minibuffer: keys never reach a buried one, and none stays drawn over
-    /// a mode that does not read it.
+    /// a mode that does not read it. A modal layer also ends the pending key
+    /// sequence ([`Layer::is_modal`]).
     pub(in crate::editor) fn push_layer<L: Layer>(
         &mut self,
         view: &EngineView,
@@ -691,6 +694,9 @@ impl EditorState {
             && let Some(open) = self.input.minibuf_owner()
         {
             self.retire_at(view, open);
+        }
+        if layer.is_modal() {
+            self.pending.clear();
         }
         layer.setup(self, view);
         match layer.popup_eviction() {

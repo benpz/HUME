@@ -453,7 +453,7 @@ impl CommandRegistry {
         // ── Editor commands — sift ────────────────────────────────────────────
         ecmd_pane_text(
             "sift-within",
-            "Narrow each selection to its regex matches.",
+            "Keep each selection's matches of a typed regex.",
             cmd_sift_within,
             TextPrompt::Sift,
         )

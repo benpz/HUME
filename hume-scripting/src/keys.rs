@@ -199,15 +199,16 @@ pub fn parse_key_stream(s: &str) -> Result<Vec<KeyEvent>, String> {
 /// The spelling `bind-key!` takes for `key`, the inverse of
 /// `parse_key_sequence` on one token: modifiers in `ctrl-alt-shift-`
 /// order, one name per key where the parser takes aliases. An uppercase
-/// letter's SHIFT is implied by its case, so `G | SHIFT` is `G`. A key the
-/// parser has no name for, which only a Rust binding can make, is named by
-/// its lowercase termina variant.
+/// ASCII letter's SHIFT is implied by its case, so `G | SHIFT` is `G`. A key
+/// or modifier the parser has no name for, which only a Rust binding can
+/// make, keeps its lowercase termina name (`f13`, `super-`, `menu`), so no
+/// two keys share a name.
 pub fn key_name(key: &KeyEvent) -> String {
     let mut modifiers = key.modifiers;
     let name = match key.code {
         KeyCode::Char(' ') => "space".to_string(),
         KeyCode::Char(c) => {
-            if c.is_uppercase() {
+            if c.is_ascii_uppercase() {
                 modifiers -= Modifiers::SHIFT;
             }
             c.to_string()
@@ -246,6 +247,9 @@ pub fn key_name(key: &KeyEvent) -> String {
         (Modifiers::CONTROL, "ctrl-"),
         (Modifiers::ALT, "alt-"),
         (Modifiers::SHIFT, "shift-"),
+        (Modifiers::SUPER, "super-"),
+        (Modifiers::HYPER, "hyper-"),
+        (Modifiers::META, "meta-"),
     ];
     let mut spelled: String = prefixes
         .iter()

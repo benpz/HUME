@@ -375,3 +375,21 @@ fn key_name_spells_aliases_one_way() {
         .collect();
     insta::assert_snapshot!(names.join(" "), @"enter enter esc < del ctrl-shift-k shift-tab");
 }
+
+/// A modifier the parser has no name for still shows, so the key does not
+/// read as the same key without it.
+#[test]
+fn key_name_spells_a_modifier_the_parser_does_not_take() {
+    let names: Vec<String> = [Modifiers::SUPER, Modifiers::HYPER, Modifiers::META]
+        .into_iter()
+        .map(|modifier| key_name(&KeyEvent::new(KeyCode::Char('x'), modifier)))
+        .collect();
+    insta::assert_snapshot!(names.join(" "), @"super-x hyper-x meta-x");
+}
+
+/// Only an ASCII letter's case implies SHIFT, as in a binding lookup.
+#[test]
+fn key_name_keeps_the_shift_of_a_non_ascii_uppercase_letter() {
+    let parsed = parse_single_key("shift-É").unwrap();
+    assert_eq!(parse_single_key(&key_name(&parsed)).unwrap(), parsed);
+}

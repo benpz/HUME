@@ -83,7 +83,7 @@ impl Editor {
     /// Lay out [`Self::key_hints`] in the key-hint box, or clear it. Each
     /// row shows its command's doc, the plugin of one not loaded yet, or
     /// that the name is no command; a further group shows `+…`. The title
-    /// is the keys pressed so far.
+    /// is the keys pressed so far, as typed.
     pub(in crate::editor) fn sync_key_hints_view(&self, screen: &ScreenLayout) {
         let view = self
             .key_hints()
@@ -106,9 +106,8 @@ impl Editor {
                 let title: Vec<String> = self
                     .state
                     .pending
-                    .keys()
-                    .iter()
-                    .map(hume_scripting::key_name)
+                    .pressed()
+                    .map(|key| hume_scripting::key_name(&key))
                     .collect();
                 resolve_key_hints(
                     &title.join(" "),

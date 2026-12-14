@@ -192,3 +192,32 @@ fn the_box_renders_without_a_border() {
     let snap = render_snapshot::render_to_styled_string(&mut ed, Rect::new(0, 0, 40, 10));
     insta::assert_snapshot!(snap);
 }
+
+#[test]
+fn a_picker_opened_over_a_prefix_ends_it() {
+    let mut ed = editor_from("-[a]>bc\n");
+    ed.feed_key(key('m'));
+    open_test_picker(&mut ed, &["x"]);
+    assert_eq!(listed(&ed), None);
+    assert!(ed.state.pending.keys().is_empty());
+}
+
+#[test]
+fn a_drawer_opened_over_a_prefix_keeps_it() {
+    let mut ed = editor_from("-[a]>bc\n");
+    ed.feed_key(key('m'));
+    open_drawer_via_host(&mut ed, &["x"]);
+    let listed = listed(&ed).expect("the drawer leaves the prefix pending");
+    assert!(listed.contains(&("m".to_owned(), "select-word".to_owned())));
+}
+
+#[test]
+fn a_one_shot_ctrl_prefix_is_titled_as_pressed() {
+    let mut ed = open_headless(None);
+    ed.kitty_enabled = true;
+    ed.feed_key(key_ctrl('g'));
+    frame(&mut ed, 80, 24);
+    let view = ed.state.views.key_hints.read();
+    let title = &view.as_ref().expect("g is a prefix").title;
+    insta::assert_snapshot!(title, @"ctrl-g");
+}

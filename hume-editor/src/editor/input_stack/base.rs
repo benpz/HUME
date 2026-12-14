@@ -62,6 +62,18 @@ impl PendingSequence {
         self.buffer.is_some_and(|started| started != buffer)
     }
 
+    /// The keys as the user typed them. A kitty one-shot Ctrl prefix is
+    /// stored as its bare key, so its CONTROL comes back here.
+    pub(in crate::editor) fn pressed(&self) -> impl Iterator<Item = KeyEvent> + '_ {
+        self.keys.iter().enumerate().map(|(i, &key)| {
+            if i == 0 && self.ctrl_extend {
+                KeyEvent::new(key.code, key.modifiers | Modifiers::CONTROL)
+            } else {
+                key
+            }
+        })
+    }
+
     pub(in crate::editor) fn ctrl_extend(&self) -> bool {
         self.ctrl_extend
     }

@@ -31,7 +31,18 @@ fn a_long_doc_is_cut_at_the_doc_budget() {
     let state = resolve_key_hints("g", &[row("d", &doc)], area(200, 24), true);
     let shown = &state.rows[0];
     assert_eq!(chrome_width(shown), "d".len() + 2 + KEY_HINT_DOC_CELLS);
-    assert!(shown.ends_with('…'), "{shown:?}");
+    insta::assert_snapshot!(shown, @"d  word word word word word word word word word word…");
+}
+
+#[test]
+fn a_doc_shows_only_its_first_line() {
+    let state = resolve_key_hints(
+        "g",
+        &[row("d", "Do foo.\nMore about foo.")],
+        area(80, 24),
+        true,
+    );
+    insta::assert_snapshot!(state.rows.join("\n"), @"d  Do foo.");
 }
 
 #[test]

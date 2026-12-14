@@ -96,12 +96,13 @@ impl OverlayViews {
     /// List order is z-order (last paints on top): the menu above the
     /// command line and the command's help in its place (never both at
     /// once), then the key-hint box, shown only while a key sequence is
-    /// pending in Normal or Extend mode, then the hover/signature-help popup, then the selection menu, then
-    /// the LSP completion menu (an in-progress completion is the most
-    /// action-relevant overlay when more than one could theoretically be
-    /// visible) and the box beside it with the selected candidate's
-    /// documentation, then the picker last, since it's full-modal and every
-    /// other opener clears or truncates it before landing above it.
+    /// pending in Normal or Extend mode, then the hover/signature-help
+    /// popup, then the selection menu, then the LSP completion menu (an
+    /// in-progress completion is the most action-relevant overlay when more
+    /// than one could theoretically be visible) and the box beside it with
+    /// the selected candidate's documentation, then the picker last, since
+    /// it's full-modal and every other opener clears or truncates it before
+    /// landing above it.
     /// `show-popup!`'s own `'scrollable` arm refuses to push above an open
     /// picker for this reason, so this order and input precedence (push
     /// order on `InputStack`, decided per event) always agree.
