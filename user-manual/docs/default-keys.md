@@ -136,7 +136,7 @@ Text objects (use the `m` prefix):
 | `:` | `command-mode` |  | Open the `:` prompt |
 | `/` | `search-forward` |  | Search forward |
 | `?` | `search-backward` |  | Search backward. `Ctrl-?` (kitty) extends the selection to the match |
-| `s` | `sift-within` |  | Narrow each selection to its regex matches |
+| `s` | `sift-within` |  | Keep each selection's matches of a typed regex |
 
 ### Search
 

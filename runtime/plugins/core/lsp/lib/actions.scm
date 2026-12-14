@@ -60,7 +60,7 @@
             (string-append title " (" (lsp-server-name (car entry)) ")")
             title)))))
 
-(define-command! "lsp/code-actions" "Show available code actions for the cursor or selection."
+(define-command! "lsp/code-actions" "Show code actions for the cursor or selection."
   (lambda (pane)
     (lsp/with-servers pane "code actions"
       (lambda (servers)

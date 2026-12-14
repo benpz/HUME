@@ -1,6 +1,7 @@
 use super::*;
 use hume_platform::dirs::Dirs;
 
+mod command_docs;
 mod dispatch_parity;
 mod event_and_declare;
 mod keymap_and_language_lint;
@@ -9,7 +10,6 @@ mod language_scope;
 mod lazy_activation;
 mod manifest_e2e;
 mod stdlib_plugin;
-mod typed_command_docs;
 
 /// Helper: write `init_scm` to a temporary config dir, point a fresh Editor's
 /// config, data and runtime directories at it and fresh tempdirs, and call

@@ -28,16 +28,16 @@
 
 ;; ── Commands ─────────────────────────────────────────────────────────────────
 
-(define-command! "lsp/goto-definition" "Go to the definition of the symbol under the cursor."
+(define-command! "lsp/goto-definition" "Go to the definition of the cursor's symbol."
   (lambda (pane) (lsp/goto-request pane "textDocument/definition")))
 
-(define-command! "lsp/goto-declaration" "Go to the declaration of the symbol under the cursor."
+(define-command! "lsp/goto-declaration" "Go to the declaration of the cursor's symbol."
   (lambda (pane) (lsp/goto-request pane "textDocument/declaration")))
 
-(define-command! "lsp/goto-type-definition" "Go to the type definition of the symbol under the cursor."
+(define-command! "lsp/goto-type-definition" "Go to the type definition of the cursor's symbol."
   (lambda (pane) (lsp/goto-request pane "textDocument/typeDefinition")))
 
-(define-command! "lsp/goto-implementation" "Go to the implementation of the symbol under the cursor."
+(define-command! "lsp/goto-implementation" "Go to the implementation of the cursor's symbol."
   (lambda (pane) (lsp/goto-request pane "textDocument/implementation")))
 
 ;; ── References ───────────────────────────────────────────────────────────

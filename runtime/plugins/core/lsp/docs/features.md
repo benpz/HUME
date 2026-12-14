@@ -148,9 +148,10 @@ Running a chosen action applies its `edit`, then runs its `command`:
 
 `lsp/format-source` and `:format-source` run the same function, which picks ranges from
 the selections and hands them to `lsp/format-document`'s implementation.
-`lsp/format-document` takes a `done` and optional ranges: with no ranges it formats the
-whole document, and it calls `done` once the edits are applied or the attempt has failed
-(no server, a server error, stale text). It works on a buffer no pane shows.
+`lsp/format-document` takes a `done`, which may be `#f`, and optional ranges: with no
+ranges it formats the whole document, and it calls `done` once the edits are applied or the
+attempt has failed (no server, a server error, stale text). It works on a buffer no pane
+shows.
 Format-on-save is not wired by default; the user manual's "Format on save" section has the
 recipe.
 

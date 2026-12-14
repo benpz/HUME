@@ -16,13 +16,13 @@ expression: snap
 <fg=#928374,bg=#282828>~</>
 <fg=#928374,bg=#282828>~</>
 <fg=#928374,bg=#282828>~</><fg=#665c54,bg=#282828>   </><bg=#282828>                     </><bg=#3c3836>┌ m ──────────────────────────────────────────────────┐</>
-<fg=#928374,bg=#282828>~</><fg=#665c54,bg=#282828>   </><bg=#282828>                     </><bg=#3c3836>│/  Turn every search match in the buffer into a sele…│</>
+<fg=#928374,bg=#282828>~</><fg=#665c54,bg=#282828>   </><bg=#282828>                     </><bg=#3c3836>│/  Select every search match in the buffer.          │</>
 <fg=#928374,bg=#282828>~</><fg=#665c54,bg=#282828>   </><bg=#282828>                     </><bg=#3c3836>│a  +…                                                │</>
 <fg=#928374,bg=#282828>~</><fg=#665c54,bg=#282828>   </><bg=#282828>                     </><bg=#3c3836>│i  +…                                                │</>
 <fg=#928374,bg=#282828>~</><fg=#665c54,bg=#282828>   </><bg=#282828>                     </><bg=#3c3836>│m  Select the word under the cursor.                 │</>
-<fg=#928374,bg=#282828>~</><fg=#665c54,bg=#282828>   </><bg=#282828>                     </><bg=#3c3836>│s  Select the pair of a character around each select…│</>
-<fg=#928374,bg=#282828>~</><fg=#665c54,bg=#282828>   </><bg=#282828>                     </><bg=#3c3836>│u  Go back to the selections last built, then to ear…│</>
-<fg=#928374,bg=#282828>~</><fg=#665c54,bg=#282828>   </><bg=#282828>                     </><bg=#3c3836>│U  Go forward through the selections undo-selection-…│</>
-<fg=#928374,bg=#282828>~</><fg=#665c54,bg=#282828>   </><bg=#282828>                     </><bg=#3c3836>│w  Wrap each selection with a delimiter pair. Reads …│</>
+<fg=#928374,bg=#282828>~</><fg=#665c54,bg=#282828>   </><bg=#282828>                     </><bg=#3c3836>│s  Select a typed character's pair around selections.│</>
+<fg=#928374,bg=#282828>~</><fg=#665c54,bg=#282828>   </><bg=#282828>                     </><bg=#3c3836>│u  Go back to the previous selections.               │</>
+<fg=#928374,bg=#282828>~</><fg=#665c54,bg=#282828>   </><bg=#282828>                     </><bg=#3c3836>│U  Go forward through undone selection changes.      │</>
+<fg=#928374,bg=#282828>~</><fg=#665c54,bg=#282828>   </><bg=#282828>                     </><bg=#3c3836>│w  Wrap each selection in a typed delimiter pair.    │</>
 <fg=#928374,bg=#282828>~</><fg=#665c54,bg=#282828>   </><bg=#282828>                     </><bg=#3c3836>└─────────────────────────────────────────────────────┘</>
 <fg=#3c3836,bg=#bdae93,bold>     1:1 *scratch*                                                        </><fg=#665c54,bg=#bdae93>│</><fg=#3c3836,bg=#bdae93,bold> NOR</>

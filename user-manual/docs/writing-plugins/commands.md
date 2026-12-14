@@ -139,7 +139,7 @@ To make the following `(call! …)`s in a command body target a register, call `
 
 ```scheme
 (define-command! "my-plugin/paste-kill-ring-after"
-  "Paste the kill-ring head after the selection (same as \"kp)."
+  "Paste the kill-ring head after the selection."
   (lambda (pane)
     (set-register-prefix! "k")
     (call! "paste-after" pane)))

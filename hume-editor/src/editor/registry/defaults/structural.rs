@@ -19,9 +19,8 @@ use hume_treesitter::textobjects::{Direction, ObjectKind, ObjectSpan};
 /// (`register_structural`, below) and the keymap
 /// (`keymap/defaults::build_text_object_trie`), so a kind added here needs
 /// only the arm the compiler asks for in `commands/structural.rs`'s
-/// exhaustive `lexical_object` match. Doc wording mirrors
-/// `user-manual/docs/editor-commands.md`'s rows for these commands; update
-/// both together.
+/// exhaustive `lexical_object` match. Each doc summarizes the command's row
+/// in `user-manual/docs/editor-commands.md`; update both together.
 pub(in crate::editor) struct StructuralObject {
     pub(in crate::editor) kind: ObjectKind,
     pub(in crate::editor) key: char,
@@ -53,10 +52,9 @@ pub(in crate::editor) const STRUCTURAL_OBJECTS: &[StructuralObject] = &[
         kind: ObjectKind::Function,
         key: 'f',
         inner: "inner-function",
-        inner_doc: "Select inside a function. Requires a grammar with a `textobjects.scm`.",
+        inner_doc: "Select inside a function.",
         around: "around-function",
-        around_doc: "Select the function including its signature (and attributes/decorators). \
-                      Requires a grammar with a `textobjects.scm`.",
+        around_doc: "Select the function including its signature.",
         next: "goto-next-function",
         prev: "goto-prev-function",
         noun: "function",
@@ -65,10 +63,9 @@ pub(in crate::editor) const STRUCTURAL_OBJECTS: &[StructuralObject] = &[
         kind: ObjectKind::Class,
         key: 't',
         inner: "inner-class",
-        inner_doc: "Select inside a class or type. Requires a grammar with a `textobjects.scm`.",
+        inner_doc: "Select inside a class or type.",
         around: "around-class",
-        around_doc: "Select the class or type including its header. Requires a grammar with a \
-                      `textobjects.scm`.",
+        around_doc: "Select the class or type including its header.",
         next: "goto-next-class",
         prev: "goto-prev-class",
         noun: "class or type",
@@ -77,11 +74,9 @@ pub(in crate::editor) const STRUCTURAL_OBJECTS: &[StructuralObject] = &[
         kind: ObjectKind::Parameter,
         key: 'a',
         inner: "inner-argument",
-        inner_doc: "Select the argument at the cursor (trimmed). Structure-aware: uses the \
-                     language's `parameter` object when the grammar defines one.",
+        inner_doc: "Select the argument at the cursor (trimmed).",
         around: "around-argument",
-        around_doc: "Select the argument and its separator comma. Structure-aware: uses the \
-                      language's `parameter` object when the grammar defines one.",
+        around_doc: "Select the argument and its separator comma.",
         next: "goto-next-argument",
         prev: "goto-prev-argument",
         noun: "argument",
@@ -90,10 +85,9 @@ pub(in crate::editor) const STRUCTURAL_OBJECTS: &[StructuralObject] = &[
         kind: ObjectKind::Comment,
         key: 'c',
         inner: "inner-comment",
-        inner_doc: "Select inside a comment. Requires a grammar with a `textobjects.scm`.",
+        inner_doc: "Select inside a comment.",
         around: "around-comment",
-        around_doc: "Select the whole comment block. Requires a grammar with a \
-                      `textobjects.scm`.",
+        around_doc: "Select the whole comment block.",
         next: "goto-next-comment",
         prev: "goto-prev-comment",
         noun: "comment",
@@ -102,11 +96,9 @@ pub(in crate::editor) const STRUCTURAL_OBJECTS: &[StructuralObject] = &[
         kind: ObjectKind::Test,
         key: 'u',
         inner: "inner-test",
-        inner_doc: "Select inside a unit test function's body. Requires a grammar with a \
-                     `textobjects.scm`.",
+        inner_doc: "Select inside a unit test function's body.",
         around: "around-test",
-        around_doc: "Select the whole unit test, including its attribute or decorator. Requires \
-                      a grammar with a `textobjects.scm`.",
+        around_doc: "Select the whole unit test with its attributes.",
         next: "goto-next-test",
         prev: "goto-prev-test",
         noun: "unit test",
@@ -120,11 +112,9 @@ pub(in crate::editor) const STRUCTURAL_OBJECTS: &[StructuralObject] = &[
         kind: ObjectKind::Entry,
         key: 'v',
         inner: "inner-value",
-        inner_doc: "Select inside an array/tuple/struct value. Requires a grammar with a \
-                     `textobjects.scm`.",
+        inner_doc: "Select inside an array/tuple/struct value.",
         around: "around-value",
-        around_doc: "Select an array/tuple/struct value plus its separator comma. Requires a \
-                      grammar with a `textobjects.scm`.",
+        around_doc: "Select an array/tuple/struct value and its comma.",
         next: "goto-next-value",
         prev: "goto-prev-value",
         noun: "array/tuple/struct value",
@@ -134,11 +124,9 @@ pub(in crate::editor) const STRUCTURAL_OBJECTS: &[StructuralObject] = &[
         kind: ObjectKind::XmlElement,
         key: 'x',
         inner: "inner-tag",
-        inner_doc: "Select the content between a pair of tags. Uses the language's element \
-                     object when the grammar defines one, a lexical scan otherwise.",
+        inner_doc: "Select the content between a pair of tags.",
         around: "around-tag",
-        around_doc: "Select a pair of tags and their content. Uses the language's element \
-                      object when the grammar defines one, a lexical scan otherwise.",
+        around_doc: "Select a pair of tags and their content.",
         next: "goto-next-tag",
         prev: "goto-prev-tag",
         noun: "tag pair (element)",

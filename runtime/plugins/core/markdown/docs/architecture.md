@@ -167,11 +167,11 @@ grown key by key.
 
 ## Popups
 
-The editor calls `format-text/markdown` once per popup text. `text.scm` queries the whole
-text with `parsed-text-captures` and returns the elements a buffer render would set, with
-`'overlaps 'drop`. Nothing is stored and no hook runs. `'rule-width` applies; `'preview`
-does not. Nothing in a popup reveals, and the popup wraps the drawn text, so a table wider
-than the box breaks its grid.
+The editor calls `format-text/markdown` once per popup text, the completion menu's
+documentation box included. `text.scm` queries the whole text with `parsed-text-captures`
+and returns the elements a buffer render would set, with `'overlaps 'drop`. Nothing is
+stored and no hook runs. `'rule-width` applies; `'preview` does not. Nothing in a popup
+reveals, and the popup wraps the drawn text, so a table wider than the box breaks its grid.
 
 ## Widening by query roots
 

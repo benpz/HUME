@@ -15,7 +15,7 @@ impl CommandRegistry {
         super::edit!(
             self,
             "delete-char-forward",
-            "Delete the character (or selection) under the cursor.",
+            "Delete the character or selection at the cursor.",
             delete_char_forward
         );
         super::edit!(
@@ -57,7 +57,7 @@ impl CommandRegistry {
         super::edit!(
             self,
             "make-text-capitalized",
-            "Capitalize each word in every selection (Title Case).",
+            "Capitalize each word in every selection.",
             make_text_capitalized,
             repeatable
         );

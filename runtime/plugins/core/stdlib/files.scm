@@ -131,25 +131,25 @@
 ;; ── call!-able commands (public API) ────────────────────────────────────────
 
 (define-command! "stdlib/list-subdirs"
-  "Sorted basenames of the given directory's subdirectories. Raises when the directory cannot be read, a missing one included."
+  "List a directory's subdirectories, sorted."
   stdlib/list-subdirs)
 
 (define-command! "stdlib/whitespace-words"
-  "The words of the given string between runs of whitespace."
+  "Split a string into words at whitespace."
   stdlib/whitespace-words)
 
 (define-command! "stdlib/download!"
-  "Download the given URL to the given file with curl, raising on an HTTP error. An offset and a size after the file fetch only those bytes."
+  "Download a URL to a file with curl."
   stdlib/download!)
 
 (define-command! "stdlib/verify-sha256!"
-  "Raise unless the file at the given path has the given SHA-256, as hex in any case."
+  "Raise unless a file has the given SHA-256 digest."
   stdlib/verify-sha256!)
 
 (define-command! "stdlib/find-extractor"
-  "The program stdlib/extract-archive! runs for the given archive format (\"tar\" or \"zip\"), or #f when there is none."
+  "Find the program that extracts an archive format."
   stdlib/find-extractor)
 
 (define-command! "stdlib/extract-archive!"
-  "Extract the given archive, of the given format (\"tar\" or \"zip\"), into the given directory, creating it; raise if a symlink in it points outside that directory. Returns the extracted regular files."
+  "Extract an archive into a directory."
   stdlib/extract-archive!)

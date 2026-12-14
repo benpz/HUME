@@ -252,15 +252,15 @@
   stdlib/primary-selection)
 
 (define-command! "stdlib/all-single-char?"
-  "#t if every selection in the given list spans a single grapheme."
+  "Test whether every selection covers one character."
   stdlib/all-single-char?)
 
 (define-command! "stdlib/single-selection?"
-  "#t if the given selection list holds exactly one selection."
+  "Test whether a selection list holds one selection."
   stdlib/single-selection?)
 
 (define-command! "stdlib/cursor-char-offset"
-  "0-indexed head char offset of the primary selection in the given list, or #f."
+  "Return the char offset of the primary cursor."
   stdlib/cursor-char-offset)
 
 (define-command! "stdlib/git-repo?"
@@ -268,65 +268,65 @@
   stdlib/git-repo?)
 
 (define-command! "stdlib/git-toplevel"
-  "Absolute repo root of the editor's cwd, or #f when git is missing or cwd is not in a work tree."
+  "Return the git root of the working directory."
   stdlib/git-toplevel)
 
 (define-command! "stdlib/resolve-lang-arg"
-  "A typed language-name argument, else pane's language, else #f after an info message."
+  "Resolve a typed command's language argument."
   stdlib/resolve-lang-arg)
 
 (define-command! "stdlib/report-section"
-  "One report section: a title (count) header, then the given hint after a comma when there are items (#f for none), then one indented line per item, or none."
+  "Format one section of a report as text."
   stdlib/report-section)
 
 (define-command! "stdlib/show-report!"
-  "Shows the given report sections, separated by blank lines, on the given pane in the read-only buffer [name]."
+  "Show report sections in a read-only buffer."
   stdlib/show-report!)
 
 (define-command! "stdlib/config-boolean"
-  "A #:config hashmap's value for the given key, or the given default if absent; errors if it isn't #t or #f."
+  "Read a boolean setting from a plugin's config."
   stdlib/config-boolean)
 
 (define-command! "stdlib/config-string"
-  "A #:config hashmap's value for the given key, or the given default if absent; errors if it isn't a string."
+  "Read a string setting from a plugin's config."
   stdlib/config-string)
 
 (define-command! "stdlib/config-enum"
-  "A #:config hashmap's value for the given key, or the given default if absent; errors if it isn't one of the given allowed symbols."
+  "Read a symbol setting from a plugin's config."
   stdlib/config-enum)
 
 (define-command! "stdlib/config-integer"
-  "A #:config hashmap's value for the given key, or the given default if absent; errors if it isn't an integer, or is below the given minimum, an integer."
+  "Read an integer setting from a plugin's config."
   stdlib/config-integer)
 
 (define-command! "stdlib/config-list"
-  "A #:config hashmap's value for the given key, or the given default if absent; errors if it isn't a list of strings."
+  "Read a string list setting from a plugin's config."
   stdlib/config-list)
 
 (define-command! "stdlib/with-tab"
-  "Wraps the given handler: opens a new tab, then calls the handler with the picker's payload. A false payload skips opening the tab but still calls the handler."
+  "Wrap a picker handler to open items in a new tab."
   stdlib/with-tab)
 
 (define-command! "stdlib/with-vsplit"
-  "Wraps the given handler: splits the focused pane side by side and calls the handler in the new pane with the picker's payload. A false payload skips the split (still calls the handler); a pane too small to split skips the handler too, leaving the current pane untouched."
+  "Wrap a picker handler to open items side by side."
   stdlib/with-vsplit)
 
 (define-command! "stdlib/with-split"
-  "Wraps the given handler: splits the focused pane stacked and calls the handler in the new pane with the picker's payload. A false payload skips the split (still calls the handler); a pane too small to split skips the handler too, leaving the current pane untouched."
+  "Wrap a picker handler to open items stacked."
   stdlib/with-split)
 
 (define-command! "stdlib/picker-keymap"
-  "The default picker!/live-picker! keymap for the given handler: Down/Ctrl-N and Up/Ctrl-P move the selection, PageDown/PageUp page it, Ctrl-D/Ctrl-U move it half a page, Esc closes the picker, and Enter/Ctrl-O close it and call the handler with the selected item (#f when nothing matches); Ctrl-T, Ctrl-V and Ctrl-S do the same in a new tab, a vertical split, and a horizontal split."
+  "Return the default keymap for a picker."
   stdlib/picker-keymap)
 
 (define-command! "stdlib/lsp-batch-key"
-  "A new key for stdlib/lsp-batch's 'supersede option. Make one at a plugin's top level."
+  "Make a key that lets an LSP batch replace another."
   stdlib/lsp-batch-key)
 
 (define-command! "stdlib/lsp-batch"
-  "Sends the given requests as one batch for the given pane and calls the given callback once with every answer, in request order. Each request is a procedure of a supersede key and a done procedure; it sends its request with #:supersede key and done as the callback. The options are #f or a hashmap whose 'supersede, a stdlib/lsp-batch-key, makes this batch replace the previous one under that key for the same buffer."
+  "Send LSP requests as one batch with one callback."
   stdlib/lsp-batch)
 
 (define-command! "stdlib/split-words"
-  "Every word in the given string, tokenized using the given buffer's own word-chars setting — split-words with word-chars pulled from get-buffer-option automatically."
+  "Split a string into words by a buffer's settings."
   stdlib/split-words)

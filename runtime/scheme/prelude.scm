@@ -29,7 +29,7 @@
     (set-option! "statusline" (hash 'left left 'center center 'right right)))
 
   (define-command! "insert-register"
-    "Insert the register named by the next key, or, for f, the buffer's file path and, for p, its directory, relative to the working directory."
+    "Insert the register named by the next key."
     (lambda (pane)
       (on-next-char!
         (lambda (ch)

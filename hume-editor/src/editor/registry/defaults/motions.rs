@@ -31,7 +31,7 @@ impl CommandRegistry {
         );
         ecmd_pane(
             "move-down",
-            "Move cursors down one visual line (one buffer line with a count).",
+            "Move cursors down one visual line.",
             cmd_visual_move_down,
         )
         .visual_move()
@@ -39,7 +39,7 @@ impl CommandRegistry {
         .reg(self);
         ecmd_pane(
             "move-up",
-            "Move cursors up one visual line (one buffer line with a count).",
+            "Move cursors up one visual line.",
             cmd_visual_move_up,
         )
         .visual_move()
@@ -57,7 +57,7 @@ impl CommandRegistry {
         super::motion!(
             self,
             "goto-last-line",
-            "Move cursors to the first character of the last line.",
+            "Move cursors to the start of the last line.",
             cmd_goto_last_line,
             jump(Selections)
         );
@@ -72,14 +72,14 @@ impl CommandRegistry {
         super::motion!(
             self,
             "goto-line-end",
-            "Move cursors to the last character on the line, or past it in Insert mode.",
+            "Move cursors to the last character on the line.",
             cmd_goto_line_end,
             line_end
         );
         super::motion!(
             self,
             "goto-first-nonblank",
-            "Move cursors to the first non-blank character on the line.",
+            "Move cursors to the first non-blank on the line.",
             cmd_goto_first_nonblank
         );
 
@@ -113,7 +113,7 @@ impl CommandRegistry {
         super::motion!(
             self,
             "select-next-uppercase-word",
-            "Select the next uppercase word (whitespace-delimited).",
+            "Select the next uppercase word.",
             cmd_select_next_uppercase_word,
             word
         );
@@ -127,7 +127,7 @@ impl CommandRegistry {
         super::motion!(
             self,
             "select-prev-uppercase-word",
-            "Select the previous uppercase word (whitespace-delimited).",
+            "Select the previous uppercase word.",
             cmd_select_prev_uppercase_word,
             word
         );

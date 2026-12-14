@@ -23,10 +23,10 @@ All four are bound in Normal mode.
 
 | Key | Command | Effect |
 |---|---|---|
-| `p` | `classic-paste/ring-after` | Paste the kill-ring head after the selection |
-| `P` | `classic-paste/ring-before` | Paste the kill-ring head before the selection |
-| `Ctrl-v` | `classic-paste/clipboard-after` | Paste the OS clipboard after the selection |
-| `Ctrl-Shift-v` | `classic-paste/clipboard-before` | Paste the OS clipboard before the selection |
+| `p` | `classic-paste/ring-after` | Paste the kill-ring head after the selection, as `"kp` does |
+| `P` | `classic-paste/ring-before` | Paste the kill-ring head before the selection, as `"kP` does |
+| `Ctrl-v` | `classic-paste/clipboard-after` | Paste the OS clipboard after the selection, as `"cp` does |
+| `Ctrl-Shift-v` | `classic-paste/clipboard-before` | Paste the OS clipboard before the selection, as `"cP` does |
 
 ## How it works
 
@@ -34,7 +34,7 @@ Each command calls `set-register-prefix!` (`"k"` for the kill-ring head, `"c"` f
 clipboard) and then `call!`s the built-in `paste-after` or `paste-before`. The prefix
 applies to every `call!` after it in the same command body and ends with that body, so no
 state carries over to the next keypress. Each command is the same paste as the
-register-prefixed form its docstring names (`"kp`, `"cP`, and so on).
+register-prefixed form the table names.
 
 The plugin's `set-option!` ranks as a plugin's, so a `clipboard-joins-ring` the user sets
 in `init.scm` or with `:set` wins over it, whichever runs first.

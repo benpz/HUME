@@ -88,11 +88,11 @@
   (git-diff/refresh! pane git-diff/ref 'trace))
 
 (define-command! "git-diff/render-diff"
-  "Draw hunks inline in a buffer: deleted lines as virtual lines, word highlights and a line tint. Arguments: pane, a decoration source name, the `'hunks` list `diff-buffer-lines` and `buffer-revision-diff` return. The source keeps the drawing apart from every other source's; an empty list draws nothing. Until `git-diff/release-diff` releases the source, the buffer's own inline git diff is hidden; its gutter signs stay."
+  "Draw diff hunks inline in a buffer."
   git-diff/draw-for-source!)
 
 (define-command! "git-diff/release-diff"
-  "Clear what a source drew through `git-diff/render-diff` and stop hiding the buffer's own inline git diff for it. Arguments: pane, the decoration source name."
+  "Clear a source's diff and show the buffer's own."
   git-diff/release-source!)
 
 ;;; Ref completion for the toggle commands — see docs/architecture.md's "Ref handling".
@@ -132,10 +132,10 @@
                     (string-append "git-diff: " label " off")))))
 
 (define git-diff/toggle-signs-doc
-  "Toggle gutter +/~ signs and deletion boundary marks for the current buffer's git diff.")
+  "Toggle the buffer's git diff gutter signs.")
 
 (define git-diff/toggle-inline-doc
-  "Toggle inline git diff rendering (virtual deleted lines, word highlights, background tint).")
+  "Toggle the buffer's inline git diff.")
 
 (define-command! "git-diff/toggle-git-signs"
   git-diff/toggle-signs-doc
@@ -146,14 +146,14 @@
   (lambda (pane) (git-diff/run-toggle! pane git-diff/entry-inline? set-git-diff/entry-inline! "inline diff" #f)))
 
 (define-command! "git-diff/show-inline-diff"
-  "Turn inline git diff on for a buffer, diffing against a git ref. Arguments: pane, the ref. Unlike the toggles, it never turns the rendering off; this is what `:toggle-inline-diff <ref>` does."
+  "Turn a buffer's inline git diff on against a ref."
   (lambda (pane ref)
     (unless (string? ref)
       (error "core:git-diff: git-diff/show-inline-diff: ref must be a string"))
     (git-diff/run-toggle! pane git-diff/entry-inline? set-git-diff/entry-inline! "inline diff" ref)))
 
 (define-command! "git-diff/inline-diff?"
-  "Whether inline git diff is on for a buffer. Argument: pane. Returns #t or #f."
+  "Tell whether a buffer's inline git diff is on."
   (lambda (pane)
     (git-diff/track! pane)
     (git-diff/entry-get pane git-diff/entry-inline?)))

@@ -24,7 +24,7 @@ impl CommandRegistry {
         super::selection!(
             self,
             "collapse-selection",
-            "Collapse each selection to a single cursor at the head.",
+            "Collapse each selection to a cursor at its head.",
             cmd_collapse_selection_to_head,
             composes
         );
@@ -80,7 +80,7 @@ impl CommandRegistry {
         super::selection!(
             self,
             "trim-selection-whitespace",
-            "Trim leading and trailing whitespace from each selection.",
+            "Trim whitespace from both ends of each selection.",
             cmd_trim_selection_whitespace,
             composes
         );
@@ -97,7 +97,7 @@ impl CommandRegistry {
         // own bookkeeping.
         ecmd_pane(
             "copy-selection-on-next-line",
-            "Duplicate each selection one selection-height below.",
+            "Duplicate each selection onto the lines below.",
             cmd_copy_selection_on_next_line,
         )
         .selection_step(SelectionEffect::Composes)
@@ -105,7 +105,7 @@ impl CommandRegistry {
         .reg(self);
         ecmd_pane(
             "copy-selection-on-prev-line",
-            "Duplicate each selection one selection-height above.",
+            "Duplicate each selection onto the lines above.",
             cmd_copy_selection_on_prev_line,
         )
         .selection_step(SelectionEffect::Composes)

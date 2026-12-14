@@ -6,7 +6,7 @@
   (lambda (pane) (call! "goto-line-end" pane 1 #t) (call! "change" pane)))
 
 (define-command! "vim-keybind/change-to-eol-or-copy-line"
-  "Bare C on a collapsed cursor: change to end of line (vim C). With a count, or on a real selection: copy the selection onto the line(s) below."
+  "Change to line end, or copy the selection below."
   ;; count 0 is "no count typed" — see README.md's "How it works".
   (lambda (pane count)
     (if (and (= count 0)

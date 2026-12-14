@@ -81,7 +81,7 @@
   (lambda (pane pasted previous) (md-links/paste-link pane pasted previous)))
 
 (define-command! "markdown/follow-link"
-  "Follow the link under the primary cursor: open the file or heading it names, or a web address, mail address or image in the system's app. A wiki or reference link runs lsp/goto-definition. Returns #f, doing nothing, off a link, or on a wiki or reference link with no lsp/goto-definition."
+  "Follow the link under the cursor."
   md-links/follow!)
 
 (bind-key! 'normal "g d" "markdown/follow-link" #:keymap md-preview/keymap)
@@ -94,21 +94,21 @@
 ;; ── Lists ─────────────────────────────────────────────────────────────────────
 
 (define-command! "markdown/enter"
-  "In a Markdown list item or quote, start the next item or quote line, renumbering an ordered list; on an empty item, end the list. Elsewhere, break the line as Enter does."
+  "Break the line, continuing a list or quote."
   md-lists/enter!)
 
 (define-command! "markdown/open-below"
-  "Open a line below each selection as `o` does, continuing the list item or quote it is on and renumbering an ordered list."
+  "Open a line below, continuing a list or quote."
   (lambda (pane) (md-lists/open! pane #t))
   #:repeatable #t)
 
 (define-command! "markdown/open-above"
-  "Open a line above each selection as `O` does, continuing the list item or quote it is on and renumbering an ordered list."
+  "Open a line above, continuing a list or quote."
   (lambda (pane) (md-lists/open! pane #f))
   #:repeatable #t)
 
 (define-command! "markdown/toggle-task"
-  "Check or uncheck the task boxes on the lines each selection touches: when the first box on the primary selection's lines, or else the first box of all, is checked, uncheck them all, and otherwise check them all."
+  "Check or uncheck the selected task boxes."
   md-lists/toggle-tasks!
   #:repeatable #t)
 
@@ -117,7 +117,7 @@
 ;; ── Headings ─────────────────────────────────────────────────────────────────
 
 (define-command! "markdown/heading"
-  "Toggle the lines a selection touches between plain text and a heading, a `# ` heading or one underlined with `===` or `---`: when a line the primary selection touches is a heading, every line loses its marker or underline, and otherwise every line becomes a level-one heading; with a count, every line becomes a heading of that level (up to 6), a `# ` heading on one line except that an underlined heading keeps its underline for level 1 or 2. A heading inside a quote or list item counts, and a plain line there gets its marker after the quote or list marker. Blank lines, and lines in a code block, a table, a block of HTML, front matter or a horizontal rule, are left alone."
+  "Toggle headings on the selected lines."
   md-headings/set!
   #:repeatable #t)
 
@@ -126,22 +126,22 @@
 ;; ── Inline styles ─────────────────────────────────────────────────────────────
 
 (define-command! "markdown/bold"
-  "Toggle bold: when the primary selection is inside bold text, remove the `**` around every selection inside bold text, and otherwise wrap each selection in `**`."
+  "Toggle bold on the selections."
   (md-styles/toggler "bold" "**")
   #:repeatable #t)
 
 (define-command! "markdown/italic"
-  "Toggle italic: when the primary selection is inside italic text, remove the `*` around every selection inside italic text, and otherwise wrap each selection in `*`."
+  "Toggle italic on the selections."
   (md-styles/toggler "italic" "*")
   #:repeatable #t)
 
 (define-command! "markdown/code"
-  "Toggle inline code: when the primary selection is inside inline code, remove the backticks around every selection inside inline code, and otherwise wrap each selection in backticks."
+  "Toggle inline code on the selections."
   (md-styles/toggler "code" "`")
   #:repeatable #t)
 
 (define-command! "markdown/strikethrough"
-  "Toggle strikethrough: when the primary selection is inside struck-through text, remove the `~~` around every selection inside struck-through text, and otherwise wrap each selection in `~~`."
+  "Toggle strikethrough on the selections."
   (md-styles/toggler "strikethrough" "~~")
   #:repeatable #t)
 
@@ -153,15 +153,15 @@
 ;; ── Tables ────────────────────────────────────────────────────────────────────
 
 (define-command! "markdown/select-cell"
-  "Select the text of the table cell under each selection, trimmed of blanks; a blank cell gives a cursor in it. Selections outside a table are dropped."
+  "Select the text of each selection's table cell."
   (lambda (pane) (md-tables/select-cells! pane #f)))
 
 (define-command! "markdown/select-around-cell"
-  "Select the table cell under each selection with the pipe before it and its blanks, so deleting it removes the cell from its row. When the selections hold every header and body cell with text of a column, the column's delimiter cell and the pipe before each of its empty cells are selected too. Selections outside a table are dropped."
+  "Select each selection's table cell with its pipe."
   (lambda (pane) (md-tables/select-cells! pane #t)))
 
 (define-command! "markdown/select-column"
-  "Select the text of every cell in the table column under the primary selection, one selection per row, the header included and the delimiter row left out. A row with no cell in the column, or an empty one, is left out, and a warning gives how many were."
+  "Select the table column of the primary selection."
   md-tables/select-column!)
 
 (bind-key! 'normal "m i |" "markdown/select-cell" #:keymap md-preview/keymap)
@@ -169,22 +169,22 @@
 (bind-key! 'normal "m |" "markdown/select-column" #:keymap md-preview/keymap)
 
 (define-command! "markdown/move-row-up"
-  "Move the table body rows the selections touch one row up, the selections with them. Nothing moves when a selection touches a header or delimiter row, or when a row would pass the first body row."
+  "Move the selected table rows up."
   (lambda (pane) (md-tables/move-rows! pane #f))
   #:repeatable #t)
 
 (define-command! "markdown/move-row-down"
-  "Move the table body rows the selections touch one row down, the selections with them. Nothing moves when a selection touches a header or delimiter row, or when a row would pass the last row."
+  "Move the selected table rows down."
   (lambda (pane) (md-tables/move-rows! pane #t))
   #:repeatable #t)
 
 (define-command! "markdown/move-column-left"
-  "Move the table columns the selections touch one column left in every row, the selections with them. Nothing moves when a column would pass the first column, or when a row has too few cells for the move."
+  "Move the selected table columns left."
   (lambda (pane) (md-tables/move-columns! pane #f))
   #:repeatable #t)
 
 (define-command! "markdown/move-column-right"
-  "Move the table columns the selections touch one column right in every row, the selections with them. Nothing moves when a column would pass the last column, or when a row has too few cells for the move."
+  "Move the selected table columns right."
   (lambda (pane) (md-tables/move-columns! pane #t))
   #:repeatable #t)
 
@@ -217,7 +217,7 @@
     (log! 'info (if on? "markdown preview on" "markdown preview off"))))
 
 (define md-preview/toggle-doc
-  "Toggle the Markdown live preview for the current buffer, which draws Markdown without its syntax.")
+  "Toggle the buffer's Markdown preview.")
 
 (define-command! "markdown/toggle-preview" md-preview/toggle-doc md-preview/toggle!)
 
@@ -229,5 +229,5 @@
   (md-preview/format-text text parsed md-preview/rule-width))
 
 (define-command! "format-text/markdown"
-  "Given a Markdown text and its parsed tree, the conceals, line backgrounds and highlights that draw the text without its syntax. The editor calls it for every Markdown popup and the completion documentation box."
+  "Format a Markdown text to draw it without syntax."
   md-preview/format-text!)

@@ -11,28 +11,28 @@ impl CommandRegistry {
         // ── Editor commands — mode transitions ────────────────────────────────
         ecmd_focused(
             "insert-before",
-            "Enter insert mode; collapse each selection to its start.",
+            "Enter insert mode at the start of each selection.",
             cmd_insert_at_selection_start,
         )
         .repeatable()
         .reg(self);
         ecmd_focused(
             "insert-after",
-            "Enter insert mode after the cursor (move one grapheme right).",
+            "Enter insert mode after the cursor.",
             cmd_insert_after,
         )
         .repeatable()
         .reg(self);
         ecmd_focused(
             "insert-at-line-start",
-            "Enter insert mode at the first non-blank character on the line.",
+            "Enter insert mode at the line's first non-blank.",
             cmd_insert_at_line_start,
         )
         .repeatable()
         .reg(self);
         ecmd_focused(
             "insert-at-line-end",
-            "Enter insert mode after the last character on the line.",
+            "Enter insert mode at the end of the line.",
             cmd_insert_at_line_end,
         )
         .repeatable()
@@ -53,14 +53,14 @@ impl CommandRegistry {
         .reg(self);
         ecmd_focused(
             "open-line-below",
-            "Open a new line below each selection and enter insert mode.",
+            "Open a new line below and enter insert mode.",
             cmd_open_line_below,
         )
         .repeatable()
         .reg(self);
         ecmd_focused(
             "open-line-above",
-            "Open a new line above each selection and enter insert mode.",
+            "Open a new line above and enter insert mode.",
             cmd_open_line_above,
         )
         .repeatable()
@@ -87,7 +87,7 @@ impl CommandRegistry {
         // ── Editor commands — edit composites ─────────────────────────────────
         ecmd_pane(
             "delete",
-            "Delete selections, pushing their text onto the kill ring.",
+            "Delete selections onto the kill ring.",
             cmd_delete,
         )
         .repeatable()
@@ -95,7 +95,7 @@ impl CommandRegistry {
         .reg(self);
         ecmd_focused(
             "change",
-            "Delete selections onto the kill ring, then enter insert mode (one undo group).",
+            "Delete selections and enter insert mode.",
             cmd_change,
         )
         .repeatable()
@@ -106,7 +106,7 @@ impl CommandRegistry {
         // `cmd_select_last_insertion` itself.
         ecmd_pane(
             "select-last-insertion",
-            "Select the text typed during the most recently completed insert session.",
+            "Select the text typed in the last insert session.",
             cmd_select_last_insertion,
         )
         .extendable()
@@ -114,13 +114,13 @@ impl CommandRegistry {
         .reg(self);
         ecmd_pane(
             "yank",
-            "Copy selections to the clipboard and kill ring without deleting.",
+            "Copy selections to the clipboard and kill ring.",
             cmd_yank,
         )
         .reg(self);
         ecmd_paste(
             "paste-after",
-            "Paste register contents after the selection. Bare (no \"<reg> prefix) reads the kill-ring head, with no clipboard fallback.",
+            "Paste a register after the selection.",
             cmd_paste_after,
         )
         .repeatable()
@@ -128,7 +128,7 @@ impl CommandRegistry {
         .reg(self);
         ecmd_paste(
             "paste-before",
-            "Paste register contents before the selection. Bare (no \"<reg> prefix) reads the kill-ring head, with no clipboard fallback.",
+            "Paste a register before the selection.",
             cmd_paste_before,
         )
         .repeatable()
@@ -136,7 +136,7 @@ impl CommandRegistry {
         .reg(self);
         ecmd_paste(
             "smart-paste-after",
-            "Paste the kill-ring head after the selection, first adding to the ring any text copied to the clipboard outside HUME, as clipboard-joins-ring allows.",
+            "Paste the latest copied text after the selection.",
             cmd_smart_paste_after,
         )
         .repeatable()
@@ -144,7 +144,7 @@ impl CommandRegistry {
         .reg(self);
         ecmd_paste(
             "smart-paste-before",
-            "Paste the kill-ring head before the selection, first adding to the ring any text copied to the clipboard outside HUME, as clipboard-joins-ring allows.",
+            "Paste the latest copied text before the selection.",
             cmd_smart_paste_before,
         )
         .repeatable()
@@ -168,7 +168,7 @@ impl CommandRegistry {
         .reg(self);
         ecmd_pane(
             "join-lines-select-spaces",
-            "Join lines inside each selection and select the inserted spaces.",
+            "Join lines and select the inserted spaces.",
             cmd_join_lines_select_spaces,
         )
         .repeatable()
@@ -176,7 +176,7 @@ impl CommandRegistry {
         .reg(self);
         ecmd_pane(
             "align-selections",
-            "Align each selection's anchor to the primary selection's anchor column.",
+            "Align selections to the primary's anchor column.",
             cmd_align_selections,
         )
         .repeatable()
@@ -184,7 +184,7 @@ impl CommandRegistry {
         .reg(self);
         ecmd_pane(
             "indent",
-            "Indent every line touched by a selection by one level.",
+            "Indent the selected lines by one level.",
             cmd_indent,
         )
         .repeatable()
@@ -192,7 +192,7 @@ impl CommandRegistry {
         .reg(self);
         ecmd_pane(
             "unindent",
-            "Unindent every line touched by a selection by one level.",
+            "Unindent the selected lines by one level.",
             cmd_unindent,
         )
         .repeatable()
@@ -208,7 +208,7 @@ impl CommandRegistry {
         .reg(self);
         ecmd_pane(
             "increment",
-            "Add the count to the number, date or time at each selection.",
+            "Add the count to the number, date or time.",
             cmd_increment,
         )
         .repeatable()
@@ -216,7 +216,7 @@ impl CommandRegistry {
         .reg(self);
         ecmd_pane(
             "decrement",
-            "Subtract the count from the number, date or time at each selection.",
+            "Subtract the count from the number, date or time.",
             cmd_decrement,
         )
         .repeatable()
@@ -224,7 +224,7 @@ impl CommandRegistry {
         .reg(self);
         ecmd_pane(
             "increment-sequence",
-            "Add n times the count to the number, date or time at the n-th selection.",
+            "Increment the n-th selection by n times the count.",
             cmd_increment_sequence,
         )
         .repeatable()
@@ -232,7 +232,7 @@ impl CommandRegistry {
         .reg(self);
         ecmd_pane(
             "decrement-sequence",
-            "Subtract n times the count from the number, date or time at the n-th selection.",
+            "Decrement the n-th selection by n times the count.",
             cmd_decrement_sequence,
         )
         .repeatable()
@@ -250,14 +250,14 @@ impl CommandRegistry {
         .reg(self);
         ecmd_focused(
             "collapse-and-exit-extend",
-            "Collapse each selection to its cursor and exit extend mode.",
+            "Collapse to cursors and exit extend mode.",
             cmd_collapse_to_head_and_exit_extend,
         )
         .selection_effect(SelectionEffect::Composes)
         .reg(self);
         ecmd_focused(
             "collapse-to-anchor-and-exit-extend",
-            "Collapse each selection to its anchor and exit extend mode.",
+            "Collapse to anchors and exit extend mode.",
             cmd_collapse_to_anchor_and_exit_extend,
         )
         .selection_effect(SelectionEffect::Composes)
@@ -266,28 +266,28 @@ impl CommandRegistry {
         // ── Editor commands — find / till (take a character) ──────────────────
         ecmd_pane_char(
             "find-forward",
-            "Find next occurrence of a character (inclusive, forward). From `call!`, pass the character as an argument.",
+            "Find the next occurrence of a character.",
             cmd_find_forward,
         )
         .selection_step(SelectionEffect::Extends)
         .reg(self);
         ecmd_pane_char(
             "find-backward",
-            "Find previous occurrence of a character (inclusive, backward). From `call!`, pass the character as an argument.",
+            "Find the previous occurrence of a character.",
             cmd_find_backward,
         )
         .selection_step(SelectionEffect::Extends)
         .reg(self);
         ecmd_pane_char(
             "till-forward",
-            "Move to just before next occurrence of a character (exclusive). From `call!`, pass the character as an argument.",
+            "Move to just before the next given character.",
             cmd_till_forward,
         )
         .selection_step(SelectionEffect::Extends)
         .reg(self);
         ecmd_pane_char(
             "till-backward",
-            "Move to just after previous occurrence of a character (exclusive). From `call!`, pass the character as an argument.",
+            "Move to just after the previous given character.",
             cmd_till_backward,
         )
         .selection_step(SelectionEffect::Extends)
@@ -310,7 +310,7 @@ impl CommandRegistry {
         // ── Editor commands — replace (takes a character) ────────────────────
         ecmd_pane_char(
             "replace",
-            "Replace every character in each selection with the next typed character. From `call!`, pass the character as an argument.",
+            "Replace each selected character with a typed one.",
             cmd_replace,
         )
         .repeatable()
@@ -350,7 +350,7 @@ impl CommandRegistry {
         // ── Editor commands — folding (z t / z o / z c / z O / z C) ──────────
         ecmd_pane(
             "toggle-fold",
-            "Open the closed fold at each selection's line, or else close the innermost foldable region holding it.",
+            "Toggle the fold at each selection's line.",
             cmd_toggle_fold,
         )
         .reg(self);
@@ -362,7 +362,7 @@ impl CommandRegistry {
         .reg(self);
         ecmd_pane(
             "close-fold",
-            "Close the innermost open foldable region holding each selection's line.",
+            "Close the innermost fold around each selection.",
             cmd_close_fold,
         )
         .reg(self);
@@ -374,7 +374,7 @@ impl CommandRegistry {
         .reg(self);
         ecmd_pane(
             "close-all-folds",
-            "Close every foldable region of the buffer in the pane.",
+            "Close every foldable region in the pane.",
             cmd_close_all_folds,
         )
         .reg(self);
@@ -383,19 +383,19 @@ impl CommandRegistry {
         // Reposition the viewport without moving the cursor.
         ecmd_pane(
             "center-view-on-cursor",
-            "Scroll so the primary selection head sits at the vertical center of the viewport.",
+            "Scroll the cursor to the center of the view.",
             cmd_view_center,
         )
         .reg(self);
         ecmd_pane(
             "top-view-on-cursor",
-            "Scroll so the primary selection head sits at the top of the viewport.",
+            "Scroll the cursor to the top of the view.",
             cmd_view_top,
         )
         .reg(self);
         ecmd_pane(
             "bottom-view-on-cursor",
-            "Scroll so the primary selection head sits at the bottom of the viewport.",
+            "Scroll the cursor to the bottom of the view.",
             cmd_view_bottom,
         )
         .reg(self);
@@ -418,7 +418,7 @@ impl CommandRegistry {
         // ── Editor commands — search ──────────────────────────────────────────
         ecmd_pane_text(
             "search-forward",
-            "Enter search mode (forward). From `call!`, the pattern is required.",
+            "Search forward for a pattern.",
             cmd_search_forward,
             TextPrompt::Search(SearchDirection::Forward),
         )
@@ -426,7 +426,7 @@ impl CommandRegistry {
         .reg(self);
         ecmd_pane_text(
             "search-backward",
-            "Enter search mode (backward). From `call!`, the pattern is required.",
+            "Search backward for a pattern.",
             cmd_search_backward,
             TextPrompt::Search(SearchDirection::Backward),
         )
@@ -453,7 +453,7 @@ impl CommandRegistry {
         // ── Editor commands — sift ────────────────────────────────────────────
         ecmd_pane_text(
             "sift-within",
-            "Narrow each selection down to its regex matches. From `call!`, the pattern is required.",
+            "Narrow each selection to its regex matches.",
             cmd_sift_within,
             TextPrompt::Sift,
         )
@@ -465,7 +465,7 @@ impl CommandRegistry {
         // would return before it (`.key_only()`).
         ecmd_pane_text(
             "pipe",
-            "Run a shell command once per selection, with the selection as its input, and replace the selection with its output. In Insert mode, insert its output at each cursor.",
+            "Pipe each selection through a shell command.",
             cmd_pipe,
             TextPrompt::Shell,
         )
@@ -475,7 +475,7 @@ impl CommandRegistry {
         .reg(self);
         ecmd_pane(
             "cancel-pipe",
-            "Stop the shell command running in this buffer and change nothing.",
+            "Stop the shell command running in this buffer.",
             cmd_cancel_pipe,
         )
         .reg(self);
@@ -486,7 +486,7 @@ impl CommandRegistry {
         // anyway: its whole-buffer result is safe to replay from any cursor.
         ecmd_pane(
             "select-all-matches",
-            "Turn every search match in the buffer into a selection.",
+            "Select every search match in the buffer.",
             cmd_select_all_matches,
         )
         .selection_step(SelectionEffect::Establishes)
@@ -500,7 +500,7 @@ impl CommandRegistry {
         .reg(self);
         ecmd_pane(
             "search-selection",
-            "Use the primary selection text literally as the search pattern.",
+            "Search for the primary selection's text.",
             cmd_search_selection,
         )
         .reg(self);
@@ -508,25 +508,25 @@ impl CommandRegistry {
         // ── Editor commands — jump list ──────────────────────────────────────
         ecmd_pane(
             "jump-backward",
-            "Navigate to the previous position in the jump list.",
+            "Go to the previous position in the jump list.",
             cmd_jump_backward,
         )
         .reg(self);
         ecmd_pane(
             "jump-forward",
-            "Navigate to the next position in the jump list.",
+            "Go to the next position in the jump list.",
             cmd_jump_forward,
         )
         .reg(self);
         ecmd_pane(
             "undo-selection-change",
-            "Go back to the selections last built, then to earlier ones.",
+            "Go back to the previous selections.",
             cmd_undo_selection_change,
         )
         .reg(self);
         ecmd_pane(
             "redo-selection-change",
-            "Go forward through the selections undo-selection-change stepped back over.",
+            "Go forward through undone selection changes.",
             cmd_redo_selection_change,
         )
         .reg(self);
@@ -578,7 +578,7 @@ impl CommandRegistry {
         .reg(self);
         ecmd_focused(
             "tab-new",
-            "Open a fresh pane viewing the focused buffer in a new tab.",
+            "Open the focused buffer in a new tab.",
             cmd_tab_new,
         )
         .reg(self);
@@ -617,7 +617,7 @@ impl CommandRegistry {
         .reg(self);
         ecmd_focused(
             "pane-split",
-            "Split the focused pane, stacking the new pane below it.",
+            "Split the focused pane into top and bottom.",
             cmd_split_pane,
         )
         .reg(self);
@@ -630,49 +630,49 @@ impl CommandRegistry {
         ecmd_focused("pane-close", "Close the focused pane.", cmd_close_pane).reg(self);
         ecmd_focused(
             "pane-rotate-forward",
-            "Rotate the panes in the focused pane's row or column forward (that many places with a count).",
+            "Rotate the panes in the row or column forward.",
             cmd_pane_rotate_forward,
         )
         .reg(self);
         ecmd_focused(
             "pane-rotate-backward",
-            "Rotate the panes in the focused pane's row or column backward (that many places with a count).",
+            "Rotate the panes in the row or column backward.",
             cmd_pane_rotate_backward,
         )
         .reg(self);
         ecmd_focused(
             "pane-grow-width",
-            "Widen the focused pane by a column (that many with a count), taking it from the next pane in its innermost row, or the one before when it is the last.",
+            "Widen the focused pane by a column.",
             cmd_pane_grow_width,
         )
         .reg(self);
         ecmd_focused(
             "pane-shrink-width",
-            "Narrow the focused pane by a column (that many with a count), giving it to the next pane in its innermost row, or the one before when it is the last.",
+            "Narrow the focused pane by a column.",
             cmd_pane_shrink_width,
         )
         .reg(self);
         ecmd_focused(
             "pane-grow-height",
-            "Make the focused pane a row taller (that many with a count), taking it from the next pane in its innermost column, or the one before when it is the last.",
+            "Make the focused pane a row taller.",
             cmd_pane_grow_height,
         )
         .reg(self);
         ecmd_focused(
             "pane-shrink-height",
-            "Make the focused pane a row shorter (that many with a count), giving it to the next pane in its innermost column, or the one before when it is the last.",
+            "Make the focused pane a row shorter.",
             cmd_pane_shrink_height,
         )
         .reg(self);
         ecmd_focused(
             "pane-equalize",
-            "Give every pane of the tab an equal share of its row or column.",
+            "Give every pane in the tab an equal share.",
             cmd_pane_equalize,
         )
         .reg(self);
         ecmd_focused(
             "pane-zoom",
-            "Fill the tab with the focused pane, or show the split again.",
+            "Fill the tab with the pane, or show the split.",
             cmd_pane_zoom,
         )
         .reg(self);

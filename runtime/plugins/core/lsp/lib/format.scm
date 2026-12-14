@@ -92,11 +92,11 @@
     (else (log! 'info "mixed whole-line and partial selections — nothing formatted"))))
 
 (define-command! "lsp/format-source"
-  "Format the buffer via LSP — bind this to a key. Formats the whole-line selections, or the whole buffer when none are whole-line."
+  "Format the buffer or its whole-line selections."
   (lambda (pane) (lsp/format-source! pane)))
 
 (define-command! "lsp/format-document"
-  "Format the whole buffer via LSP, or the LSP ranges given after `done` (which may be #f), then call `done`. Works on a pane or on a buffer no pane shows. For hooks: `(call! \"lsp/format-document\" pane done)` in an `on-before-buffer-save` handler."
+  "Format a buffer via LSP, then call `done`."
   (lambda (pane done . ranges)
     (when (> (length ranges) 1)
       (error "lsp/format-document: takes pane, done and at most one ranges list"))

@@ -29,11 +29,11 @@
 ;; ── Commands ─────────────────────────────────────────────────────────────────
 
 (define-command! "lsp/goto-next-diagnostic"
-  "Jump to the next diagnostic after the cursor (wraps to the first)."
+  "Jump to the next diagnostic, wrapping around."
   (lambda (pane) (lsp/diag-jump! pane lsp/first-after)))
 
 (define-command! "lsp/goto-prev-diagnostic"
-  "Jump to the previous diagnostic before the cursor (wraps to the last)."
+  "Jump to the previous diagnostic, wrapping around."
   (lambda (pane) (lsp/diag-jump! pane lsp/last-before)))
 
 ;; The tool the server names on the diagnostic, else the server's own name.

@@ -22,7 +22,7 @@
 
 ;;; See docs/install.md's "Installing a server".
 (define-command! "lsp-install/install-server"
-  "Install the server `name` over its existing install, once its client has stopped."
+  "Reinstall a server once its client has stopped."
   lsp-install/install!
   #:inline-output #t)
 

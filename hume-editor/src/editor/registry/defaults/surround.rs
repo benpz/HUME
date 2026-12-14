@@ -43,7 +43,7 @@ impl CommandRegistry {
         );
         ecmd_pane_char(
             "surround-select",
-            "Select the pair of a character around each selection, as two cursors: the bracket pair it opens or closes, or else two of the character on the line. Reads the next typed character. From `call!`, pass the character as an argument.",
+            "Select a typed character's pair around selections.",
             cmd_surround_select,
         )
         .selection_step(SelectionEffect::Establishes)
@@ -52,7 +52,7 @@ impl CommandRegistry {
         // ── Surround add ──────────────────────────────────────────────────────
         ecmd_pane_char(
             "surround-add",
-            "Wrap each selection with a delimiter pair. Reads the next typed character to determine the pair. A count adds that many delimiter pairs: a count of two with `*` wraps in `**`. From `call!`, pass the character as an argument.",
+            "Wrap each selection in a typed delimiter pair.",
             cmd_surround_add,
         )
         .repeatable()

@@ -5,25 +5,25 @@
 ;; ── Wrapper commands ──────────────────────────────────────────────────────────
 
 (define-command! "classic-paste/ring-after"
-  "Paste the kill-ring head after the selection (same as \"kp)."
+  "Paste the kill-ring head after the selection."
   (lambda (pane)
     (set-register-prefix! "k")
     (call! "paste-after" pane)))
 
 (define-command! "classic-paste/ring-before"
-  "Paste the kill-ring head before the selection (same as \"kP)."
+  "Paste the kill-ring head before the selection."
   (lambda (pane)
     (set-register-prefix! "k")
     (call! "paste-before" pane)))
 
 (define-command! "classic-paste/clipboard-after"
-  "Paste the OS clipboard after the selection (same as \"cp)."
+  "Paste the OS clipboard after the selection."
   (lambda (pane)
     (set-register-prefix! "c")
     (call! "paste-after" pane)))
 
 (define-command! "classic-paste/clipboard-before"
-  "Paste the OS clipboard before the selection (same as \"cP)."
+  "Paste the OS clipboard before the selection."
   (lambda (pane)
     (set-register-prefix! "c")
     (call! "paste-before" pane)))

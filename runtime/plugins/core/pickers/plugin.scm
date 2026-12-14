@@ -29,7 +29,7 @@
 
 ;;; See README.md's "File source".
 (define-command! "pickers/files"
-  "Fuzzy-pick a file in the current directory tree and open it."
+  "Pick a file in the current directory and open it."
   (lambda (pane)
     (if (call! "stdlib/git-repo?")
         (pickers/source-picker! pane "files: " pickers/open-file!
@@ -63,7 +63,7 @@
                        (pickers/status-span 1 (string-ref entry 1)))))
 
 (define-command! "pickers/git-modified"
-  "Fuzzy-pick a file with staged or unstaged git changes and open it."
+  "Pick a file with git changes and open it."
   (lambda (pane)
     (let ([root (call! "stdlib/git-toplevel")])
       (if root

@@ -1,10 +1,11 @@
-//! The docs of every typed command HUME ships, as the `:` line shows them.
+//! The docs of every command HUME ships, as the `:` line and the key-hint
+//! box show them.
 
 use super::*;
 
-/// Every core plugin with a manifest, loaded and then activated, so each of
-/// its typed commands carries the doc its definition gives.
-fn editor_with_every_core_typed_command() -> (Editor, Vec<tempfile::TempDir>) {
+/// Every core plugin, loaded, and each lazy one activated, so each of its
+/// commands carries the doc its definition gives.
+fn editor_with_every_core_command() -> (Editor, Vec<tempfile::TempDir>) {
     let runtime_dir = repo_runtime_dir();
     let (mut ed, dirs) = setup_editor_with_init_scripting(
         r#"(load-plugin! "core:stdlib")
@@ -14,7 +15,11 @@ fn editor_with_every_core_typed_command() -> (Editor, Vec<tempfile::TempDir>) {
            (load-plugin! "core:git-diff")
            (load-plugin! "core:markdown")
            (load-plugin! "core:colorizer")
-           (load-plugin! "core:undotree")"#,
+           (load-plugin! "core:undotree")
+           (load-plugin! "core:buffer-words")
+           (load-plugin! "core:classic-paste")
+           (load-plugin! "core:pickers")
+           (load-plugin! "core:vim-keybind")"#,
         Some(&runtime_dir),
     );
     for (name, plugin, _) in ed.state.config.registry.lazy_stubs() {
@@ -33,7 +38,7 @@ fn editor_with_every_core_typed_command() -> (Editor, Vec<tempfile::TempDir>) {
 /// repeats the command's name nor spells out its usage.
 #[test]
 fn every_shipped_typed_command_has_a_one_line_doc_without_its_usage() {
-    let (ed, _dirs) = editor_with_every_core_typed_command();
+    let (ed, _dirs) = editor_with_every_core_command();
     let registry = &ed.state.config.registry;
     assert!(
         registry.get_typed("lsp-status").is_some(),
@@ -51,4 +56,34 @@ fn every_shipped_typed_command_has_a_one_line_doc_without_its_usage() {
         .map(|tc| format!("{}: {:?}", tc.name, tc.doc))
         .collect();
     assert!(bad.is_empty(), "docs not in shape: {bad:#?}");
+}
+
+/// The key-hint box shows a key's doc beside it, cut at the doc budget, so a
+/// shipped command's doc is one line that fits whole.
+#[test]
+fn every_shipped_command_has_a_one_line_doc_that_fits_the_key_hints() {
+    use hume_ui::key_hints::KEY_HINT_DOC_CELLS;
+    let (ed, _dirs) = editor_with_every_core_command();
+    let registry = &ed.state.config.registry;
+    assert!(
+        registry.get_mappable("undotree/toggle").is_some(),
+        "the core plugins' commands must be registered"
+    );
+    let mut bad: Vec<String> = registry
+        .names()
+        .filter_map(|name| registry.get_mappable(name))
+        .filter_map(|cmd| {
+            let doc = cmd.shown_doc();
+            let width = hume_rope::width::chrome_width(&doc);
+            (doc.is_empty() || doc.contains('\n') || width > KEY_HINT_DOC_CELLS)
+                .then(|| format!("{width:>3} {}: {doc}", cmd.name()))
+        })
+        .collect();
+    bad.sort();
+    assert!(
+        bad.is_empty(),
+        "{} docs not in shape:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
 }

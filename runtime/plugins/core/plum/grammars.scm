@@ -276,7 +276,7 @@
   #:inline-output #t #:complete "plum:grammars" #:usage "[<language>]")
 
 (define-command! "plum/ensure-grammars"
-  "Install the grammars of the named languages (a list) that are not yet installed."
+  "Install the missing grammars of listed languages."
   (lambda (grammars)
     (unless (and (list? grammars) (not (null? grammars)))
       (error "plum/ensure-grammars: requires a non-empty list of language names, e.g. (call! \"plum/ensure-grammars\" '(\"rust\" \"json\"))"))

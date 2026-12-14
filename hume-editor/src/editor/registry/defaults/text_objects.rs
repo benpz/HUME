@@ -35,7 +35,7 @@ impl CommandRegistry {
         super::selection!(
             self,
             "inner-paragraph",
-            "Select the paragraph's text, excluding any trailing blank gap.",
+            "Select the paragraph, excluding blank lines after.",
             cmd_inner_paragraph,
             seek
         );
@@ -62,8 +62,7 @@ impl CommandRegistry {
         // own from a fresh cursor.
         ecmd_pane(
             "select-word-nearest-on-line",
-            "Select the word under the cursor, or the nearest word on the same visual line \
-             when on whitespace; span follows word-selects-whitespace.",
+            "Select the word under or nearest the cursor.",
             cmd_visual_select_word_nearest_on_line,
         )
         .extendable()
@@ -79,14 +78,14 @@ impl CommandRegistry {
         super::selection!(
             self,
             "inner-uppercase-word",
-            "Select inner uppercase word (whitespace-delimited).",
+            "Select inner uppercase word.",
             cmd_inner_uppercase_word,
             word
         );
         super::selection!(
             self,
             "around-uppercase-word",
-            "Select uppercase word plus one adjacent whitespace run.",
+            "Select uppercase word plus adjacent whitespace.",
             cmd_around_uppercase_word,
             word
         );
@@ -205,7 +204,7 @@ impl CommandRegistry {
         super::selection!(
             self,
             "around-backtick",
-            "Select content including the nearest backtick pair.",
+            "Select content including the nearest backticks.",
             cmd_around_backtick,
             seek
         );

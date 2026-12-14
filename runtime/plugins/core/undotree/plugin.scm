@@ -122,7 +122,7 @@
 ;; ── Commands ─────────────────────────────────────────────────────────────────
 
 (define undotree/toggle-doc
-  "Show or hide the focused buffer's undo tree in the bottom drawer.")
+  "Show or hide the buffer's undo tree in a drawer.")
 
 (define-command! "undotree/toggle" undotree/toggle-doc undotree/toggle!)
 

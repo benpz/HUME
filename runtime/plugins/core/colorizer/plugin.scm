@@ -48,7 +48,7 @@
       (colorizer/clear! pane)))
 
 (define colorizer/toggle-doc
-  "Toggle painting color literals, such as `#ff0000`, with the color they name in the current buffer.")
+  "Toggle painting color literals in the buffer.")
 
 (define-command! "colorizer/toggle" colorizer/toggle-doc colorizer/toggle!)
 

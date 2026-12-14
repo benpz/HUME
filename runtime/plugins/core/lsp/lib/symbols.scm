@@ -126,7 +126,7 @@
           #:allow-stale #t
           #:supersede lsp/workspace-symbols-key))))
 
-(define-command! "lsp/workspace-symbols" "Search the symbols of the workspace and jump to one."
+(define-command! "lsp/workspace-symbols" "Search the workspace's symbols and jump to one."
   (lambda (pane)
     (lsp/with-servers pane "workspace symbols"
       (lambda (servers)
