@@ -657,6 +657,7 @@ impl Editor {
             .top_minibuf_mut()
             .map(|mb| mb.statusline_view(minibuf_area));
         self.sync_command_line_views(&screen, minibuf.as_ref());
+        self.sync_key_hints_view(&screen);
         self.sync_popup_view(&screen, popup_layout, ctx.cursor_content_pos);
         self.sync_menu_view(&screen, ctx.cursor_content_pos);
         self.sync_completion_menu_view(&screen, ctx.cursor_content_pos);

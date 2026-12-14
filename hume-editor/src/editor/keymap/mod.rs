@@ -27,7 +27,7 @@ pub(in crate::editor) use canonical::CanonicalKey;
 pub(in crate::editor) use local::{LocalKeymaps, Resolved, UnknownKeymap};
 
 use hume_core::{BindMode, ByOrigin, ConfigOrigin};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::rc::Rc;
 
 use termina::event::KeyEvent;
@@ -178,6 +178,20 @@ impl KeyTrie {
         }
     }
 
+    /// Add the key of every entry under `prefix` in this trie to `out`: its
+    /// bindings, its further prefixes and its unbindings alike, which a
+    /// caller resolves to learn what each key does.
+    fn child_keys(&self, prefix: &[KeyEvent], out: &mut FxHashSet<CanonicalKey>) {
+        let mut current = self;
+        for key in prefix {
+            match current.map.get(&CanonicalKey::from(*key)) {
+                Some(KeyTrieNode::Node(subtrie)) => current = subtrie,
+                Some(KeyTrieNode::Leaf(_) | KeyTrieNode::Unbound) | None => return,
+            }
+        }
+        out.extend(current.map.keys().copied());
+    }
+
     /// The command name of every binding under this trie.
     fn collect_command_names(&self, out: &mut Vec<String>) {
         for node in self.map.values() {
@@ -219,6 +233,12 @@ impl Bindings {
     /// does not apply there.
     fn hidden_above(&self, by: ConfigOrigin, keys: &[KeyEvent]) -> bool {
         self.0.above(by).any(|layer| layer.walk(keys).is_some())
+    }
+
+    fn child_keys(&self, prefix: &[KeyEvent], out: &mut FxHashSet<CanonicalKey>) {
+        for (_, layer) in self.0.iter() {
+            layer.child_keys(prefix, out);
+        }
     }
 
     fn collect_command_names(&self, out: &mut Vec<String>) {
@@ -284,6 +304,18 @@ impl Keymap {
                 found(self.extend.walk(keys), true).or_else(|| found(self.normal.walk(keys), false))
             }
             mode => found(self.bindings(mode).walk(keys), false),
+        }
+    }
+
+    /// Add to `out` the keys that follow `prefix` in this keymap: the ones
+    /// [`Keymap::resolve`] would walk in `mode`.
+    fn child_keys(&self, mode: BindMode, prefix: &[KeyEvent], out: &mut FxHashSet<CanonicalKey>) {
+        match mode {
+            BindMode::Extend => {
+                self.extend.child_keys(prefix, out);
+                self.normal.child_keys(prefix, out);
+            }
+            mode => self.bindings(mode).child_keys(prefix, out),
         }
     }
 

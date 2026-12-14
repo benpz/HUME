@@ -3,10 +3,10 @@
 use std::rc::Rc;
 
 use hume_core::{BindMode, BufferId, ConfigOrigin};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use termina::event::KeyEvent;
 
-use super::{Keymap, WalkResult};
+use super::{CanonicalKey, Keymap, WalkResult};
 
 /// Every named keymap, and which buffers each is attached to.
 #[derive(Default)]
@@ -132,6 +132,27 @@ impl LocalKeymaps {
                 walk: WalkResult::NoMatch,
                 extend_override: false,
             })
+    }
+
+    /// The keys that follow `keys` in `buffer` in any keymap [`Self::resolve`]
+    /// walks. A key here may still resolve to nothing, where a higher keymap
+    /// or layer hides it; resolve each to learn what it does.
+    pub(in crate::editor) fn child_keys(
+        &self,
+        global: &Keymap,
+        buffer: BufferId,
+        mode: BindMode,
+        keys: &[KeyEvent],
+    ) -> FxHashSet<CanonicalKey> {
+        let mut out = FxHashSet::default();
+        let attached = self.attached.get(&buffer).into_iter().flatten();
+        for keymap in attached
+            .map(|name| &self.maps[name])
+            .chain(std::iter::once(global))
+        {
+            keymap.child_keys(mode, keys, &mut out);
+        }
+        out
     }
 }
 

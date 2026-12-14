@@ -337,3 +337,73 @@ fn normal_mode_ignores_extend_overrides() {
         "global-o"
     );
 }
+
+fn keys_of(keys: &[KeyEvent]) -> rustc_hash::FxHashSet<CanonicalKey> {
+    keys.iter().copied().map(CanonicalKey::from).collect()
+}
+
+#[test]
+fn child_keys_combine_local_and_global_prefixes() {
+    let [buf, _] = hume_core::fresh_ids();
+    let global = global_with(BindMode::Normal, &[key!('G'), key!('G')], "toggle-comment");
+    let local = attached_with(buf, BindMode::Normal, &[key!('G'), key!('H')], "heading");
+    assert_eq!(
+        local.child_keys(&global, buf, BindMode::Normal, &[key!('G')]),
+        keys_of(&[key!('G'), key!('H')])
+    );
+}
+
+#[test]
+fn child_keys_list_every_origin_layer() {
+    let [buf, _] = hume_core::fresh_ids();
+    let mut global = Keymap::empty();
+    let g = key!('g');
+    global.bind(
+        BindMode::Normal,
+        &[g, key!('a')],
+        "a".into(),
+        false,
+        ConfigOrigin::Bundled,
+    );
+    global.bind(
+        BindMode::Normal,
+        &[g, key!('b')],
+        "b".into(),
+        false,
+        ConfigOrigin::Plugin,
+    );
+    global.bind(
+        BindMode::Normal,
+        &[g, key!('c')],
+        "c".into(),
+        false,
+        ConfigOrigin::User,
+    );
+    let local = LocalKeymaps::default();
+    assert_eq!(
+        local.child_keys(&global, buf, BindMode::Normal, &[g]),
+        keys_of(&[key!('a'), key!('b'), key!('c')])
+    );
+}
+
+#[test]
+fn child_keys_in_extend_mode_list_overrides_and_normal_keys() {
+    let [buf, _] = hume_core::fresh_ids();
+    let mut global = global_with(BindMode::Normal, &[key!('g'), key!('y')], "normal-y");
+    global.bind(
+        BindMode::Extend,
+        &[key!('g'), key!('x')],
+        "extend-x".into(),
+        false,
+        ConfigOrigin::User,
+    );
+    let local = LocalKeymaps::default();
+    assert_eq!(
+        local.child_keys(&global, buf, BindMode::Extend, &[key!('g')]),
+        keys_of(&[key!('x'), key!('y')])
+    );
+    assert_eq!(
+        local.child_keys(&global, buf, BindMode::Normal, &[key!('g')]),
+        keys_of(&[key!('y')])
+    );
+}

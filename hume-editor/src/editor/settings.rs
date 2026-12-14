@@ -866,6 +866,8 @@ define_settings! {
             parser: Typed;
         "popup-border" => popup_border: bool = true,
             parser: Bool;
+        "key-hints" => key_hints: bool = true,
+            parser: Bool;
         // Read by the completion menu's documentation box and by the
         // selection-time `completionItem/resolve` that fills it.
         "completion-docs" => completion_docs: bool = true,

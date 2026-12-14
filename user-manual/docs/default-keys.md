@@ -2,6 +2,8 @@
 
 Every default key, by mode. Keys inside pickers, drawers, popups and menus are under [Other screens](#other-screens), and the keys core plugins add are under [Keys added by core plugins](#keys-added-by-core-plugins).
 
+After a key that starts a sequence, such as `g`, `m` or `Ctrl-p`, a box in the bottom-right corner lists the keys that can follow, with a description of each. A key that starts a further sequence shows `+…`. Set the `key-hints` option to `false` to hide the box.
+
 ::: info
 Keys with a ✓ in the **Kitty** column need the kitty keyboard protocol, which HUME detects at startup on terminals that support it. Legacy terminal encodings can't send those key combinations, so those bindings don't work there. See [Terminal compatibility](installation.md#terminal-compatibility).
 :::

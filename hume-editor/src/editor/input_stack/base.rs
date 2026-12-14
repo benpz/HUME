@@ -320,14 +320,7 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
                 }
             }
         } else {
-            // A Ctrl key never takes an Extend-mode override.
-            let mode = if ed.state.mode() == EditorMode::Extend
-                && !key.modifiers.contains(Modifiers::CONTROL)
-            {
-                BindMode::Extend
-            } else {
-                BindMode::Normal
-            };
+            let mode = follow_up_mode(ed.state.mode(), &key);
             ed.state.pending.push(key, buffer);
             (
                 ed.resolve_keys(mode, ed.state.pending.keys()),
@@ -363,5 +356,16 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
         WalkResult::NoMatch => {
             ed.state.discard_pending_keys();
         }
+    }
+}
+
+/// The keymap mode a key is looked up in once it is not a Ctrl key starting
+/// a sequence: Extend mode's overrides apply, except to a Ctrl key, which
+/// never takes one.
+pub(in crate::editor) fn follow_up_mode(mode: EditorMode, key: &KeyEvent) -> BindMode {
+    if mode == EditorMode::Extend && !key.modifiers.contains(Modifiers::CONTROL) {
+        BindMode::Extend
+    } else {
+        BindMode::Normal
     }
 }

@@ -10,6 +10,7 @@
 
 ### Panes & interface
 - New `Ctrl-p z` zooms the focused pane to fill its tab and toggles back, and the new `Zoom` statusline element, in the default statusline, shows while a tab is zoomed.
+- After a key that starts a key sequence, such as `g` or `m`, a box lists the keys that can follow and what each does. The new `key-hints` option turns it off.
 - The `:` prompt lists the commands a name could be as you type it, with a description of each, then shows the help of the command you named. The first `Tab` on a command name fills in the first command listed, whatever `command-completion` is set to.
 
 ### Plugins & scripting

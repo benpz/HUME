@@ -862,3 +862,33 @@ fn an_activation_cannot_define_its_command_as_the_other_kind() {
         "got: {errors:?}"
     );
 }
+
+/// A key bound to a command whose plugin has not loaded names the plugin in
+/// the key-hint box, and listing it loads nothing.
+#[test]
+fn a_key_bound_to_a_lazy_command_names_its_plugin_in_the_key_hints() {
+    let runtime_dir = repo_runtime_dir();
+    let (mut ed, _dirs) = setup_editor_with_init_scripting(
+        r#"(load-plugin! "core:undotree")
+           (bind-key! 'normal "z u" "undotree/toggle")"#,
+        Some(&runtime_dir),
+    );
+    ed.handle_key(key('z'));
+    frame(&mut ed, 120, 24);
+    let row = ed
+        .state
+        .views
+        .key_hints
+        .read()
+        .as_ref()
+        .and_then(|view| view.rows.iter().find(|row| row.starts_with("u ")).cloned());
+    insta::assert_snapshot!(row.unwrap_or_default(), @"u  (core:undotree, not loaded)");
+    assert!(
+        ed.state
+            .config
+            .registry
+            .lazy_owner("undotree/toggle")
+            .is_some(),
+        "listing the key must not load the plugin"
+    );
+}

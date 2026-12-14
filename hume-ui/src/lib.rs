@@ -13,6 +13,7 @@
 #![deny(rustdoc::private_intra_doc_links)]
 
 pub mod drawer;
+pub mod key_hints;
 pub mod list_row;
 pub mod menu;
 pub mod menu_box;
@@ -23,6 +24,7 @@ use hume_engine::lock::SharedSlot;
 use hume_engine::pipeline::BOTTOM_BANDS;
 use hume_engine::providers::{ChromeProvider, OverlayProvider};
 
+use key_hints::KeyHintsOverlay;
 use menu::MenuOverlay;
 use picker_panel::PickerOverlay;
 use popup::PopupOverlay;
@@ -47,6 +49,7 @@ use popup::PopupOverlay;
 pub struct OverlayViews {
     pub minibuf_completion: SharedSlot<Option<menu::MenuState>>,
     pub command_help: SharedSlot<Option<popup::PopupState>>,
+    pub key_hints: SharedSlot<Option<key_hints::KeyHintsState>>,
     pub popup: SharedSlot<Option<popup::PopupState>>,
     pub popup_band: SharedSlot<Option<popup::PopupRows>>,
     pub menu: SharedSlot<Option<menu::MenuState>>,
@@ -92,7 +95,8 @@ impl OverlayViews {
     ///
     /// List order is z-order (last paints on top): the menu above the
     /// command line and the command's help in its place (never both at
-    /// once), then the hover/signature-help popup, then the selection menu, then
+    /// once), then the key-hint box, shown only while a key sequence is
+    /// pending in Normal or Extend mode, then the hover/signature-help popup, then the selection menu, then
     /// the LSP completion menu (an in-progress completion is the most
     /// action-relevant overlay when more than one could theoretically be
     /// visible) and the box beside it with the selected candidate's
@@ -108,6 +112,9 @@ impl OverlayViews {
             }),
             Box::new(PopupOverlay {
                 data: self.command_help.clone(),
+            }),
+            Box::new(KeyHintsOverlay {
+                data: self.key_hints.clone(),
             }),
             Box::new(PopupOverlay {
                 data: self.popup.clone(),

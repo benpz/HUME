@@ -299,3 +299,79 @@ fn a_single_key_refuses_a_sequence_and_a_spec_that_does_not_parse_naming_the_arg
         "{unparsed}"
     );
 }
+
+// ── key_name tests ────────────────────────────────────────────────────────
+
+/// Every spelling here parses to a key whose name is that spelling, so the
+/// name parses back to the same key.
+const NAMED: &[&str] = &[
+    "a",
+    "G",
+    "<",
+    ">",
+    "-",
+    ":",
+    "|",
+    "é",
+    "space",
+    "tab",
+    "shift-tab",
+    "enter",
+    "esc",
+    "backspace",
+    "del",
+    "ins",
+    "home",
+    "end",
+    "pageup",
+    "pagedown",
+    "up",
+    "down",
+    "left",
+    "right",
+    "f1",
+    "f12",
+    "ctrl-a",
+    "ctrl-X",
+    "alt-x",
+    "ctrl-alt-x",
+    "ctrl-shift-x",
+    "shift-space",
+    "ctrl-space",
+    "ctrl--",
+    "alt-<",
+    "ctrl-enter",
+    "shift-left",
+    "ctrl-alt-shift-f5",
+];
+
+#[test]
+fn key_name_parses_back_to_the_key() {
+    for spelling in NAMED {
+        let parsed = parse_single_key(spelling).unwrap();
+        let name = key_name(&parsed);
+        assert_eq!(&name, spelling, "name of {parsed:?}");
+        assert_eq!(
+            parse_single_key(&name).unwrap(),
+            parsed,
+            "{name} parses back"
+        );
+    }
+}
+
+/// An uppercase letter's SHIFT is implied by its case, so a binding lookup's
+/// canonical `G | SHIFT` reads the same as the `G` a binding spells.
+#[test]
+fn key_name_drops_the_shift_an_uppercase_letter_implies() {
+    let canonical = KeyEvent::new(KeyCode::Char('G'), Modifiers::SHIFT);
+    assert_eq!(key_name(&canonical), key_name(&key(KeyCode::Char('G'))));
+}
+
+#[test]
+fn key_name_spells_aliases_one_way() {
+    let names: Vec<String> = ["ret", "cr", "escape", "lt", "delete", "c-s-k", "s-tab"]
+        .iter()
+        .map(|spelling| key_name(&parse_single_key(spelling).unwrap()))
+        .collect();
+    insta::assert_snapshot!(names.join(" "), @"enter enter esc < del ctrl-shift-k shift-tab");
+}

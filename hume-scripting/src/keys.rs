@@ -1,5 +1,6 @@
 //! Parse human-readable key-sequence strings into `Vec<KeyEvent>`, for
-//! `bind-key!` and the `:bind` typed command.
+//! `bind-key!` and the `:bind` typed command, and spell a key back
+//! ([`key_name`]) for the editor to show.
 //!
 //! A key string is whitespace-separated tokens of the form
 //! `[modifier-]* key_name`:
@@ -193,6 +194,66 @@ pub fn parse_key_stream(s: &str) -> Result<Vec<KeyEvent>, String> {
         }
     }
     Ok(keys)
+}
+
+/// The spelling `bind-key!` takes for `key`, the inverse of
+/// `parse_key_sequence` on one token: modifiers in `ctrl-alt-shift-`
+/// order, one name per key where the parser takes aliases. An uppercase
+/// letter's SHIFT is implied by its case, so `G | SHIFT` is `G`. A key the
+/// parser has no name for, which only a Rust binding can make, is named by
+/// its lowercase termina variant.
+pub fn key_name(key: &KeyEvent) -> String {
+    let mut modifiers = key.modifiers;
+    let name = match key.code {
+        KeyCode::Char(' ') => "space".to_string(),
+        KeyCode::Char(c) => {
+            if c.is_uppercase() {
+                modifiers -= Modifiers::SHIFT;
+            }
+            c.to_string()
+        }
+        KeyCode::BackTab => {
+            modifiers |= Modifiers::SHIFT;
+            "tab".to_string()
+        }
+        KeyCode::Function(n) => format!("f{n}"),
+        KeyCode::Tab => "tab".to_string(),
+        KeyCode::Enter => "enter".to_string(),
+        KeyCode::Escape => "esc".to_string(),
+        KeyCode::Backspace => "backspace".to_string(),
+        KeyCode::Delete => "del".to_string(),
+        KeyCode::Insert => "ins".to_string(),
+        KeyCode::Home => "home".to_string(),
+        KeyCode::End => "end".to_string(),
+        KeyCode::PageUp => "pageup".to_string(),
+        KeyCode::PageDown => "pagedown".to_string(),
+        KeyCode::Up => "up".to_string(),
+        KeyCode::Down => "down".to_string(),
+        KeyCode::Left => "left".to_string(),
+        KeyCode::Right => "right".to_string(),
+        code @ (KeyCode::Media(_)
+        | KeyCode::Modifier(_)
+        | KeyCode::KeypadBegin
+        | KeyCode::CapsLock
+        | KeyCode::ScrollLock
+        | KeyCode::NumLock
+        | KeyCode::PrintScreen
+        | KeyCode::Pause
+        | KeyCode::Menu
+        | KeyCode::Null) => format!("{code:?}").to_lowercase(),
+    };
+    let prefixes = [
+        (Modifiers::CONTROL, "ctrl-"),
+        (Modifiers::ALT, "alt-"),
+        (Modifiers::SHIFT, "shift-"),
+    ];
+    let mut spelled: String = prefixes
+        .iter()
+        .filter(|(modifier, _)| modifiers.contains(*modifier))
+        .map(|(_, prefix)| *prefix)
+        .collect();
+    spelled.push_str(&name);
+    spelled
 }
 
 /// Terminal input reports Shift-Tab as `BackTab`, not `Tab | SHIFT`.

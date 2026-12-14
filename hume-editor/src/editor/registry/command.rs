@@ -290,6 +290,12 @@ pub(in crate::editor) enum MappableCommand {
     },
 }
 
+/// What the editor shows in place of a doc for a command whose plugin has
+/// not loaded: the plugin, but not the entry file that defines the command.
+pub(in crate::editor) fn not_loaded_doc(entry: &hume_scripting::attribution::EntryId) -> String {
+    format!("({}, not loaded)", entry.plugin)
+}
+
 impl MappableCommand {
     /// The command's registered name.
     ///
@@ -303,13 +309,13 @@ impl MappableCommand {
         }
     }
 
-    /// One-line description of the command.
-    #[cfg(test)]
-    pub(in crate::editor) fn doc(&self) -> &str {
+    /// The doc the editor shows for the command. A lazy stub has none until
+    /// its plugin loads, so it names the plugin instead.
+    pub(in crate::editor) fn shown_doc(&self) -> Cow<'_, str> {
         match self {
-            Self::Native(cmd) => cmd.doc(),
-            Self::ScriptBacked(cmd) => cmd.doc.as_ref(),
-            Self::Lazy { .. } => "",
+            Self::Native(cmd) => Cow::Borrowed(cmd.doc()),
+            Self::ScriptBacked(cmd) => Cow::Borrowed(&cmd.doc),
+            Self::Lazy { plugin, .. } => Cow::Owned(not_loaded_doc(plugin)),
         }
     }
 
@@ -350,8 +356,6 @@ pub(in crate::editor) enum NativeCommand {
     /// `MotionMode` selects Move or Extend at dispatch time.
     Motion {
         name: Rc<str>,
-        // Nothing in the editor displays a command's doc; only tests read it.
-        #[allow(dead_code)]
         doc: Cow<'static, str>,
         fun: NativeBody<SelectionBody>,
         /// The jump this motion declares, recorded however far the cursor
@@ -364,8 +368,6 @@ pub(in crate::editor) enum NativeCommand {
     /// `MotionMode`; a body that needs neither ignores it.
     Selection {
         name: Rc<str>,
-        // Nothing in the editor displays a command's doc; only tests read it.
-        #[allow(dead_code)]
         doc: Cow<'static, str>,
         fun: NativeBody<SelectionBody>,
         /// The jump this command declares, recorded however far the cursor
@@ -379,8 +381,6 @@ pub(in crate::editor) enum NativeCommand {
     /// `MotionMode`.
     Edit {
         name: Rc<str>,
-        // Nothing in the editor displays a command's doc; only tests read it.
-        #[allow(dead_code)]
         doc: Cow<'static, str>,
         fun: NativeBody<EditFn>,
         /// Whether `.` replays this command: `false` for internal primitives
@@ -396,8 +396,6 @@ pub(in crate::editor) enum NativeCommand {
     /// failure. A no-op returns `Ok(())`.
     EditorCmd {
         name: Rc<str>,
-        // Nothing in the editor displays a command's doc; only tests read it.
-        #[allow(dead_code)]
         doc: Cow<'static, str>,
         fun: NativeBody<EditorCmdBody>,
         /// `true` only for the ring-cycle commands (`[`/`]`).
@@ -433,7 +431,6 @@ impl NativeCommand {
     }
 
     /// One-line description of the command.
-    #[cfg(test)]
     fn doc(&self) -> &str {
         match self {
             Self::Motion { doc, .. }
@@ -531,8 +528,6 @@ impl NativeCommand {
 #[derive(Clone)]
 pub(in crate::editor) struct ScriptCommand {
     pub(in crate::editor) name: Rc<str>,
-    // Nothing in the editor displays a command's doc; only tests read it.
-    #[allow(dead_code)]
     pub(in crate::editor) doc: Rc<str>,
     pub(in crate::editor) body: hume_scripting::ScriptCmdBody,
 }

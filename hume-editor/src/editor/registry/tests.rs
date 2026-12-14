@@ -157,12 +157,12 @@ fn doc_strings_are_stored_and_accessible() {
     let reg = CommandRegistry::with_defaults();
     let cmd = reg.get_mappable("move-right").unwrap();
     assert!(
-        !cmd.doc().is_empty(),
+        !cmd.shown_doc().is_empty(),
         "move-right should have a non-empty doc string"
     );
     let cmd = reg.get_mappable("delete-selection").unwrap();
     assert!(
-        !cmd.doc().is_empty(),
+        !cmd.shown_doc().is_empty(),
         "delete-selection should have a non-empty doc string"
     );
     let tc = reg.get_typed("write").unwrap();

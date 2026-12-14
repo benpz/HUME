@@ -27,6 +27,7 @@ The `lsp-` options apply to every language server. `core:lsp` takes its own opti
 | `hook-viewport-debounce-ms` | integer ≥ 1 | `80` | Delay after scrolling stops before plugins are told which lines are visible, e.g. to request inlay hints for them |
 | `insert-cursor-shape` | `block` \| `bar` \| `underline` | `bar` | Cursor shape in Insert mode, for every cursor when there are several |
 | `jump-list-capacity` | integer ≥ 1 | `100` | Max jump list entries |
+| `key-hints` | bool | `true` | After a key that starts a key sequence, such as `g` or `m`, show the keys that can follow and what each does |
 | `jump-list-min-lines` | integer | `5` | Line distance to record a jump |
 | `lsp-diagnostics-min-severity` | `error` \| `warning` \| `info` \| `hint` | `hint` | Lowest diagnostic severity to display |
 | `lsp-diagnostics-on-insert-line` | bool | `false` | Keep the diagnostic underline and end-of-line summary on the line you are typing on in Insert mode. Off hides them there |

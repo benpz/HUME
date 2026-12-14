@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use super::{CompletionCtx, CompletionItem, MinibufArg};
-use crate::editor::registry::{CommandRegistry, TypedBody, TypedCommand};
+use crate::editor::registry::{CommandRegistry, TypedBody, TypedCommand, not_loaded_doc};
 
 // ── Command name ──────────────────────────────────────────────────────────────
 
@@ -52,12 +52,11 @@ pub(super) fn command_candidates(registry: &CommandRegistry, typed: &str) -> Vec
         .collect()
 }
 
-/// The doc the `:` line shows for `tc`. A lazy stub has no doc until its
-/// plugin loads, so it names the plugin instead, but not the plugin's entry
-/// file that defines the command.
+/// The doc the `:` line shows for `tc`: its own, or a lazy stub's
+/// [`not_loaded_doc`] until its plugin loads.
 pub(super) fn shown_doc(tc: &TypedCommand) -> String {
     match &tc.body {
-        TypedBody::Lazy(entry) => format!("({}, not loaded)", entry.plugin),
+        TypedBody::Lazy(entry) => not_loaded_doc(entry),
         TypedBody::Native { .. } | TypedBody::Script(_) => tc.doc.to_string(),
     }
 }
