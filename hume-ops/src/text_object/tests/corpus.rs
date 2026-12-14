@@ -185,3 +185,18 @@ fn around_tag_selects_the_tags_and_the_sample() {
         );
     }
 }
+
+#[test]
+fn around_single_quote_skips_an_escaped_quote_after_the_sample() {
+    for s in standalone() {
+        assert_state!(
+            &format!("x\n'-[{s}]>\\'y'\n"),
+            |(text, sels)| cmd_around_single_quote(
+                test_fixtures::testing::state(text, sels),
+                0,
+                MotionMode::Move
+            ),
+            &format!("x\n-['{s}\\'y']>\n")
+        );
+    }
+}

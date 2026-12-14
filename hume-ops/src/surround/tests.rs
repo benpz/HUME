@@ -141,6 +141,24 @@ fn surround_any_punctuation() {
 }
 
 #[test]
+fn surround_single_quote_skips_a_backslash_escaped_quote() {
+    let sels = run_surround("'a\\'b'\n", 1, select('\''));
+    assert_eq!(sels, vec![(0, 0), (5, 5)]);
+}
+
+#[test]
+fn surround_any_punctuation_skips_a_backslash_escaped_one() {
+    let sels = run_surround("*a\\*b*\n", 1, select('*'));
+    assert_eq!(sels, vec![(0, 0), (5, 5)]);
+}
+
+#[test]
+fn surround_backslash_pairs_backslashes() {
+    let sels = run_surround("\\a\\\n", 1, select('\\'));
+    assert_eq!(sels, vec![(0, 0), (2, 2)]);
+}
+
+#[test]
 fn surround_open_paren_finds_the_innermost_nested_pair() {
     let sels = run_surround("((hello))\n", 4, select('('));
     assert_eq!(sels, vec![(1, 1), (7, 7)]);

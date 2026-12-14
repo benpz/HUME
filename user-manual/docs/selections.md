@@ -80,6 +80,8 @@ Text objects select structured regions in one step. They use the `m` prefix: `m 
 
 Closing brackets work as well as opening ones: `m i )` is the same as `m i (`, and likewise for `]`, `}`, and `>`.
 
+A quote escaped with `\`, such as the one in `'it\'s'`, is part of the text between the quotes, not one of them.
+
 A text object with nothing to select, such as `m i (` outside any parentheses or `m i p` on an empty line, shows "no match" and leaves the selections as they were. The word and line objects stay silent when they have nothing to select.
 
 `m i a` / `m a a` and the last six rows above (`f`, `t`, `c`, `u`, `v`, `x`) are structure-aware. When the language's grammar supports it (see [Syntax Highlighting](syntax-highlighting.md)), they select the actual function, class, comment, unit test, value, or tag pair.

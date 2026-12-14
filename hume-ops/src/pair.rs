@@ -465,6 +465,11 @@ pub fn matching_bracket_beside(
 /// tracking parity: odd occurrences are opening quotes, even occurrences are
 /// closing quotes. Returns the pair that contains `pos`.
 ///
+/// A quote escaped by an odd run of `\` before it is content, not a
+/// delimiter, and a `\` escapes the one char after it whatever that char is,
+/// as a language's lexer reads it. When `quote` is `\` itself nothing is
+/// escaped.
+///
 /// If `pos` is ON a quote char, parity resolves whether it is open or close.
 pub(crate) fn find_quote_pair(
     text: &BufferText,
@@ -477,11 +482,14 @@ pub(crate) fn find_quote_pair(
     // Single pass: track the opening quote position; on every second hit we
     // have a complete pair and can test whether `pos` falls inside it.
     let mut open: Option<CharOffset> = None;
+    let mut after_backslash = false;
     for (i, ch) in text
         .chars_at(line.start)
         .take(line.end.chars_since(line.start))
     {
-        if ch == quote {
+        let escaped = after_backslash;
+        after_backslash = !escaped && ch == '\\' && quote != '\\';
+        if ch == quote && !escaped {
             match open {
                 None => open = Some(i), // odd occurrence → opening quote
                 Some(open_pos) => {

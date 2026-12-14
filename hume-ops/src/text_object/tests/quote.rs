@@ -167,3 +167,57 @@ fn inner_double_quote_from_a_quote_joined_to_a_prepend_mark() {
         "\u{600}\"-[x]>\"\n"
     );
 }
+
+// ── Escaped quotes ────────────────────────────────────────────────────────
+
+#[test]
+fn around_single_quote_skips_a_backslash_escaped_quote() {
+    assert_state!(
+        "foo = 'surrounded -[w]>ith \\' character'\n",
+        |(text, sels)| cmd_around_single_quote(
+            test_fixtures::testing::state(text, sels),
+            0,
+            MotionMode::Move
+        ),
+        "foo = -['surrounded with \\' character']>\n"
+    );
+}
+
+#[test]
+fn inner_single_quote_skips_a_backslash_escaped_quote() {
+    assert_state!(
+        "foo = 'surrounded -[w]>ith \\' character'\n",
+        |(text, sels)| cmd_inner_single_quote(
+            test_fixtures::testing::state(text, sels),
+            0,
+            MotionMode::Move
+        ),
+        "foo = '-[surrounded with \\' character]>'\n"
+    );
+}
+
+#[test]
+fn around_single_quote_closes_after_an_escaped_backslash() {
+    assert_state!(
+        "'-[a]>\\\\' 'b'\n",
+        |(text, sels)| cmd_around_single_quote(
+            test_fixtures::testing::state(text, sels),
+            0,
+            MotionMode::Move
+        ),
+        "-['a\\\\']> 'b'\n"
+    );
+}
+
+#[test]
+fn around_single_quote_from_the_escaped_quote_selects_the_enclosing_string() {
+    assert_state!(
+        "'a\\-[']>b'\n",
+        |(text, sels)| cmd_around_single_quote(
+            test_fixtures::testing::state(text, sels),
+            0,
+            MotionMode::Move
+        ),
+        "-['a\\'b']>\n"
+    );
+}
