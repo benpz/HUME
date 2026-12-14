@@ -21,6 +21,7 @@
 - `define-typed-command!` refuses `#:complete` on a procedure that takes no argument: give the procedure an `arg` parameter, or drop `#:complete`.
 - `write-register!` with no text empties the register, and `read-register` then answers `#f`.
 - An `on-paste` handler that returns `""` leaves that selection as it is, rather than deleting it.
+- `core:markdown`'s `m i |` and `m |` select all the blanks of a cell of blanks only, rather than a cursor on the last one.
 
 ### Performance
 - Files with very long lines, such as minified JSON or JavaScript, draw and scroll much faster: with `wrap-mode` set to `none` a frame no longer slows down with the length of the line.

@@ -153,13 +153,13 @@ Lines count as a table only below a header with a `---` row. Cells follow the te
 
 ### Selecting cells
 
-`m i |` selects the text of the cell each selection is in, without the blanks around it. A cell of blanks only gets a cursor instead. An empty cell, `||` with nothing between the pipes, has nothing to select, so `m i |` and `m a |` drop a selection in one. `m a |` also takes the `|` before the cell and the blanks after it, so `d` removes the cell from its row. `m i |` and `m a |` drop the selections outside a table.
+`m i |` selects the text of the cell each selection is in, without the blanks around it, or the blanks of a cell of blanks only. An empty cell, `||` with nothing between the pipes, has nothing to select, so `m i |` and `m a |` drop a selection in one. `m a |` also takes the `|` before the cell and the blanks after it, so `d` removes the cell from its row. `m i |` and `m a |` drop the selections outside a table.
 
 ### Selecting a column
 
 `m |` selects the cells of the main selection's column, one per row, the header included.
 
-- A cell of blanks only gets a cursor instead.
+- A cell of blanks only has its blanks selected.
 - It leaves out a row with no cell in that column, or with an empty cell (`||`) there, and tells you how many it left out.
 - `m a |` on the whole column `m |` selects takes the column's `---` too, so `m |`, `m a |`, `d` deletes the column.
 

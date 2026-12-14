@@ -65,10 +65,10 @@ fn an_escaped_pipe_stays_inside_its_cell() {
 }
 
 #[test]
-fn a_blank_cell_gives_a_cursor_in_it() {
+fn a_blank_cell_selects_its_blanks() {
     assert_eq!(
         cell("| a | -[ ]>  | c |\n|---|---|---|\n"),
-        "| a |   -[ ]>| c |\n|---|---|---|\n"
+        "| a |-[    ]>| c |\n|---|---|---|\n"
     );
 }
 
@@ -85,10 +85,10 @@ fn a_cell_trims_no_break_and_ideographic_spaces() {
 }
 
 #[test]
-fn a_cell_of_no_break_spaces_gives_a_cursor_in_it() {
+fn a_cell_of_no_break_spaces_selects_them() {
     assert_eq!(
         cell("| a |-[\u{a0}]>\u{a0}| c |\n|---|---|---|\n"),
-        "| a |\u{a0}-[\u{a0}]>| c |\n|---|---|---|\n"
+        "| a |-[\u{a0}\u{a0}]>| c |\n|---|---|---|\n"
     );
 }
 
@@ -151,10 +151,10 @@ fn a_column_with_an_escaped_pipe_in_a_cell() {
 }
 
 #[test]
-fn a_blank_cell_of_a_column_gives_a_cursor() {
+fn a_blank_cell_of_a_column_selects_its_blanks() {
     assert_eq!(
         column("| aa | -[b]>b |\n|----|----|\n| cc |    |\n"),
-        "| aa | -{bb}> |\n|----|----|\n| cc |   -[ ]>|\n"
+        "| aa | -{bb}> |\n|----|----|\n| cc |-[    ]>|\n"
     );
 }
 

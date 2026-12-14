@@ -37,8 +37,8 @@ An offset falls in the first cell whose end, its closing pipe or the line end, i
 after it: a pipe belongs to the cell before it, the prefix and a leading pipe to the first
 cell, and anything past the last cell to the last cell. An empty cell, two pipes with
 nothing between them, has nothing to select, so `m i |` and `m a |` drop a selection on it
-and `m |` counts its row as skipped. A cell of blanks only is not empty: `m i |` puts a cursor
-on its last blank.
+and `m |` counts its row as skipped. A cell of blanks only is not empty: `m i |` selects its
+blanks.
 
 ## Whole columns
 
@@ -63,11 +63,9 @@ target from the text, so one with no target changes nothing, then `md-tables/sel
    the selections the sift leaves, or the command raises.
 4. `m i |` and `m |` narrow once more, inside the kept cells, with the trimmed pattern. It
    matches a cell's text without the blanks at its ends (spaces, tabs, no-break and
-   ideographic spaces, the ones `trim-selection-whitespace` trims), then the cell's last
-   blank, which `$` anchors. A cell's target is its first match, so the last blank is the
-   target only of a cell of blanks only, and `md-tables/keep!` drops it from a cell with
-   text. `trim-selection-whitespace` would drop a cell of blanks only when another cell has
-   text.
+   ideographic spaces, the ones `trim-selection-whitespace` trims), or a cell of blanks
+   only whole, so each cell gives one selection. `trim-selection-whitespace` would drop a
+   cell of blanks only when another cell has text.
 
 `md-tables/keep!` walks the selections once from the primary, in order and wrapping,
 passing a run to keep with one counted `cycle-primary-forward` and dropping a run with one

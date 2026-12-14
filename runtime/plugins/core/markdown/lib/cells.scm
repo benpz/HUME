@@ -4,11 +4,11 @@
 (define md-cells/prefix-pattern "^(?:[ \\t]|>|[-+*][ \\t]|[0-9]{1,9}[.)][ \\t])+")
 (define md-cells/run-pattern "(?:\\\\.|[^|\\n])+")
 (define md-cells/inner-pattern (string-append md-cells/prefix-pattern "|" md-cells/run-pattern))
-;;; Within one cell: its text without the blanks at its ends, and its last blank. The blanks are the ones
+;;; Within one cell: its text without the blanks at its ends, or a cell of blanks only whole. The blanks are the ones
 ;;; `trim-selection-whitespace` trims within a line. See docs/tables.md's "Selecting".
 (define md-cells/trimmed-pattern
   (let ([blanks (list->string (list #\space #\tab #\xA0 #\x3000))])
-    (string-append "(?:\\\\.|[^|\\n" blanks "])(?:(?:\\\\.|[^|\\n])*(?:\\\\.|[^|\\n" blanks "]))?|[" blanks "]$")))
+    (string-append "(?:\\\\.|[^|\\n" blanks "])(?:(?:\\\\.|[^|\\n])*(?:\\\\.|[^|\\n" blanks "]))?|^[" blanks "]+$")))
 (define md-cells/trimmed-regex (regex md-cells/trimmed-pattern))
 (define md-cells/around-pattern
   (string-append md-cells/prefix-pattern "|\\|(?:\\\\.|[^|\\n])*|" md-cells/run-pattern))
