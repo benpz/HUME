@@ -3,46 +3,46 @@
 ## Unreleased
 
 ### Editing
-- `:ro` (or the `read-only` buffer option) makes a file or scratch buffer read-only, refusing every edit and write, and makes it writable again.
-- `:reflow` rewraps the selected lines' paragraphs at the new `reflow-width` option, or at the width you give it (`:reflow 72`), keeping comment markers, quotes, list items and headings intact.
+- New `:ro` command and `read-only` buffer option make a buffer read-only, and writable again.
+- New `:reflow` command rewraps the selected paragraphs, keeping comment markers, quotes and list items intact.
 - Enter, `o`, `O`, `J` and `:reflow` treat the ` * ` that starts a line inside a `/* … */` or `(* … *)` comment like a comment marker.
 - Insert mode highlights the bracket matching the one beside the cursor, so typing `)` shows the `(` it closes.
-- A `"` register applies to the command right after it, as a count does: `"5ly` yanks where a bare `y` does.
+- A `"` register applies only to the command right after it, as a count does.
 - `p` and `P` take a count: `3p` pastes the text three times.
-- `_` drops the selections that hold only whitespace, so `%S_` selects the text of the non-blank lines.
-- `indent-style` defaults to `soft`, so `Tab`, `>` and new lines indent with spaces. To keep tabs, add `(set-option! "indent-style" "hard")` to `init.scm`. Makefiles need tabs: [Indentation](user-manual/docs/editing.md#indentation) shows how to keep them there.
+- `_` drops the selections that hold only whitespace.
+- `indent-style` defaults to `soft`, so HUME indents with spaces. To keep tabs, add `(set-option! "indent-style" "hard")` to `init.scm`; [Indentation](user-manual/docs/editing.md#indentation) shows how to keep them in Makefiles only.
 
 ### Panes & interface
-- New `Ctrl-p z` zooms the focused pane to fill its tab and toggles back, and the new `Zoom` statusline element, in the default statusline, shows while a tab is zoomed.
-- After a key that starts a key sequence, such as `g` or `m`, a box lists the keys that can follow and what each does. The new `key-hints` option turns it off.
-- The `:` prompt lists the commands a name could be as you type it, with a description of each, then shows the help of the command you named. The first `Tab` on a command name fills in the first command listed, whatever `command-completion` is set to.
+- New `Ctrl-p z` zooms the focused pane to fill its tab, and back. The default statusline shows when a tab is zoomed.
+- After a key such as `g` or `m`, a box lists the keys that can follow. The new `key-hints` option turns it off.
+- The `:` prompt lists the matching commands as you type, then shows the help of the command you named.
 
 ### Plugins & scripting
-- `define-typed-command!` takes `#:usage`, how the command's argument is written, which the `:` prompt shows in the command's help.
+- `define-typed-command!` takes `#:usage`, shown in the command's help at the `:` prompt.
 - `define-typed-command!` refuses `#:complete` on a procedure that takes no argument: give the procedure an `arg` parameter, or drop `#:complete`.
 - `write-register!` with no text empties the register, and `read-register` then answers `#f`.
 - An `on-paste` handler that returns `""` leaves that selection as it is, rather than deleting it.
-- `core:markdown`'s `m i |` and `m |` select all the blanks of a cell of blanks only, rather than a cursor on the last one.
+- `core:markdown`'s `m i |` and `m |` select a blank cell's whole width, rather than its last blank.
 
 ### Performance
-- Files with very long lines, such as minified JSON or JavaScript, draw and scroll much faster: with `wrap-mode` set to `none` a frame no longer slows down with the length of the line.
+- Files with very long lines, such as minified JSON, draw and scroll much faster when `wrap-mode` is `none`.
 
 ### Fixes
 - The structural keys such as `g f` and `m i f` say when the buffer has no syntax tree, or its grammar doesn't describe that kind, rather than "no match".
-- `m i` and `m a` with a quote, and `m s` with a character other than a bracket, select a string the language's grammar recognizes by its own quotes, raw, triple-quoted and multi-line strings included, and elsewhere skip a quote escaped with `\`, so `m a '` in `'it\'s'` selects the whole string.
+- The quote text objects and `m s` select a string by the grammar's own quotes, raw, triple-quoted and multi-line strings included, and skip a quote escaped with `\`.
 - Enter, `o`, `O` and `J` keep a repeated comment marker such as `;;` or `///` whole, rather than continuing or dropping only its first part.
-- `S` leaves the line break out of the last line's selection, as it does for every other line, rather than keeping it when the selection ended on it, as after `%` or `x`.
+- `S` leaves the line break out of the last line's selection, as it does for every other line.
 - `:wq!` keeps the buffer open when the write fails, so its unsaved changes are not lost.
-- `Tab` on a `:` argument typed in full, such as a file name, keeps it and lists the longer matches, rather than replacing it with the only longer one.
-- A count, `"` register or half-typed keys entered just before a picker, prompt or menu opens on its own are dropped, rather than applying to the first command after it closes. A `"` still waiting for its register name keeps waiting until it closes.
-- A `"` that gets no register name, such as when you press a key that names none or click, drops the count or register typed before it, as `Esc` does.
+- `Tab` on a `:` argument typed in full keeps it, rather than replacing it with the only longer match.
+- A count, `"` register or half-typed keys pending when a picker, prompt or menu opens on its own are dropped, rather than applying to the first command after it closes.
+- A `"` that gets no register name drops the count or register typed before it, as `Esc` does.
 - The prompt about a file changed on disk waits while you're partway through a count or `"` register, as it does for half-typed keys, rather than dropping what you typed.
-- Pressing `p` again after pasting text yanked from several selections at one cursor, or one selection's text at several cursors, adds another copy instead of pasting over the first.
+- Pressing `p` again after pasting a yank into a different number of selections adds another copy, rather than pasting over the first.
 - `"cp` with an empty system clipboard reports an empty register, rather than deleting the selection.
-- Pasting one piece per selection leaves a selection alone when its piece has no text, rather than deleting it. A yank whose last cursor sat on the end of the last line gives such a piece.
+- Pasting one piece per selection leaves a selection alone when its piece is empty, rather than deleting it.
 - `p` after a yank that included a cursor on the buffer's last line break adds a copy beside the other selections, rather than pasting over them.
-- When the system clipboard can't be written, `p` and `"cp` after `y` paste the yanked text, rather than the text the clipboard still holds.
-- `&` lines up the text of each selection, ignoring the blanks at its ends, including selections with tabs inside or between them, such as columns of tab-separated text.
+- When the system clipboard can't be written, `p` and `"cp` paste the yanked text, rather than the clipboard's old text.
+- `&` lines up selections with tabs inside or between them, such as tab-separated columns.
 
 ## [0.24.0] - 2026-12-12
 
