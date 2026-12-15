@@ -4,27 +4,16 @@ use hume_editing::text::BufferText;
 use hume_rope::offset::CharOffset;
 use test_fixtures::{assert_finds_nothing, assert_state};
 
-/// Helper: make a buffer + single-cursor state and run a surround
-/// command that finds its pair, returning the resulting selections as
+/// Helper: make a buffer + single-cursor state and run `m s` with `ch`,
+/// which must find its pair, returning the resulting selections as
 /// `(anchor, head)` pairs.
-fn run_surround(
-    text: &str,
-    cursor_pos: usize,
-    f: impl Fn(EditState, usize, MotionMode) -> Option<EditState>,
-) -> Vec<(usize, usize)> {
+fn run_surround(text: &str, cursor_pos: usize, ch: char) -> Vec<(usize, usize)> {
     let text = BufferText::from(text);
     let sels = test_fixtures::testing::single(
         &text,
         test_fixtures::testing::cursor(&text, (CharOffset::new(cursor_pos)).index()),
     );
-    pairs(
-        &f(
-            test_fixtures::testing::state(text, sels),
-            0,
-            MotionMode::Move,
-        )
-        .expect("the pair is found"),
-    )
+    pairs(&select(test_fixtures::testing::state(text, sels), ch).expect("the pair is found"))
 }
 
 /// Every selection of `state` as `(anchor, head)` char offsets, in order.
@@ -41,43 +30,36 @@ fn pairs(state: &EditState) -> Vec<(usize, usize)> {
 #[test]
 fn surround_paren_from_inside() {
     // (hello), cursor on 'h' (pos 1)
-    let sels = run_surround("(hello)\n", 1, cmd_surround_paren);
+    let sels = run_surround("(hello)\n", 1, '(');
     assert_eq!(sels, vec![(0, 0), (6, 6)]);
 }
 
 #[test]
 fn surround_bracket_from_inside() {
-    let sels = run_surround("[hello]\n", 3, cmd_surround_bracket);
+    let sels = run_surround("[hello]\n", 3, '[');
     assert_eq!(sels, vec![(0, 0), (6, 6)]);
 }
 
 #[test]
 fn surround_brace_from_on_open() {
     // Cursor ON the opening `{`: should still find the pair.
-    let sels = run_surround("{hello}\n", 0, cmd_surround_brace);
+    let sels = run_surround("{hello}\n", 0, '{');
     assert_eq!(sels, vec![(0, 0), (6, 6)]);
 }
 
 #[test]
 fn surround_angle_from_on_close() {
     // Cursor ON the closing `>`.
-    let sels = run_surround("<hello>\n", 6, cmd_surround_angle);
+    let sels = run_surround("<hello>\n", 6, '<');
     assert_eq!(sels, vec![(0, 0), (6, 6)]);
 }
 
 #[test]
-fn surround_paren_nested_selects_innermost() {
-    // ((hello)), cursor on 'e' (pos 4), innermost pair is positions 1..7.
-    let sels = run_surround("((hello))\n", 4, cmd_surround_paren);
-    assert_eq!(sels, vec![(1, 1), (7, 7)]);
-}
-
-#[test]
 fn surround_paren_with_no_parens_finds_nothing() {
-    assert_finds_nothing!("he-[l]>lo\n", |(text, sels)| cmd_surround_paren(
+    assert_finds_nothing!("he-[l]>lo\n", |(text, sels)| select_bracket_pair(
         test_fixtures::testing::state(text, sels),
-        0,
-        MotionMode::Move
+        '(',
+        ')'
     ));
 }
 
@@ -85,11 +67,7 @@ fn surround_paren_with_no_parens_finds_nothing() {
 fn surround_paren_from_a_cursor_on_a_prepend_led_open_paren() {
     assert_state!(
         "-[\u{600}(]>x)\n",
-        |(text, sels)| cmd_surround_paren(
-            test_fixtures::testing::state(text, sels),
-            0,
-            MotionMode::Move
-        ),
+        |(text, sels)| select_bracket_pair(test_fixtures::testing::state(text, sels), '(', ')'),
         "-{\u{600}(}>x-[)]>\n"
     );
 }
@@ -100,11 +78,7 @@ fn surround_paren_open_joined_to_a_prepend_mark() {
     // The first cursor lands on that cluster's start, not inside it.
     assert_state!(
         "\u{600}(-[x]>)\n",
-        |(text, sels)| cmd_surround_paren(
-            test_fixtures::testing::state(text, sels),
-            0,
-            MotionMode::Move
-        ),
+        |(text, sels)| select_bracket_pair(test_fixtures::testing::state(text, sels), '(', ')'),
         "-{\u{600}(}>x-[)]>\n"
     );
 }
@@ -112,8 +86,8 @@ fn surround_paren_open_joined_to_a_prepend_mark() {
 // ── Surround of a typed character ────────────────────────────────────────
 
 /// `m s` with the character `ch`, where no parser finds a string.
-fn select(ch: char) -> impl Fn(EditState, usize, MotionMode) -> Option<EditState> {
-    move |state, _, _| match SurroundPair::of(ch) {
+fn select(state: EditState, ch: char) -> Option<EditState> {
+    match SurroundPair::of(ch) {
         SurroundPair::Bracket { open, close } => select_bracket_pair(state, open, close),
         SurroundPair::Same(quote) => select_quote_pair(state, quote, &|_| Vec::new()),
     }
@@ -121,64 +95,63 @@ fn select(ch: char) -> impl Fn(EditState, usize, MotionMode) -> Option<EditState
 
 #[test]
 fn surround_double_quote() {
-    let sels = run_surround("\"hello\"\n", 3, select('"'));
+    let sels = run_surround("\"hello\"\n", 3, '"');
     assert_eq!(sels, vec![(0, 0), (6, 6)]);
 }
 
 #[test]
 fn surround_single_quote() {
-    let sels = run_surround("'hello'\n", 3, select('\''));
+    let sels = run_surround("'hello'\n", 3, '\'');
     assert_eq!(sels, vec![(0, 0), (6, 6)]);
 }
 
 #[test]
 fn surround_backtick() {
-    let sels = run_surround("`hello`\n", 3, select('`'));
+    let sels = run_surround("`hello`\n", 3, '`');
     assert_eq!(sels, vec![(0, 0), (6, 6)]);
 }
 
 #[test]
 fn surround_any_punctuation() {
-    let sels = run_surround("*hello*\n", 3, select('*'));
+    let sels = run_surround("*hello*\n", 3, '*');
     assert_eq!(sels, vec![(0, 0), (6, 6)]);
 }
 
 #[test]
 fn surround_single_quote_skips_a_backslash_escaped_quote() {
-    let sels = run_surround("'a\\'b'\n", 1, select('\''));
+    let sels = run_surround("'a\\'b'\n", 1, '\'');
     assert_eq!(sels, vec![(0, 0), (5, 5)]);
 }
 
 #[test]
 fn surround_any_punctuation_skips_a_backslash_escaped_one() {
-    let sels = run_surround("*a\\*b*\n", 1, select('*'));
+    let sels = run_surround("*a\\*b*\n", 1, '*');
     assert_eq!(sels, vec![(0, 0), (5, 5)]);
 }
 
 #[test]
 fn surround_backslash_pairs_backslashes() {
-    let sels = run_surround("\\a\\\n", 1, select('\\'));
+    let sels = run_surround("\\a\\\n", 1, '\\');
     assert_eq!(sels, vec![(0, 0), (2, 2)]);
 }
 
 #[test]
 fn surround_open_paren_finds_the_innermost_nested_pair() {
-    let sels = run_surround("((hello))\n", 4, select('('));
+    let sels = run_surround("((hello))\n", 4, '(');
     assert_eq!(sels, vec![(1, 1), (7, 7)]);
 }
 
 #[test]
 fn surround_close_bracket_finds_its_pair() {
-    let sels = run_surround("[hello]\n", 3, select(']'));
+    let sels = run_surround("[hello]\n", 3, ']');
     assert_eq!(sels, vec![(0, 0), (6, 6)]);
 }
 
 #[test]
 fn surround_double_quote_with_no_quotes_finds_nothing() {
-    assert_finds_nothing!("he-[l]>lo\n", |(text, sels)| select('"')(
+    assert_finds_nothing!("he-[l]>lo\n", |(text, sels)| select(
         test_fixtures::testing::state(text, sels),
-        0,
-        MotionMode::Move
+        '"'
     ));
 }
 
@@ -196,11 +169,7 @@ fn surround_multi_cursor_different_pairs() {
         ],
         0,
     );
-    let result = cmd_surround_paren(
-        test_fixtures::testing::state(text, sels),
-        0,
-        MotionMode::Move,
-    );
+    let result = select_bracket_pair(test_fixtures::testing::state(text, sels), '(', ')');
     // Only the first cursor is inside parens; second is not.
     // First → cursors on ( and ), second preserved.
     assert_eq!(
@@ -221,11 +190,7 @@ fn surround_multi_cursor_same_pair_merges() {
         ],
         0,
     );
-    let result = cmd_surround_paren(
-        test_fixtures::testing::state(text, sels),
-        0,
-        MotionMode::Move,
-    );
+    let result = select_bracket_pair(test_fixtures::testing::state(text, sels), '(', ')');
     // Both produce cursors on (0,0) and (6,6); merge_overlapping deduplicates.
     assert_eq!(
         pairs(&result.expect("the pair is found")),
@@ -239,11 +204,7 @@ fn surround_with_range_selection_uses_head() {
     // find_bracket_pair searches from head (pos 4), finds the enclosing ().
     let text = BufferText::from("(hello)\n");
     let sels = test_fixtures::testing::single(&text, test_fixtures::testing::sel(&text, 2, 4));
-    let result = cmd_surround_paren(
-        test_fixtures::testing::state(text, sels),
-        0,
-        MotionMode::Move,
-    );
+    let result = select_bracket_pair(test_fixtures::testing::state(text, sels), '(', ')');
     assert_eq!(
         pairs(&result.expect("the pair is found")),
         vec![(0, 0), (6, 6)]
@@ -256,11 +217,7 @@ fn surround_with_backward_range_selection() {
     // head is at pos 2, still inside the parens.
     let text = BufferText::from("(hello)\n");
     let sels = test_fixtures::testing::single(&text, test_fixtures::testing::sel(&text, 4, 2));
-    let result = cmd_surround_paren(
-        test_fixtures::testing::state(text, sels),
-        0,
-        MotionMode::Move,
-    );
+    let result = select_bracket_pair(test_fixtures::testing::state(text, sels), '(', ')');
     assert_eq!(
         pairs(&result.expect("the pair is found")),
         vec![(0, 0), (6, 6)]
@@ -429,11 +386,7 @@ fn surround_paren_selects_both_parens_around_every_corpus_sample() {
     for s in test_fixtures::unicode::standalone() {
         assert_state!(
             &format!("x\n(-[{s}]>)\n"),
-            |(text, sels)| cmd_surround_paren(
-                test_fixtures::testing::state(text, sels),
-                0,
-                MotionMode::Move
-            ),
+            |(text, sels)| select_bracket_pair(test_fixtures::testing::state(text, sels), '(', ')'),
             &format!("x\n-{{(}}>{s}-[)]>\n")
         );
     }

@@ -9,7 +9,6 @@
 //! Not Helix's `md`/`mr`, which bake the selection and the
 //! action together as a single keystroke. That violates select-then-act.
 
-use crate::MotionMode;
 use crate::edit::apply_edit;
 use crate::pair::{Delimiters, ParsedStrings, QuotePairs, find_bracket_pair};
 use hume_editing::edit::Edited;
@@ -147,21 +146,6 @@ fn select_surround(
         std::iter::once(first).chain(second)
     }))
 }
-
-// ── Generated surround commands ──────────────────────────────────────────────
-
-macro_rules! surround_cmd {
-    ($name:ident, $open:literal, $close:literal) => {
-        pub fn $name(state: EditState, _count: usize, _mode: MotionMode) -> Option<EditState> {
-            select_bracket_pair(state, $open, $close)
-        }
-    };
-}
-
-surround_cmd!(cmd_surround_paren, '(', ')');
-surround_cmd!(cmd_surround_bracket, '[', ']');
-surround_cmd!(cmd_surround_brace, '{', '}');
-surround_cmd!(cmd_surround_angle, '<', '>');
 
 /// What `m s` with a char pairs: the bracket pair the char opens or
 /// closes, or else two of the char itself.

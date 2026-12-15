@@ -18,7 +18,7 @@ use crate::editor::registry::SelectionEffect;
 /// extent the edit acted on.
 #[derive(Debug, Clone)]
 pub(crate) struct SelectionStep {
-    /// Command name (e.g. `"select-line"`, `"surround-paren"`).
+    /// Command name (e.g. `"select-line"`, `"surround-select"`).
     pub command: Rc<str>,
     /// The count and mode the step first ran with.
     pub(in crate::editor) ctx: CmdCtx,

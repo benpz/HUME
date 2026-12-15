@@ -69,7 +69,7 @@ Returns the buffer's lines as a list, line endings stripped: all of them, or wit
 
 ## Editing text
 
-When every selection gets the same change, compose commands with `call!`: `around-line` and `delete-selection` do the same thing at each selection, and so does `paste-text!`, which pastes text the way a terminal paste would.
+When every selection gets the same change, compose commands with `call!`: `around-line` and `delete-char-forward` do the same thing at each selection, and so does `paste-text!`, which pastes text the way a terminal paste would.
 
 When each selection needs its own change, compute the edits and apply them with `(edit-text! pane edits)`:
 

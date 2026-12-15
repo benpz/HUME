@@ -15,7 +15,7 @@ impl CommandRegistry {
         super::edit!(
             self,
             "delete-char-forward",
-            "Delete the character or selection at the cursor.",
+            "Delete each selection without saving its text.",
             delete_char_forward
         );
         super::edit!(
@@ -23,12 +23,6 @@ impl CommandRegistry {
             "delete-char-backward",
             "Delete the character before each cursor.",
             delete_char_backward
-        );
-        super::edit!(
-            self,
-            "delete-selection",
-            "Delete all selections.",
-            delete_char_forward
         );
         // `EditorCmd`, not `edit!`: needs to resolve this buffer's
         // `word-chars` (see `cmd_delete_word_backward`'s doc). No builder

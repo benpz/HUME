@@ -131,7 +131,7 @@ fn dot_repeats_characters_read_by_a_chained_callback() {
 #[test]
 fn dot_answers_a_read_the_body_itself_ended() {
     let mut ed = record_rd(
-        r#"(call! "insert-before" pane)
+        r#"(call! "insert-at-selection-start" pane)
            (on-next-char! (lambda (c) (unless c (call! "replace" pane #\z))))
            (call! "exit-insert" pane)"#,
         &[],

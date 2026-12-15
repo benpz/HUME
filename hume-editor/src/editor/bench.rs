@@ -745,7 +745,7 @@ impl PluginRenderBench {
     /// frame: the text is as it was, at a new generation, so the next
     /// [`Self::render`] paints it in full.
     pub fn touch(&mut self) {
-        for command in ["delete-selection", "undo"] {
+        for command in ["delete-char-forward", "undo"] {
             self.editor
                 .execute_keymap_command(command, hume_core::Count::UNTYPED, false);
         }
@@ -1092,7 +1092,7 @@ impl UndotreeBench {
         let mut editor = plugin_editor(root, init, "history.txt", &text);
         editor.settle();
         for _ in 0..revisions {
-            editor.execute_keymap_command("delete-selection", hume_core::Count::UNTYPED, false);
+            editor.execute_keymap_command("delete-char-forward", hume_core::Count::UNTYPED, false);
         }
         editor.execute_keymap_command("undotree/toggle", hume_core::Count::UNTYPED, false);
         editor.settle();

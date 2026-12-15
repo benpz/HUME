@@ -76,7 +76,7 @@ Use `(call! ...)` to run other commands from a plugin:
 (define-command! "my-plugin/delete-and-deselect"
   "Delete the selection, then collapse the cursor."
   (lambda (pane)
-    (call! "delete-selection" pane)
+    (call! "delete-char-forward" pane)
     (call! "collapse-selection" pane)))
 ```
 
@@ -86,7 +86,7 @@ To run a command the way pressing its key does, use [`run-command-as-key!`](../p
 
 A built-in command needs a pane to run on, so `call!` of one raises while `init.scm` and the plugins loaded at startup run. Call it from a key binding, a hook or a command.
 
-The first argument after the name is the pane the command acts through: `(call! "delete-selection" pane)`, `(call! "move-right" pane 5)`.
+The first argument after the name is the pane the command acts through: `(call! "delete-char-forward" pane)`, `(call! "move-right" pane 5)`.
 
 - Most built-in commands act through whatever pane the value names, focused or not, as long as that pane still exists and still shows the buffer the value names. A few need the focused pane; [Editor Commands](../editor-commands.md) lists them.
 - A command defined by a script receives the arguments it declares, so pass on the `pane` your command was given.
@@ -129,7 +129,7 @@ Together, these make a command that removes trailing spaces and tabs from the se
     (when (selections-charwise? pane)
       (call! "select-all" pane))
     (when (call! "sift-within" pane "(?m)[ \t]+$")
-      (call! "delete-selection" pane)
+      (call! "delete-char-forward" pane)
       (call! "keep-primary-selection" pane))))
 ```
 
@@ -169,7 +169,7 @@ An editor command that `.` should repeat takes `#:repeatable #t`. `define-typed-
 (define-command! "my-plugin/delete-and-repeat"
   "Delete the current selection; dot-repeatable."
   (lambda (pane)
-    (call! "delete-selection" pane))
+    (call! "delete-char-forward" pane))
   #:repeatable #t)
 ```
 

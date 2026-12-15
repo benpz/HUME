@@ -16,8 +16,8 @@ To read another character, call `on-next-char!` again from the callback:
   (lambda (pane)
     (on-next-char!
       (lambda (ch)
-        (when (eqv? ch #\()
-          (call! "surround-paren" pane)
+        (when ch
+          (call! "surround-select" pane ch)
           (on-next-char!
             (lambda (new)
               (when new (call! "replace" pane new)))))))))

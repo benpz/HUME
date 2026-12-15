@@ -118,8 +118,6 @@ fn view_buffer_blocks_insert_mode() {
 #[test]
 fn insert_entry_on_a_read_only_buffer_leaves_the_selection_in_place() {
     for cmd in [
-        "insert-before",
-        "insert-after",
         "insert-at-line-start",
         "insert-at-line-end",
         "insert-at-selection-start",
@@ -150,7 +148,7 @@ fn insert_entry_beside_another_panes_insert_session_leaves_the_selection_in_plac
     ed.state.focus.set_for_test(&mut ed.view, pid_b);
     let before = state(&ed);
 
-    ed.execute_keymap_command("insert-after", Count::UNTYPED, false);
+    ed.execute_keymap_command("insert-at-selection-end", Count::UNTYPED, false);
 
     assert_eq!(state(&ed), before);
     assert!(

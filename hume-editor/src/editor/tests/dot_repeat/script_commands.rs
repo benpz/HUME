@@ -22,7 +22,7 @@ fn setup_script_f2(ed: &mut Editor, snippet: &str, cmd_name: &str) -> termina::e
     f2
 }
 
-/// A Scheme `#:repeatable` command that calls `(call! "insert-before" bid)` must
+/// A Scheme `#:repeatable` command that calls `(call! "insert-at-selection-start" bid)` must
 /// record typed text in the transcript and replay it on `.`.
 ///
 /// The typed inputs land on the outer script action, and the pre-body recipe
@@ -34,7 +34,7 @@ fn script_repeatable_insert_dot_repeat_replays_command_and_typed_text() {
     let f2 = setup_script_f2(
         &mut ed,
         r#"(define-command! "script-ins" "enter insert before selection"
-             (lambda () (call! "insert-before" (focused-pane)))
+             (lambda () (call! "insert-at-selection-start" (focused-pane)))
              #:repeatable #t)"#,
         "script-ins",
     );
@@ -75,10 +75,10 @@ fn script_repeatable_insert_dot_repeat_replays_command_and_typed_text() {
 }
 
 /// The `selection_recipe` snapshot taken before the script body runs must NOT be
-/// clobbered by an inner `(call! "insert-before" bid)` dispatch.
+/// clobbered by an inner `(call! "insert-at-selection-start" bid)` dispatch.
 ///
 /// The Scheme `dispatch` path clones the recipe before the body runs, so the
-/// kept change holds that clone even though `insert-before`'s inner dispatch
+/// kept change holds that clone even though `insert-at-selection-start`'s inner dispatch
 /// clears `selection_recipe` through `commands::run`'s own `update_recipe`
 /// (an `EditorCmd` that is no recipe step).
 #[test]
@@ -91,7 +91,7 @@ fn script_repeatable_insert_preserves_prior_selection_recipe() {
     let f2 = setup_script_f2(
         &mut ed,
         r#"(define-command! "script-ins" "enter insert before selection"
-             (lambda () (call! "insert-before" (focused-pane)))
+             (lambda () (call! "insert-at-selection-start" (focused-pane)))
              #:repeatable #t)"#,
         "script-ins",
     );
@@ -110,7 +110,7 @@ fn script_repeatable_insert_preserves_prior_selection_recipe() {
     ed.feed_key(key_esc());
     assert_eq!(ed.doc().text().to_string(), "Xfoo bar\n");
 
-    // White-box: the pre-body snapshot must survive the inner insert-before dispatch.
+    // White-box: the pre-body snapshot must survive the inner insert-at-selection-start dispatch.
     let action = ed
         .state
         .last_action()
@@ -118,7 +118,7 @@ fn script_repeatable_insert_preserves_prior_selection_recipe() {
     assert_eq!(
         action.selection_recipe.len(),
         1,
-        "selection_recipe must not be clobbered by inner (call! \"insert-before\")"
+        "selection_recipe must not be clobbered by inner (call! \"insert-at-selection-start\")"
     );
     assert!(
         !action.selection_recipe[0].ctx.extend,
@@ -208,7 +208,7 @@ fn script_repeatable_insert_dot_repeat_single_undo() {
     let f2 = setup_script_f2(
         &mut ed,
         r#"(define-command! "script-ins" "enter insert before selection"
-             (lambda () (call! "insert-before" (focused-pane)))
+             (lambda () (call! "insert-at-selection-start" (focused-pane)))
              #:repeatable #t)"#,
         "script-ins",
     );

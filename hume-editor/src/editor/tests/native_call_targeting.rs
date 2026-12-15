@@ -95,14 +95,14 @@ fn focused_pane_category_errors_on_a_non_focused_pane() {
 
     let err = live_host!(ed)
         .run_command_sync(
-            "insert-before",
+            "insert-at-selection-start",
             PaneHandle::with_pane(bid_b, pid_b),
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
             },
         )
-        .expect_err("insert-before on a non-focused pane must error");
+        .expect_err("insert-at-selection-start on a non-focused pane must error");
     assert!(err.contains("focused pane"), "unexpected error: {err}");
 
     assert_eq!(ed.state.mode(), mode_before, "mode must be unchanged");
@@ -261,7 +261,7 @@ fn closed_buffer_errors_for_every_command() {
         .expect("the buffer has no unsaved changes and runs no pipe");
     assert!(ed.state.buffers.try_get(bid_b).is_none());
 
-    for name in ["delete", "insert-before"]
+    for name in ["delete", "insert-at-selection-start"]
         .into_iter()
         .chain(FORMERLY_PANELESS)
     {

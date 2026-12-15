@@ -95,7 +95,7 @@ passing both flags is an error.
 (define-command! "delete-line" "Delete the current line; repeatable."
   (lambda (pane)
     (call! "select-line" pane)
-    (call! "delete-selection" pane))
+    (call! "delete-char-forward" pane))
   #:repeatable #t)
 ```
 

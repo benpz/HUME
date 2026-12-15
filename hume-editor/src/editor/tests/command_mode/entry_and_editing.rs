@@ -84,7 +84,7 @@ fn typed_command_body_entering_insert_stays_in_insert() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "go" "" (lambda () (call! "insert-before" (focused-pane))))"#,
+        r#"(define-typed-command! "go" "" (lambda () (call! "insert-at-selection-start" (focused-pane))))"#,
     );
 
     type_cmd(&mut ed, ":go");
@@ -92,7 +92,7 @@ fn typed_command_body_entering_insert_stays_in_insert() {
     assert_eq!(
         ed.state.mode(),
         Mode::Insert,
-        "the command body's own insert-before must stick, not get stomped \
+        "the command body's own insert-at-selection-start must stick, not get stomped \
          back to Normal by the command line's own close"
     );
     assert!(
@@ -147,7 +147,7 @@ fn typed_script_command_runs_under_a_differently_cased_name() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "go" "" (lambda () (call! "insert-before" (focused-pane))))"#,
+        r#"(define-typed-command! "go" "" (lambda () (call! "insert-at-selection-start" (focused-pane))))"#,
     );
 
     type_cmd(&mut ed, ":GO");
@@ -162,7 +162,7 @@ fn typed_script_command_name_with_digits_runs() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "p1" "" (lambda () (call! "insert-before" (focused-pane))))"#,
+        r#"(define-typed-command! "p1" "" (lambda () (call! "insert-at-selection-start" (focused-pane))))"#,
     );
 
     type_cmd(&mut ed, ":p1");

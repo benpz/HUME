@@ -10,20 +10,6 @@ impl CommandRegistry {
     pub(super) fn register_editor_cmds(&mut self) {
         // ── Editor commands — mode transitions ────────────────────────────────
         ecmd_focused(
-            "insert-before",
-            "Enter insert mode at the start of each selection.",
-            cmd_insert_at_selection_start,
-        )
-        .repeatable()
-        .reg(self);
-        ecmd_focused(
-            "insert-after",
-            "Enter insert mode after the cursor.",
-            cmd_insert_after,
-        )
-        .repeatable()
-        .reg(self);
-        ecmd_focused(
             "insert-at-line-start",
             "Enter insert mode at the line's first non-blank.",
             cmd_insert_at_line_start,

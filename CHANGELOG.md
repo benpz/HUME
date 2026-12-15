@@ -21,6 +21,7 @@
 ### Plugins & scripting
 - `define-typed-command!` takes `#:usage`, shown in the command's help at the `:` prompt.
 - New `key-commands` lists the editor commands a key can run, and `run-command-as-key!` runs one as its key would.
+- The editor commands `insert-before`, `insert-after`, `delete-selection` and `surround-paren`/`-bracket`/`-brace`/`-angle` are removed. Use `insert-at-selection-start`, `insert-at-selection-end`, `delete-char-forward` and `surround-select` with the character, as in `(call! "surround-select" pane #\()`.
 - `define-typed-command!` refuses `#:complete` on a procedure that takes no argument: give the procedure an `arg` parameter, or drop `#:complete`.
 - `write-register!` with no text empties the register, and `read-register` then answers `#f`.
 - An `on-paste` handler that returns `""` leaves that selection as it is, rather than deleting it.

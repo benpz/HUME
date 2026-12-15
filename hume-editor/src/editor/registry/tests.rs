@@ -72,9 +72,9 @@ fn mappable_lookup_by_name_works() {
 
     // Edit
     let cmd = reg
-        .get_mappable("delete-selection")
-        .expect("delete-selection should be registered");
-    assert_eq!(cmd.name().as_ref(), "delete-selection");
+        .get_mappable("delete-char-forward")
+        .expect("delete-char-forward should be registered");
+    assert_eq!(cmd.name().as_ref(), "delete-char-forward");
     assert!(matches!(
         cmd,
         MappableCommand::Native(NativeCommand::Edit { .. })
@@ -160,10 +160,10 @@ fn doc_strings_are_stored_and_accessible() {
         !cmd.shown_doc().is_empty(),
         "move-right should have a non-empty doc string"
     );
-    let cmd = reg.get_mappable("delete-selection").unwrap();
+    let cmd = reg.get_mappable("delete-char-forward").unwrap();
     assert!(
         !cmd.shown_doc().is_empty(),
-        "delete-selection should have a non-empty doc string"
+        "delete-char-forward should have a non-empty doc string"
     );
     let tc = reg.get_typed("write").unwrap();
     assert!(
@@ -254,11 +254,7 @@ fn is_extendable_editor_cmd_true_for_extendable() {
 fn is_extendable_false_for_edits_and_non_extendable_editor_cmds() {
     let reg = CommandRegistry::with_defaults();
     // Edit commands are never extendable.
-    for name in [
-        "delete-selection",
-        "delete-char-forward",
-        "delete-char-backward",
-    ] {
+    for name in ["delete-char-forward", "delete-char-backward"] {
         let cmd = reg
             .get_mappable(name)
             .unwrap_or_else(|| panic!("{name} not found"));
@@ -271,8 +267,8 @@ fn is_extendable_false_for_edits_and_non_extendable_editor_cmds() {
     for name in [
         "undo",
         "redo",
-        "insert-before",
-        "insert-after",
+        "insert-at-selection-start",
+        "insert-at-selection-end",
         "open-line-below",
         "open-line-above",
         "exit-insert",
@@ -743,7 +739,6 @@ fn selection_effect_and_recipe_step_match_expected_commands() {
         ("select-line", Establishes, true),
         ("select-all", Establishes, true),
         ("select-all-matches", Establishes, true),
-        ("surround-paren", Establishes, true),
         ("surround-select", Establishes, true),
         ("select-word-nearest-on-line", Establishes, true),
         ("inner-function", Establishes, true),
@@ -878,7 +873,13 @@ fn jump_and_visual_move_flags_are_correct() {
     }
 
     // Spot-check non-jump commands.
-    for name in ["move-left", "move-right", "delete", "undo", "insert-before"] {
+    for name in [
+        "move-left",
+        "move-right",
+        "delete",
+        "undo",
+        "insert-at-selection-start",
+    ] {
         assert_eq!(
             reg.get_mappable(name).expect(name).meta().jump,
             None,

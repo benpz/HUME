@@ -259,7 +259,7 @@ fn a_failed_script_body_that_opened_insert_keeps_its_session_keys() {
     let mut ed = editor_with_script(
         "-[f]>oo bar\n",
         r#"(define-command! "ins-boom" ""
-             (lambda (pane) (call! "insert-before" pane) (error "boom"))
+             (lambda (pane) (call! "insert-at-selection-start" pane) (error "boom"))
              #:repeatable #t)"#,
     );
     ed.feed_key(key('d'));

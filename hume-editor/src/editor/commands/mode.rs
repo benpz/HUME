@@ -5,7 +5,7 @@ use hume_engine::pipeline::EngineView;
 use hume_engine::types::EditorMode;
 
 use hume_ops::edit::LineBreak;
-use hume_ops::motion::{cmd_goto_first_nonblank, cmd_goto_line_end, cmd_move_right};
+use hume_ops::motion::{cmd_goto_first_nonblank, cmd_goto_line_end};
 use hume_ops::selection_cmd::{cmd_collapse_selection_to_anchor, cmd_collapse_selection_to_head};
 use hume_ops::{LineEnd, MotionMode};
 
@@ -32,18 +32,6 @@ fn enter_insert(
     let entry = begin_insert_session(state, view, fp, place)?;
     begin_typed_run(state, view, &entry, fp, exit);
     Ok(())
-}
-
-pub(in crate::editor) fn cmd_insert_after(
-    state: &mut EditorState,
-    view: &mut EngineView,
-    fp: FocusedPane,
-    _count: Count,
-    _mode: MotionMode,
-) -> Result<(), CommandError> {
-    enter_insert(state, view, fp, ExitCursor::StayPut, |st| {
-        cmd_move_right(st, 1, MotionMode::Move)
-    })
 }
 
 pub(in crate::editor) fn cmd_insert_at_line_start(

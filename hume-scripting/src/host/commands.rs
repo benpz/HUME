@@ -205,10 +205,10 @@ pub trait CommandDispatch {
     /// `pane` names the pane and buffer the command acts on. A command that
     /// needs any pane (`delete`, `yank`, …) runs through `pane.pane()`, which
     /// must be live and show `pane.buffer()` but need not be focused; a
-    /// command bound to the focused pane (`insert-before`, a paste or
-    /// search-prompt entry, a tab or mode switch, …) requires it to be the
-    /// focused one. A buffer-only handle is refused. A `pane` that no longer
-    /// resolves is an error, never a fallback to the focused pane.
+    /// command bound to the focused pane (`insert-at-selection-start`, a
+    /// paste or search-prompt entry, a tab or mode switch, …) requires it to
+    /// be the focused one. A buffer-only handle is refused. A `pane` that no
+    /// longer resolves is an error, never a fallback to the focused pane.
     ///
     /// `Ok(false)` when the command refused outright (a too-small split, the
     /// last pane, a read-only buffer, no stashed insertion, …), already

@@ -496,7 +496,7 @@ const TRIM_TRAILING: &str = r#"(define-typed-command! "trim-trailing" "Remove tr
        (when (selections-charwise? pane)
          (call! "select-all" pane))
        (when (call! "sift-within" pane "(?m)[ \t]+$")
-         (call! "delete-selection" pane))))"#;
+         (call! "delete-char-forward" pane))))"#;
 
 #[test]
 fn trim_trailing_without_line_selections_trims_the_whole_buffer() {
@@ -654,14 +654,14 @@ const SURROUND_BY_CHAR: &str = r#"
     (on-next-char!
       (lambda (ch)
         (when (eqv? ch #\()
-          (call! "surround-paren" pane)
+          (call! "surround-select" pane ch)
           (call! "delete" pane))))))
 (define-command! "test/surround-replace" ""
   (lambda (pane)
     (on-next-char!
       (lambda (ch)
         (when (eqv? ch #\()
-          (call! "surround-paren" pane)
+          (call! "surround-select" pane ch)
           (on-next-char! (lambda (new) (when new (call! "replace" pane new)))))))))
 (bind-key! 'normal "m d" "test/surround-delete")
 (bind-key! 'normal "m r" "test/surround-replace")

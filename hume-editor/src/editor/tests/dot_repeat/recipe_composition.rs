@@ -230,7 +230,7 @@ fn dot_repeat_of_split_selection_on_newlines_composes_onto_the_prior_recipe() {
 fn dot_repeat_after_select_last_insertion_still_repeats_the_insert() {
     let mut ed = editor_from("-[x]>\n");
 
-    type_text(&mut ed, "ab"); // insert-before, cursor collapses to start; buffer is "abx"
+    type_text(&mut ed, "ab"); // insert-at-selection-start, cursor collapses to start; buffer is "abx"
     assert_eq!(ed.doc().text().to_string(), "abx\n");
 
     // Move off "ab" first: `insert-select-on-exit` (default on) already left
@@ -375,7 +375,7 @@ fn dot_repeat_whose_recipe_step_has_no_search_pattern_leaves_text_unchanged() {
 }
 
 /// `x ms( d` where `ms(` finds no surrounding pair must record
-/// `[select-line, delete]`, not `[surround-paren, delete]`: `surround-paren`
+/// `[select-line, delete]`, not `[surround-select, delete]`: `surround-select`
 /// is infallible and leaves the selection unchanged on no-match (see
 /// `select_surround` in `hume-ops/src/surround.rs`), so like the
 /// `select-all-matches` case above it established no replayable extent and
@@ -398,7 +398,7 @@ fn dot_repeat_of_noop_surround_preserves_prior_recipe() {
     assert_eq!(
         ed.state.selection_recipe.len(),
         1,
-        "a no-op surround-paren must not overwrite the prior x step"
+        "a no-op surround-select must not overwrite the prior x step"
     );
     assert_eq!(ed.state.selection_recipe[0].command.as_ref(), "select-line");
 

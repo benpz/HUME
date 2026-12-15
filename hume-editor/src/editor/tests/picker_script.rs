@@ -1432,7 +1432,7 @@ fn picker_source_stop_bang_matches_the_real_token_and_rejects_a_stale_one() {
 fn picker_binding_entering_insert_fires_on_mode_change_within_the_same_settle() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (picker! pane (list (cons "one" "p1")) (test-picker-keys (lambda (p) (call! "insert-before" (focused-pane)))))))
+             (picker! pane (list (cons "one" "p1")) (test-picker-keys (lambda (p) (call! "insert-at-selection-start" (focused-pane)))))))
            (register-hook! 'on-mode-change (lambda (old new) (log! 'trace "mode-changed")))"#,
     );
     type_cmd(&mut ed, ":go");
@@ -1454,7 +1454,7 @@ fn picker_binding_entering_insert_fires_on_mode_change_within_the_same_settle() 
     assert_eq!(
         ed.state.mode(),
         Mode::Insert,
-        "sanity: the binding's insert-before must have run"
+        "sanity: the binding's insert-at-selection-start must have run"
     );
     assert_eq!(
         mode_changed_count(&ed),

@@ -351,7 +351,7 @@ fn call_runs_an_editor_command_named_in_another_case() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "go" "" (lambda () (call! "INSERT-BEFORE" (focused-pane))))"#,
+        r#"(define-typed-command! "go" "" (lambda () (call! "INSERT-AT-SELECTION-START" (focused-pane))))"#,
     );
 
     type_cmd(&mut ed, ":go");
@@ -359,7 +359,7 @@ fn call_runs_an_editor_command_named_in_another_case() {
     assert_eq!(
         ed.state.mode(),
         Mode::Insert,
-        "`INSERT-BEFORE` must run `insert-before`"
+        "`INSERT-AT-SELECTION-START` must run `insert-at-selection-start`"
     );
 }
 

@@ -159,10 +159,6 @@ Select or wrap delimiter pairs.
 | Command | Default key | Effect |
 |---------|-------------|--------|
 | `surround-add` | `m w` + char | Wrap each selection with a delimiter pair. Reads the next typed character to determine the pair. A count adds that many delimiter pairs, so `2 m w` followed by a character wraps in two characters, as in `**`. From `call!`, pass the character as an argument. |
-| `surround-angle` |  | Select surrounding `<>` delimiters. |
-| `surround-brace` |  | Select surrounding `{}` delimiters. |
-| `surround-bracket` |  | Select surrounding `[]` delimiters. |
-| `surround-paren` |  | Select surrounding `()` delimiters. |
 | `surround-select` | `m s` + char | Select the pair of a character around each selection, as two cursors: the bracket pair it opens or closes, or else two of the character on the line. Reads the next typed character. From `call!`, pass the character as an argument. |
 
 ## Edits
@@ -178,8 +174,7 @@ Modify buffer text.
 | `decrement-sequence` | `G S` | Subtract n times the count from the number, date or time at the n-th selection. |
 | `delete` | `d` | Delete selections, pushing their text onto the kill ring. |
 | `delete-char-backward` | — | Delete the character before each cursor. |
-| `delete-char-forward` | — | Delete the character (or selection) under the cursor. |
-| `delete-selection` | — | Delete all selections. |
+| `delete-char-forward` | — | Delete the character (or selection) under the cursor, without saving it to a register. |
 | `delete-word-backward` | `Ctrl-w` (Insert mode) | Delete the word before each cursor. |
 | `increment` | `Ctrl-a` | Add the count to the number, date or time at each selection. |
 | `increment-sequence` | `G A` | Add n times the count to the number, date or time at the n-th selection. |
@@ -244,12 +239,10 @@ Switch between Normal, Insert and Extend mode, and open the `:` prompt.
 | `command-mode` | `:` | Open the `:` prompt. |
 | `completion-trigger` | `Ctrl-Space` (Insert mode) | Show completions at the cursor. |
 | `exit-insert` | `Esc` / `Ctrl-c` | Return to Normal mode from Insert mode. |
-| `insert-after` | — | Enter Insert mode after the cursor (one character right). |
 | `insert-at-line-end` | `A` | Enter Insert mode after the last character on the line. |
 | `insert-at-line-start` | `I` | Enter Insert mode at the first non-blank character on the line. |
 | `insert-at-selection-end` | `a` | Enter Insert mode after the end of the selection. |
 | `insert-at-selection-start` | `i` | Enter Insert mode at the start of the selection. |
-| `insert-before` | — | Enter Insert mode; collapse each selection to its start. |
 | `toggle-extend` | `e` | Toggle Extend mode. |
 
 ## Scrolling
