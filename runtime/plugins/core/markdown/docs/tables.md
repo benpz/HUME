@@ -64,8 +64,9 @@ target from the text, so one with no target changes nothing, then `md-tables/sel
 4. `m i |` and `m |` narrow once more, inside the kept cells, with the trimmed pattern. It
    matches a cell's text without the blanks at its ends (spaces, tabs, no-break and
    ideographic spaces, the ones `trim-selection-whitespace` trims), or a cell of blanks
-   only whole, so each cell gives one selection. `trim-selection-whitespace` would drop a
-   cell of blanks only when another cell has text.
+   only whole, so each cell gives one selection. A blank after a backslash at either end
+   is one of those blanks, since only punctuation is escaped. `trim-selection-whitespace`
+   would drop a cell of blanks only when another cell has text.
 
 Each narrow is told the range to keep for every target by a span procedure, which takes
 the row's text and the cell and gives the cell's columns to keep: `md-cells/around-span`,

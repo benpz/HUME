@@ -65,6 +65,18 @@ fn an_escaped_pipe_stays_inside_its_cell() {
 }
 
 #[test]
+fn a_backslash_before_a_blank_ends_the_cell_text() {
+    assert_eq!(
+        cell("| C:-[\\]> | c |\n|---|---|\n"),
+        "| -[C:\\]> | c |\n|---|---|\n"
+    );
+    assert_eq!(
+        cell("| -[\\]>  | c |\n|---|---|\n"),
+        "| -[\\]>  | c |\n|---|---|\n"
+    );
+}
+
+#[test]
 fn a_blank_cell_selects_its_blanks() {
     assert_eq!(
         cell("| a | -[ ]>  | c |\n|---|---|---|\n"),

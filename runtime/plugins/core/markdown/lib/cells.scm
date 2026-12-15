@@ -6,8 +6,9 @@
 (define md-cells/inner-pattern (string-append md-cells/prefix-pattern "|" md-cells/run-pattern))
 ;;; One cell's text without the blanks at its ends, or a cell of blanks only whole. See docs/tables.md's "Selecting".
 (define md-cells/trimmed-pattern
-  (let ([blanks (list->string (list #\space #\tab #\xA0 #\x3000))])
-    (string-append "(?:\\\\.|[^|\\n" blanks "])(?:(?:\\\\.|[^|\\n])*(?:\\\\.|[^|\\n" blanks "]))?|^[" blanks "]+$")))
+  (let* ([blanks (list->string (list #\space #\tab #\xA0 #\x3000))]
+         [edge (string-append "(?:\\\\[^\\n" blanks "]|[^|\\n" blanks "])")])
+    (string-append edge "(?:(?:\\\\.|[^|\\n])*" edge ")?|^[" blanks "]+$")))
 (define md-cells/trimmed-regex (regex md-cells/trimmed-pattern))
 (define md-cells/around-pattern
   (string-append md-cells/prefix-pattern "|\\|(?:\\\\.|[^|\\n])*|" md-cells/run-pattern))
