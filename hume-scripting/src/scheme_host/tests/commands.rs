@@ -402,3 +402,24 @@ fn key_commands_hands_over_each_row_as_a_hashmap() {
                      ("goto-alternate-buffer" () "Go to the alternate buffer.")))"#,
     );
 }
+
+#[test]
+fn run_command_as_key_queues_the_command_for_the_focused_pane() {
+    use crate::testing::recording_host::{Call, RecordingHost};
+
+    let mut host = editor_host();
+    let mut editor = RecordingHost::new();
+    let pane = editor.pane();
+    run_on(
+        &mut host,
+        &mut editor,
+        r#"(run-command-as-key! (open-pane) "find-forward")"#,
+    );
+    assert_eq!(
+        editor.calls,
+        [Call::RunCommandAsKey {
+            pane,
+            name: "find-forward".to_owned(),
+        }]
+    );
+}

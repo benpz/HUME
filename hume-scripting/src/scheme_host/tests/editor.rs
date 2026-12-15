@@ -56,6 +56,7 @@ const EDITOR_GROUPS: &[(&str, &[&str])] = &[
             "command-plugin",
             "command-exists?",
             "key-commands",
+            "run-command-as-key!",
         ],
     ),
     ("Messages and errors", &["log!", "error-text"]),

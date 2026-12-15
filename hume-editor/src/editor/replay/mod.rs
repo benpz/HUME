@@ -1315,6 +1315,15 @@ impl Editor {
         }
     }
 
+    /// Replay the change the command a key just ran queued with
+    /// `repeat-last-action`, if it did: the tail of every key press, and of
+    /// a command run as its key would.
+    pub(in crate::editor) fn replay_pending_repeat(&mut self) {
+        if let Some(pending) = self.state.pending_repeat.take() {
+            self.replay_dot(pending);
+        }
+    }
+
     /// Replay a dot-repeat change.
     ///
     /// Takes the recording out for the whole replay and restores it afterward

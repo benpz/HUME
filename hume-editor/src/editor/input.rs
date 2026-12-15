@@ -152,12 +152,9 @@ impl Editor {
         // Insert, Command, Search, or any overlay layer above them.
         self.state.macros.record(key);
 
-        // Replay a pending dot-repeat action, if cmd_repeat set one.
         // Runs after macro recording so the `.` key itself is captured,
         // but the replayed command executes as a fresh dispatch with &mut Editor.
-        if let Some(pending) = self.state.pending_repeat.take() {
-            self.replay_dot(pending);
-        }
+        self.replay_pending_repeat();
         debug_assert!(
             !self.state.recording_scope.is_set(),
             "nothing in the scope slot outlives the call that set it"

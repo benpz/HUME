@@ -465,7 +465,8 @@ fn queued_events(ed: &Editor) -> Vec<&crate::editor::event::EditorEvent> {
         .iter()
         .filter_map(|w| match w {
             crate::editor::event::PendingWork::Event(e) => Some(e),
-            crate::editor::event::PendingWork::Call { .. } => None,
+            crate::editor::event::PendingWork::Call { .. }
+            | crate::editor::event::PendingWork::CommandAsKey { .. } => None,
         })
         .collect()
 }
@@ -482,7 +483,7 @@ fn reload_from_dump(ed: &mut Editor, text: &str) {
 }
 
 /// Every queued `PendingWork::Call` in `pending_work`, in FIFO order,
-/// ignoring any interleaved `Event` items, for tests that assert on
+/// ignoring the other items, for tests that assert on
 /// specific queued callbacks (an `lsp-request!`/timer/prompt/menu/drawer/
 /// picker callback). The proc and each held argument read back as the
 /// editor's host reads them, and as the stand-ins they are in an editor
@@ -513,7 +514,8 @@ fn pending_calls(
                     })
                     .collect(),
             )),
-            crate::editor::event::PendingWork::Event(_) => None,
+            crate::editor::event::PendingWork::Event(_)
+            | crate::editor::event::PendingWork::CommandAsKey { .. } => None,
         })
         .collect()
 }
@@ -2302,6 +2304,7 @@ mod registers_script;
 mod reload_config;
 mod reload_scroll;
 mod render_snapshot;
+mod run_as_key;
 mod scope_headers;
 mod scope_limit;
 mod scripting_effects;

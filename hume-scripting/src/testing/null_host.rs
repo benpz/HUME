@@ -350,6 +350,13 @@ impl CommandDispatch for NullHost {
     ) -> Result<bool, String> {
         Err("stub host has no native command registry".into())
     }
+    fn queue_command_as_key(
+        &mut self,
+        _pane: crate::host::FocusedHandle,
+        _name: &str,
+    ) -> Result<(), String> {
+        Err("stub host has no command registry".into())
+    }
 }
 
 impl DispatchGroup for NullHost {
@@ -677,6 +684,13 @@ impl CommandDispatch for CommandStoreHost {
     ) -> Result<bool, String> {
         self.native_calls.push((name.to_owned(), pane, call));
         Ok(true)
+    }
+    fn queue_command_as_key(
+        &mut self,
+        pane: crate::host::FocusedHandle,
+        name: &str,
+    ) -> Result<(), String> {
+        self.inner.queue_command_as_key(pane, name)
     }
 }
 

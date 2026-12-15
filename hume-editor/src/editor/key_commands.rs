@@ -1,5 +1,6 @@
 //! The editor commands a key can run in a buffer, each with the key
-//! sequences that run it: what `key-commands` lists.
+//! sequences that run it: what `key-commands` lists, and how
+//! `run-command-as-key!` runs one.
 
 use std::rc::Rc;
 
@@ -9,6 +10,7 @@ use hume_scripting::host::KeyCommand;
 use rustc_hash::FxHashMap;
 
 use super::ConfigState;
+use super::input_stack::base::key_extends;
 use super::key_hints::key_order;
 use super::registry::MappableCommand;
 
@@ -53,6 +55,37 @@ impl ConfigState {
         unbound.sort_unstable_by(|a, b| a.name.cmp(&b.name));
         rows.extend(unbound);
         rows
+    }
+
+    /// Whether a key press in `buffer` with the editor in `mode` runs the
+    /// command `name` extending, for a command run by its name rather than
+    /// one of its keys: in Extend mode, for a command that can extend,
+    /// unless every key that runs it there is an Extend-mode override, a
+    /// command of its own.
+    pub(in crate::editor) fn extends_as_key(
+        &self,
+        buffer: BufferId,
+        mode: EditorMode,
+        name: &str,
+    ) -> bool {
+        if mode != EditorMode::Extend {
+            return false;
+        }
+        let Some(cmd) = self.registry.get_mappable(name) else {
+            return false;
+        };
+        let mut keys = self
+            .local_keymaps
+            .bound_sequences(&self.keymap, buffer, mode)
+            .into_iter()
+            .filter(|bound| {
+                self.registry
+                    .get_mappable(&bound.command.name)
+                    .is_some_and(|bound| bound.name() == cmd.name())
+            })
+            .peekable();
+        let only_overrides = keys.peek().is_some() && keys.all(|bound| bound.extend_override);
+        key_extends(&self.registry, name, only_overrides, true)
     }
 }
 

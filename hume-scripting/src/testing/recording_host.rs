@@ -141,6 +141,10 @@ pub(crate) enum Call {
         pane: PaneHandle,
         revision: usize,
     },
+    RunCommandAsKey {
+        pane: PaneHandle,
+        name: String,
+    },
     InsertKey {
         pane: PaneHandle,
         key: KeyEvent,
@@ -1259,6 +1263,14 @@ impl CommandDispatch for RecordingHost {
             self.parked = Some(paste.clone());
         }
         Ok(ran)
+    }
+    fn queue_command_as_key(&mut self, pane: FocusedHandle, name: &str) -> Result<(), String> {
+        let pane = self.focused(pane)?;
+        self.calls.push(Call::RunCommandAsKey {
+            pane,
+            name: name.to_owned(),
+        });
+        Ok(())
     }
 }
 

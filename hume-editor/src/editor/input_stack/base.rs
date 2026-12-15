@@ -14,6 +14,7 @@ use super::super::dispatch::CmdCtx;
 use super::super::error::CommandError;
 use super::super::keymap::WalkResult;
 use super::super::paste_plan::PlannedPaste;
+use super::super::registry::{CommandRegistry, MappableCommand};
 use super::super::{Editor, EditorState};
 use super::char::{CharRead, MacroRead, read_char};
 use super::paste::PastedText;
@@ -424,15 +425,12 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
     match resolved.walk {
         WalkResult::Leaf(cmd) => {
             let prefix = ed.state.pending.finish();
-            // Only extend if the command supports it.
-            let extend = !resolved.extend_override
-                && (ed.state.mode() == EditorMode::Extend || ctrl_extend || cmd.force_extend)
-                && ed
-                    .state
-                    .config
-                    .registry
-                    .get_mappable(cmd.name.as_ref())
-                    .is_some_and(|r| r.is_extendable());
+            let extend = key_extends(
+                &ed.state.config.registry,
+                &cmd.name,
+                resolved.extend_override,
+                ed.state.mode() == EditorMode::Extend || ctrl_extend || cmd.force_extend,
+            );
             ed.run_keymap_command(
                 &cmd.name,
                 CmdCtx {
@@ -449,6 +447,23 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
             ed.state.pending.clear();
         }
     }
+}
+
+/// Whether a key that resolved to the command `name` runs it extending:
+/// `wants_extend` (the editor is in Extend mode, the key is a one-shot Ctrl
+/// extend, or its binding always extends), for a command that can extend,
+/// unless the key is an Extend-mode override, a command of its own.
+pub(in crate::editor) fn key_extends(
+    registry: &CommandRegistry,
+    name: &str,
+    extend_override: bool,
+    wants_extend: bool,
+) -> bool {
+    !extend_override
+        && wants_extend
+        && registry
+            .get_mappable(name)
+            .is_some_and(MappableCommand::is_extendable)
 }
 
 /// The keymap mode a key is looked up in once it is not a Ctrl key starting

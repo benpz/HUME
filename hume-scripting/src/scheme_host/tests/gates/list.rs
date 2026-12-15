@@ -100,6 +100,7 @@ pub(in crate::scheme_host::tests) const CALLS: &[(&str, &str)] = &[
     ),
     ("command-plugin", "(command-plugin \"gate\")"),
     ("key-commands", "(key-commands p)"),
+    ("run-command-as-key!", "(run-command-as-key! p \"gate\")"),
     (
         "declare-plugin!",
         "(declare-plugin! \"gate/gate\" #:commands '(\"gate\"))",

@@ -149,6 +149,7 @@ const PANE_PROBES: &[(PaneNeed, &str)] = &[
     ),
     (PaneNeed::Focused, r#"(insert-key! p "tab")"#),
     (PaneNeed::Focused, r#"(paste-text! p "x")"#),
+    (PaneNeed::Focused, r#"(run-command-as-key! p "move-left")"#),
     (PaneNeed::Focused, "(lsp-show-status! p)"),
 ];
 

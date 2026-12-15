@@ -35,6 +35,9 @@ pub(in crate::editor) struct Resolved {
 pub(in crate::editor) struct BoundSequence {
     pub(in crate::editor) keys: Vec<KeyEvent>,
     pub(in crate::editor) command: KeymapCommand,
+    /// The binding is an Extend-mode override, which runs its command
+    /// without extending.
+    pub(in crate::editor) extend_override: bool,
 }
 
 #[cfg(test)]
@@ -225,6 +228,7 @@ impl LocalKeymaps {
                 WalkResult::Leaf(command) => bound.push(BoundSequence {
                     keys: prefix.clone(),
                     command,
+                    extend_override: resolved.extend_override,
                 }),
                 WalkResult::Interior => self.collect_bound(global, buffer, mode, prefix, bound),
                 WalkResult::NoMatch => {}

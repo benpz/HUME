@@ -104,6 +104,7 @@ const CMD: &[&str] = &[
     "picker-source-stop!",
     "prompt!",
     "register-sign-source!",
+    "run-command-as-key!",
     "selections-charwise?",
     "selections-linewise?",
     "set-attachment-completion-triggers!",

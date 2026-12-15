@@ -9,7 +9,7 @@
 use super::error::CommandError;
 use super::registry::{Dispatchable, MappableCommand, ScriptCommand, TypedBody};
 use super::{Editor, commands, replay};
-use hume_core::Count;
+use hume_core::{Count, PaneHandle, Severity};
 use hume_scripting::ScriptValue;
 
 // ── Command dispatch context ──────────────────────────────────────────────────
@@ -200,6 +200,35 @@ impl Editor {
         if let Some(reg_cmd) = self.resolve_mappable(name) {
             self.dispatch(reg_cmd, ctx);
         }
+    }
+
+    /// Run the command `name` at `pane` as a key press bound to it would run
+    /// it: with no count or register, extending as
+    /// [`ConfigState::extends_as_key`](super::ConfigState::extends_as_key)
+    /// says, and replaying the change a `repeat-last-action` queued. Runs
+    /// nothing and reports why when `pane` was closed, shows another buffer
+    /// or is no longer focused, since a key acts at the focused pane.
+    pub(in crate::editor) fn run_command_as_key(&mut self, pane: PaneHandle, name: &str) {
+        let focused = match commands::FocusedPane::resolve(&self.state, &self.view, pane) {
+            Ok(focused) => focused,
+            Err(e) => {
+                self.report(Severity::Error, format!("{name}: {e}"));
+                return;
+            }
+        };
+        let extend =
+            self.state
+                .config
+                .extends_as_key(focused.bid(&self.view), self.state.mode(), name);
+        self.run_keymap_command(
+            name,
+            CmdCtx {
+                count: Count::UNTYPED,
+                register: None,
+                extend,
+            },
+        );
+        self.replay_pending_repeat();
     }
 
     /// [`Self::run_keymap_command`] with no register, as a key pressed

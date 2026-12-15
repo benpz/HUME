@@ -1,5 +1,8 @@
-//! The queue of deferred script work: an event to fire by name or a captured
-//! callback to call, each raised here and drained in order by `pump`.
+//! The queue of deferred work: an event to fire by name, a captured callback
+//! to call, or a command to run as its key would, each raised here and
+//! drained in order by `pump`.
+
+use std::rc::Rc;
 
 use hume_core::{BufferId, HostToken, PaneHandle};
 use hume_scripting::ScriptCall;
@@ -43,6 +46,10 @@ pub(in crate::editor) enum PendingWork {
     /// An editor event to fire by name at drain time. Args are built by
     /// `into_script_args()` only if a handler is actually registered.
     Event(EditorEvent),
+    /// `run-command-as-key!`'s command, run by `Editor::run_command_as_key`
+    /// once the script call that queued it has returned, so it runs outside
+    /// that call's recording scope, as a key press would.
+    CommandAsKey { pane: PaneHandle, name: Rc<str> },
 }
 
 /// The condition a queued [`PendingWork::Call`] runs under. Each variant is

@@ -1,6 +1,6 @@
 //! The commands group of `(hume editor)`: `define-command!`,
-//! `define-typed-command!`, `command-plugin` and `key-commands`, and the
-//! private natives `call!` is written over.
+//! `define-typed-command!`, `command-plugin`, `key-commands` and
+//! `run-command-as-key!`, and the private natives `call!` is written over.
 
 use hume_scheme::{Arity, Error, Heap, NamedParameter, Value};
 
@@ -35,6 +35,7 @@ pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[
     HostNative::with_parameters("define-typed-command!", &DEFINE_TYPED_COMMAND),
     HostNative::new("command-plugin", Arity::Exactly(1), command_plugin),
     HostNative::new("key-commands", Arity::Exactly(1), key_commands),
+    HostNative::new("run-command-as-key!", Arity::Exactly(2), run_command_as_key),
 ];
 
 pub(in crate::scheme_host) const PRIVATE: &[HostNative] = &[
@@ -129,6 +130,18 @@ fn key_commands(
     let buffer = decode::live_pane_buffer(heap, ctx, arguments[0], "pane")?;
     let rows = commands::key_commands(ctx, buffer).map_err(raise)?;
     Ok(convert::script_value(heap, rows))
+}
+
+/// `(run-command-as-key! pane name)`: see [`commands::run_command_as_key`].
+fn run_command_as_key(
+    ctx: &mut ScriptCtx<'_>,
+    heap: &mut Heap,
+    arguments: &[Value],
+) -> Result<Value, Error> {
+    let pane = decode::focused_pane(heap, ctx, arguments[0], "pane")?;
+    let name = decode::string(heap, arguments[1], "name")?;
+    commands::run_command_as_key(ctx, pane, &name).map_err(raise)?;
+    Ok(Value::Unspecified)
 }
 
 /// `(%enter-call-target! name)`: what `call!` reaches by `name`, as one of

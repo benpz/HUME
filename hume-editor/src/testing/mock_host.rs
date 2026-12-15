@@ -491,6 +491,13 @@ impl CommandDispatch for MockHost {
         self.dispatched_native.push((name.to_owned(), pane, call));
         Ok(true)
     }
+    fn queue_command_as_key(
+        &mut self,
+        _pane: hume_scripting::host::FocusedHandle,
+        _name: &str,
+    ) -> Result<(), String> {
+        Err("the mock host runs no command as a key".to_owned())
+    }
 }
 
 impl DispatchGroup for MockHost {

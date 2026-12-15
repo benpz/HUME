@@ -207,6 +207,23 @@ impl<'a> CommandDispatch for EditorHostImpl<'a> {
         self.state.park_paste(paste);
         Ok(true)
     }
+
+    fn queue_command_as_key(
+        &mut self,
+        pane: hume_scripting::host::FocusedHandle,
+        name: &str,
+    ) -> Result<(), String> {
+        let pane = self.focused(pane)?.handle(self.view);
+        let registry = &self.state.config.registry;
+        let cmd = registry.get_mappable(name).ok_or_else(|| {
+            registry
+                .unknown_command_message(name, crate::editor::dispatch::unknown_command_text(name))
+        })?;
+        let name = cmd.name().clone();
+        self.state
+            .push_work(crate::editor::event::PendingWork::CommandAsKey { pane, name });
+        Ok(())
+    }
 }
 
 impl<'a> DispatchGroup for EditorHostImpl<'a> {

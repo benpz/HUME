@@ -32,6 +32,10 @@ const ENTRIES: &[(&str, &[Argument])] = &[
     ),
     ("attach-keymap!", &[PANE, ("\"keys\"", Some("101"))]),
     ("key-commands", &[PANE]),
+    (
+        "run-command-as-key!",
+        &[PANE, ("\"move-left\"", Some("101"))],
+    ),
     ("detach-keymap!", &[PANE, ("\"keys\"", Some("101"))]),
     ("buffer-panes", &[PANE]),
     ("buffer-path", &[PANE]),

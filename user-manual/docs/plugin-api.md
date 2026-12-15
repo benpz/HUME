@@ -102,15 +102,16 @@ See [Key bindings](configuration.md#key-bindings) for the key-string grammar and
 
 ## Commands
 
-| Call | Effect |
-|------|--------|
-| `define-command!` | `(define-command! name doc proc [#:repeatable bool] [#:inline-output bool])`{.sig} Register `name` as an editor command. Both keywords default to `#f`. The key-hint box shows the first 50 columns of `doc` beside a key bound to the command, so start it with a short summary |
-| `define-typed-command!` | `(define-typed-command! name doc proc [#:inline-output bool] [#:complete source] [#:usage text])`{.sig} Register `name` as a typed command, reachable as `:name`. `#:complete` names a completion source for its argument, and `#:usage` how its argument is written |
-| `call!` | `(call! name args ...)`{.sig} Run an editor command (built-in or Scheme-defined), activating its plugin on demand. A built-in command takes `pane`, an optional count and extend flag, then the character or pattern for the few that need one; see [Calling other commands](writing-plugins/commands.md#calling-other-commands). Raises for a command that runs only from a key, such as `pipe` |
-| `on-next-char!` | `(on-next-char! callback)`{.sig} Call `callback` with the next key typed as a character, or with `#f` when that key isn't one |
-| `command-plugin` | `(command-plugin name)`{.sig} The id string of the plugin that registered command `name`: `"user"` for a top-level `init.scm` definition, `"hume"` for a built-in, one HUME's runtime files define, or a name that isn't a command |
-| `command-exists?` | `(command-exists? name)`{.sig} `#t` if your code can use `name`, `#f` otherwise. See below |
-| `key-commands` | `(key-commands pane)`{.sig} The editor commands a key can run in `pane`'s buffer, in the current mode, as a list of hashmaps. `'name` is the command, `'keys` a list of the key sequences that run it, each written as `bind-key!` takes it, and `'doc` the first line of its doc. The commands keys run come first, ordered by their first key; then each built-in command no key runs, with no keys, by name. Insert-mode keys are left out |
+| Call | Pane | Effect |
+|------|------|--------|
+| `define-command!` |  | `(define-command! name doc proc [#:repeatable bool] [#:inline-output bool])`{.sig} Register `name` as an editor command. Both keywords default to `#f`. The key-hint box shows the first 50 columns of `doc` beside a key bound to the command, so start it with a short summary |
+| `define-typed-command!` |  | `(define-typed-command! name doc proc [#:inline-output bool] [#:complete source] [#:usage text])`{.sig} Register `name` as a typed command, reachable as `:name`. `#:complete` names a completion source for its argument, and `#:usage` how its argument is written |
+| `call!` |  | `(call! name args ...)`{.sig} Run an editor command (built-in or Scheme-defined), activating its plugin on demand. A built-in command takes `pane`, an optional count and extend flag, then the character or pattern for the few that need one; see [Calling other commands](writing-plugins/commands.md#calling-other-commands). Raises for a command that runs only from a key, such as `pipe` |
+| `run-command-as-key!` | focused | `(run-command-as-key! pane name)`{.sig} Run editor command `name` on `pane` as pressing a key bound to it would, once your code has returned: a command that takes a character or a pattern asks for it, a command that runs only from a key such as `pipe` runs, it extends the selection in Extend mode, and `.` repeats it. It runs with no count or register. Raises for a name that is no editor command. When `pane` has closed or lost focus by then, the command does not run and an error says why |
+| `on-next-char!` |  | `(on-next-char! callback)`{.sig} Call `callback` with the next key typed as a character, or with `#f` when that key isn't one |
+| `command-plugin` |  | `(command-plugin name)`{.sig} The id string of the plugin that registered command `name`: `"user"` for a top-level `init.scm` definition, `"hume"` for a built-in, one HUME's runtime files define, or a name that isn't a command |
+| `command-exists?` |  | `(command-exists? name)`{.sig} `#t` if your code can use `name`, `#f` otherwise. See below |
+| `key-commands` |  | `(key-commands pane)`{.sig} The editor commands a key can run in `pane`'s buffer, in the current mode, as a list of hashmaps. `'name` is the command, `'keys` a list of the key sequences that run it, each written as `bind-key!` takes it, and `'doc` the first line of its doc. The commands keys run come first, ordered by their first key; then each built-in command no key runs, with no keys, by name. Insert-mode keys are left out |
 
 `command-exists?` is `#t` for:
 

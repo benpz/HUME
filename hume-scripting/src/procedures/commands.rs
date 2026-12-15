@@ -1,5 +1,6 @@
 //! The command procedures: defining a command, listing the commands a key
-//! can run, `call!`'s frames and its dispatch of a native command.
+//! can run and running one as its key would, `call!`'s frames and its
+//! dispatch of a native command.
 
 use std::rc::Rc;
 
@@ -9,7 +10,7 @@ use crate::Rooted;
 use crate::ScriptValue;
 use crate::attribution::{EntryId, Owner};
 use crate::command_procs::{CommandProc, MappableProc, TypedProc};
-use crate::host::{CallTarget, CommandReads, NativeCall};
+use crate::host::{CallTarget, CommandReads, FocusedHandle, NativeCall};
 use crate::procedures::plugins::{self, Failures};
 use crate::run_state::RunState;
 use crate::types::{ScriptCmdBody, ScriptCmdDef, ScriptTypedCmdBody, ScriptTypedCmdDef};
@@ -39,6 +40,19 @@ pub(crate) fn key_commands(
             })
             .collect(),
     ))
+}
+
+/// Queues the editor command `name` to run at `pane` as a key press bound
+/// to it would run it, once the calling code has returned.
+pub(crate) fn run_command_as_key(
+    run: &mut RunState<'_>,
+    pane: FocusedHandle,
+    name: &str,
+) -> Result<(), String> {
+    run.host
+        .live_write()?
+        .commands()
+        .queue_command_as_key(pane, name)
 }
 
 /// The first argument of a native command called through `call!`.

@@ -3,6 +3,7 @@
 
 use crate::attribution::EntryId;
 use crate::command_procs::{CommandProc, MappableProc};
+use crate::procedures::panes::FocusedHandle;
 use crate::types::{ScriptCmdDef, ScriptTypedCmdDef};
 use hume_core::{BufferId, CommandArg, Count, PaneHandle};
 
@@ -221,6 +222,12 @@ pub trait CommandDispatch {
         pane: PaneHandle,
         call: NativeCall,
     ) -> Result<bool, String>;
+
+    /// Queues the editor command `name` to run at `pane` as a key press
+    /// bound to it would run it, once the calling code has returned. `Err`
+    /// when `pane` no longer shows its buffer or is not the focused pane,
+    /// or `name` names no editor command.
+    fn queue_command_as_key(&mut self, pane: FocusedHandle, name: &str) -> Result<(), String>;
 }
 
 /// The group a session's native commands run in, which only the session

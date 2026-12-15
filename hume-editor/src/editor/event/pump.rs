@@ -286,9 +286,10 @@ impl Editor {
     }
 
     /// Run one snapshot of `pending_work` in queued order: event handlers
-    /// fire one event at a time, and a contiguous run of unguarded `Call`s
-    /// goes to `run_script_calls` as one batch before the next
-    /// `Event` (or end of batch). Each call still runs in its own Scheme
+    /// fire one event at a time, a command queued to run as its key would
+    /// runs alone, and a contiguous run of unguarded `Call`s goes to
+    /// `run_script_calls` as one batch before the next item (or end of
+    /// batch). Each call still runs in its own Scheme
     /// session; the batch shares one host borrow and one application of
     /// the effects. A guarded `Call` runs alone through
     /// [`Self::run_guarded`]. `.` also runs a read's or pick's callback
@@ -306,6 +307,7 @@ impl Editor {
                     self.react_to_event(&event);
                     self.fire_one_event(event);
                 }
+                PendingWork::CommandAsKey { pane, name } => self.run_command_as_key(pane, &name),
                 PendingWork::Call {
                     call,
                     guard: Some(guard),
