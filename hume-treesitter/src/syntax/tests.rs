@@ -14,7 +14,7 @@ use crate::layers::SyntaxLayer;
 use crate::parse_worker::{ParseDone, ParseOutcome, ParseRequest, ParsedLayers};
 use crate::registry::{GrammarBundle, GrammarSnapshot, LanguageId};
 use crate::test_support::{empty_langs, fixture_markdown};
-use test_fixtures::{grammar_query_path, require_grammars};
+use test_fixtures::require_grammars;
 
 fn make_bundle(name: &str, symbol: &str) -> Arc<GrammarBundle> {
     crate::test_support::make_bundle(name, symbol, "", &[])
@@ -24,8 +24,7 @@ fn make_bundle(name: &str, symbol: &str) -> Arc<GrammarBundle> {
 /// instead of an empty query, needed to assert `spans_in` actually
 /// produces scopes, not just that a tree exists.
 fn make_bundle_with_real_highlights(name: &str, symbol: &str) -> Arc<GrammarBundle> {
-    let highlights_src =
-        std::fs::read_to_string(grammar_query_path(name)).expect("highlights.scm should exist");
+    let highlights_src = crate::test_support::fixture_highlights(name);
     crate::test_support::make_bundle(name, symbol, &highlights_src, &[])
 }
 
@@ -361,7 +360,7 @@ fn bake_mid_chain_gap_rejected() {
 
 /// Installs a markdown root with a rust fenced-code injection layer, edits
 /// text before the fenced block, bakes, and checks the injected layer's
-/// `ranges` (the copy `layer_covers_line` consults) moved with the edit
+/// `ranges` (the copy `layer_covers` consults) moved with the edit
 /// instead of staying at the pre-edit byte offset.
 #[test]
 fn bake_moves_injected_layer_ranges_with_an_edit() {

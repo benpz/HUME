@@ -1,6 +1,7 @@
 use hume_engine::interval_sweep::{TieBreak, flatten_overlapping_spans};
 
 use super::*;
+use crate::test_support::fixture_highlights;
 
 fn s(n: u16) -> ScopeId {
     ScopeId(n)
@@ -390,4 +391,167 @@ fn a_window_of_a_line_gets_its_own_spans_cut_to_it() {
 
     let (spans, _) = rust_spans_in(highlights, RUST_LOCALS, text, 26..31);
     assert_eq!(spans, [piece("pha", parameter)]);
+}
+
+/// What [`string_literals`] gives over the chars `window` of `source` parsed
+/// by the `name` grammar with `highlights` as its highlight query, as sorted
+/// `(quote, open, close)` triples.
+fn strings_in(
+    name: &str,
+    symbol: &str,
+    highlights: &str,
+    source: &str,
+    (start, end): (usize, usize),
+) -> Vec<Literal> {
+    test_fixtures::require_grammars(&[name]);
+    let (bundle, _) = crate::test_support::compile_bundle(
+        name,
+        symbol,
+        highlights,
+        &[],
+        &mut ScopeRegistry::new(),
+    );
+    let (syntax, text) = crate::test_support::syntax_with(bundle, source);
+    let chars = |quotes: ExclusiveRange<CharOffset>| (quotes.start.index(), quotes.end.index());
+    let mut got: Vec<Literal> = string_literals(
+        syntax.layers().expect("a committed tree"),
+        &text,
+        ExclusiveRange::new(CharOffset::new(start), CharOffset::new(end)),
+    )
+    .into_iter()
+    .map(|literal| {
+        (
+            literal.quote(),
+            chars(literal.open()),
+            chars(literal.close()),
+        )
+    })
+    .collect();
+    got.sort_unstable();
+    got
+}
+
+/// A string literal's quote char and the `(start, end)` chars of its opening
+/// and closing quotes.
+type Literal = (char, (usize, usize), (usize, usize));
+
+#[test]
+fn string_literals_are_the_strings_the_highlights_capture_by_their_quotes() {
+    let got = strings_in(
+        "rust",
+        "tree_sitter_rust",
+        &fixture_highlights("rust"),
+        "let s = \"a\\\"b\"; let t = r#\"x\"y\"#;\n",
+        (0, 34),
+    );
+    assert_eq!(got, [('"', (8, 9), (13, 14)), ('"', (26, 27), (30, 31))]);
+}
+
+#[test]
+fn a_window_inside_a_string_gives_only_the_string_holding_it() {
+    let got = strings_in(
+        "rust",
+        "tree_sitter_rust",
+        &fixture_highlights("rust"),
+        "let s = \"a\\\"b\"; let t = r#\"x\"y\"#;\n",
+        (28, 29),
+    );
+    assert_eq!(got, [('"', (26, 27), (30, 31))]);
+}
+
+#[test]
+fn string_literals_hold_a_quoted_html_attribute_value() {
+    let got = strings_in(
+        "html",
+        "tree_sitter_html",
+        &fixture_highlights("html"),
+        "<p title='a\\'b'></p>\n",
+        (0, 20),
+    );
+    assert_eq!(got, [('\'', (9, 10), (12, 13))]);
+}
+
+#[test]
+fn a_string_reaching_past_the_chars_asked_for_is_whole() {
+    let got = strings_in(
+        "rust",
+        "tree_sitter_rust",
+        &fixture_highlights("rust"),
+        "let s = \"a\nb\";\n",
+        (0, 10),
+    );
+    assert_eq!(got, [('"', (8, 9), (12, 13))]);
+}
+
+#[test]
+fn a_string_subscope_capture_is_a_string() {
+    let got = strings_in(
+        "rust",
+        "tree_sitter_rust",
+        "(string_literal) @string.special\n",
+        "let s = \"a\";\n",
+        (0, 12),
+    );
+    assert_eq!(got, [('"', (8, 9), (10, 11))]);
+}
+
+#[test]
+fn a_query_capturing_no_strings_gives_none() {
+    let got = strings_in(
+        "rust",
+        "tree_sitter_rust",
+        "(identifier) @variable\n",
+        "let s = \"a\";\n",
+        (0, 12),
+    );
+    assert_eq!(got, []);
+}
+
+#[test]
+fn string_literals_come_only_from_the_chars_asked_for() {
+    let source = "let s = \"a\";\nlet t = \"b\";\nlet u = \"c\";\n";
+    let got = strings_in(
+        "rust",
+        "tree_sitter_rust",
+        &fixture_highlights("rust"),
+        source,
+        (13, 26),
+    );
+    assert_eq!(got, [('"', (21, 22), (23, 24))]);
+}
+
+#[test]
+fn a_triple_quoted_string_s_quotes_are_all_three_runs() {
+    let got = strings_in(
+        "python",
+        "tree_sitter_python",
+        &fixture_highlights("python"),
+        "s = \"\"\"abc\"\"\"\n",
+        (0, 13),
+    );
+    assert_eq!(got, [('"', (4, 7), (10, 13))]);
+}
+
+#[test]
+fn an_empty_string_s_quotes_are_side_by_side() {
+    let got = strings_in(
+        "python",
+        "tree_sitter_python",
+        &fixture_highlights("python"),
+        "u = \"\"\n",
+        (0, 6),
+    );
+    assert_eq!(got, [('"', (4, 5), (5, 6))]);
+}
+
+#[test]
+fn a_docstring_asked_for_on_its_middle_line_is_whole() {
+    let got = strings_in(
+        "python",
+        "tree_sitter_python",
+        &fixture_highlights("python"),
+        "w = \"\"\"\nline\n\"\"\"\n",
+        (8, 13),
+    );
+    assert_eq!(got, [('"', (4, 7), (13, 16))]);
 }

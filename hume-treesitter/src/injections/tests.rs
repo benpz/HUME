@@ -4,15 +4,14 @@ use super::*;
 use crate::registry::{GrammarBundle, GrammarSnapshot};
 use crate::test_support::{fixture_markdown, parse, whole_text_prior};
 use hume_core::OptionalQuery;
-use test_fixtures::{grammar_query_path, require_grammars};
+use test_fixtures::require_grammars;
 
 /// Load a real grammar fixture with an optional custom injections source
 /// (overriding whatever `injections.scm` the fixture ships, if any),
 /// keeps each test's injection query minimal and self-contained rather
 /// than depending on upstream Helix query wording.
 fn make_bundle(name: &str, symbol: &str, injections_src: Option<&str>) -> Arc<GrammarBundle> {
-    let highlights_src =
-        std::fs::read_to_string(grammar_query_path(name)).expect("read highlights.scm");
+    let highlights_src = crate::test_support::fixture_highlights(name);
     crate::test_support::make_bundle(
         name,
         symbol,

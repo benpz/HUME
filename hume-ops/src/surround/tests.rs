@@ -111,9 +111,12 @@ fn surround_paren_open_joined_to_a_prepend_mark() {
 
 // ── Surround of a typed character ────────────────────────────────────────
 
-/// `cmd_surround_select` for the character `ch`.
+/// `m s` with the character `ch`, where no parser finds a string.
 fn select(ch: char) -> impl Fn(EditState, usize, MotionMode) -> Option<EditState> {
-    move |state, count, mode| cmd_surround_select(state, count, mode, ch)
+    move |state, _, _| match SurroundPair::of(ch) {
+        SurroundPair::Bracket { open, close } => select_bracket_pair(state, open, close),
+        SurroundPair::Same(quote) => select_quote_pair(state, quote, &|_| Vec::new()),
+    }
 }
 
 #[test]
@@ -172,11 +175,10 @@ fn surround_close_bracket_finds_its_pair() {
 
 #[test]
 fn surround_double_quote_with_no_quotes_finds_nothing() {
-    assert_finds_nothing!("he-[l]>lo\n", |(text, sels)| cmd_surround_select(
+    assert_finds_nothing!("he-[l]>lo\n", |(text, sels)| select('"')(
         test_fixtures::testing::state(text, sels),
         0,
-        MotionMode::Move,
-        '"'
+        MotionMode::Move
     ));
 }
 

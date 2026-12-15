@@ -13,8 +13,12 @@ use hume_rope::offset::{CharOffset, ExclusiveRange};
 
 fn resolve(text: &str, pos: usize) -> Option<(usize, usize)> {
     let text = BufferText::from(text);
-    find_tightest_bracket_pair(&text, text.snap(CharOffset::new(pos)))
-        .map(|r| (r.start().offset().index(), r.last().offset().index()))
+    find_tightest_bracket_pair(&text, text.snap(CharOffset::new(pos))).map(|pair| {
+        (
+            pair.open.start().offset().index(),
+            pair.close.start().offset().index(),
+        )
+    })
 }
 
 #[test]

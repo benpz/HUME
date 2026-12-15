@@ -150,8 +150,26 @@ pub(super) fn seek_pane_motion(
     t: CommandPane,
     f: impl FnOnce(hume_editing::state::EditState) -> Option<hume_editing::state::EditState>,
 ) -> Result<(), CommandError> {
+    seek_buffer_motion(state, view, t, |_, st| f(st))
+}
+
+/// [`seek_pane_motion`] for a motion that also reads the buffer it moves
+/// in, such as its syntax tree.
+pub(super) fn seek_buffer_motion(
+    state: &mut EditorState,
+    view: &EngineView,
+    t: CommandPane,
+    f: impl FnOnce(&Buffer, hume_editing::state::EditState) -> Option<hume_editing::state::EditState>,
+) -> Result<(), CommandError> {
     let buf = t.bid(view);
-    if doc_ops::seek_doc_motion(&state.buffers, &mut state.panes.entries, t.pid(), buf, f) {
+    let buffer = state.buffers.get(buf);
+    if doc_ops::seek_doc_motion(
+        &state.buffers,
+        &mut state.panes.entries,
+        t.pid(),
+        buf,
+        |st| f(buffer, st),
+    ) {
         Ok(())
     } else {
         Err(CommandError::transient("no match"))
@@ -404,6 +422,7 @@ mod pane;
 mod paste;
 mod pipe;
 mod pipeline;
+mod quote;
 mod register_write;
 mod scroll;
 mod search;

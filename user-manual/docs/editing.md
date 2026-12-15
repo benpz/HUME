@@ -288,7 +288,7 @@ The surround commands, under the `m` prefix, select or wrap delimiter pairs. See
 | `m s` + char | Select the pair of that character around each selection (both ends) |
 | `m w` + char | Wrap each selection with a delimiter pair |
 
-To delete or replace a pair, select it with `m s` and then act: `m s (` then `d` deletes the parentheses, `r` replaces them. A bracket finds its matching bracket, counting the ones nested inside. Any other character, such as `"` or `*`, pairs with the next one of it on the same line, skipping any escaped with `\`: `m s *` in `*foo*` selects both `*`.
+To delete or replace a pair, select it with `m s` and then act: `m s (` then `d` deletes the parentheses, `r` replaces them. A bracket finds its matching bracket, counting the ones nested inside. Any other character, such as `"` or `*`, pairs as the quote text objects do (see [Text objects](selections.md#text-objects)): with the next one of it on the same line, or, inside a string the language's grammar recognizes, as that string's own quotes. `m s *` in `*foo*` selects both `*`.
 
 <div class="key-demo">
 <strong>Cursor inside, press <code>m</code> <code>s</code> <code>(</code></strong><br>

@@ -2292,6 +2292,7 @@ mod plum_git;
 mod plum_helpers;
 mod popup_format;
 mod position_stores;
+mod quote_strings;
 mod read_only_buffer;
 mod read_only_lock;
 mod read_only_view;

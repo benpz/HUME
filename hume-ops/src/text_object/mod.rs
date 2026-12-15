@@ -23,10 +23,7 @@ pub use bracket::{
 };
 pub use line::{cmd_around_line, cmd_inner_line};
 pub use paragraph::{cmd_around_paragraph, cmd_inner_paragraph};
-pub use quote::{
-    cmd_around_backtick, cmd_around_double_quote, cmd_around_single_quote, cmd_inner_backtick,
-    cmd_inner_double_quote, cmd_inner_single_quote,
-};
+pub use quote::{around_quote, inner_quote};
 pub use word::{
     apply_nearest_word_result, cmd_around_uppercase_word, cmd_around_word,
     cmd_inner_uppercase_word, cmd_inner_word, cmd_select_word_nearest_on_line,
@@ -101,13 +98,6 @@ pub fn seek_text_object_by_mode(
 
 #[cfg(test)]
 mod tests;
-
-/// The clusters strictly between a delimiter pair's first and last cluster,
-/// or `None` when the delimiters are adjacent.
-pub(super) fn inner_of_pair(text: &BufferText, pair: ClusterRange) -> Option<ClusterRange> {
-    let start = text.clusters().next(pair.start())?;
-    ClusterRange::between(text.full_slice(), start, pair.last().into())
-}
 
 /// Shrinks `range` inward until both ends sit on non-blank clusters (per
 /// [`blank_class`]). `None` if the whole range is blank.

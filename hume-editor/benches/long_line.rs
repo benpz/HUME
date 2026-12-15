@@ -8,9 +8,12 @@
 //! Markdown whose delimiters and link targets are concealed. That line sits
 //! below the cursor's, which would reveal it: with wrapping off, under a line
 //! as long whose end the cursor is on, so the scan reaches its end too.
+//! The `quote_pair` group times `m a "` and `m i "`, alternating, on the
+//! line under the syntax size limit, from one string and from 200, and
+//! `m a "` from outside any string, which finds none.
 
 use criterion::{Criterion, criterion_group, criterion_main};
-use hume_editor::testing::{LONG_LINE_MARKS, LongLineBench, LongLineSample};
+use hume_editor::testing::{Keys, LONG_LINE_MARKS, LongLineBench, LongLineSample};
 
 const M: usize = 1_000_000;
 
@@ -106,5 +109,37 @@ fn bench_long_line(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, bench_long_line);
+fn bench_quote_pair(c: &mut Criterion) {
+    let root = tempfile::tempdir().expect("a temp dir");
+    test_fixtures::install_fixture_grammars(&root.path().join("data/grammars"), &["json"]);
+    let mut group = c.benchmark_group("quote_pair");
+    group.sample_size(10);
+    let around = Keys::parse("ma\"");
+    let inner = Keys::parse("mi\"");
+    for (id, keys, selections) in [
+        ("900K/1_selection", "/Q<ret>", 1),
+        ("900K/200_selections", "xsQ<ret>", LONG_LINE_MARKS),
+    ] {
+        let mut bench = LongLineBench::new(root.path(), json(1, 900_000), false, true, keys);
+        assert_eq!(bench.selection_count(), selections);
+        bench.press(&around);
+        assert_eq!(bench.primary_text(), "\"Q\"");
+        bench.press(&inner);
+        assert_eq!(bench.primary_text(), "Q");
+        let mut flip = false;
+        group.bench_function(id, |b| {
+            b.iter(|| {
+                flip = !flip;
+                bench.press(if flip { &around } else { &inner });
+            });
+        });
+    }
+    let mut bench = LongLineBench::new(root.path(), json(1, 900_000), false, true, "/:<ret>");
+    bench.press(&around);
+    assert_eq!(bench.primary_text(), ":");
+    group.bench_function("900K/outside_strings", |b| b.iter(|| bench.press(&around)));
+    group.finish();
+}
+
+criterion_group!(benches, bench_long_line, bench_quote_pair);
 criterion_main!(benches);

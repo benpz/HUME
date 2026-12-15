@@ -9,6 +9,7 @@ use hume_core::Count;
 use hume_editing::edit::Edited;
 use hume_editing::state::EditState;
 use hume_engine::pipeline::EngineView;
+use hume_ops::pair::ParsedStrings;
 use hume_ops::search::SearchDirection;
 use hume_ops::{LineEnd, MotionMode, WordCtx};
 use hume_treesitter::textobjects::{Direction, ObjectKind, ObjectSpan};
@@ -235,15 +236,21 @@ pub(in crate::editor) type EditFn = fn(EditState) -> Edited;
 #[derive(Clone, Copy)]
 pub(in crate::editor) enum SelectionBody {
     Plain(fn(EditState, usize, MotionMode) -> EditState),
-    /// A command that searches from each selection for a target (a
-    /// character, pair, quote or paragraph): `None` when no selection found
-    /// one, and the pipeline then refuses the command.
+    /// A command that searches from each selection for a target (a bracket
+    /// pair, a matching bracket or tag, or a paragraph): `None` when no
+    /// selection found one, and the pipeline then refuses the command.
     Seek(fn(EditState, usize, MotionMode) -> Option<EditState>),
     Word(fn(EditState, usize, WordCtx<'_>) -> EditState),
     /// `goto-line-end`, whose landing the pipeline resolves per pane through
     /// `line_end_for`.
     LineEnd(fn(EditState, usize, MotionMode, LineEnd) -> EditState),
     Structural(StructuralBody),
+    /// `m i`/`m a` with a quote char, run through `commands/quote.rs`,
+    /// which reads the strings the buffer's grammars parse.
+    Quote {
+        quote: char,
+        object: fn(EditState, MotionMode, char, &ParsedStrings<'_>) -> Option<EditState>,
+    },
 }
 
 /// A structural command as data (kind × span, kind × direction), run by the

@@ -2,6 +2,7 @@
 //! inside delimiters or on a line of its own.
 
 use super::super::*;
+use super::{around, around_in, inner, unmarked};
 use test_fixtures::assert_state;
 use test_fixtures::unicode::{ALL, IDEO_SPACE, NBSP, non_blank, standalone};
 
@@ -40,11 +41,7 @@ fn inner_double_quote_selects_the_sample() {
     for s in standalone() {
         assert_state!(
             &format!("x\n\"-[{s}]>\"\n"),
-            |(text, sels)| cmd_inner_double_quote(
-                test_fixtures::testing::state(text, sels),
-                0,
-                MotionMode::Move
-            ),
+            inner('"'),
             &format!("x\n\"-[{s}]>\"\n")
         );
     }
@@ -55,11 +52,7 @@ fn around_double_quote_selects_the_quotes_and_the_sample() {
     for s in standalone() {
         assert_state!(
             &format!("x\n\"-[{s}]>\"\n"),
-            |(text, sels)| cmd_around_double_quote(
-                test_fixtures::testing::state(text, sels),
-                0,
-                MotionMode::Move
-            ),
+            around('"'),
             &format!("x\n-[\"{s}\"]>\n")
         );
     }
@@ -191,12 +184,20 @@ fn around_single_quote_skips_an_escaped_quote_after_the_sample() {
     for s in standalone() {
         assert_state!(
             &format!("x\n'-[{s}]>\\'y'\n"),
-            |(text, sels)| cmd_around_single_quote(
-                test_fixtures::testing::state(text, sels),
-                0,
-                MotionMode::Move
-            ),
+            around('\''),
             &format!("x\n-['{s}\\'y']>\n")
+        );
+    }
+}
+
+#[test]
+fn around_double_quote_in_a_parsed_string_selects_the_sample_and_its_quotes() {
+    for s in standalone() {
+        let string_end = 2 + "r\"\\\"".chars().count() + s.chars().count();
+        assert_state!(
+            &format!("x\nr\"-[{s}]>\\\"\n"),
+            around_in('"', &[unmarked(2, string_end)]),
+            &format!("x\nr-[\"{s}\\\"]>\n")
         );
     }
 }

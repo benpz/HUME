@@ -11,13 +11,13 @@
 
 use crate::MotionMode;
 use crate::edit::apply_edit;
-use crate::pair::{find_bracket_pair, find_quote_pair};
+use crate::pair::{Delimiters, ParsedStrings, QuotePairs, find_bracket_pair};
 use hume_editing::edit::Edited;
 use hume_editing::edit::Landing;
-use hume_editing::selection::Selection;
+use hume_editing::selection::{Facing, Selection};
 use hume_editing::state::EditState;
 use hume_editing::text::BufferText;
-use hume_rope::cluster::{ClusterRange, ClusterStart};
+use hume_rope::cluster::ClusterStart;
 
 // ── Pair lookup ──────────────────────────────────────────────────────────────
 
@@ -121,14 +121,14 @@ pub(crate) fn smart_replace_char(replacement: char, current: char, sel_index: us
 
 // ── Select surrounding delimiters ────────────────────────────────────────────
 
-/// Shared implementation: map each selection to two cursors on the pair's
-/// delimiter clusters. A selection with no pair is kept as it is, and the
-/// result is `None` when no selection has one.
+/// Shared implementation: map each selection to two selections, one on each
+/// of the pair's delimiters. A selection with no pair is kept as it is, and
+/// the result is `None` when no selection has one.
 fn select_surround(
     state: EditState,
-    find_pair: impl Fn(&BufferText, ClusterStart) -> Option<ClusterRange>,
+    find_pair: impl Fn(&BufferText, ClusterStart) -> Option<Delimiters>,
 ) -> Option<EditState> {
-    let pairs: Vec<Option<ClusterRange>> = state
+    let pairs: Vec<Option<Delimiters>> = state
         .view()
         .iter()
         .map(|sel| find_pair(sel.text(), sel.head()))
@@ -137,10 +137,10 @@ fn select_surround(
         return None;
     }
     Some(state.flat_map(|sel| {
-        let (first, second) = match pairs[sel.index()] {
+        let (first, second) = match &pairs[sel.index()] {
             Some(pair) => (
-                Selection::cursor(pair.start()),
-                Some(Selection::cursor(pair.last())),
+                Selection::covering(pair.open, Facing::Forward),
+                Some(Selection::covering(pair.close, Facing::Forward)),
             ),
             None => (sel.selection(), None),
         };
@@ -153,7 +153,7 @@ fn select_surround(
 macro_rules! surround_cmd {
     ($name:ident, $open:literal, $close:literal) => {
         pub fn $name(state: EditState, _count: usize, _mode: MotionMode) -> Option<EditState> {
-            select_surround(state, |t, pos| find_bracket_pair(t, pos, $open, $close))
+            select_bracket_pair(state, $open, $close)
         }
     };
 }
@@ -163,21 +163,39 @@ surround_cmd!(cmd_surround_bracket, '[', ']');
 surround_cmd!(cmd_surround_brace, '{', '}');
 surround_cmd!(cmd_surround_angle, '<', '>');
 
-/// Select the pair of `ch` around each selection: the bracket pair `ch`
-/// opens or closes, nesting counted, or else two occurrences of `ch` on the
-/// line, paired in order.
-pub fn cmd_surround_select(
-    state: EditState,
-    _count: usize,
-    _mode: MotionMode,
-    ch: char,
-) -> Option<EditState> {
-    match pair_for_char(ch).filter(|&(open, close)| open != close) {
-        Some((open, close)) => {
-            select_surround(state, |t, pos| find_bracket_pair(t, pos, open, close))
+/// What `m s` with a char pairs: the bracket pair the char opens or
+/// closes, or else two of the char itself.
+#[derive(Clone, Copy)]
+pub enum SurroundPair {
+    Bracket { open: char, close: char },
+    Same(char),
+}
+
+impl SurroundPair {
+    pub fn of(ch: char) -> Self {
+        match pair_for_char(ch).filter(|&(open, close)| open != close) {
+            Some((open, close)) => Self::Bracket { open, close },
+            None => Self::Same(ch),
         }
-        None => select_surround(state, |t, pos| find_quote_pair(t, pos, ch)),
     }
+}
+
+/// Select the `open`/`close` bracket pair around each selection, nesting
+/// counted.
+pub fn select_bracket_pair(state: EditState, open: char, close: char) -> Option<EditState> {
+    select_surround(state, |t, pos| find_bracket_pair(t, pos, open, close))
+}
+
+/// Select the `quote` pair around each selection: the quotes of a string
+/// literal of `quote` that `strings` finds, each run of them whole, or else
+/// two occurrences of `quote` on the line, paired in order.
+pub fn select_quote_pair(
+    state: EditState,
+    quote: char,
+    strings: &ParsedStrings<'_>,
+) -> Option<EditState> {
+    let pairs = QuotePairs::new(quote, strings);
+    select_surround(state, |t, pos| pairs.enclosing(t, pos))
 }
 
 #[cfg(test)]

@@ -79,7 +79,37 @@ pub(super) fn markdown_editor_with_queries(
     markdown_helix: &[OptionalQuery],
     rust_helix: &[OptionalQuery],
 ) -> (Editor, hume_core::BufferId) {
-    let mut ed = Editor::for_testing(hume_editing::text::BufferText::from(source));
+    with_markdown(
+        Editor::for_testing(hume_editing::text::BufferText::from(source)),
+        dirs,
+        registered,
+        markdown_helix,
+        rust_helix,
+    )
+}
+
+/// [`markdown_editor`] over the marker-DSL `marked`, its selections placed.
+pub(super) fn marked_markdown_editor(marked: &str) -> Editor {
+    require_fixtures();
+    let (ed, _) = with_markdown(
+        editor_from(marked),
+        &Dirs::none(),
+        &[],
+        &[OptionalQuery::Injections],
+        &[],
+    );
+    ed
+}
+
+/// `ed` with the grammars and queries [`markdown_editor_with_queries`]
+/// gives, its focused buffer set to markdown and parsed.
+fn with_markdown(
+    mut ed: Editor,
+    dirs: &Dirs,
+    registered: &[&str],
+    markdown_helix: &[OptionalQuery],
+    rust_helix: &[OptionalQuery],
+) -> (Editor, hume_core::BufferId) {
     let bid = ed.focused_buffer_id();
 
     ed.state

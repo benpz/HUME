@@ -292,6 +292,9 @@ pub(in crate::editor) enum SyntaxUse<'a> {
     Folds,
     /// The captures of a script's query over the layers of this language.
     Captures(LanguageId),
+    /// The strings the highlight queries capture, whose quotes quote
+    /// pairing selects.
+    Strings,
     /// The highlight scope a position read resolves through: the root
     /// language's layers and any it injects. A highlight query ships with
     /// every bundle, so a pending reparse can change those spans and this
@@ -326,6 +329,8 @@ pub(in crate::editor) enum SyntaxUse<'a> {
 ///   `object_spans` would return nothing anyway. An edit that adds a new
 ///   injected layer with one is missed for that one keypress;
 /// - for [`SyntaxUse::Indent`], no layer has an indents query;
+/// - for [`SyntaxUse::Strings`], no layer's highlight query captures
+///   strings;
 /// - for [`SyntaxUse::Folds`], no layer has a fold query;
 /// - for [`SyntaxUse::InjectedLanguages`], the root grammar has no
 ///   injections query, so there is no layer but the root;
@@ -383,6 +388,10 @@ pub(in crate::editor) fn ensure_syntax_current(
             SyntaxUse::Captures(id) => {
                 syn.bundle().language == id || syn.bundle().injections.is_some()
             }
+            SyntaxUse::Strings => layers
+                .layers
+                .iter()
+                .any(|layer| layer.bundle.highlighter.marks_strings()),
             SyntaxUse::Highlights => true,
         };
     if !can_change {

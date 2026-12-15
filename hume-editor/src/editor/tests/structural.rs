@@ -42,10 +42,14 @@ pub(super) fn grammar_editor_undrained(
     ed
 }
 
-/// [`grammar_editor_undrained`] with `textobjects.scm` and the initial full
-/// parse drained.
-fn grammar_editor(name: &str, symbol: &str, source: &str) -> Editor {
-    let mut ed = grammar_editor_undrained(name, symbol, &[OptionalQuery::TextObjects], source);
+/// [`grammar_editor_undrained`] with the initial full parse drained.
+pub(super) fn grammar_editor(
+    name: &str,
+    symbol: &str,
+    queries: &[OptionalQuery],
+    source: &str,
+) -> Editor {
+    let mut ed = grammar_editor_undrained(name, symbol, queries, source);
     ed.reparse_stale_buffers();
     ed
 }
@@ -63,12 +67,22 @@ fn rust_editor_undrained(source: &str) -> Editor {
 /// real Helix-maintained `textobjects.scm`, what `:plum-install-grammar`
 /// actually fetches) attached and the initial parse drained.
 pub(super) fn rust_editor(source: &str) -> Editor {
-    grammar_editor("rust", "tree_sitter_rust", source)
+    grammar_editor(
+        "rust",
+        "tree_sitter_rust",
+        &[OptionalQuery::TextObjects],
+        source,
+    )
 }
 
 /// [`rust_editor`] for the `html` grammar.
 fn html_editor(source: &str) -> Editor {
-    grammar_editor("html", "tree_sitter_html", source)
+    grammar_editor(
+        "html",
+        "tree_sitter_html",
+        &[OptionalQuery::TextObjects],
+        source,
+    )
 }
 
 /// The text covered by the focused buffer's primary selection. A slice

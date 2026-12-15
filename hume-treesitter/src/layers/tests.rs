@@ -2,12 +2,12 @@ use test_fixtures::require_grammars;
 
 use hume_editing::text::BufferText;
 
-use super::{SyntaxLayer, SyntaxLayers, layer_covers_line};
+use super::{SyntaxLayer, SyntaxLayers, layer_covers};
 use crate::injections::InjectionSites;
 use crate::test_support::{make_bundle, open_grammar, range, test_language_id};
 use crate::textobjects::{ObjectKind, ObjectSpans, SpanSelector};
 
-// `layer_covers_line` and `languages_containing` read only a layer's
+// `layer_covers` and `languages_containing` read only a layer's
 // `ranges`, `depth` and language, so every layer parses an empty text.
 fn layer_of(name: &str, ranges: Vec<tree_sitter::Range>, depth: u8) -> SyntaxLayer {
     let symbol = format!("tree_sitter_{name}");
@@ -32,29 +32,29 @@ fn root_layer_with_empty_ranges_covers_every_line() {
     // depth 0 in practice, but the empty-ranges short-circuit doesn't
     // actually key off `depth`, so assert on the field it does check.
     let layer = layer_of("json", vec![], 1);
-    assert!(layer_covers_line(&layer, 0, 1));
-    assert!(layer_covers_line(&layer, 10_000, 10_001));
+    assert!(layer_covers(&layer, &(0..1)));
+    assert!(layer_covers(&layer, &(10_000..10_001)));
 }
 
 #[test]
 fn injected_layer_covers_a_line_inside_its_single_range() {
     require_grammars(&["json"]);
     let layer = layer_of("json", vec![range(10, 20)], 1);
-    assert!(layer_covers_line(&layer, 12, 15));
+    assert!(layer_covers(&layer, &(12..15)));
 }
 
 #[test]
 fn injected_layer_does_not_cover_a_line_entirely_before_its_range() {
     require_grammars(&["json"]);
     let layer = layer_of("json", vec![range(10, 20)], 1);
-    assert!(!layer_covers_line(&layer, 0, 5));
+    assert!(!layer_covers(&layer, &(0..5)));
 }
 
 #[test]
 fn injected_layer_does_not_cover_a_line_entirely_after_its_range() {
     require_grammars(&["json"]);
     let layer = layer_of("json", vec![range(10, 20)], 1);
-    assert!(!layer_covers_line(&layer, 25, 30));
+    assert!(!layer_covers(&layer, &(25..30)));
 }
 
 /// The multi-range case a real combined `markdown.inline` layer produces
@@ -67,11 +67,11 @@ fn injected_layer_binary_search_finds_a_non_first_range() {
     require_grammars(&["json"]);
     let layer = layer_of("json", vec![range(0, 10), range(20, 30), range(40, 50)], 1);
     assert!(
-        layer_covers_line(&layer, 22, 25),
+        layer_covers(&layer, &(22..25)),
         "must find the second range, not just check index 0"
     );
     assert!(
-        !layer_covers_line(&layer, 12, 15),
+        !layer_covers(&layer, &(12..15)),
         "gap between range 0 and range 1 must not count as covered"
     );
 }
@@ -81,13 +81,13 @@ fn injected_layer_boundary_is_half_open() {
     require_grammars(&["json"]);
     let layer = layer_of("json", vec![range(10, 20)], 1);
     // A line starting exactly at the range's end is adjacent, not
-    // overlapping: `line_start < end_byte` must be strict.
-    assert!(!layer_covers_line(&layer, 20, 25));
+    // overlapping: `bytes.start < end_byte` must be strict.
+    assert!(!layer_covers(&layer, &(20..25)));
     // A line ending exactly at the range's start likewise doesn't
-    // overlap: `partition_point`'s `start_byte < line_end` excludes it.
-    assert!(!layer_covers_line(&layer, 5, 10));
+    // overlap: `partition_point`'s `start_byte < bytes.end` excludes it.
+    assert!(!layer_covers(&layer, &(5..10)));
     // But a line covering the range's first byte does overlap.
-    assert!(layer_covers_line(&layer, 5, 11));
+    assert!(layer_covers(&layer, &(5..11)));
 }
 
 /// A markdown root with rust injected at `10..20` and `30..40`.

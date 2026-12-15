@@ -80,7 +80,7 @@ Text objects select structured regions in one step. They use the `m` prefix: `m 
 
 Closing brackets work as well as opening ones: `m i )` is the same as `m i (`, and likewise for `]`, `}`, and `>`.
 
-A quote escaped with `\`, such as the one in `'it\'s'`, is part of the text between the quotes, not one of them.
+Inside a string the language's grammar recognizes, the quote objects select that string by its own quotes: the whole run of quotes on each side when it opens with several, across lines when it spans them, and whatever it holds between them. Elsewhere quotes pair on the cursor's line, and a quote escaped with `\` is part of the text, not one of the pair: `m a '` in `'it\'s'` selects the whole string.
 
 A text object with nothing to select, such as `m i (` outside any parentheses or `m i p` on an empty line, shows "no match" and leaves the selections as they were. The word and line objects stay silent when they have nothing to select.
 

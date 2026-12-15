@@ -4,7 +4,7 @@ use hume_editing::state::EditState;
 use hume_editing::text::BufferText;
 use hume_rope::cluster::{ClusterRange, ClusterStart};
 
-use super::{inner_of_pair, seek_text_object_by_mode};
+use super::seek_text_object_by_mode;
 use crate::MotionMode;
 use crate::pair::find_bracket_pair;
 
@@ -14,7 +14,7 @@ fn inner_bracket(
     open: char,
     close: char,
 ) -> Option<ClusterRange> {
-    inner_of_pair(text, find_bracket_pair(text, pos, open, close)?)
+    find_bracket_pair(text, pos, open, close)?.inner(text)
 }
 
 macro_rules! bracket_cmds {
@@ -28,7 +28,7 @@ macro_rules! bracket_cmds {
             mode: MotionMode,
         ) -> Option<EditState> {
             seek_text_object_by_mode(state, mode, |t, pos| {
-                find_bracket_pair(t, pos, $open, $close)
+                find_bracket_pair(t, pos, $open, $close).map(|pair| pair.around())
             })
         }
     };

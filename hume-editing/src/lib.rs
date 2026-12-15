@@ -36,6 +36,7 @@ mod line_diff;
 pub mod marked;
 pub mod selection;
 pub mod state;
+pub mod string_literal;
 pub mod tab_style;
 pub mod text;
 pub mod tracked;

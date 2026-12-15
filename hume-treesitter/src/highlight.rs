@@ -1,10 +1,12 @@
 use std::ops::Range;
 use std::sync::Mutex;
 
-use hume_engine::theme::ScopeRegistry;
+use hume_editing::string_literal::StringLiteral;
+use hume_editing::text::BufferText;
+use hume_engine::theme::{ScopeRegistry, fallback_chain};
 use hume_engine::types::ScopeId;
 use hume_rope::column::ByteCol;
-use hume_rope::offset::ExclusiveRange;
+use hume_rope::offset::{CharOffset, ExclusiveRange};
 use streaming_iterator::StreamingIterator;
 use tree_sitter::{Query, QueryCursor};
 
@@ -37,6 +39,41 @@ impl<'a> tree_sitter::TextProvider<&'a [u8]> for RopeProvider<'a> {
             .unwrap_or_else(|| self.0.byte_slice(0..0));
         slice.chunks().map(str::as_bytes)
     }
+}
+
+/// The chars of `rope` that its `bytes` hold.
+pub(crate) fn byte_chars(rope: &ropey::Rope, bytes: Range<usize>) -> ExclusiveRange<CharOffset> {
+    ExclusiveRange::new(
+        CharOffset::new(rope.byte_to_char(bytes.start)),
+        CharOffset::new(rope.byte_to_char(bytes.end)),
+    )
+}
+
+/// The string literal `node` of `text`, resolved with the chars between its
+/// delimiters when its children mark them. A first child at the node's start
+/// is the opening delimiter and the content starts past it; any other first
+/// child is content and starts it. The content ends the same way at the last
+/// child. A node with no children marks no content. `None` for a node that
+/// is no quoted string.
+fn string_literal(text: &BufferText, node: &tree_sitter::Node) -> Option<StringLiteral> {
+    let rope = text.rope();
+    let content = node
+        .child(0)
+        .zip(node.child(node.child_count().saturating_sub(1)));
+    let content = content.and_then(|(first, last)| {
+        let start = if first.start_byte() == node.start_byte() {
+            first.end_byte()
+        } else {
+            first.start_byte()
+        };
+        let end = if last.end_byte() == node.end_byte() {
+            last.start_byte()
+        } else {
+            last.end_byte()
+        };
+        (start <= end).then(|| byte_chars(rope, start..end))
+    });
+    StringLiteral::resolve(text, byte_chars(rope, node.byte_range()), content)
 }
 
 // TreeSitterHighlighter
@@ -84,10 +121,10 @@ impl PatternDirectives for Locality {
 ///
 /// One instance is shared (via `Arc`) across every buffer of a given
 /// language and every syntax layer using that language: capture names are
-/// interned once, at construction. `collect_line_spans` is the sole entry
-/// point; `layer_highlights_for_line` (below) drives it per buffer line,
-/// merging captures across all of a buffer's syntax layers before flattening
-/// overlaps.
+/// interned once, at construction. `layer_highlights_for_line` (below)
+/// drives `collect_line_spans` per buffer line, merging captures across all
+/// of a buffer's syntax layers before flattening overlaps; `string_literals`
+/// drives `collect_strings` for the string literals alone.
 ///
 /// # Byte offsets
 ///
@@ -99,6 +136,9 @@ pub struct TreeSitterHighlighter {
     capture_scopes: Vec<Option<ScopeId>>,
     /// Per pattern, the nodes it applies to.
     localities: Vec<Locality>,
+    /// The indices of the captures an enabled pattern names `string` or one
+    /// of its subscopes.
+    string_captures: Vec<u32>,
     /// Reused query cursor: tree-sitter recommends reuse to amortise its
     /// internal allocation. `Mutex` because renders run through a shared
     /// `&TreeSitterHighlighter`; never contended in practice (rendering is
@@ -119,7 +159,17 @@ impl TreeSitterHighlighter {
         registry: &mut ScopeRegistry,
         skips: &mut QuerySkips,
     ) -> Self {
-        let localities = parse_patterns(&mut query, source, &mut skips.patterns).parsed;
+        let patterns = parse_patterns(&mut query, source, &mut skips.patterns);
+        let string_captures = query
+            .capture_names()
+            .iter()
+            .enumerate()
+            .filter(|&(idx, name)| {
+                patterns.captures(idx) && fallback_chain(name).any(|scope| scope == "string")
+            })
+            .map(|(idx, _)| idx as u32)
+            .collect();
+        let localities = patterns.parsed;
         // Leading-underscore captures (e.g. `@_f`, `@_lib`) are the queries'
         // convention for pattern-internal predicate helpers, never meant to
         // be styled, so map them to `None` so they never emit a span.
@@ -137,7 +187,39 @@ impl TreeSitterHighlighter {
             query,
             capture_scopes,
             localities,
+            string_captures,
             cursor: Mutex::new(QueryCursor::new()),
+        }
+    }
+
+    /// Whether an enabled pattern of the query captures strings.
+    pub fn marks_strings(&self) -> bool {
+        !self.string_captures.is_empty()
+    }
+
+    /// Append the string literals `layer` holds in the bytes `window` of
+    /// `text` to `out`, whole even where they cross its edges.
+    fn collect_strings(
+        &self,
+        layer: &SyntaxLayer,
+        text: &BufferText,
+        window: Range<usize>,
+        out: &mut Vec<StringLiteral>,
+    ) {
+        let mut cursor = self.cursor.lock().expect("query cursor lock poisoned");
+        cursor.set_byte_range(window);
+        let mut matches = cursor.matches(
+            &self.query,
+            layer.tree.root_node(),
+            RopeProvider(text.rope()),
+        );
+        while let Some(m) = matches.next() {
+            out.extend(
+                m.captures()
+                    .iter()
+                    .filter(|capture| self.string_captures.contains(&capture.index))
+                    .filter_map(|capture| string_literal(text, &capture.node)),
+            );
         }
     }
 
@@ -215,6 +297,26 @@ impl TreeSitterHighlighter {
             push(range.start, range.end, scope);
         }
     }
+}
+
+/// The string literals reaching into the chars `window` of `text` that the
+/// highlight queries of the layers parsed over them capture, whole even
+/// where they reach past it, in no particular order. The query walks only
+/// the nodes over `window`, so a narrow one is cheap on a long line.
+pub fn string_literals(
+    layers: &SyntaxLayers,
+    text: &BufferText,
+    window: ExclusiveRange<CharOffset>,
+) -> Vec<StringLiteral> {
+    let mut out = Vec::new();
+    let bytes = text.char_to_byte(window.start)..text.char_to_byte(window.end);
+    for layer in layers.covering_bytes(bytes.clone()) {
+        let highlighter = &layer.bundle.highlighter;
+        if highlighter.marks_strings() {
+            highlighter.collect_strings(layer, text, bytes.clone(), &mut out);
+        }
+    }
+    out
 }
 
 /// Build sorted, non-overlapping highlight spans for the bytes `window` of

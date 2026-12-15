@@ -358,10 +358,7 @@ fn bundled_theme_mode_scopes_tint_the_whole_row() {
 /// A Rust buffer with the real `rust` grammar fixture attached and parsed, so
 /// `:theme-debug` has highlight spans to read.
 fn rust_editor(initial: &str) -> Editor {
-    let mut ed =
-        super::structural::grammar_editor_undrained("rust", "tree_sitter_rust", &[], initial);
-    ed.reparse_stale_buffers();
-    ed
+    super::structural::grammar_editor("rust", "tree_sitter_rust", &[], initial)
 }
 
 /// Theme entries for the `:theme-debug` tests: `keyword` is defined, so

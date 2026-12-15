@@ -123,6 +123,12 @@ pub(crate) fn assert_skipped_at_pattern_start(kind: OptionalQuery, valid: &str, 
     }
 }
 
+/// The fetched Helix highlight query of the `language` fixture grammar.
+pub(crate) fn fixture_highlights(language: &str) -> String {
+    std::fs::read_to_string(test_fixtures::grammar_query_path(language))
+        .expect("read fixture highlights")
+}
+
 /// The fetched Helix `kind` query for `language`.
 pub(crate) fn fixture_query(language: &str, kind: OptionalQuery) -> String {
     let path = test_fixtures::require_helix_query(language, kind.file_name());

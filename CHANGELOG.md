@@ -27,7 +27,7 @@
 - Files with very long lines, such as minified JSON or JavaScript, draw and scroll much faster: with `wrap-mode` set to `none` a frame no longer slows down with the length of the line.
 
 ### Fixes
-- `m i` and `m a` with a quote, and `m s` with a character other than a bracket, skip one escaped with `\`, so `m a '` in `'it\'s'` selects the whole string.
+- `m i` and `m a` with a quote, and `m s` with a character other than a bracket, select a string the language's grammar recognizes by its own quotes, raw, triple-quoted and multi-line strings included, and elsewhere skip a quote escaped with `\`, so `m a '` in `'it\'s'` selects the whole string.
 - Enter, `o`, `O` and `J` keep a repeated comment marker such as `;;` or `///` whole, rather than continuing or dropping only its first part.
 - `:wq!` keeps the buffer open when the write fails, so its unsaved changes are not lost.
 - `Tab` on a `:` argument typed in full, such as a file name, keeps it and lists the longer matches, rather than replacing it with the only longer one.

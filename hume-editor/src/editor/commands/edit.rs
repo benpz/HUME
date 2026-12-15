@@ -10,10 +10,13 @@ use hume_ops::edit::{
     join_comment_sites, plan_increment, plan_join_lines, replace_selections, unindent_lines,
 };
 use hume_ops::register::Pieces;
-use hume_ops::surround::wrap_each_selection;
+use hume_ops::surround::{
+    SurroundPair, select_bracket_pair, select_quote_pair, wrap_each_selection,
+};
 
 use super::super::{EditorState, doc_ops};
 use super::comment::site_comments;
+use super::quote::seek_quote_pair;
 use super::{
     CommandPane, ExitCursor, FocusedPane, apply_focused_edit_grouped, apply_pane_edit,
     apply_pane_motion, begin_insert_session, begin_typed_run, doc, indent_format, pane_view,
@@ -488,11 +491,16 @@ pub(in crate::editor) fn cmd_surround_select(
     state: &mut EditorState,
     view: &mut EngineView,
     t: CommandPane,
-    count: Count,
-    mode: MotionMode,
+    _count: Count,
+    _mode: MotionMode,
     ch: char,
 ) -> Result<(), CommandError> {
-    seek_pane_motion(state, view, t, |st| {
-        hume_ops::surround::cmd_surround_select(st, count.get(), mode, ch)
-    })
+    match SurroundPair::of(ch) {
+        SurroundPair::Bracket { open, close } => {
+            seek_pane_motion(state, view, t, |st| select_bracket_pair(st, open, close))
+        }
+        SurroundPair::Same(quote) => seek_quote_pair(state, view, t, |st, strings| {
+            select_quote_pair(st, quote, strings)
+        }),
+    }
 }

@@ -5,8 +5,8 @@ use hume_editing::text::BufferText;
 use hume_editing::word::{CharClass, blank_class};
 use hume_rope::cluster::{ClusterRange, ClusterStart};
 
-use super::{inner_of_pair, trim_blank};
-use crate::pair::{bracket_role, find_tightest_bracket_pair};
+use super::trim_blank;
+use crate::pair::{Delimiters, bracket_role, find_tightest_bracket_pair};
 
 /// One comma segment, leading and trailing whitespace included: the clusters
 /// from `start` up to the delimiter cluster (comma or closing bracket) at
@@ -35,9 +35,9 @@ impl Segment {
 /// [`bracket_role`], the same table [`find_tightest_bracket_pair`] resolves
 /// `pair` against) are skipped. Returns an empty vec for adjacent brackets
 /// (`()`).
-fn find_comma_segments(text: &BufferText, pair: ClusterRange) -> Vec<Segment> {
-    let close = pair.last();
-    let Some(content_start) = inner_of_pair(text, pair).map(|inner| inner.start()) else {
+fn find_comma_segments(text: &BufferText, pair: &Delimiters) -> Vec<Segment> {
+    let close = pair.close.start();
+    let Some(content_start) = pair.inner(text).map(|inner| inner.start()) else {
         return Vec::new();
     };
 
@@ -108,15 +108,15 @@ fn locate_argument(
     let pair = find_tightest_bracket_pair(text, pos)?;
 
     // Nudge: if the cursor is on a bracket itself, step into the content zone.
-    let pos = if pos == pair.start() {
+    let pos = if pos == pair.open.start() {
         text.clusters().next(pos)?
-    } else if pos == pair.last() {
+    } else if pos == pair.close.start() {
         text.clusters().prev(pos.into())?
     } else {
         pos
     };
 
-    let segments = find_comma_segments(text, pair);
+    let segments = find_comma_segments(text, &pair);
     if segments.is_empty() {
         return None;
     }

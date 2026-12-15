@@ -1436,6 +1436,16 @@ impl LongLineBench {
         self.editor.render_into(&mut self.grid, &mut ctx, frame);
     }
 
+    /// The text the focused pane's primary selection covers.
+    pub fn primary_text(&self) -> String {
+        self.editor.current_view().primary().slice().to_string()
+    }
+
+    /// Presses `keys`, settling after each.
+    pub fn press(&mut self, keys: &Keys) {
+        keys.press(&mut self.editor);
+    }
+
     /// One `j` or `k` (alternating), settled, then the frame.
     pub fn j_or_k_then_frame(&mut self) {
         let key = if self.down { "j" } else { "k" };

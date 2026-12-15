@@ -11,7 +11,7 @@ use streaming_iterator::StreamingIterator;
 use tree_sitter::{Query, QueryCursor, QueryError};
 
 use crate::directives::{PatternDirectives, parse_patterns};
-use crate::highlight::RopeProvider;
+use crate::highlight::{RopeProvider, byte_chars};
 use crate::layers::SyntaxLayers;
 use crate::registry::GrammarBundle;
 
@@ -109,10 +109,7 @@ impl CaptureQuery {
                         .iter()
                         .map(|capture| Capture {
                             name: capture.index,
-                            range: ExclusiveRange::new(
-                                CharOffset::new(rope.byte_to_char(capture.node.start_byte())),
-                                CharOffset::new(rope.byte_to_char(capture.node.end_byte())),
-                            ),
+                            range: byte_chars(rope, capture.node.byte_range()),
                         })
                         .collect();
                     captures

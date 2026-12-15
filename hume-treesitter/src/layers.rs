@@ -194,12 +194,15 @@ impl SyntaxLayers {
         rope: &ropey::Rope,
         lines: InclusiveRange<ContentLine>,
     ) -> (Range<usize>, impl Iterator<Item = &SyntaxLayer>) {
-        let Range { start, end } = lines_bytes(rope, lines);
-        let covering = self
-            .layers
+        let bytes = lines_bytes(rope, lines);
+        (bytes.clone(), self.covering_bytes(bytes))
+    }
+
+    /// The layers parsed over any of `bytes`.
+    pub(crate) fn covering_bytes(&self, bytes: Range<usize>) -> impl Iterator<Item = &SyntaxLayer> {
+        self.layers
             .iter()
-            .filter(move |layer| layer_covers_line(layer, start, end));
-        (start..end, covering)
+            .filter(move |layer| layer_covers(layer, &bytes))
     }
 
     /// Apply `changes`, in order, to every layer's tree, sites and locals,
@@ -438,11 +441,11 @@ fn lines_bytes(rope: &ropey::Rope, lines: InclusiveRange<ContentLine>) -> Range<
         ..hume_rope::lines::next_line_start_byte(rope, lines.end.into())
 }
 
-/// True if `layer` was parsed over the byte range `[line_start, line_end)`.
-/// The root layer (empty `ranges`) always covers every line.
-fn layer_covers_line(layer: &SyntaxLayer, line_start: usize, line_end: usize) -> bool {
+/// True if `layer` was parsed over any of `bytes`. The root layer (empty
+/// `ranges`) covers every byte.
+fn layer_covers(layer: &SyntaxLayer, bytes: &Range<usize>) -> bool {
     layer.ranges.is_empty()
-        || last_range_starting_before(layer, line_end).is_some_and(|r| line_start < r.end_byte)
+        || last_range_starting_before(layer, bytes.end).is_some_and(|r| bytes.start < r.end_byte)
 }
 
 /// True if one of `layer`'s included ranges holds all of `bytes`. The root

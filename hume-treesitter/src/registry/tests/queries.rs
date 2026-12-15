@@ -241,8 +241,7 @@ fn a_locals_scm_capturing_nothing_it_reads_is_left_out() {
 fn every_fixture_locals_scm_loads_with_nothing_skipped() {
     for name in ["c", "python", "rust"] {
         require_grammars(&[name]);
-        let highlights = std::fs::read_to_string(grammar_query_path(name))
-            .expect("read the fixture highlights.scm");
+        let highlights = crate::test_support::fixture_highlights(name);
         let bundle = crate::test_support::make_bundle(
             name,
             &format!("tree_sitter_{name}"),

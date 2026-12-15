@@ -1,17 +1,48 @@
 //! Scanning primitives for paired delimiters (brackets and quotes).
 
+use std::cell::RefCell;
+
 use hume_editing::selection::SelectionView;
+use hume_editing::string_literal::StringLiteral;
 use hume_editing::text::BufferText;
 use hume_rope::cluster::{ClusterRange, ClusterStart};
+use hume_rope::line::ContentLine;
 use hume_rope::offset::{CharOffset, ExclusiveRange};
+use rustc_hash::FxHashMap;
 
-/// The clusters from the one holding the delimiter at `open` through the one
-/// holding the delimiter at `close`. The scans below walk chars, and a
-/// delimiter can share its cluster with a preceding prepend mark, so every
-/// pair they find leaves this module through here.
-fn delimited(text: &BufferText, open: CharOffset, close: CharOffset) -> ClusterRange {
-    ClusterRange::through(text.full_slice(), text.snap(open), text.snap(close))
-        .expect("an open delimiter precedes its close")
+/// A pair's two delimiters, each a run of whole clusters, `open` before
+/// `close`.
+pub(crate) struct Delimiters {
+    pub(crate) open: ClusterRange,
+    pub(crate) close: ClusterRange,
+}
+
+impl Delimiters {
+    /// The delimiters and what they hold.
+    pub(crate) fn around(&self) -> ClusterRange {
+        self.open.hull(self.close)
+    }
+
+    /// What the delimiters hold, `None` when nothing lies between them.
+    pub(crate) fn inner(&self, text: &BufferText) -> Option<ClusterRange> {
+        text.within(ExclusiveRange::new(
+            self.open.end().offset(),
+            self.close.start().offset(),
+        ))
+    }
+}
+
+/// The clusters holding the delimiters at `open` and at `close`. The bracket
+/// scans below walk chars, and a delimiter can share its cluster with a
+/// preceding prepend mark, so every bracket pair they find leaves this
+/// module through here, as does a quote pair the line's parity finds.
+fn delimited(text: &BufferText, open: CharOffset, close: CharOffset) -> Delimiters {
+    let (open, close) = (text.snap(open), text.snap(close));
+    assert!(open <= close, "an open delimiter precedes its close");
+    Delimiters {
+        open: ClusterRange::of(text.full_slice(), open),
+        close: ClusterRange::of(text.full_slice(), close),
+    }
 }
 
 /// The first char of the cluster at `pos` that `is_delimiter` accepts, with
@@ -126,14 +157,14 @@ fn bracket_pair_chars(
     }
 }
 
-/// The innermost `open`/`close` bracket pair enclosing `pos`, delimiters
-/// included. A cluster on either bracket belongs to that bracket's pair.
+/// The innermost `open`/`close` bracket pair enclosing `pos`. A cluster on
+/// either bracket belongs to that bracket's pair.
 pub(crate) fn find_bracket_pair(
     text: &BufferText,
     pos: ClusterStart,
     open: char,
     close: char,
-) -> Option<ClusterRange> {
+) -> Option<Delimiters> {
     let at =
         delimiter_at(text, pos, |ch| ch == open || ch == close).map_or(pos.offset(), |(at, _)| at);
     let whole = ExclusiveRange::new(CharOffset::default(), text.end());
@@ -231,7 +262,7 @@ fn step_bracket(
 pub(crate) fn find_tightest_bracket_pair(
     text: &BufferText,
     pos: ClusterStart,
-) -> Option<ClusterRange> {
+) -> Option<Delimiters> {
     let (pos, ch) = match delimiter_at(text, pos, |ch| bracket_role(ch).is_some()) {
         Some(delimiter) => delimiter,
         None => (pos.offset(), text.char_at(pos.offset())?),
@@ -459,50 +490,114 @@ pub fn matching_bracket_beside(
 
 // Quote pairs
 
-/// Find the quote pair on the current line that encloses or is nearest to `pos`.
-///
-/// Quotes don't span lines (current limitation). Strategy: scan the current line
-/// tracking parity: odd occurrences are opening quotes, even occurrences are
-/// closing quotes. Returns the pair that contains `pos`.
-///
-/// A quote escaped by an odd run of `\` before it is content, not a
-/// delimiter, and a `\` escapes the one char after it whatever that char is,
-/// as a language's lexer reads it. When `quote` is `\` itself nothing is
-/// escaped.
-///
-/// If `pos` is ON a quote char, parity resolves whether it is open or close.
-pub(crate) fn find_quote_pair(
-    text: &BufferText,
-    pos: ClusterStart,
-    quote: char,
-) -> Option<ClusterRange> {
-    let pos = delimiter_at(text, pos, |ch| ch == quote).map_or(pos.offset(), |(at, _)| at);
-    let line = text.lines().range(text.char_to_line(pos)).chars();
+/// The string literals a parser finds reaching into the chars it is asked
+/// for, each whole even where it reaches past them, in any order; none where
+/// no parser answers for those chars.
+pub type ParsedStrings<'a> = dyn Fn(ExclusiveRange<CharOffset>) -> Vec<StringLiteral> + 'a;
 
-    // Single pass: track the opening quote position; on every second hit we
-    // have a complete pair and can test whether `pos` falls inside it.
-    let mut open: Option<CharOffset> = None;
-    let mut after_backslash = false;
-    for (i, ch) in text
-        .chars_at(line.start)
-        .take(line.end.chars_since(line.start))
-    {
-        let escaped = after_backslash;
-        after_backslash = !escaped && ch == '\\' && quote != '\\';
-        if ch == quote && !escaped {
-            match open {
-                None => open = Some(i), // odd occurrence → opening quote
-                Some(open_pos) => {
-                    // even occurrence → closing quote
-                    if open_pos <= pos && pos <= i {
-                        return Some(delimited(text, open_pos, i));
+/// The `quote` pairs a command seeks from each of its selections. A string
+/// literal of `quote` pairs its own quotes; the other quotes pair on the
+/// line. Each line's literals are asked for once, however many selections
+/// probe it.
+pub(crate) struct QuotePairs<'s> {
+    quote: char,
+    strings: &'s ParsedStrings<'s>,
+    /// Per line, its literals of `quote` in the order they open.
+    lines: RefCell<FxHashMap<ContentLine, Vec<StringLiteral>>>,
+}
+
+impl<'s> QuotePairs<'s> {
+    pub(crate) fn new(quote: char, strings: &'s ParsedStrings<'s>) -> Self {
+        Self {
+            quote,
+            strings,
+            lines: RefCell::default(),
+        }
+    }
+
+    /// The quote pair that encloses `pos`: the quotes of the innermost
+    /// string literal of `quote` around it, whatever it holds and wherever
+    /// it ends, or else the pair the other quotes of its line make around
+    /// it.
+    pub(crate) fn enclosing(&self, text: &BufferText, pos: ClusterStart) -> Option<Delimiters> {
+        let pos = delimiter_at(text, pos, |ch| ch == self.quote).map_or(pos.offset(), |(at, _)| at);
+        self.literal_around(text, pos)
+            .or_else(|| self.pair_on_line(text, pos))
+    }
+
+    /// The literals of `quote` the parser finds reaching into `chars`.
+    fn literals(&self, chars: ExclusiveRange<CharOffset>) -> impl Iterator<Item = StringLiteral> {
+        (self.strings)(chars)
+            .into_iter()
+            .filter(|literal| literal.quote() == self.quote)
+    }
+
+    /// The quotes of the innermost literal of `quote` holding the char at
+    /// `pos`.
+    fn literal_around(&self, text: &BufferText, pos: CharOffset) -> Option<Delimiters> {
+        let literal = self
+            .literals(ExclusiveRange::new(pos, pos.shift(1)))
+            .filter(|literal| literal.around().contains(pos))
+            .max_by_key(|literal| literal.around().start)?;
+        let covering = |quotes| text.covering(quotes).expect("a run of quotes is not empty");
+        Some(Delimiters {
+            open: covering(literal.open()),
+            close: covering(literal.close()),
+        })
+    }
+
+    /// The pair around the char at `pos` among the quotes of its line that
+    /// lie outside the line's literals. They pair by parity: odd occurrences
+    /// open, even ones close, so a `pos` on a quote is on the one its place
+    /// in that order makes it. A quote escaped by an odd run of `\` before
+    /// it is content, not a delimiter, and a `\` escapes the one char after
+    /// it whatever that char is, as a language's lexer reads it. When
+    /// `quote` is `\` itself nothing is escaped.
+    fn pair_on_line(&self, text: &BufferText, pos: CharOffset) -> Option<Delimiters> {
+        let quote = self.quote;
+        let line_index = text.char_to_line(pos);
+        let line = text.lines().range(line_index).chars();
+        let mut lines = self.lines.borrow_mut();
+        let literals = lines.entry(line_index).or_insert_with(|| {
+            let mut literals: Vec<StringLiteral> = self.literals(line).collect();
+            literals.sort_unstable_by_key(|literal| literal.around().start);
+            literals
+        });
+
+        // Single pass: track the opening quote position; on every second hit
+        // we have a complete pair and can test whether `pos` falls inside it.
+        let mut open: Option<CharOffset> = None;
+        let mut after_backslash = false;
+        let mut literals = literals.iter().peekable();
+        let mut skip_end = line.start;
+        for (i, ch) in text
+            .chars_at(line.start)
+            .take(line.end.chars_since(line.start))
+        {
+            while let Some(literal) = literals.next_if(|literal| literal.around().start <= i) {
+                skip_end = skip_end.max(literal.around().end);
+            }
+            if i < skip_end {
+                after_backslash = false;
+                continue;
+            }
+            let escaped = after_backslash;
+            after_backslash = !escaped && ch == '\\' && quote != '\\';
+            if ch == quote && !escaped {
+                match open {
+                    None => open = Some(i), // odd occurrence → opening quote
+                    Some(open_pos) => {
+                        // even occurrence → closing quote
+                        if open_pos <= pos && pos <= i {
+                            return Some(delimited(text, open_pos, i));
+                        }
+                        open = None; // reset for next pair
                     }
-                    open = None; // reset for next pair
                 }
             }
         }
+        None
     }
-    None
 }
 
 #[cfg(test)]

@@ -5,12 +5,10 @@ use crate::editor::registry::{
     CommandRegistry, MappableCommand, NativeCommand, SelectionBody, SelectionEffect,
 };
 use hume_ops::text_object::{
-    cmd_around_angle, cmd_around_backtick, cmd_around_brace, cmd_around_bracket,
-    cmd_around_double_quote, cmd_around_line, cmd_around_paragraph, cmd_around_paren,
-    cmd_around_single_quote, cmd_around_uppercase_word, cmd_around_word, cmd_inner_angle,
-    cmd_inner_backtick, cmd_inner_brace, cmd_inner_bracket, cmd_inner_double_quote, cmd_inner_line,
-    cmd_inner_paragraph, cmd_inner_paren, cmd_inner_single_quote, cmd_inner_uppercase_word,
-    cmd_inner_word,
+    around_quote, cmd_around_angle, cmd_around_brace, cmd_around_bracket, cmd_around_line,
+    cmd_around_paragraph, cmd_around_paren, cmd_around_uppercase_word, cmd_around_word,
+    cmd_inner_angle, cmd_inner_brace, cmd_inner_bracket, cmd_inner_line, cmd_inner_paragraph,
+    cmd_inner_paren, cmd_inner_uppercase_word, cmd_inner_word, inner_quote,
 };
 
 use super::builder::ecmd_pane;
@@ -170,43 +168,37 @@ impl CommandRegistry {
             self,
             "inner-double-quote",
             "Select content inside the nearest `\"`.",
-            cmd_inner_double_quote,
-            seek
+            quote('"', inner_quote)
         );
         super::selection!(
             self,
             "around-double-quote",
             "Select content including the nearest `\"`.",
-            cmd_around_double_quote,
-            seek
+            quote('"', around_quote)
         );
         super::selection!(
             self,
             "inner-single-quote",
             "Select content inside the nearest `'`.",
-            cmd_inner_single_quote,
-            seek
+            quote('\'', inner_quote)
         );
         super::selection!(
             self,
             "around-single-quote",
             "Select content including the nearest `'`.",
-            cmd_around_single_quote,
-            seek
+            quote('\'', around_quote)
         );
         super::selection!(
             self,
             "inner-backtick",
             "Select content inside the nearest backtick pair.",
-            cmd_inner_backtick,
-            seek
+            quote('`', inner_quote)
         );
         super::selection!(
             self,
             "around-backtick",
             "Select content including the nearest backticks.",
-            cmd_around_backtick,
-            seek
+            quote('`', around_quote)
         );
 
         // `inner-argument` / `around-argument` register from

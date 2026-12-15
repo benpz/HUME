@@ -77,6 +77,12 @@ macro_rules! selection {
             selection_effect: SelectionEffect::$effect,
         }))
     };
+    // A quote text object; see [`SelectionBody::Quote`].
+    ($reg:expr, $name:literal, $doc:literal, quote($quote:literal, $object:path)) => {
+        $crate::editor::registry::defaults::selection!(@build $reg, $name, $doc,
+            SelectionBody::Quote { quote: $quote, object: $object },
+            jump: None, effect: Establishes)
+    };
     ($reg:expr, $name:literal, $doc:literal, $fun:expr) => {
         $crate::editor::registry::defaults::selection!(@build $reg, $name, $doc,
             SelectionBody::Plain($fun), jump: None, effect: Establishes)

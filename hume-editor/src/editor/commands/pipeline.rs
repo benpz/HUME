@@ -24,6 +24,7 @@ use hume_ops::{MotionMode, WordCtx};
 
 use crate::editor::syntax::{SyntaxUse, ensure_syntax_current};
 
+use super::quote::seek_quote_pair;
 use super::structural::object_spans;
 use super::target::{CommandPane, FocusedPane, TargetError};
 use super::{
@@ -560,6 +561,11 @@ pub(in crate::editor) fn run_body(
                     let spans = object_spans(state.buffers.get(buf), body);
                     seek_pane_motion(state, view, t, |st| {
                         body.apply(st, count.get(), motion_mode, &spans)
+                    })
+                }
+                SelectionBody::Quote { quote, object } => {
+                    seek_quote_pair(state, view, t, |st, strings| {
+                        object(st, motion_mode, quote, strings)
                     })
                 }
             }
