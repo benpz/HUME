@@ -26,6 +26,9 @@ fn commit_plugin(repo: &std::path::Path, content: &str) {
 fn plugin_origin() -> tempfile::TempDir {
     let origin = tempfile::tempdir().unwrap();
     git_init(origin.path());
+    // GitHub serves the `blob:none` filter PLUM fetches with; a local repo
+    // refuses it unless asked, and git then fetches every blob.
+    git(origin.path(), &["config", "uploadpack.allowFilter", "true"]);
     git(origin.path(), &["checkout", "-q", "-b", "main"]);
     // `-text` checks every file out byte for byte, whatever the host's
     // `core.autocrlf` (Git for Windows sets it to `true`).
@@ -260,6 +263,38 @@ fn plum_install_brings_an_unpinned_plugin_to_origins_latest_commit() {
     let dest = install_ok(origin.path(), data_tmp.path(), "#f");
 
     assert_eq!(plugin_scm(&dest), "; v2\n");
+}
+
+#[test]
+fn plum_install_fetches_only_the_files_of_the_commit_it_checks_out() {
+    let origin = plugin_origin();
+    commit_plugin(origin.path(), "; v2\n");
+    let old_blob = {
+        let out = std::process::Command::new("git")
+            .args(["rev-parse", "HEAD~1:plugin.scm"])
+            .current_dir(origin.path())
+            .output()
+            .expect("spawn git");
+        assert!(out.status.success(), "git rev-parse in the origin failed");
+        String::from_utf8(out.stdout).unwrap().trim().to_owned()
+    };
+    let data_tmp = tempfile::tempdir().unwrap();
+
+    let dest = install_ok(origin.path(), data_tmp.path(), "#f");
+
+    // `--missing=print` lists an object the clone lacks as `?<id>` and never
+    // fetches it from the promisor remote.
+    let out = std::process::Command::new("git")
+        .args(["rev-list", "--objects", "--all", "--missing=print"])
+        .current_dir(&dest)
+        .output()
+        .expect("spawn git");
+    assert!(out.status.success(), "git rev-list in the clone failed");
+    let listing = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        listing.lines().any(|line| line == format!("?{old_blob}")),
+        "the previous commit's plugin.scm must stay on the remote: {listing}"
+    );
 }
 
 #[test]
