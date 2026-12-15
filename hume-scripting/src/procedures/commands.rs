@@ -1,11 +1,12 @@
-//! The command procedures: defining a command,
-//! `call!`'s frames and its dispatch of a native command.
+//! The command procedures: defining a command, listing the commands a key
+//! can run, `call!`'s frames and its dispatch of a native command.
 
 use std::rc::Rc;
 
-use hume_core::{CommandArg, Count, PaneHandle};
+use hume_core::{BufferId, CommandArg, Count, PaneHandle};
 
 use crate::Rooted;
+use crate::ScriptValue;
 use crate::attribution::{EntryId, Owner};
 use crate::command_procs::{CommandProc, MappableProc, TypedProc};
 use crate::host::{CallTarget, CommandReads, NativeCall};
@@ -17,6 +18,28 @@ use crate::types::{ScriptCmdBody, ScriptCmdDef, ScriptTypedCmdBody, ScriptTypedC
 /// it ended.
 const BODY_OPEN_AT_CALL_END: &str =
     "the plugin body was still running when the call! that started it ended";
+
+/// The editor commands a key can run in `buffer`, as
+/// [`KeyCommandReads::key_commands`](crate::host::KeyCommandReads::key_commands)
+/// lists them: each a hashmap of its `'name`, its `'keys` and its `'doc`.
+pub(crate) fn key_commands(
+    run: &mut RunState<'_>,
+    buffer: BufferId,
+) -> Result<ScriptValue, String> {
+    let rows = run.host.live()?.commands().key_commands(buffer);
+    Ok(ScriptValue::List(
+        rows.into_iter()
+            .map(|row| {
+                let keys = row.keys.into_iter().map(ScriptValue::String).collect();
+                ScriptValue::Hash(vec![
+                    ("name", ScriptValue::String(row.name)),
+                    ("keys", ScriptValue::List(keys)),
+                    ("doc", ScriptValue::String(row.doc)),
+                ])
+            })
+            .collect(),
+    ))
+}
 
 /// The first argument of a native command called through `call!`.
 pub(crate) enum FirstArg {

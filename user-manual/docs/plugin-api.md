@@ -110,6 +110,7 @@ See [Key bindings](configuration.md#key-bindings) for the key-string grammar and
 | `on-next-char!` | `(on-next-char! callback)`{.sig} Call `callback` with the next key typed as a character, or with `#f` when that key isn't one |
 | `command-plugin` | `(command-plugin name)`{.sig} The id string of the plugin that registered command `name`: `"user"` for a top-level `init.scm` definition, `"hume"` for a built-in, one HUME's runtime files define, or a name that isn't a command |
 | `command-exists?` | `(command-exists? name)`{.sig} `#t` if your code can use `name`, `#f` otherwise. See below |
+| `key-commands` | `(key-commands pane)`{.sig} The editor commands a key can run in `pane`'s buffer, in the current mode, as a list of hashmaps. `'name` is the command, `'keys` a list of the key sequences that run it, each written as `bind-key!` takes it, and `'doc` the first line of its doc. The commands keys run come first, ordered by their first key; then each built-in command no key runs, with no keys, by name. Insert-mode keys are left out |
 
 `command-exists?` is `#t` for:
 

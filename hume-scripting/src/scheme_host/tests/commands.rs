@@ -372,3 +372,33 @@ fn command_plugin_refuses_a_name_that_is_no_string() {
         "name: expected a string 5"
     );
 }
+
+#[test]
+fn key_commands_hands_over_each_row_as_a_hashmap() {
+    use crate::host::KeyCommand;
+    use crate::testing::recording_host::RecordingHost;
+
+    let mut host = editor_host();
+    let mut editor = RecordingHost::new();
+    editor.key_commands = vec![
+        KeyCommand {
+            name: "move-left".to_owned(),
+            keys: vec!["h".to_owned(), "left".to_owned()],
+            doc: "Move left.".to_owned(),
+        },
+        KeyCommand {
+            name: "goto-alternate-buffer".to_owned(),
+            keys: Vec::new(),
+            doc: "Go to the alternate buffer.".to_owned(),
+        },
+    ];
+    holds_on(
+        &mut host,
+        &mut editor,
+        r#"(equal? (map (lambda (row) (list (hashmap-ref row 'name) (hashmap-ref row 'keys)
+                                            (hashmap-ref row 'doc)))
+                        (key-commands (open-pane)))
+                   '(("move-left" ("h" "left") "Move left.")
+                     ("goto-alternate-buffer" () "Go to the alternate buffer.")))"#,
+    );
+}

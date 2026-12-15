@@ -42,6 +42,7 @@ const PANE_PROBES: &[(PaneNeed, &str)] = &[
     (PaneNeed::Buffer, r#"(get-buffer-option p "indent-width")"#),
     (PaneNeed::Buffer, r#"(attach-keymap! p "keys")"#),
     (PaneNeed::Buffer, r#"(detach-keymap! p "keys")"#),
+    (PaneNeed::Buffer, "(key-commands p)"),
     (PaneNeed::Buffer, r#"(diff-buffer-lines p "")"#),
     (PaneNeed::Buffer, "(buffer-revision-diff p 0)"),
     (PaneNeed::Buffer, "(buffer-changes-since p #f)"),

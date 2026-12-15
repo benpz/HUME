@@ -7,7 +7,7 @@ use super::EditorHostImpl;
 use hume_scripting::CommandProc;
 use hume_scripting::host::{
     CallTarget, CommandDispatch, CommandHolder, CommandReads, CommandWrites, DispatchGroup,
-    check_lazy_claim,
+    KeyCommand, KeyCommandReads, check_lazy_claim,
 };
 
 impl<'a> CommandReads for EditorHostImpl<'a> {
@@ -31,6 +31,12 @@ impl<'a> CommandReads for EditorHostImpl<'a> {
             MappableCommand::ScriptBacked(cmd) => CallTarget::Script(cmd.body.proc.clone()),
             MappableCommand::Lazy { plugin, .. } => CallTarget::Lazy(plugin.clone()),
         })
+    }
+}
+
+impl<'a> KeyCommandReads for EditorHostImpl<'a> {
+    fn key_commands(&self, buffer: hume_core::BufferId) -> Vec<KeyCommand> {
+        self.state.config.key_commands(buffer, self.state.mode())
     }
 }
 

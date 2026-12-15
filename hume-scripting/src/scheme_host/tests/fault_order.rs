@@ -31,6 +31,7 @@ const ENTRIES: &[(&str, &[Argument])] = &[
         &[PANE, ("\"indent-width\"", Some("101"))],
     ),
     ("attach-keymap!", &[PANE, ("\"keys\"", Some("101"))]),
+    ("key-commands", &[PANE]),
     ("detach-keymap!", &[PANE, ("\"keys\"", Some("101"))]),
     ("buffer-panes", &[PANE]),
     ("buffer-path", &[PANE]),

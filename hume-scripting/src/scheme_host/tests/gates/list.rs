@@ -99,6 +99,7 @@ pub(in crate::scheme_host::tests) const CALLS: &[(&str, &str)] = &[
         "(define-typed-command! \"gate\" \"doc\" (lambda () 1))",
     ),
     ("command-plugin", "(command-plugin \"gate\")"),
+    ("key-commands", "(key-commands p)"),
     (
         "declare-plugin!",
         "(declare-plugin! \"gate/gate\" #:commands '(\"gate\"))",

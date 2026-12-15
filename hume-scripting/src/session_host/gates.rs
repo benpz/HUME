@@ -12,10 +12,10 @@ use crate::host::{
     AsyncProcessHost, BufferOptionReads, BufferOptionWrites, BufferReads, BufferWrites,
     CommandDispatch, CommandReads, CommandWrites, CompletionReads, CompletionWrites, CursorHost,
     DecorationReads, DecorationWrites, DiffHost, DispatchGroup, EditWrites, EditorHost, EventReads,
-    EventWrites, InlineOutput, LanguageReads, LanguageWrites, LspReads, LspRegistryReads,
-    LspWrites, ParsedTextReads, PasteReads, RegisterReads, RegisterWrites, SettingsReads,
-    SettingsWrites, SyntaxHost, TerminalWrites, TimerHost, UiReads, UiWrites, WorkspaceReads,
-    WorkspaceWrites,
+    EventWrites, InlineOutput, KeyCommandReads, LanguageReads, LanguageWrites, LspReads,
+    LspRegistryReads, LspWrites, ParsedTextReads, PasteReads, RegisterReads, RegisterWrites,
+    SettingsReads, SettingsWrites, SyntaxHost, TerminalWrites, TimerHost, UiReads, UiWrites,
+    WorkspaceReads, WorkspaceWrites,
 };
 use crate::procedures::NOT_SUPPORTED;
 
@@ -133,6 +133,10 @@ impl<'s> Live<'s> {
 
     pub(crate) fn cursor(self) -> &'s mut dyn CursorHost {
         self.host.cursor()
+    }
+
+    pub(crate) fn commands(self) -> &'s mut dyn KeyCommandReads {
+        self.host.commands()
     }
 
     pub(crate) fn language(self) -> &'s mut dyn ParsedTextReads {

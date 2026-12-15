@@ -24,6 +24,8 @@ mod local;
 use defaults::{default_extend_keymap, default_insert_keymap, default_normal_keymap};
 
 pub(in crate::editor) use canonical::CanonicalKey;
+#[cfg(test)]
+pub(in crate::editor) use local::RESOLVED;
 pub(in crate::editor) use local::{LocalKeymaps, Resolved, UnknownKeymap};
 
 use hume_core::{BindMode, ByOrigin, ConfigOrigin};

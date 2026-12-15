@@ -55,6 +55,7 @@ pub(crate) mod event;
 mod folds;
 mod fuzzy;
 mod jump_list;
+mod key_commands;
 mod key_hints;
 mod keymap;
 mod line_input;

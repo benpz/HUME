@@ -468,6 +468,12 @@ impl CommandWrites for MockHost {
     }
 }
 
+impl hume_scripting::host::KeyCommandReads for MockHost {
+    fn key_commands(&self, _buffer: hume_core::BufferId) -> Vec<hume_scripting::host::KeyCommand> {
+        Vec::new()
+    }
+}
+
 impl CommandDispatch for MockHost {
     fn run_command_sync(
         &mut self,

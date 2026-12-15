@@ -493,6 +493,8 @@ pub(crate) struct RecordingHost {
     pub(crate) registers: BTreeMap<char, Vec<String>>,
     /// The command registry: its natives, and the calls made on them.
     pub(crate) commands: CommandStoreHost,
+    /// What `key_commands` answers for every buffer.
+    pub(crate) key_commands: Vec<crate::host::KeyCommand>,
     /// The native commands that park a paste, and the paste each parks.
     pub(crate) pasting: BTreeMap<String, ParkedPaste>,
     /// The paste the last native command parked.
@@ -581,6 +583,7 @@ impl RecordingHost {
             buffer_options: BTreeMap::new(),
             registers: BTreeMap::new(),
             commands: CommandStoreHost::default(),
+            key_commands: Vec::new(),
             pasting: BTreeMap::new(),
             parked: None,
             finishing: None,
@@ -1235,6 +1238,12 @@ impl CommandWrites for RecordingHost {
     }
     fn unregister_lazy_stubs_of(&mut self, plugin: &EntryId) {
         self.commands.unregister_lazy_stubs_of(plugin);
+    }
+}
+
+impl crate::host::KeyCommandReads for RecordingHost {
+    fn key_commands(&self, _buffer: BufferId) -> Vec<crate::host::KeyCommand> {
+        self.key_commands.clone()
     }
 }
 

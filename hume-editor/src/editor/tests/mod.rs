@@ -2260,6 +2260,7 @@ mod insert_line_end;
 mod insert_register;
 mod insert_session_buffer_switch;
 mod jump_list;
+mod key_commands;
 mod key_hints;
 mod kitty;
 mod language;

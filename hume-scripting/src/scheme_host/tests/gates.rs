@@ -65,6 +65,7 @@ const CMD: &[&str] = &[
     "goto-revision!",
     "insert-key!",
     "keep-tracked-position!",
+    "key-commands",
     "line->char-offset",
     "live-picker!",
     "lsp-cancel!",

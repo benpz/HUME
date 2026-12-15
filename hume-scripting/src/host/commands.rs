@@ -4,7 +4,7 @@
 use crate::attribution::EntryId;
 use crate::command_procs::{CommandProc, MappableProc};
 use crate::types::{ScriptCmdDef, ScriptTypedCmdDef};
-use hume_core::{CommandArg, Count, PaneHandle};
+use hume_core::{BufferId, CommandArg, Count, PaneHandle};
 
 /// How a script invokes a native command: everything
 /// [`CommandDispatch::run_command_sync`] takes besides the command and its pane.
@@ -113,6 +113,28 @@ pub enum CallTarget {
     Lazy(EntryId),
 }
 
+/// An editor command a key can run, and the key sequences that run it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyCommand {
+    pub name: String,
+    /// Each sequence as `bind-key!` spells it, keys separated by a space.
+    /// Empty for a built-in command no key runs.
+    pub keys: Vec<String>,
+    /// The first line of the command's doc.
+    pub doc: String,
+}
+
+/// The editor commands a key can run in a buffer. Live: what a key runs
+/// depends on the keymaps attached to the buffer and on the editor's mode.
+pub trait KeyCommandReads {
+    /// The commands a key press in `buffer` can run, with the editor in its
+    /// current mode: each command some key sequence runs there, with every
+    /// such sequence, first; then each built-in command no key runs, with
+    /// none. A sequence counts under the command it resolves to as the next
+    /// key press would resolve it. Insert-mode keys are not listed.
+    fn key_commands(&self, buffer: BufferId) -> Vec<KeyCommand>;
+}
+
 /// What holds a command name, and what `call!` reaches by one.
 pub trait CommandReads {
     /// What `call!` reaches by `name`. `Err` with the message `call!` raises
@@ -217,6 +239,12 @@ pub trait DispatchGroup {
 
 /// Command registry queries, synchronous native dispatch, and script command
 /// registration, accessed through [`EditorHost::commands`](super::EditorHost::commands).
-pub trait CommandHost: CommandReads + CommandWrites + CommandDispatch + DispatchGroup {}
+pub trait CommandHost:
+    CommandReads + KeyCommandReads + CommandWrites + CommandDispatch + DispatchGroup
+{
+}
 
-impl<T: CommandReads + CommandWrites + CommandDispatch + DispatchGroup + ?Sized> CommandHost for T {}
+impl<T: CommandReads + KeyCommandReads + CommandWrites + CommandDispatch + DispatchGroup + ?Sized>
+    CommandHost for T
+{
+}

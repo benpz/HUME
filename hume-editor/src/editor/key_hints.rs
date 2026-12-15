@@ -3,14 +3,11 @@
 
 use std::rc::Rc;
 
-use hume_core::BindMode;
 use hume_engine::pipeline::ScreenLayout;
-use hume_engine::types::EditorMode;
 use hume_ui::key_hints::{KeyHintRow, resolve_key_hints};
 
 use super::Editor;
 use super::dispatch::unknown_command_text;
-use super::input_stack::base::follow_up_mode;
 use super::keymap::WalkResult;
 
 /// A key that can follow the pending ones, and what pressing it does.
@@ -27,6 +24,12 @@ pub(in crate::editor) enum HintTarget {
     Group,
 }
 
+/// The order keys are listed in: by their `bind-key!` spelling, with a
+/// lowercase letter before its uppercase one.
+pub(in crate::editor) fn key_order(name: &str) -> (String, bool) {
+    (name.to_lowercase(), name.chars().any(char::is_uppercase))
+}
+
 impl Editor {
     /// What each key that can follow the pending keys does, sorted by key
     /// with a lowercase letter before its uppercase one. Empty with no
@@ -41,27 +44,15 @@ impl Editor {
         if !self.state.settings.key_hints || pending.is_empty() {
             return Vec::new();
         }
-        let mode = self.state.mode();
-        let listed_mode = match mode {
-            EditorMode::Extend => BindMode::Extend,
-            _ => BindMode::Normal,
-        };
         let config = &self.state.config;
-        let children =
+        let following =
             config
                 .local_keymaps
-                .child_keys(&config.keymap, buffer, listed_mode, pending);
-        let mut sequence = pending.to_vec();
-        let mut hints: Vec<KeyHint> = children
+                .following_keys(&config.keymap, buffer, self.state.mode(), pending);
+        let mut hints: Vec<KeyHint> = following
             .into_iter()
-            .filter_map(|child| {
-                let key = child.key();
-                sequence.push(key);
-                let walk = self
-                    .resolve_keys(follow_up_mode(mode, &key), &sequence)
-                    .walk;
-                sequence.pop();
-                let target = match walk {
+            .filter_map(|(key, resolved)| {
+                let target = match resolved.walk {
                     WalkResult::Leaf(cmd) => HintTarget::Command(cmd.name),
                     WalkResult::Interior => HintTarget::Group,
                     WalkResult::NoMatch => return None,
@@ -72,12 +63,7 @@ impl Editor {
                 })
             })
             .collect();
-        hints.sort_by_cached_key(|hint| {
-            (
-                hint.name.to_lowercase(),
-                hint.name.chars().any(char::is_uppercase),
-            )
-        });
+        hints.sort_by_cached_key(|hint| key_order(&hint.name));
         hints
     }
 

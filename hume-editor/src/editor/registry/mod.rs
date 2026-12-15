@@ -240,6 +240,14 @@ impl CommandRegistry {
         })
     }
 
+    /// Every built-in mappable command, in no particular order.
+    pub(in crate::editor) fn natives(&self) -> impl Iterator<Item = &MappableCommand> {
+        self.commands.values().filter_map(|v| match v {
+            Command::Mappable(cmd @ MappableCommand::Native(_)) => Some(cmd),
+            _ => None,
+        })
+    }
+
     /// Total number of registered commands (mappable + typed, not counting aliases).
     #[cfg(test)]
     pub(in crate::editor) fn len(&self) -> usize {

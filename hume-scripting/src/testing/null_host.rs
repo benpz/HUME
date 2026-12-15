@@ -335,6 +335,12 @@ impl CommandWrites for NullHost {
     fn unregister_lazy_stubs_of(&mut self, _plugin: &EntryId) {}
 }
 
+impl crate::host::KeyCommandReads for NullHost {
+    fn key_commands(&self, _buffer: hume_core::BufferId) -> Vec<crate::host::KeyCommand> {
+        Vec::new()
+    }
+}
+
 impl CommandDispatch for NullHost {
     fn run_command_sync(
         &mut self,
@@ -653,6 +659,12 @@ impl CommandWrites for CommandStoreHost {
     }
     fn unregister_lazy_stubs_of(&mut self, plugin: &EntryId) {
         self.lazy.retain(|_, (p, _)| p != plugin);
+    }
+}
+
+impl crate::host::KeyCommandReads for CommandStoreHost {
+    fn key_commands(&self, buffer: hume_core::BufferId) -> Vec<crate::host::KeyCommand> {
+        self.inner.key_commands(buffer)
     }
 }
 
