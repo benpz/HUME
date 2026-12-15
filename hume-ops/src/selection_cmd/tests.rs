@@ -526,6 +526,21 @@ fn split_on_newlines_keeps_every_corpus_sample_whole() {
 }
 
 #[test]
+fn split_on_newlines_ends_every_corpus_sample_before_its_line_break() {
+    for s in test_fixtures::unicode::ALL {
+        assert_state!(
+            &format!("-[a\n{s}\n]>"),
+            |(text, sels)| cmd_split_selection_on_newlines(
+                test_fixtures::testing::state(text, sels),
+                0,
+                MotionMode::Move
+            ),
+            &format!("-{{a}}>\n-[{s}]>\n")
+        );
+    }
+}
+
+#[test]
 fn trim_whitespace_keeps_every_non_blank_corpus_sample_whole() {
     for s in test_fixtures::unicode::non_blank() {
         assert_state!(

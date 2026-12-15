@@ -174,12 +174,8 @@ fn dot_repeat_of_keep_primary_selection_composes_onto_the_prior_recipe() {
 /// a fresh extent of its own.
 ///
 /// Buffer "aaa\nbbb\nccc\nddd\n": `x` selects "aaa\n", `Ctrl-x` extends to
-/// "aaa\nbbb\n", `S` splits into two per-line selections ("aaa" and "bbb\n").
-/// `d` deletes both: the first piece excludes its line's newline (so "aaa"
-/// → "", newline kept), the second piece runs through its own trailing
-/// newline (so "bbb\n" is removed whole). Net effect: one line disappears:
-/// "\nccc\nddd\n". `.` must replay `x` + `Ctrl-x` + `S` + `d` on the next two
-/// lines too, removing another: "\n\n".
+/// "aaa\nbbb\n", `S` splits into "aaa" and "bbb", and `d` empties both lines.
+/// `.` must replay `x` + `Ctrl-x` + `S` + `d` on "ccc" and "ddd" too.
 #[test]
 fn dot_repeat_of_split_selection_on_newlines_composes_onto_the_prior_recipe() {
     let mut ed = editor_from("-[a]>aa\nbbb\nccc\nddd\n");
@@ -192,7 +188,7 @@ fn dot_repeat_of_split_selection_on_newlines_composes_onto_the_prior_recipe() {
         "setup: x + Ctrl-x must push two recipe steps"
     );
 
-    ed.feed_key(key('S')); // split into "aaa" + "bbb\n"
+    ed.feed_key(key('S')); // split into "aaa" + "bbb"
     assert_eq!(
         ed.state.selection_recipe.len(),
         3,
@@ -204,14 +200,16 @@ fn dot_repeat_of_split_selection_on_newlines_composes_onto_the_prior_recipe() {
     );
 
     ed.feed_key(key('d'));
-    assert_eq!(ed.doc().text().to_string(), "\nccc\nddd\n");
+    assert_eq!(ed.doc().text().to_string(), "\n\nccc\nddd\n");
 
+    ed.feed_key(key(',')); // keep the first line's cursor
+    ed.feed_key(key('j'));
     ed.feed_key(key('j')); // move onto "ccc"
     ed.feed_key(key('.')); // replay x + Ctrl-x + S + d
     assert_eq!(
         ed.doc().text().to_string(),
-        "\n\n",
-        "`.` must replay x + Ctrl-x + S + d and clear 'ccc'/'ddd'"
+        "\n\n\n\n",
+        "`.` must replay x + Ctrl-x + S + d and empty 'ccc'/'ddd'"
     );
 }
 

@@ -170,6 +170,33 @@ fn split_backward_multi_line_preserves_direction() {
 }
 
 #[test]
+fn split_selection_ending_on_line_break_leaves_it_out() {
+    // What `%` selects: the last piece stops before the `\n` like the others.
+    assert_state!(
+        "-[foo\nbar\nbaz\n]>",
+        |(text, sels)| cmd_split_selection_on_newlines(
+            test_fixtures::testing::state(text, sels),
+            0,
+            MotionMode::Move
+        ),
+        "-{foo}>\n-[bar]>\n-[baz]>\n"
+    );
+}
+
+#[test]
+fn split_selection_ending_on_empty_line_keeps_its_line_break() {
+    assert_state!(
+        "-[foo\n\n]>",
+        |(text, sels)| cmd_split_selection_on_newlines(
+            test_fixtures::testing::state(text, sels),
+            0,
+            MotionMode::Move
+        ),
+        "-{foo}>\n-[\n]>"
+    );
+}
+
+#[test]
 fn split_selection_on_newlines_empty_buffer_is_noop() {
     // Empty buffer: cursor on the single structural '\n'. The cursor's
     // start_line == end_line → single-line branch → kept as-is.

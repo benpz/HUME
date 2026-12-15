@@ -29,6 +29,7 @@
 ### Fixes
 - `m i` and `m a` with a quote, and `m s` with a character other than a bracket, select a string the language's grammar recognizes by its own quotes, raw, triple-quoted and multi-line strings included, and elsewhere skip a quote escaped with `\`, so `m a '` in `'it\'s'` selects the whole string.
 - Enter, `o`, `O` and `J` keep a repeated comment marker such as `;;` or `///` whole, rather than continuing or dropping only its first part.
+- `S` leaves the line break out of the last line's selection, as it does for every other line, rather than keeping it when the selection ended on it, as after `%` or `x`.
 - `:wq!` keeps the buffer open when the write fails, so its unsaved changes are not lost.
 - `Tab` on a `:` argument typed in full, such as a file name, keeps it and lists the longer matches, rather than replacing it with the only longer one.
 - A count, `"` register or half-typed keys entered just before a picker, prompt or menu opens on its own are dropped, rather than applying to the first command after it closes. A `"` still waiting for its register name keeps waiting until it closes.

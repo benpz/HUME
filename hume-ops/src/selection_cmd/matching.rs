@@ -17,7 +17,8 @@ use hume_rope::offset::ExclusiveRange;
 /// - Line L1: from the selection's start to the last non-`\n` char on L1
 ///   (or the `\n` itself if the line is empty).
 /// - Lines L1+1..L2-1: full lines from start to last non-`\n` char.
-/// - Line L2: from the line start to the selection's end.
+/// - Line L2: from the line start to the selection's end, or to the last
+///   non-`\n` char on L2 when the selection ends on its `\n`.
 ///
 /// The direction (forward/backward) of the original selection is preserved on
 /// every piece. The primary becomes the first piece of the original primary.
@@ -51,8 +52,12 @@ pub fn cmd_split_selection_on_newlines(
                 .iter()
                 .map(|line| piece(text.lines().start(line), text.lines().content_end(line))),
         );
-        // Last line piece: from the line start to the selection's last cluster.
-        pieces.push(piece(text.lines().start(lines.end), sel.last()));
+        // Last line piece: from the line start to the selection's last
+        // cluster, stopping before the line's `\n` like the other pieces.
+        pieces.push(piece(
+            text.lines().start(lines.end),
+            sel.last().min(text.lines().content_end(lines.end)),
+        ));
         pieces
     })
 }
