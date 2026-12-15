@@ -249,6 +249,12 @@ fn goto_trie_holds_real_gotos_and_structural_navigation() {
     }
 }
 
+/// `H` is `core:pickers`' command palette key.
+#[test]
+fn h_is_unbound_in_the_native_trie() {
+    assert!(default_normal_keymap().walk(&[key!('H')]).is_none());
+}
+
 /// The native `z` trie: directional viewport keys and the fold keys, `zb`
 /// freed for `core:pickers` (not asserted here: that's a plugin bind, not
 /// native).

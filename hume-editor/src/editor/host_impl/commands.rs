@@ -214,12 +214,7 @@ impl<'a> CommandDispatch for EditorHostImpl<'a> {
         name: &str,
     ) -> Result<(), String> {
         let pane = self.focused(pane)?.handle(self.view);
-        let registry = &self.state.config.registry;
-        let cmd = registry.get_mappable(name).ok_or_else(|| {
-            registry
-                .unknown_command_message(name, crate::editor::dispatch::unknown_command_text(name))
-        })?;
-        let name = cmd.name().clone();
+        let name = self.state.config.registry.mappable(name)?.name().clone();
         self.state
             .push_work(crate::editor::event::PendingWork::CommandAsKey { pane, name });
         Ok(())

@@ -171,9 +171,10 @@ pub trait EditorHost {
     /// host has some notion (even if only "nothing is shown anywhere") of a
     /// buffer's cursor.
     fn cursor(&mut self) -> &mut dyn CursorHost;
-    /// Command registry queries, synchronous native dispatch, and
-    /// registration. Required: every host has some notion of its command
-    /// set, even if empty.
+    /// Command registry queries, the commands a key can run, dispatch
+    /// (a native command at once, any command queued to run as its key
+    /// would), and registration. Required: every host has some notion of
+    /// its command set, even if empty.
     fn commands(&mut self) -> &mut dyn CommandHost;
     /// Grammar attachment and trigger-char registration. Required: every
     /// host has some notion (even if empty) of its language/grammar set.

@@ -1,6 +1,6 @@
 # Fuzzy Finder
 
-A panel for jumping to a file or an open buffer without leaving the keyboard: type a few characters, watch the list narrow, press `Enter` to go there.
+A panel for jumping to a file or an open buffer, or running a command, without leaving the keyboard: type a few characters, watch the list narrow, press `Enter` to go there.
 
 ## Setup
 
@@ -43,6 +43,12 @@ Untracked files are included by default. To leave them out, configure the plugin
 | `#t` (default) | Untracked files are included |
 | `#f` | Untracked files are left out |
 
+## Running commands
+
+`H` opens a picker over the editor commands your keys run in this buffer. Each row shows the keys that run the command, its name and the first line of its description, and typing narrows the list by any of them. The built-in commands no key runs come after, with no keys. Built-in commands that work only in Insert mode, such as `exit-insert`, are left out unless one of your keys runs them. A command a plugin defines is listed only when a key runs it.
+
+`Enter` runs the selected command in the pane you opened the picker from, as pressing its key would: a command that needs a character or a pattern asks for it, a motion extends the selection in Extend mode, and `.` repeats the command afterwards. A count or register typed before `H` is not passed on. `Ctrl-t`, `Ctrl-v` and `Ctrl-s` do nothing in this picker.
+
 ## Keys
 
 | Key | Effect |
@@ -50,6 +56,7 @@ Untracked files are included by default. To leave them out, configure the plugin
 | `z f` | Open the file picker |
 | `z b` | Open the buffer picker |
 | `z m` | Open the modified-files picker |
+| `H` | Open the command picker |
 
 Once a picker is open:
 

@@ -192,4 +192,4 @@ None of these plugins is loaded until you ask for it in `init.scm`. See [Core Pl
 
 ## Finding a command
 
-There is no listing command. Type the first letters of a name to see the commands that start with them, or press `:`, then `Tab`, to list every typed command, including those of plugins that haven't started yet. Such a command shows its plugin in place of a description; type its name and a space to start the plugin and see the command's help. Neither list shows editor commands; see [Editor Commands](editor-commands.md) for those.
+No command lists the typed commands. Type the first letters of a name to see the commands that start with them, or press `:`, then `Tab`, to list every typed command, including those of plugins that haven't started yet. Such a command shows its plugin in place of a description; type its name and a space to start the plugin and see the command's help. Neither list shows editor commands: see [Editor Commands](editor-commands.md) for those, or, with `core:pickers` loaded, press `H` to [pick one and run it](pickers.md#running-commands).

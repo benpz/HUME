@@ -10,82 +10,94 @@ use hume_scripting::host::KeyCommand;
 use rustc_hash::FxHashMap;
 
 use super::ConfigState;
-use super::input_stack::base::key_extends;
-use super::key_hints::key_order;
+use super::keymap::{Binding, BoundSequence, KeymapCommand, key_order};
 use super::registry::MappableCommand;
 
 impl ConfigState {
-    /// The commands a key press in `buffer` can run with the editor in
-    /// `mode`: first each command a bound sequence runs, sorted by its first
-    /// sequence, with its sequences in key order; then each built-in command
-    /// no key runs, sorted by name. A binding that names no editor command is
-    /// left out.
+    /// [`KeyCommandReads::key_commands`](hume_scripting::host::KeyCommandReads::key_commands)
+    /// with the editor in `mode`. Bound rows come first, sorted by their
+    /// first sequence, each with its sequences in key order; then the
+    /// unbound built-ins, sorted by name.
     pub(in crate::editor) fn key_commands(
         &self,
         buffer: BufferId,
         mode: EditorMode,
     ) -> Vec<KeyCommand> {
-        let mut rows: Vec<KeyCommand> = Vec::new();
-        let mut row_of: FxHashMap<Rc<str>, usize> = FxHashMap::default();
-        for bound in self
-            .local_keymaps
-            .bound_sequences(&self.keymap, buffer, mode)
-        {
-            let Some(cmd) = self.registry.get_mappable(&bound.command.name) else {
-                continue;
-            };
-            let row = *row_of.entry(cmd.name().clone()).or_insert_with(|| {
-                rows.push(row(cmd));
-                rows.len() - 1
-            });
-            let keys: Vec<String> = bound.keys.iter().map(hume_scripting::key_name).collect();
-            rows[row].keys.push(keys.join(" "));
+        let mut bound: FxHashMap<Rc<str>, KeyCommand> = FxHashMap::default();
+        for (cmd, sequence) in self.bound_commands(buffer, mode) {
+            bound
+                .entry(cmd.name().clone())
+                .or_insert_with(|| row(cmd))
+                .keys
+                .push(hume_scripting::key_sequence_name(
+                    sequence.keys.iter().copied(),
+                ));
         }
-        for row in &mut rows {
-            row.keys.sort_by_cached_key(|keys| key_order(keys));
-        }
-        // Every row made above holds the sequence that made it.
-        rows.sort_by_cached_key(|row| key_order(&row.keys[0]));
         let mut unbound: Vec<KeyCommand> = self
             .registry
             .natives()
-            .filter(|cmd| !row_of.contains_key(cmd.name()))
+            .filter(|cmd| !bound.contains_key(cmd.name()) && !cmd.insert_only())
             .map(row)
             .collect();
+        let mut rows: Vec<KeyCommand> = bound.into_values().collect();
+        for row in &mut rows {
+            row.keys.sort_by_cached_key(|keys| key_order(keys));
+        }
+        // Every bound row holds the sequence that made it.
+        rows.sort_by_cached_key(|row| key_order(&row.keys[0]));
         unbound.sort_unstable_by(|a, b| a.name.cmp(&b.name));
         rows.extend(unbound);
         rows
     }
 
-    /// Whether a key press in `buffer` with the editor in `mode` runs the
-    /// command `name` extending, for a command run by its name rather than
-    /// one of its keys: in Extend mode, for a command that can extend,
-    /// unless every key that runs it there is an Extend-mode override, a
-    /// command of its own.
+    /// Whether running the command `name` in `buffer` with the editor in
+    /// `mode` extends, as pressing its keys there would: as they do when
+    /// they agree, and otherwise, or with no key, as a key bound to it with
+    /// no extend of its own would. `false` for a name that is no editor
+    /// command.
     pub(in crate::editor) fn extends_as_key(
         &self,
         buffer: BufferId,
         mode: EditorMode,
         name: &str,
     ) -> bool {
-        if mode != EditorMode::Extend {
-            return false;
-        }
         let Some(cmd) = self.registry.get_mappable(name) else {
             return false;
         };
         let mut keys = self
-            .local_keymaps
+            .bound_commands(buffer, mode)
+            .filter(|(bound, _)| bound.name() == cmd.name())
+            .map(|(_, bound)| bound.binding.extends(&self.registry, mode, false));
+        match keys.next() {
+            Some(first) if keys.all(|extends| extends == first) => first,
+            _ => Binding {
+                command: KeymapCommand {
+                    name: cmd.name().clone(),
+                    force_extend: false,
+                },
+                extend_override: false,
+            }
+            .extends(&self.registry, mode, false),
+        }
+    }
+
+    /// Each key sequence that runs an editor command in `buffer` with the
+    /// editor in `mode`, with that command. A binding that names no editor
+    /// command is left out.
+    fn bound_commands(
+        &self,
+        buffer: BufferId,
+        mode: EditorMode,
+    ) -> impl Iterator<Item = (&MappableCommand, BoundSequence)> {
+        self.local_keymaps
             .bound_sequences(&self.keymap, buffer, mode)
             .into_iter()
-            .filter(|bound| {
-                self.registry
-                    .get_mappable(&bound.command.name)
-                    .is_some_and(|bound| bound.name() == cmd.name())
+            .filter_map(|bound| {
+                Some((
+                    self.registry.get_mappable(&bound.binding.command.name)?,
+                    bound,
+                ))
             })
-            .peekable();
-        let only_overrides = keys.peek().is_some() && keys.all(|bound| bound.extend_override);
-        key_extends(&self.registry, name, only_overrides, true)
     }
 }
 
@@ -94,11 +106,6 @@ fn row(cmd: &MappableCommand) -> KeyCommand {
     KeyCommand {
         name: cmd.name().to_string(),
         keys: Vec::new(),
-        doc: cmd
-            .shown_doc()
-            .lines()
-            .next()
-            .unwrap_or_default()
-            .to_owned(),
+        doc: cmd.summary(),
     }
 }

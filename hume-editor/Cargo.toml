@@ -124,3 +124,7 @@ harness = false
 [[bench]]
 name = "long_line"
 harness = false
+
+[[bench]]
+name = "command_palette"
+harness = false

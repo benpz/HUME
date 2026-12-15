@@ -12,9 +12,8 @@ use hume_ops::MotionMode;
 use super::super::commands::cmd_clear_search;
 use super::super::dispatch::CmdCtx;
 use super::super::error::CommandError;
-use super::super::keymap::WalkResult;
+use super::super::keymap::{WalkResult, follow_up_mode};
 use super::super::paste_plan::PlannedPaste;
-use super::super::registry::{CommandRegistry, MappableCommand};
 use super::super::{Editor, EditorState};
 use super::char::{CharRead, MacroRead, read_char};
 use super::paste::PastedText;
@@ -358,7 +357,7 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
     let (resolved, ctrl_extend) =
         if key.modifiers.contains(Modifiers::CONTROL) && ed.state.pending.keys().is_empty() {
             let explicit = ed.resolve_keys(BindMode::Normal, &[key]);
-            match explicit.walk {
+            match explicit {
                 WalkResult::NoMatch if ed.kitty_enabled => {
                     // Kitty mode: strip CONTROL, re-walk as extend. Only proceed if the
                     // resolved command is extendable. This prevents e.g. Ctrl-u running
@@ -366,7 +365,7 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
                     let bare = KeyEvent::new(key.code, Modifiers::NONE);
                     ed.state.pending.push(bare, buffer);
                     let resolved = ed.resolve_keys(BindMode::Normal, ed.state.pending.keys());
-                    let ctrl_extend = match &resolved.walk {
+                    let ctrl_extend = match &resolved {
                         // Prefix key (g, m, z…): persist extend intent for the
                         // remaining keys in the sequence. Extendability is
                         // checked at Leaf resolution, not here.
@@ -374,12 +373,9 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
                             ed.state.pending.mark_ctrl_extend();
                             true
                         }
-                        WalkResult::Leaf(c) => ed
-                            .state
-                            .config
-                            .registry
-                            .get_mappable(c.name.as_ref())
-                            .is_some_and(|r| r.is_extendable()),
+                        WalkResult::Leaf(binding) => {
+                            binding.extends(&ed.state.config.registry, ed.state.mode(), true)
+                        }
                         WalkResult::NoMatch => false,
                     };
                     if !ctrl_extend {
@@ -417,22 +413,15 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
 
     // ── Stage 2: Final extend merge ───────────────────────────────────────
     //
-    // Three inputs: sticky extend from editor mode, one-shot extend from the
-    // Ctrl path (ctrl_extend), and the binding's own force_extend. Merge them
-    // here. `extend` is passed as a parameter; no mode transition occurs. An
-    // Extend-mode override is a command of its own, not an extend variant of
-    // a normal one, so it never extends.
-    match resolved.walk {
-        WalkResult::Leaf(cmd) => {
+    // `Binding::extends` merges the editor's mode, the Ctrl path's one-shot
+    // extend (`ctrl_extend`) and the binding's own. `extend` is passed as a
+    // parameter; no mode transition occurs.
+    match resolved {
+        WalkResult::Leaf(binding) => {
             let prefix = ed.state.pending.finish();
-            let extend = key_extends(
-                &ed.state.config.registry,
-                &cmd.name,
-                resolved.extend_override,
-                ed.state.mode() == EditorMode::Extend || ctrl_extend || cmd.force_extend,
-            );
+            let extend = binding.extends(&ed.state.config.registry, ed.state.mode(), ctrl_extend);
             ed.run_keymap_command(
-                &cmd.name,
+                &binding.command.name,
                 CmdCtx {
                     count: prefix.count,
                     register: prefix.register,
@@ -446,33 +435,5 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
         WalkResult::NoMatch => {
             ed.state.pending.clear();
         }
-    }
-}
-
-/// Whether a key that resolved to the command `name` runs it extending:
-/// `wants_extend` (the editor is in Extend mode, the key is a one-shot Ctrl
-/// extend, or its binding always extends), for a command that can extend,
-/// unless the key is an Extend-mode override, a command of its own.
-pub(in crate::editor) fn key_extends(
-    registry: &CommandRegistry,
-    name: &str,
-    extend_override: bool,
-    wants_extend: bool,
-) -> bool {
-    !extend_override
-        && wants_extend
-        && registry
-            .get_mappable(name)
-            .is_some_and(MappableCommand::is_extendable)
-}
-
-/// The keymap mode a key is looked up in once it is not a Ctrl key starting
-/// a sequence: Extend mode's overrides apply, except to a Ctrl key, which
-/// never takes one.
-pub(in crate::editor) fn follow_up_mode(mode: EditorMode, key: &KeyEvent) -> BindMode {
-    if mode == EditorMode::Extend && !key.modifiers.contains(Modifiers::CONTROL) {
-        BindMode::Extend
-    } else {
-        BindMode::Normal
     }
 }

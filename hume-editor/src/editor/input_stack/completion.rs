@@ -485,7 +485,7 @@ fn completion_input_buffer(ed: &mut Editor, r: LayerRef, ev: InputEvent) {
     // tokens correctly tracked. Walked before delegating, since the
     // command itself may reload the keymap.
     let is_command = matches!(
-        ed.resolve_keys(BindMode::Insert, &[key]).walk,
+        ed.resolve_keys(BindMode::Insert, &[key]),
         WalkResult::Leaf(_)
     );
     ed.fall_through(r, InputEvent::Key(key));

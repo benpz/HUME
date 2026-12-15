@@ -4,7 +4,7 @@
 named_enum! {
     /// Which keymap a binding belongs to, as `bind-key!` and `unbind-key!`
     /// name it.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
     pub enum BindMode {
         Normal => "normal",
         /// Sparse extend-mode overrides. In extend mode a keymap's overrides

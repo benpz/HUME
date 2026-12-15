@@ -1,4 +1,5 @@
-//! Command registry queries, synchronous native dispatch, and Scheme
+//! Command registry queries, the commands a key can run, dispatch (a native
+//! command at once, any command queued to run as its key would), and Scheme
 //! command registration.
 
 use crate::attribution::EntryId;
@@ -132,7 +133,9 @@ pub trait KeyCommandReads {
     /// current mode: each command some key sequence runs there, with every
     /// such sequence, first; then each built-in command no key runs, with
     /// none. A sequence counts under the command it resolves to as the next
-    /// key press would resolve it. Insert-mode keys are not listed.
+    /// key press would resolve it. Insert-mode keys are not listed, and a
+    /// built-in command that acts only in Insert mode is listed only when a
+    /// key outside Insert mode runs it.
     fn key_commands(&self, buffer: BufferId) -> Vec<KeyCommand>;
 }
 
@@ -191,8 +194,9 @@ pub trait CommandWrites {
     fn unregister_lazy_stubs_of(&mut self, plugin: &EntryId);
 }
 
-/// Synchronous native dispatch. Live: a config's top level has no pane to
-/// run a command on.
+/// Dispatch: a native command at once, or any editor command queued to run
+/// as its key would. Live: a config's top level has no pane to run a
+/// command on.
 pub trait CommandDispatch {
     /// Runs the native command `name` synchronously; a later read in the
     /// same eval sees its effect. A name that is not a native command is an
@@ -244,8 +248,9 @@ pub trait DispatchGroup {
     fn close_dispatch_group(&mut self);
 }
 
-/// Command registry queries, synchronous native dispatch, and script command
-/// registration, accessed through [`EditorHost::commands`](super::EditorHost::commands).
+/// Command registry queries, the commands a key can run, dispatch, and
+/// script command registration, accessed through
+/// [`EditorHost::commands`](super::EditorHost::commands).
 pub trait CommandHost:
     CommandReads + KeyCommandReads + CommandWrites + CommandDispatch + DispatchGroup
 {

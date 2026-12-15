@@ -26,15 +26,42 @@ use defaults::{default_extend_keymap, default_insert_keymap, default_normal_keym
 pub(in crate::editor) use canonical::CanonicalKey;
 #[cfg(test)]
 pub(in crate::editor) use local::RESOLVED;
-pub(in crate::editor) use local::{LocalKeymaps, Resolved, UnknownKeymap};
+pub(in crate::editor) use local::{BoundSequence, LocalKeymaps, UnknownKeymap};
 
 use hume_core::{BindMode, ByOrigin, ConfigOrigin};
+use hume_engine::types::EditorMode;
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::rc::Rc;
 
-use termina::event::KeyEvent;
+use termina::event::{KeyEvent, Modifiers};
 
-use crate::editor::registry::CommandRegistry;
+use crate::editor::registry::{CommandRegistry, MappableCommand};
+
+/// The keymap mode a Normal-mode key press is looked up in with the editor
+/// in `mode`: Extend mode's overrides apply in Extend mode.
+pub(in crate::editor) fn bind_mode(mode: EditorMode) -> BindMode {
+    match mode {
+        EditorMode::Extend => BindMode::Extend,
+        _ => BindMode::Normal,
+    }
+}
+
+/// The keymap mode a key is looked up in once it is not a Ctrl key starting
+/// a sequence: [`bind_mode`], except that a Ctrl key never takes an Extend
+/// override.
+pub(in crate::editor) fn follow_up_mode(mode: EditorMode, key: &KeyEvent) -> BindMode {
+    if key.modifiers.contains(Modifiers::CONTROL) {
+        BindMode::Normal
+    } else {
+        bind_mode(mode)
+    }
+}
+
+/// The order keys are listed in: by their `bind-key!` spelling, with a
+/// lowercase letter before its uppercase one.
+pub(in crate::editor) fn key_order(name: &str) -> (String, bool) {
+    (name.to_lowercase(), name.chars().any(char::is_uppercase))
+}
 
 /// What a key binding resolves to after trie lookup.
 ///
@@ -58,15 +85,47 @@ pub(in crate::editor) struct KeymapCommand {
 /// The outcome of walking a key sequence through a keymap's layers, or
 /// through one layer's [`KeyTrie`]: a layer answers `None` when it knows
 /// nothing of the sequence, and [`WalkResult::NoMatch`] when it hides it.
-pub(super) enum WalkResult {
+/// A trie's leaf is its [`KeymapCommand`]; a sequence resolved in a buffer
+/// ([`Resolved`]) ends at a [`Binding`].
+pub(super) enum WalkResult<Target = KeymapCommand> {
     /// The sequence matches a leaf command: execute it.
-    Leaf(KeymapCommand),
+    Leaf(Target),
     /// At an interior trie node: more keys are needed.
     Interior,
     /// The sequence has no match. From one layer: it unbound the sequence or
     /// a prefix of it, or bound a shorter one as a leaf, so no lower layer's
     /// binding applies.
     NoMatch,
+}
+
+/// What a key sequence resolves to in a buffer.
+pub(in crate::editor) type Resolved = WalkResult<Binding>;
+
+/// The binding a key sequence resolves to in a buffer.
+pub(in crate::editor) struct Binding {
+    pub(in crate::editor) command: KeymapCommand,
+    /// The binding is an Extend-mode override: a command of its own, not an
+    /// extend variant of a Normal one, so it never extends.
+    pub(in crate::editor) extend_override: bool,
+}
+
+impl Binding {
+    /// Whether pressing the binding's keys with the editor in `mode` runs its
+    /// command extending: in Extend mode, as a one-shot Ctrl extend
+    /// (`one_shot`), or where the binding always extends, for a command that
+    /// can extend and a binding that is no Extend-mode override.
+    pub(in crate::editor) fn extends(
+        &self,
+        registry: &CommandRegistry,
+        mode: EditorMode,
+        one_shot: bool,
+    ) -> bool {
+        !self.extend_override
+            && (mode == EditorMode::Extend || one_shot || self.command.force_extend)
+            && registry
+                .get_mappable(&self.command.name)
+                .is_some_and(MappableCommand::is_extendable)
+    }
 }
 
 /// A single level of the keymap trie.
@@ -295,14 +354,15 @@ impl Keymap {
     /// What `keys` resolve to in this keymap alone, or `None` when they match
     /// nothing here. See [`LocalKeymaps::resolve`] for what each mode walks.
     fn resolve(&self, mode: BindMode, keys: &[KeyEvent]) -> Option<Resolved> {
-        let found = |walk: WalkResult, extend_override| {
-            (!matches!(walk, WalkResult::NoMatch)).then_some(Resolved {
-                walk,
-                extend_override,
-            })
-        };
         self.lookup_order(mode)
-            .find_map(|(bindings, extend_override)| found(bindings.walk(keys), extend_override))
+            .find_map(|(bindings, extend_override)| match bindings.walk(keys) {
+                WalkResult::Leaf(command) => Some(WalkResult::Leaf(Binding {
+                    command,
+                    extend_override,
+                })),
+                WalkResult::Interior => Some(WalkResult::Interior),
+                WalkResult::NoMatch => None,
+            })
     }
 
     /// Add to `out` the keys that follow `prefix` in this keymap: the ones

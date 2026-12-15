@@ -52,7 +52,7 @@ pub(crate) mod watchdog;
 pub use command_procs::{CommandProc, MappableProc, TypedProc};
 pub use host::{PendingCompletionSource, PendingTarget};
 pub use ids::{DocPos, DocRange, DocUri, ServerRef};
-pub use keys::{key_name, parse_key_stream};
+pub use keys::{key_name, key_sequence_name, parse_key_stream};
 pub use lazy::PluginStatus;
 pub use rooted::{Callback, Rooted, ScriptCall};
 pub use scheme_host::{HeldHandlers, RuntimeFile, SchemeHost, ScriptClock, runtime_files};

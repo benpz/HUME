@@ -355,7 +355,7 @@ Open it with `s` from Normal mode; at least one selection must be wider than a s
 
 ### Pickers
 
-The default keys of every picker that uses `core:stdlib`'s picker keymap, the file and buffer pickers of [`core:pickers`](pickers.md) included. Typing filters the list.
+The default keys of every picker that uses `core:stdlib`'s picker keymap, the file and buffer pickers of [`core:pickers`](pickers.md) included. Typing filters the list. The command picker on `H` has no `Ctrl-t`, `Ctrl-v` or `Ctrl-s`.
 
 | Key | Action |
 |-----|--------|
@@ -427,5 +427,6 @@ These keys exist once the plugin has loaded: `core:lsp`'s the first time a buffe
 | `core:pickers` | `z f` | Pick a file |
 | `core:pickers` | `z b` | Pick an open buffer |
 | `core:pickers` | `z m` | Pick a modified file in the git repository |
+| `core:pickers` | `H` | Pick an editor command and run it |
 
 [`core:vim-keybind`](core-plugins/vim-keybind.md) and [`core:classic-paste`](core-plugins/classic-paste.md) change existing keys instead; each one's page lists them.

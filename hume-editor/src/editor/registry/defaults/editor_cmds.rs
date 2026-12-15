@@ -76,12 +76,14 @@ impl CommandRegistry {
             "Return to normal mode from insert mode.",
             cmd_exit_insert,
         )
+        .insert_only()
         .reg(self);
         ecmd_focused(
             "completion-trigger",
             "Show completions at the cursor (Insert mode).",
             cmd_completion_trigger,
         )
+        .insert_only()
         .reg(self);
 
         // ── Editor commands — edit composites ─────────────────────────────────

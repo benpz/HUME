@@ -347,6 +347,7 @@ fn runtime_register_and_lookup() {
         clears_extend: false,
         selection: None,
         key_only: false,
+        insert_only: false,
     });
     reg.register(cmd).expect("a lowercase editor command name");
 
@@ -560,6 +561,7 @@ fn script_backed_names_filters_by_variant() {
         clears_extend: false,
         selection: None,
         key_only: false,
+        insert_only: false,
     }))
     .expect("a lowercase editor command name");
 

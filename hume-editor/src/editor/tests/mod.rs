@@ -1112,6 +1112,35 @@ fn press(ed: &mut Editor, text: &str) {
     }
 }
 
+/// Bind `keys` to `command` in the global keymap's `mode` layer, as a
+/// user's `bind-key!` would.
+fn bind_global(
+    ed: &mut Editor,
+    mode: hume_core::BindMode,
+    keys: &[KeyEvent],
+    command: &'static str,
+) {
+    ed.state
+        .config
+        .keymap
+        .bind(mode, keys, command.into(), false, ConfigOrigin::User);
+}
+
+/// Bind `keys` to `command` in a keymap attached to the focused buffer.
+fn bind_here(ed: &mut Editor, mode: hume_core::BindMode, keys: &[KeyEvent], command: &'static str) {
+    let bid = ed.focused_buffer_id();
+    let local = &mut ed.state.config.local_keymaps;
+    local.bind(
+        "test".into(),
+        mode,
+        keys,
+        command.into(),
+        false,
+        ConfigOrigin::User,
+    );
+    local.attach(bid, "test").expect("bound above");
+}
+
 /// Types `|command` Enter through `handle_key`, which starts a Normal-mode
 /// pipe run and leaves it in flight.
 fn type_pipe(ed: &mut Editor, command: &str) {

@@ -1,0 +1,20 @@
+---
+source: hume-editor/src/editor/tests/unix/pickers_plugin/commands.rs
+expression: palette_render(30)
+---
+<fg=#3c3836,bg=#bdae93>a</><fg=#ebdbb2,bg=#3c3836>bc</>
+<fg=#928374,bg=#282828>~</>
+<fg=#928374,bg=#282828>~</>
+<fg=#928374,bg=#282828>~</><bg=#282828>  </><fg=#ebdbb2,bg=#282828>┌──────────────────────┐</>
+<fg=#928374,bg=#282828>~</><bg=#282828>  </><fg=#ebdbb2,bg=#282828>│commands: move-</><fg=#3c3836,bg=#bdae93> </><fg=#ebdbb2,bg=#282828> 6/191│</>
+<fg=#928374,bg=#282828>~</><bg=#282828>  </><fg=#ebdbb2,bg=#282828>│</><fg=#b8bb26,bg=#3c3836>down /…  move-d…  Mov…</><fg=#ebdbb2,bg=#282828>│</>
+<fg=#928374,bg=#282828>~</><bg=#282828>  </><fg=#ebdbb2,bg=#282828>│</><fg=#d3869b,bg=#282828>h</><fg=#ebdbb2,bg=#282828> / </><fg=#d3869b,bg=#282828>le</><fg=#ebdbb2,bg=#282828>…  move-l…  Mov…│</>
+<fg=#928374,bg=#282828>~</><bg=#282828>  </><fg=#ebdbb2,bg=#282828>│</><fg=#d3869b,bg=#282828>k</><fg=#ebdbb2,bg=#282828> / </><fg=#d3869b,bg=#282828>up</><fg=#ebdbb2,bg=#282828>   move-up  Mov…│</>
+<fg=#928374,bg=#282828>~</><bg=#282828>  </><fg=#ebdbb2,bg=#282828>│</><fg=#d3869b,bg=#282828>l</><fg=#ebdbb2,bg=#282828> / </><fg=#d3869b,bg=#282828>ri</><fg=#ebdbb2,bg=#282828>…  move-r…  Mov…│</>
+<fg=#928374,bg=#282828>~</><bg=#282828>  </><fg=#ebdbb2,bg=#282828>│</><fg=#d3869b,bg=#282828>g s</><fg=#ebdbb2,bg=#282828>      goto-f…  Mov…│</>
+<fg=#928374,bg=#282828>~</><bg=#282828>  </><fg=#ebdbb2,bg=#282828>│         remove…  Rem…│</>
+<fg=#928374,bg=#282828>~</><bg=#282828>  </><fg=#ebdbb2,bg=#282828>└──────────────────────┘</>
+<fg=#928374,bg=#282828>~</>
+<fg=#928374,bg=#282828>~</>
+<fg=#928374,bg=#282828>~</>
+<fg=#3c3836,bg=#bdae93,bold>     1:1 *scratch*      </><fg=#665c54,bg=#bdae93>│</><fg=#3c3836,bg=#bdae93,bold> NOR</>

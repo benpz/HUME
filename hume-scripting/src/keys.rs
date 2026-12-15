@@ -256,6 +256,13 @@ pub fn key_name(key: &KeyEvent) -> String {
     spelled
 }
 
+/// The spelling `bind-key!` takes for the sequence `keys`: each key's
+/// [`key_name`], separated by a space.
+pub fn key_sequence_name(keys: impl IntoIterator<Item = KeyEvent>) -> String {
+    let names: Vec<String> = keys.into_iter().map(|key| key_name(&key)).collect();
+    names.join(" ")
+}
+
 /// Terminal input reports Shift-Tab as `BackTab`, not `Tab | SHIFT`.
 fn normalise_shift_tab(code: KeyCode, mods: Modifiers) -> (KeyCode, Modifiers) {
     if code == KeyCode::Tab && mods.contains(Modifiers::SHIFT) {

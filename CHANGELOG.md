@@ -16,9 +16,11 @@
 - New `Ctrl-p z` zooms the focused pane to fill its tab, and back. The default statusline shows when a tab is zoomed.
 - After a key such as `g` or `m`, a box lists the keys that can follow. The new `key-hints` option turns it off.
 - The `:` prompt lists the matching commands as you type, then shows the help of the command you named.
+- `core:pickers` adds `H`, a picker over the editor commands with their keys and descriptions. `Enter` runs the selected one as its key would.
 
 ### Plugins & scripting
 - `define-typed-command!` takes `#:usage`, shown in the command's help at the `:` prompt.
+- New `key-commands` lists the editor commands a key can run, and `run-command-as-key!` runs one as its key would.
 - `define-typed-command!` refuses `#:complete` on a procedure that takes no argument: give the procedure an `arg` parameter, or drop `#:complete`.
 - `write-register!` with no text empties the register, and `read-register` then answers `#f`.
 - An `on-paste` handler that returns `""` leaves that selection as it is, rather than deleting it.

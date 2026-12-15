@@ -106,8 +106,74 @@
                #:render (lambda (rows budget query)
                           (map (lambda (row) (pickers/buffer-row row current)) rows))))))
 
+;; ── Command palette ───────────────────────────────────────────────────────────
+
+;;; See README.md's "Command palette".
+(define pickers/key-separator " / ")
+
+(define (pickers/widest texts)
+  (apply max 0 (map string-width texts)))
+
+(define (pickers/column-cells widest budget)
+  (min widest (quotient budget 3)))
+
+(define (pickers/pad text cells)
+  (string-append text (make-string (- cells (string-width text)) #\space)))
+
+(define (pickers/key-spans keys kept)
+  (let loop ([keys keys] [start 0] [spans '()])
+    (if (or (null? keys) (>= start kept))
+        (reverse spans)
+        (let ([end (+ start (string-length (car keys)))])
+          (loop (cdr keys)
+                (+ end (string-length pickers/key-separator))
+                (cons (hash 'start-char start 'end-char (min end kept)
+                            'scope "markup.raw.inline" 'selected-scope "ui.text.focus")
+                      spans))))))
+
+(define (pickers/command-row command keys key-cells name-cells)
+  (let* ([fitted (string-fit keys key-cells 'tail)]
+         [kept (if (string=? fitted keys)
+                   (string-length keys)
+                   (- (string-length fitted) 1))])
+    (hash 'text (string-append (pickers/pad fitted key-cells) "  "
+                               (pickers/pad (string-fit (hashmap-ref command 'name) name-cells 'tail)
+                                            name-cells)
+                               "  " (hashmap-ref command 'doc))
+          'spans (pickers/key-spans (hashmap-ref command 'keys) kept))))
+
+(define-command! "pickers/commands"
+  "Fuzzy-pick an editor command and run it."
+  (lambda (pane)
+    (let* ([rows (map (lambda (command)
+                        (cons (string-join (hashmap-ref command 'keys) pickers/key-separator)
+                              command))
+                      (key-commands pane))]
+           [key-widest (pickers/widest (map car rows))]
+           [name-widest (pickers/widest (map (lambda (row) (hashmap-ref (cdr row) 'name)) rows))])
+      (picker! pane
+               (map (lambda (row)
+                      (cons (string-append (hashmap-ref (cdr row) 'name) " " (car row)
+                                           " " (hashmap-ref (cdr row) 'doc))
+                            row))
+                    rows)
+               (hashmap-delete (call! "stdlib/picker-keymap"
+                                      (lambda (row)
+                                        (when row
+                                          (run-command-as-key! pane (hashmap-ref (cdr row) 'name)))))
+                               "ctrl-t" "ctrl-v" "ctrl-s")
+               #:prompt "commands: "
+               #:truncate 'tail
+               #:render (lambda (items budget query)
+                          (let ([key-cells (pickers/column-cells key-widest budget)]
+                                [name-cells (pickers/column-cells name-widest budget)])
+                            (map (lambda (item)
+                                   (pickers/command-row (cddr item) (cadr item) key-cells name-cells))
+                                 items)))))))
+
 ;; ── Keybindings ───────────────────────────────────────────────────────────────
 
 (bind-key! 'normal "z f" "pickers/files")
 (bind-key! 'normal "z b" "pickers/buffers")
 (bind-key! 'normal "z m" "pickers/git-modified")
+(bind-key! 'normal "H" "pickers/commands")

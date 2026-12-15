@@ -47,8 +47,8 @@ fn resolved(
     mode: BindMode,
     keys: &[KeyEvent],
 ) -> String {
-    match local.resolve(global, buffer, mode, keys).walk {
-        WalkResult::Leaf(cmd) => cmd.name.to_string(),
+    match local.resolve(global, buffer, mode, keys) {
+        WalkResult::Leaf(binding) => binding.command.name.to_string(),
         WalkResult::Interior => "<prefix>".to_owned(),
         WalkResult::NoMatch => "<none>".to_owned(),
     }
@@ -304,8 +304,9 @@ fn extend_mode_tries_each_keymap_whole_before_the_next() {
     let global = global_with(BindMode::Extend, &[key!('o')], "global-extend-o");
     let local = attached_with(buf, BindMode::Normal, &[key!('o')], "local-o");
     let found = local.resolve(&global, buf, BindMode::Extend, &[key!('o')]);
-    assert!(matches!(found.walk, WalkResult::Leaf(ref c) if &*c.name == "local-o"));
-    assert!(!found.extend_override);
+    assert!(
+        matches!(found, WalkResult::Leaf(ref b) if &*b.command.name == "local-o" && !b.extend_override)
+    );
 }
 
 #[test]
@@ -323,8 +324,9 @@ fn an_extend_override_wins_over_normal_in_its_own_keymap() {
     );
     local.attach(buf, "k").expect("k exists");
     let found = local.resolve(&global, buf, BindMode::Extend, &[key!('o')]);
-    assert!(matches!(found.walk, WalkResult::Leaf(ref c) if &*c.name == "local-extend-o"));
-    assert!(found.extend_override);
+    assert!(
+        matches!(found, WalkResult::Leaf(ref b) if &*b.command.name == "local-extend-o" && b.extend_override)
+    );
 }
 
 #[test]

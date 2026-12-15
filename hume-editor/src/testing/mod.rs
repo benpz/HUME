@@ -13,15 +13,17 @@
 //! `benches/markdown_tables.rs`, [`BufferWordsBench`] for
 //! `benches/buffer_words.rs`, [`UndotreeBench`] for `benches/undotree.rs`,
 //! [`DiagnosticsBench`] for `benches/lsp_diagnostics.rs`,
-//! [`ShellWordBench`] for `benches/shells.rs`, and [`LongLineBench`] for
-//! `benches/long_line.rs`.
+//! [`ShellWordBench`] for `benches/shells.rs`, [`LongLineBench`] for
+//! `benches/long_line.rs`, and [`CommandPaletteBench`] for
+//! `benches/command_palette.rs`.
 
 mod mock_host;
 pub use crate::editor::bench::{
-    BufferWordsBench, ColorizerSample, ConcealBench, DiagnosticsBench, DiagnosticsMix, Keys,
-    LONG_LINE_MARKS, ListSample, LongLineBench, LongLineSample, MarkdownBench, OnPasteBench,
-    PasteHandlers, PluginRenderBench, PreviewSample, SHELL_DIALECTS, SelectionHistoryBench,
-    ShellWordBench, StoreSize, UndotreeBench, colorizer_bench, markdown_preview_bench,
+    BufferWordsBench, ColorizerSample, CommandPaletteBench, ConcealBench, DiagnosticsBench,
+    DiagnosticsMix, Keys, LONG_LINE_MARKS, ListSample, LongLineBench, LongLineSample,
+    MarkdownBench, OnPasteBench, PasteHandlers, PluginRenderBench, PreviewSample, SHELL_DIALECTS,
+    SelectionHistoryBench, ShellWordBench, StoreSize, UndotreeBench, colorizer_bench,
+    markdown_preview_bench,
 };
 pub use crate::editor::script_host;
 pub use mock_host::MockHost;

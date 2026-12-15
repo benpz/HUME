@@ -7,8 +7,7 @@ use hume_engine::types::EditorMode;
 use rustc_hash::{FxHashMap, FxHashSet};
 use termina::event::KeyEvent;
 
-use super::{CanonicalKey, Keymap, KeymapCommand, WalkResult};
-use crate::editor::input_stack::base::follow_up_mode;
+use super::{Binding, CanonicalKey, Keymap, Resolved, WalkResult, bind_mode, follow_up_mode};
 
 /// Every named keymap, and which buffers each is attached to.
 #[derive(Default)]
@@ -23,28 +22,17 @@ pub(in crate::editor) struct LocalKeymaps {
 #[derive(Debug, PartialEq, Eq)]
 pub(in crate::editor) struct UnknownKeymap;
 
-/// What a key sequence resolves to in a buffer.
-pub(in crate::editor) struct Resolved {
-    pub(in crate::editor) walk: WalkResult,
-    /// The match is an Extend-mode override, which runs its command without
-    /// extending.
-    pub(in crate::editor) extend_override: bool,
-}
-
 /// A key sequence that runs a command in a buffer, and its binding.
 pub(in crate::editor) struct BoundSequence {
     pub(in crate::editor) keys: Vec<KeyEvent>,
-    pub(in crate::editor) command: KeymapCommand,
-    /// The binding is an Extend-mode override, which runs its command
-    /// without extending.
-    pub(in crate::editor) extend_override: bool,
+    pub(in crate::editor) binding: Binding,
 }
 
 #[cfg(test)]
 thread_local! {
-    /// Every sequence [`LocalKeymaps::resolve`] resolved on this thread, for
-    /// the tests that count them.
-    pub(in crate::editor) static RESOLVED: std::cell::RefCell<Vec<Vec<CanonicalKey>>> =
+    /// Every sequence [`LocalKeymaps::resolve`] resolved on this thread, with
+    /// the mode it was looked up in, for the tests that count them.
+    pub(in crate::editor) static RESOLVED: std::cell::RefCell<Vec<(BindMode, Vec<CanonicalKey>)>> =
         const { std::cell::RefCell::new(Vec::new()) };
 }
 
@@ -144,14 +132,11 @@ impl LocalKeymaps {
     ) -> Resolved {
         #[cfg(test)]
         RESOLVED.with_borrow_mut(|resolved| {
-            resolved.push(keys.iter().copied().map(CanonicalKey::from).collect());
+            resolved.push((mode, keys.iter().copied().map(CanonicalKey::from).collect()));
         });
         self.lookup_order(global, buffer)
             .find_map(|keymap| keymap.resolve(mode, keys))
-            .unwrap_or(Resolved {
-                walk: WalkResult::NoMatch,
-                extend_override: false,
-            })
+            .unwrap_or(WalkResult::NoMatch)
     }
 
     /// The keys that follow `keys` in `buffer` in any keymap [`Self::resolve`]
@@ -182,12 +167,8 @@ impl LocalKeymaps {
         mode: EditorMode,
         prefix: &[KeyEvent],
     ) -> Vec<(KeyEvent, Resolved)> {
-        let listed_mode = match mode {
-            EditorMode::Extend => BindMode::Extend,
-            _ => BindMode::Normal,
-        };
         let mut sequence = prefix.to_vec();
-        self.child_keys(global, buffer, listed_mode, prefix)
+        self.child_keys(global, buffer, bind_mode(mode), prefix)
             .into_iter()
             .map(|child| {
                 let key = child.key();
@@ -224,11 +205,10 @@ impl LocalKeymaps {
     ) {
         for (key, resolved) in self.following_keys(global, buffer, mode, prefix) {
             prefix.push(key);
-            match resolved.walk {
-                WalkResult::Leaf(command) => bound.push(BoundSequence {
+            match resolved {
+                WalkResult::Leaf(binding) => bound.push(BoundSequence {
                     keys: prefix.clone(),
-                    command,
-                    extend_override: resolved.extend_override,
+                    binding,
                 }),
                 WalkResult::Interior => self.collect_bound(global, buffer, mode, prefix, bound),
                 WalkResult::NoMatch => {}

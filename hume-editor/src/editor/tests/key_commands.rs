@@ -2,8 +2,9 @@
 //! sequences that run it, as `key-commands` lists them.
 
 use super::*;
+use crate::editor::bench::CommandPaletteBench;
 use crate::editor::key_hints::HintTarget;
-use crate::editor::keymap::RESOLVED;
+use crate::editor::keymap::{CanonicalKey, RESOLVED};
 use hume_core::{BindMode, ConfigOrigin};
 use hume_scripting::host::KeyCommand;
 use pretty_assertions::assert_eq;
@@ -15,32 +16,26 @@ fn listing(ed: &Editor) -> Vec<KeyCommand> {
         .key_commands(ed.focused_buffer_id(), ed.state.mode())
 }
 
+/// The row named `name`, `None` when no row has that name.
+fn row_of(ed: &Editor, name: &str) -> Option<KeyCommand> {
+    listing(ed).into_iter().find(|row| row.name == name)
+}
+
 /// The keys of the row named `name`, `None` when no row has that name.
 fn keys_of(ed: &Editor, name: &str) -> Option<Vec<String>> {
-    listing(ed)
-        .into_iter()
-        .find(|row| row.name == name)
-        .map(|row| row.keys)
+    row_of(ed, name).map(|row| row.keys)
 }
 
 fn strings(keys: &[&str]) -> Vec<String> {
     keys.iter().map(|&key| key.to_owned()).collect()
 }
 
-fn bind_global(ed: &mut Editor, mode: BindMode, keys: &[KeyEvent], command: &'static str) {
-    ed.state
-        .config
-        .keymap
-        .bind(mode, keys, command.into(), false, ConfigOrigin::User);
-}
-
 #[test]
 fn a_row_shows_every_key_of_its_command_and_its_doc() {
     let ed = editor_from("-[a]>bc\n");
-    let rows = listing(&ed);
-    let row = |name: &str| rows.iter().find(|row| row.name == name).unwrap();
+    let row = |name: &str| row_of(&ed, name).unwrap();
     assert_eq!(
-        *row("move-left"),
+        row("move-left"),
         KeyCommand {
             name: "move-left".to_owned(),
             keys: strings(&["h", "left"]),
@@ -61,10 +56,7 @@ fn a_row_shows_the_first_line_of_a_script_commands_doc() {
         r#"(define-command! "test/bound" "Bound.\nSecond line." (lambda (pane) #t))
            (bind-key! 'normal "M q" "test/bound")"#,
     );
-    let row = listing(&ed)
-        .into_iter()
-        .find(|row| row.name == "test/bound")
-        .unwrap();
+    let row = row_of(&ed, "test/bound").unwrap();
     assert_eq!(row.keys, strings(&["M q"]));
     assert_eq!(row.doc, "Bound.");
 }
@@ -93,17 +85,12 @@ fn a_script_reads_the_rows_as_hashmaps() {
 #[test]
 fn a_local_keymap_binding_is_listed_only_over_its_buffer() {
     let mut ed = editor_from("-[a]>bc\n");
-    let bid = ed.focused_buffer_id();
-    let local = &mut ed.state.config.local_keymaps;
-    local.bind(
-        "test".into(),
+    bind_here(
+        &mut ed,
         BindMode::Normal,
         &[key('M'), key('x')],
-        "goto-alternate-buffer".into(),
-        false,
-        ConfigOrigin::User,
+        "goto-alternate-buffer",
     );
-    local.attach(bid, "test").expect("bound above");
     assert_eq!(
         keys_of(&ed, "goto-alternate-buffer"),
         Some(strings(&["M x"]))
@@ -164,9 +151,32 @@ fn an_unbound_built_in_is_listed_with_no_key() {
 }
 
 #[test]
-fn a_built_in_bound_only_in_insert_mode_is_listed_with_no_key() {
-    let ed = editor_from("-[a]>bc\n");
-    assert_eq!(keys_of(&ed, "completion-trigger"), Some(Vec::new()));
+fn a_built_in_that_acts_only_in_insert_mode_is_listed_only_under_its_keys() {
+    let mut ed = editor_from("-[a]>bc\n");
+    assert_eq!(keys_of(&ed, "completion-trigger"), None);
+    assert_eq!(keys_of(&ed, "exit-insert"), None);
+
+    bind_global(
+        &mut ed,
+        BindMode::Normal,
+        &[key('M'), key('q')],
+        "exit-insert",
+    );
+    assert_eq!(keys_of(&ed, "exit-insert"), Some(strings(&["M q"])));
+}
+
+#[test]
+fn a_built_in_only_an_insert_mode_key_runs_is_listed_with_no_key() {
+    let mut ed = editor_from("-[a]>bc\n");
+    assert_eq!(keys_of(&ed, "delete-word-backward"), Some(Vec::new()));
+
+    bind_global(
+        &mut ed,
+        BindMode::Insert,
+        &[key_ctrl('x')],
+        "goto-alternate-buffer",
+    );
+    assert_eq!(keys_of(&ed, "goto-alternate-buffer"), Some(Vec::new()));
 }
 
 #[test]
@@ -201,10 +211,7 @@ fn a_bound_lazy_command_is_listed_with_its_plugin_in_place_of_a_doc() {
             .expect("a free name");
     }
     bind_global(&mut ed, BindMode::Normal, &[key('M'), key('q')], "tp/lazy");
-    let row = listing(&ed)
-        .into_iter()
-        .find(|row| row.name == "tp/lazy")
-        .unwrap();
+    let row = row_of(&ed, "tp/lazy").unwrap();
     assert_eq!(row.keys, strings(&["M q"]));
     assert!(row.doc.ends_with(", not loaded)"), "{}", row.doc);
 }
@@ -293,17 +300,12 @@ fn bound_rows_come_first_in_key_order_then_unbound_built_ins_by_name() {
 #[test]
 fn every_sequence_is_resolved_once() {
     let mut ed = editor_from("-[a]>bc\n");
-    let bid = ed.focused_buffer_id();
-    let local = &mut ed.state.config.local_keymaps;
-    local.bind(
-        "test".into(),
+    bind_here(
+        &mut ed,
         BindMode::Normal,
         &[key('g'), key('q')],
-        "move-left".into(),
-        false,
-        ConfigOrigin::User,
+        "move-left",
     );
-    local.attach(bid, "test").expect("bound above");
     bind_global(
         &mut ed,
         BindMode::Extend,
@@ -354,4 +356,43 @@ fn the_key_hint_box_lists_what_the_listing_lists_under_its_prefix() {
             ),
         }
     }
+}
+
+#[test]
+fn opening_the_palette_with_the_example_config_resolves_each_sequence_once() {
+    let root = tempfile::tempdir().unwrap();
+    let mut bench = CommandPaletteBench::new(root.path());
+    RESOLVED.with_borrow_mut(Vec::clear);
+    bench.open();
+    let resolved = RESOLVED.with_borrow_mut(std::mem::take);
+
+    let mut seen = std::collections::HashSet::new();
+    let repeated: Vec<&(BindMode, Vec<CanonicalKey>)> =
+        resolved.iter().filter(|keys| !seen.insert(*keys)).collect();
+    assert_eq!(
+        repeated,
+        [&(BindMode::Extend, vec![CanonicalKey::from(key('H'))])],
+        "only the H press's own lookup repeats, among {} resolved",
+        resolved.len()
+    );
+}
+
+#[test]
+fn a_local_keymap_hides_the_global_sequence_it_rebinds() {
+    let mut ed = editor_from("-[a]>bc\n");
+    bind_here(
+        &mut ed,
+        BindMode::Normal,
+        &[key('g'), key('g')],
+        "move-right",
+    );
+    assert_eq!(
+        keys_of(&ed, "move-right"),
+        Some(strings(&["g g", "l", "right"]))
+    );
+    assert_eq!(keys_of(&ed, "goto-first-line"), Some(Vec::new()));
+
+    open_other_buffer(&mut ed, "xyz\n");
+    assert_eq!(keys_of(&ed, "move-right"), Some(strings(&["l", "right"])));
+    assert_eq!(keys_of(&ed, "goto-first-line"), Some(strings(&["g g"])));
 }

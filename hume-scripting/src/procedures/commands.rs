@@ -42,8 +42,7 @@ pub(crate) fn key_commands(
     ))
 }
 
-/// Queues the editor command `name` to run at `pane` as a key press bound
-/// to it would run it, once the calling code has returned.
+/// `run-command-as-key!`: [`CommandDispatch::queue_command_as_key`](crate::host::CommandDispatch::queue_command_as_key).
 pub(crate) fn run_command_as_key(
     run: &mut RunState<'_>,
     pane: FocusedHandle,

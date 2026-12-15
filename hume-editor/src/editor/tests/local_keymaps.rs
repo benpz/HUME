@@ -6,21 +6,6 @@ use crate::editor::tests::before_save::warning_texts;
 use hume_core::BindMode;
 use pretty_assertions::assert_eq;
 
-/// Bind `keys` to `command` in a keymap attached to the focused buffer.
-fn bind_here(ed: &mut Editor, mode: BindMode, keys: &[KeyEvent], command: &'static str) {
-    let bid = ed.focused_buffer_id();
-    let local = &mut ed.state.config.local_keymaps;
-    local.bind(
-        "test".into(),
-        mode,
-        keys,
-        command.into(),
-        false,
-        hume_core::ConfigOrigin::User,
-    );
-    local.attach(bid, "test").expect("bound above");
-}
-
 #[test]
 fn a_local_key_applies_only_in_the_attached_buffer() {
     let mut ed = editor_from("a-[b]>c\n");

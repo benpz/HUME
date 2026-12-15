@@ -21,17 +21,10 @@ pub const KEY_HINT_DOC_CELLS: usize = 50;
 /// The blank cells between the key column and the docs.
 const KEY_DOC_GAP: usize = 2;
 
-/// One key that can follow, and the text shown beside it.
+/// One key that can follow, and the line shown beside it.
 pub struct KeyHintRow {
     pub key: String,
-    /// Only its first line is shown.
     pub doc: String,
-}
-
-impl KeyHintRow {
-    fn shown_doc(&self) -> &str {
-        self.doc.lines().next().unwrap_or_default()
-    }
 }
 
 /// The box's rows, laid out to its inner width, and where it sits.
@@ -63,7 +56,7 @@ pub fn resolve_key_hints(
     let frame = usize::from(FRAME_CELLS);
     let max_inner = usize::from(area.width).saturating_sub(frame);
     let key_col = usize::from(widest(rows.iter().map(|row| &row.key)));
-    let widest_doc = usize::from(widest(rows.iter().map(KeyHintRow::shown_doc)));
+    let widest_doc = usize::from(widest(rows.iter().map(|row| &row.doc)));
     let doc_col = widest_doc
         .min(KEY_HINT_DOC_CELLS)
         .min(max_inner.saturating_sub(key_col + KEY_DOC_GAP));
@@ -80,7 +73,7 @@ pub fn resolve_key_hints(
     let laid_out = shown
         .map(|row| {
             let key_pad = key_col - chrome_width(&row.key);
-            let doc = truncate_marked(row.shown_doc(), doc_col, TruncateEnd::Tail);
+            let doc = truncate_marked(&row.doc, doc_col, TruncateEnd::Tail);
             let text = format!("{}{:key_pad$}{:KEY_DOC_GAP$}{doc}", row.key, "", "");
             truncate_marked(text.trim_end(), inner_w, TruncateEnd::Tail).into_owned()
         })

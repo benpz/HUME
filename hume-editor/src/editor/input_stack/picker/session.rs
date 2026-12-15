@@ -768,6 +768,14 @@ impl PickerSession {
             .expect("only a picker with #:render asks for rows")
     }
 
+    /// How many rows `#:render` made since the rows were last forgotten.
+    #[cfg(test)]
+    pub(in crate::editor) fn rendered_count(&self) -> usize {
+        self.rendered
+            .as_ref()
+            .map_or(0, |rendered| rendered.made().flatten().count())
+    }
+
     /// The rows of the window of `list_rows`, `budget` cells wide. With
     /// `#:render`, each is the row it made at that width, `None` until it
     /// has; without, each is the item's display, cut for this call.

@@ -8,7 +8,8 @@ use hume_ui::key_hints::{KeyHintRow, resolve_key_hints};
 
 use super::Editor;
 use super::dispatch::unknown_command_text;
-use super::keymap::WalkResult;
+use super::keymap::{WalkResult, key_order};
+use super::registry::MappableCommand;
 
 /// A key that can follow the pending ones, and what pressing it does.
 pub(in crate::editor) struct KeyHint {
@@ -22,12 +23,6 @@ pub(in crate::editor) enum HintTarget {
     Command(Rc<str>),
     /// The key opens a further group of keys.
     Group,
-}
-
-/// The order keys are listed in: by their `bind-key!` spelling, with a
-/// lowercase letter before its uppercase one.
-pub(in crate::editor) fn key_order(name: &str) -> (String, bool) {
-    (name.to_lowercase(), name.chars().any(char::is_uppercase))
 }
 
 impl Editor {
@@ -52,8 +47,8 @@ impl Editor {
         let mut hints: Vec<KeyHint> = following
             .into_iter()
             .filter_map(|(key, resolved)| {
-                let target = match resolved.walk {
-                    WalkResult::Leaf(cmd) => HintTarget::Command(cmd.name),
+                let target = match resolved {
+                    WalkResult::Leaf(binding) => HintTarget::Command(binding.command.name),
                     WalkResult::Interior => HintTarget::Group,
                     WalkResult::NoMatch => return None,
                 };
@@ -68,7 +63,7 @@ impl Editor {
     }
 
     /// Lay out [`Self::key_hints`] in the key-hint box, or clear it. Each
-    /// row shows its command's doc, the plugin of one not loaded yet, or
+    /// row shows its command's [summary](MappableCommand::summary), the plugin of one not loaded yet, or
     /// that the name is no command; a further group shows `+…`. The title
     /// is the keys pressed so far, as typed.
     pub(in crate::editor) fn sync_key_hints_view(&self, screen: &ScreenLayout) {
@@ -79,23 +74,16 @@ impl Editor {
                 .into_iter()
                 .map(|hint| KeyHintRow {
                     doc: match &hint.target {
-                        HintTarget::Command(name) => registry.get_mappable(name).map_or_else(
-                            || unknown_command_text(name),
-                            |cmd| cmd.shown_doc().into_owned(),
-                        ),
+                        HintTarget::Command(name) => registry
+                            .get_mappable(name)
+                            .map_or_else(|| unknown_command_text(name), MappableCommand::summary),
                         HintTarget::Group => "+…".to_owned(),
                     },
                     key: hint.name,
                 })
                 .collect();
-            let title: Vec<String> = self
-                .state
-                .pending
-                .pressed()
-                .map(|key| hume_scripting::key_name(&key))
-                .collect();
             resolve_key_hints(
-                &title.join(" "),
+                &hume_scripting::key_sequence_name(self.state.pending.pressed()),
                 &rows,
                 screen.area_above_statusline(),
                 self.state.settings.popup_border,

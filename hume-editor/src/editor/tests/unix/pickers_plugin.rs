@@ -3,6 +3,8 @@ use std::path::Path;
 
 use super::*;
 
+mod commands;
+
 // ── core:pickers — end-to-end plugin tests ────────────────────────────────────
 //
 // Loads the *real* runtime/plugins/core/pickers/plugin.scm (via

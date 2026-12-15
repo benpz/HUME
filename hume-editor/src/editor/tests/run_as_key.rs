@@ -40,25 +40,19 @@ fn a_character_command_reads_its_character_from_the_next_key() {
 }
 
 #[test]
-fn a_pattern_command_opens_its_prompt() {
-    let mut ed = editor_running_as_key("-[a]>bc\n", "search-forward");
-    run_as_key(&mut ed);
+fn a_pattern_command_and_a_key_only_command_open_their_prompts() {
+    for (name, own_key) in [("search-forward", '/'), ("pipe", '|')] {
+        let mut ed = editor_running_as_key("-[a]>bc\n", name);
+        run_as_key(&mut ed);
 
-    let mut pressed = editor_from("-[a]>bc\n");
-    pressed.feed_event(key('/'));
-    assert_eq!(ed.state.mode(), pressed.state.mode());
-    assert!(ed.state.input.minibuf().is_some(), "the / prompt is open");
-}
-
-#[test]
-fn a_key_only_command_runs() {
-    let mut ed = editor_running_as_key("-[a]>bc\n", "pipe");
-    run_as_key(&mut ed);
-
-    let mut pressed = editor_from("-[a]>bc\n");
-    pressed.feed_event(key('|'));
-    assert_eq!(ed.state.mode(), pressed.state.mode());
-    assert!(ed.state.input.minibuf().is_some(), "the | prompt is open");
+        let mut pressed = editor_from("-[a]>bc\n");
+        pressed.feed_event(key(own_key));
+        assert_eq!(ed.state.mode(), pressed.state.mode(), "{name}");
+        assert!(
+            ed.state.input.minibuf().is_some(),
+            "{name}'s prompt is open"
+        );
+    }
 }
 
 #[test]
@@ -100,16 +94,17 @@ fn extend_mode_extends_a_motion() {
 #[test]
 fn a_command_bound_only_as_an_extend_override_runs_without_extending() {
     let mut ed = editor_running_as_key("a-[b]>c\n", "move-left");
-    let keymap = &mut ed.state.config.keymap;
     for key in [key('h'), key_left()] {
-        keymap.unbind(BindMode::Normal, &[key], ConfigOrigin::User);
+        ed.state
+            .config
+            .keymap
+            .unbind(BindMode::Normal, &[key], ConfigOrigin::User);
     }
-    keymap.bind(
+    bind_global(
+        &mut ed,
         BindMode::Extend,
         &[key('M'), key('M')],
-        "move-left".into(),
-        false,
-        ConfigOrigin::User,
+        "move-left",
     );
     ed.feed_event(key('e'));
     run_as_key(&mut ed);
@@ -119,16 +114,43 @@ fn a_command_bound_only_as_an_extend_override_runs_without_extending() {
 #[test]
 fn a_command_bound_also_as_an_extend_override_extends() {
     let mut ed = editor_running_as_key("-[a]>bc\n", "move-right");
-    ed.state.config.keymap.bind(
+    bind_global(
+        &mut ed,
         BindMode::Extend,
         &[key('M'), key('M')],
-        "move-right".into(),
-        false,
-        ConfigOrigin::User,
+        "move-right",
     );
     ed.feed_event(key('e'));
     run_as_key(&mut ed);
     assert_eq!(state(&ed), "-[ab]>c\n");
+}
+
+#[test]
+fn a_command_bound_only_to_extend_extends_in_normal_mode() {
+    let mut ed = editor_running_as_key("-[a]>bc\n", "move-right");
+    let keymap = &mut ed.state.config.keymap;
+    for key in [key('l'), key_right()] {
+        keymap.unbind(BindMode::Normal, &[key], ConfigOrigin::User);
+    }
+    keymap.bind(
+        BindMode::Normal,
+        &[key('M'), key('M')],
+        "move-right".into(),
+        true,
+        ConfigOrigin::User,
+    );
+    run_as_key(&mut ed);
+    assert_eq!(state(&ed), "-[ab]>c\n");
+}
+
+#[test]
+fn keys_that_disagree_run_the_command_as_a_plain_key_would() {
+    let mut ed = editor_running_as_key("-[a]>bc\ndef\n", "select-line");
+    run_as_key(&mut ed);
+
+    let mut pressed = editor_from("-[a]>bc\ndef\n");
+    pressed.feed_event(key('x'));
+    assert_eq!(state(&ed), state(&pressed));
 }
 
 #[test]
@@ -140,42 +162,33 @@ fn a_count_typed_before_the_script_command_does_not_reach_the_run() {
 }
 
 #[test]
-fn a_pane_that_lost_focus_runs_nothing_and_says_why() {
-    let tmp = tempfile::tempdir().unwrap();
-    let mut ed = editor_from("-[a]>bc\n");
-    run(
-        &mut ed,
-        tmp.path(),
-        r#"(define-command! "test/run-then-split" "" (lambda (pane)
-             (run-command-as-key! pane "delete")
-             (call! "pane-vsplit" pane)))"#,
-    );
-    ed.execute_keymap_command("test/run-then-split", Count::UNTYPED, false);
-    ed.settle();
-    assert_eq!(state(&ed), "-[a]>bc\n");
-    assert!(has_error(&ed, "focused pane"), "{:?}", error_log(&ed));
-}
-
-#[test]
-fn a_closed_pane_runs_nothing_and_says_why() {
-    let tmp = tempfile::tempdir().unwrap();
-    let mut ed = editor_from("-[a]>bc\n");
-    ed.feed_events([key_ctrl('p'), key('v')]);
-    run(
-        &mut ed,
-        tmp.path(),
-        r#"(define-command! "test/run-then-close" "" (lambda (pane)
-             (run-command-as-key! pane "delete")
-             (call! "pane-close" pane)))"#,
-    );
-    ed.execute_keymap_command("test/run-then-close", Count::UNTYPED, false);
-    ed.settle();
-    assert_eq!(state(&ed), "-[a]>bc\n");
-    assert!(
-        has_error(&ed, "pane has been closed"),
-        "{:?}",
-        error_log(&ed)
-    );
+fn a_pane_that_lost_focus_or_closed_runs_nothing_and_says_why() {
+    let cases: [(&[KeyEvent], &str, &str); 2] = [
+        (&[], "pane-vsplit", "focused pane"),
+        (
+            &[key_ctrl('p'), key('v')],
+            "pane-close",
+            "pane has been closed",
+        ),
+    ];
+    for (setup, then, error) in cases {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut ed = editor_from("-[a]>bc\n");
+        ed.feed_events(setup.iter().copied());
+        run(
+            &mut ed,
+            tmp.path(),
+            &format!(
+                r#"(define-command! "test/run-then" "" (lambda (pane)
+                     (run-command-as-key! pane "delete")
+                     (call! "{then}" pane)))"#
+            ),
+        );
+        ed.execute_keymap_command("test/run-then", Count::UNTYPED, false);
+        ed.settle();
+        assert_eq!(state(&ed), "-[a]>bc\n", "{then}");
+        assert!(has_error(&ed, error), "{then}: {:?}", error_log(&ed));
+    }
 }
 
 #[test]

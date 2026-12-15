@@ -35,17 +35,6 @@ fn a_long_doc_is_cut_at_the_doc_budget() {
 }
 
 #[test]
-fn a_doc_shows_only_its_first_line() {
-    let state = resolve_key_hints(
-        "g",
-        &[row("d", "Do foo.\nMore about foo.")],
-        area(80, 24),
-        true,
-    );
-    insta::assert_snapshot!(state.rows.join("\n"), @"d  Do foo.");
-}
-
-#[test]
 fn a_narrow_area_cuts_docs_to_the_room_left() {
     let state = resolve_key_hints("g", &[row("d", &"x".repeat(40))], area(20, 24), true);
     assert_eq!(state.rect.width, 20);

@@ -25,7 +25,7 @@ Copy it to `~/.config/hume/init.scm` (`%APPDATA%\hume\init.scm` on Windows) and 
 What the plugins it loads give you:
 
 - `core:stdlib`: helpers the other plugins need. Keep it first.
-- `core:pickers`: fuzzy pickers for files (`z f`), open buffers (`z b`) and changed files (`z m`). See [Fuzzy Finder](pickers.md).
+- `core:pickers`: fuzzy pickers for files (`z f`), open buffers (`z b`) and changed files (`z m`), and for the editor commands (`H`), to run one. See [Fuzzy Finder](pickers.md).
 - `core:lsp`: language-server features such as hover, go-to-definition, diagnostics and completion. See [Language Servers](lsp.md).
 - `core:lsp-install`: `:lsp-install` downloads a language server for you.
 - `core:plum`: installs the grammars syntax highlighting needs, and third-party plugins and themes. See [Syntax Highlighting](syntax-highlighting.md).

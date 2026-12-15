@@ -24,6 +24,7 @@ pub(super) struct EditorCmdBuilder {
     clears_extend: bool,
     selection: Option<SelectionRole>,
     key_only: bool,
+    insert_only: bool,
 }
 impl EditorCmdBuilder {
     pub(super) fn repeatable(mut self) -> Self {
@@ -54,6 +55,11 @@ impl EditorCmdBuilder {
     /// [`crate::editor::registry::CmdMeta::key_only`].
     pub(super) fn key_only(mut self) -> Self {
         self.key_only = true;
+        self
+    }
+    /// Declare that this command acts only on an Insert session.
+    pub(super) fn insert_only(mut self) -> Self {
+        self.insert_only = true;
         self
     }
     /// Mark this as a selection-consuming edit that exits sticky Extend mode.
@@ -112,6 +118,7 @@ impl EditorCmdBuilder {
             clears_extend: self.clears_extend,
             selection: self.selection,
             key_only: self.key_only,
+            insert_only: self.insert_only,
         }));
     }
 }
@@ -129,6 +136,7 @@ fn ecmd_builder(name: &'static str, doc: &'static str, fun: EditorCmdBody) -> Ed
         clears_extend: false,
         selection: None,
         key_only: false,
+        insert_only: false,
     }
 }
 

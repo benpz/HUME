@@ -326,6 +326,16 @@ impl MappableCommand {
         }
     }
 
+    /// The first line of [`Self::shown_doc`]: what a list of commands shows
+    /// beside one.
+    pub(in crate::editor) fn summary(&self) -> String {
+        self.shown_doc()
+            .lines()
+            .next()
+            .unwrap_or_default()
+            .to_owned()
+    }
+
     /// Declarative metadata for the dispatch pipeline.
     #[cfg(test)]
     pub(in crate::editor) fn meta(&self) -> CmdMeta {
@@ -343,6 +353,18 @@ impl MappableCommand {
             Self::Native(cmd) => !cmd.meta().key_only,
             Self::ScriptBacked(_) | Self::Lazy { .. } => true,
         }
+    }
+
+    /// Whether the command acts only on an Insert session. Only a native
+    /// command can say so.
+    pub(in crate::editor) fn insert_only(&self) -> bool {
+        matches!(
+            self,
+            Self::Native(NativeCommand::EditorCmd {
+                insert_only: true,
+                ..
+            })
+        )
     }
 
     /// Whether a Ctrl-key may run this command as a one-shot extend. A Scheme
@@ -423,6 +445,10 @@ pub(in crate::editor) enum NativeCommand {
         /// `None` unless the registration sets one.
         selection: Option<SelectionRole>,
         key_only: bool,
+        /// Whether the command acts only on an Insert session, so a list of
+        /// what a key can run outside Insert mode leaves it out unless a key
+        /// there runs it.
+        insert_only: bool,
     },
 }
 

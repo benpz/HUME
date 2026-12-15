@@ -171,6 +171,14 @@ impl CommandRegistry {
         self.other_kind_hint(name).unwrap_or(fallback)
     }
 
+    /// The mappable command `name` names, in any case, or the message for a
+    /// name that is unknown or a typed command.
+    pub(in crate::editor) fn mappable(&self, name: &str) -> Result<&MappableCommand, String> {
+        self.get_mappable(name).ok_or_else(|| {
+            self.unknown_command_message(name, crate::editor::dispatch::unknown_command_text(name))
+        })
+    }
+
     /// The mappable command a script's `call!` reaches by `name`. A name that
     /// is unknown, typed, or bound to a key-only command is refused with the
     /// message `call!` raises, so `command-exists?` and `call!` agree.
@@ -178,9 +186,7 @@ impl CommandRegistry {
         &self,
         name: &str,
     ) -> Result<&MappableCommand, String> {
-        let cmd = self.get_mappable(name).ok_or_else(|| {
-            self.unknown_command_message(name, crate::editor::dispatch::unknown_command_text(name))
-        })?;
+        let cmd = self.mappable(name)?;
         if !cmd.runs_from_script() {
             return Err(format!("'{name}': runs only from a key"));
         }

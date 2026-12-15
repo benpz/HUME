@@ -29,13 +29,6 @@ fn pairs(expected: &[(&str, &str)]) -> Vec<(String, String)> {
         .collect()
 }
 
-fn bind_global(ed: &mut Editor, mode: BindMode, keys: &[KeyEvent], command: &'static str) {
-    ed.state
-        .config
-        .keymap
-        .bind(mode, keys, command.into(), false, ConfigOrigin::User);
-}
-
 #[test]
 fn a_prefix_lists_its_commands_and_groups_sorted() {
     let mut ed = editor_from("-[a]>bc\n");
@@ -215,4 +208,22 @@ fn a_one_shot_ctrl_prefix_is_titled_as_pressed() {
     let view = ed.state.views.key_hints.read();
     let title = &view.as_ref().expect("g is a prefix").title;
     insta::assert_snapshot!(title, @" ctrl-g ");
+}
+
+#[test]
+fn the_box_shows_the_first_line_of_a_commands_doc() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ed = open_headless(None);
+    run(
+        &mut ed,
+        tmp.path(),
+        r#"(define-command! "test/doc" "Do foo.\nMore about foo." (lambda (pane) #t))
+           (bind-key! 'normal "M q" "test/doc")"#,
+    );
+    ed.feed_key(key('M'));
+    frame(&mut ed, 80, 24);
+    let guard = ed.state.views.key_hints.read();
+    let rows = &guard.as_ref().expect("the box shows").rows;
+    let row = rows.iter().find(|row| row.starts_with('q')).unwrap();
+    insta::assert_snapshot!(row, @"q  Do foo.");
 }
