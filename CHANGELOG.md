@@ -10,6 +10,7 @@
 - A `"` register applies to the command right after it, as a count does: `"5ly` yanks where a bare `y` does.
 - `p` and `P` take a count: `3p` pastes the text three times.
 - `_` drops the selections that hold only whitespace, so `%S_` selects the text of the non-blank lines.
+- `indent-style` defaults to `soft`, so `Tab`, `>` and new lines indent with spaces. To keep tabs, add `(set-option! "indent-style" "hard")` to `init.scm`. Makefiles need tabs: [Indentation](user-manual/docs/editing.md#indentation) shows how to keep them there.
 
 ### Panes & interface
 - New `Ctrl-p z` zooms the focused pane to fill its tab and toggles back, and the new `Zoom` statusline element, in the default statusline, shows while a tab is zoomed.

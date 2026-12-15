@@ -7,29 +7,29 @@ use hume_editing::tab_style::TabStyle;
 use pretty_assertions::assert_eq;
 
 /// `insert-key!` on Tab runs the same indent-style-aware insertion an unbound
-/// Tab would (see `tabs.rs`'s `insert_tab_hard_default`). Hard style
-/// inserts a literal `\t`.
+/// Tab would (see `tabs.rs`'s `insert_tab_soft_default`). Soft style
+/// inserts spaces to the next tab stop.
 #[test]
-fn insert_key_tab_hard_default() {
+fn insert_key_tab_soft_default() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[h]>ello\n");
-    bind_insert_key(&mut ed, tmp.path(), "tab", r#"(insert-key! pane "tab")"#);
-    ed.feed_key(key('i'));
-    ed.feed_key(key_tab());
-    assert_eq!(state(&ed), "\t-[h]>ello\n");
-}
-
-/// Same, Soft `indent-style`: spaces to the next tab stop, not a literal tab,
-/// proving `insert-key!` reads the live setting rather than hardcoding Hard.
-#[test]
-fn insert_key_tab_soft_setting() {
-    let tmp = tempfile::tempdir().unwrap();
-    let mut ed = editor_from("-[h]>ello\n");
-    ed.state.settings.indent_style = TabStyle::Soft;
     bind_insert_key(&mut ed, tmp.path(), "tab", r#"(insert-key! pane "tab")"#);
     ed.feed_key(key('i'));
     ed.feed_key(key_tab());
     assert_eq!(state(&ed), "    -[h]>ello\n");
+}
+
+/// Same, Hard `indent-style`: a literal tab, not spaces, proving
+/// `insert-key!` reads the live setting rather than hardcoding Soft.
+#[test]
+fn insert_key_tab_hard_setting() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ed = editor_from("-[h]>ello\n");
+    ed.state.settings.indent_style = TabStyle::Hard;
+    bind_insert_key(&mut ed, tmp.path(), "tab", r#"(insert-key! pane "tab")"#);
+    ed.feed_key(key('i'));
+    ed.feed_key(key_tab());
+    assert_eq!(state(&ed), "\t-[h]>ello\n");
 }
 
 /// `insert-key!` on `(` before the structural newline runs the same

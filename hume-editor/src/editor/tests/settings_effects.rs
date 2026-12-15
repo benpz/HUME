@@ -456,15 +456,15 @@ fn option_values_read_back_as_the_strings_written() {
 #[test]
 fn a_symbol_option_value_raises() {
     let mut ed = editor_from("-[a]>b\n");
-    let err = eval_set_option(&mut ed, r#"(set-option! "indent-style" 'soft)"#)
+    let err = eval_set_option(&mut ed, r#"(set-option! "indent-style" 'hard)"#)
         .expect_err("a symbol value is refused");
     assert!(
-        err.contains("invalid value for 'indent-style': expected a string, got the symbol 'soft"),
+        err.contains("invalid value for 'indent-style': expected a string, got the symbol 'hard"),
         "got: {err}"
     );
     assert_eq!(
         ed.state.settings.indent_style,
-        hume_editing::tab_style::TabStyle::Hard
+        hume_editing::tab_style::TabStyle::Soft
     );
 }
 

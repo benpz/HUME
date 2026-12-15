@@ -138,7 +138,16 @@ When the first thing you type on a new line closes a block, such as a closing br
 
 This uses the language's grammar and its indentation rules, which [PLUM](syntax-highlighting.md) installs with `:plum-install-grammar <language>`. Without them, a new line copies the current line's indent, and nothing moves back as you type. Set `indent-smart` to `#f` to turn automatic indentation off: new lines then start at the left margin, except a line that continues a comment.
 
-New indentation follows the buffer's `indent-width` and `indent-style`, as `>` and `<` do. To indent with spaces in a language, set its `indent-style` to `soft` (see [Buffer options](settings.md#buffer-options)).
+New indentation follows the buffer's `indent-width` and `indent-style`, as `>` and `<` do. To indent with tabs in a language, set its `indent-style` to `hard` (see [Buffer options](settings.md#buffer-options)).
+
+Makefiles need tabs: `make` rejects a recipe line indented with spaces. Add this to `init.scm` to indent them with tabs:
+
+```scheme
+(register-hook! 'on-language-set
+  (lambda (pane lang)
+    (when (equal? lang "make")
+      (set-buffer-option! pane "indent-style" "hard"))))
+```
 
 ## Comments
 

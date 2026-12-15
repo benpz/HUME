@@ -454,7 +454,7 @@ fn deleting_a_word_in_an_items_text_renumbers_nothing() {
 #[test]
 fn indenting_an_item_numbers_it_in_its_new_list_and_renumbers_the_list_it_left() {
     let p = edited("1. a\n-[2]>. b\n3. c\n", ">");
-    assert_eq!(text(&p.ed), "1. a\n\t1. b\n2. c\n");
+    assert_eq!(text(&p.ed), "1. a\n    1. b\n2. c\n");
 }
 
 /// [`edited`] with soft indentation `width` columns wide, each key of

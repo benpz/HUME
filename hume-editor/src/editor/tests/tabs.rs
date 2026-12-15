@@ -4,23 +4,23 @@ use pretty_assertions::assert_eq;
 
 // ── Insert-mode Tab handling ──────────────────────────────────────────────────
 
-/// Default (Hard) Tab in insert mode inserts a literal `\t`.
+/// Default (Soft) Tab in insert mode inserts spaces to the next tab stop.
 #[test]
-fn insert_tab_hard_default() {
+fn insert_tab_soft_default() {
     let mut ed = editor_from("-[h]>ello\n");
     ed.handle_key(key('i')); // enter insert at 'h'
     ed.handle_key(key_tab());
-    assert_eq!(state(&ed), "\t-[h]>ello\n");
+    assert_eq!(state(&ed), "    -[h]>ello\n");
 }
 
-/// `indent-style = soft` makes Tab insert spaces to the next tab stop.
+/// `indent-style = hard` makes Tab insert a literal `\t`.
 #[test]
-fn insert_tab_soft_setting() {
+fn insert_tab_hard_setting() {
     let mut ed = editor_from("-[h]>ello\n");
-    ed.state.settings.indent_style = TabStyle::Soft;
+    ed.state.settings.indent_style = TabStyle::Hard;
     ed.handle_key(key('i'));
     ed.handle_key(key_tab());
-    assert_eq!(state(&ed), "    -[h]>ello\n");
+    assert_eq!(state(&ed), "\t-[h]>ello\n");
 }
 
 /// Soft tab at column 2 inserts 2 spaces (to reach the col-4 stop), tw=4.
@@ -46,19 +46,20 @@ fn insert_tab_soft_width_8() {
 
 /// Per-buffer `indent-style` override wins over the global default.
 #[test]
-fn insert_tab_soft_buffer_override() {
+fn insert_tab_hard_buffer_override() {
     let mut ed = editor_from("-[h]>ello\n");
-    // Global stays Hard; buffer overrides to Soft.
-    ed.doc_mut().overrides.indent_style = Some(TabStyle::Soft);
+    // Global stays Soft; buffer overrides to Hard.
+    ed.doc_mut().overrides.indent_style = Some(TabStyle::Hard);
     ed.handle_key(key('i'));
     ed.handle_key(key_tab());
-    assert_eq!(state(&ed), "    -[h]>ello\n");
+    assert_eq!(state(&ed), "\t-[h]>ello\n");
 }
 
 /// Dot-repeat replays a hard Tab inserted in an insert session.
 #[test]
 fn dot_repeat_replays_tab() {
     let mut ed = editor_from("-[h]>ello\n");
+    ed.state.settings.indent_style = TabStyle::Hard;
     ed.handle_key(key('i')); // insert at 'h'
     ed.handle_key(key_tab()); // insert \t
     ed.handle_key(key_esc()); // back to normal; Esc selects the typed \t

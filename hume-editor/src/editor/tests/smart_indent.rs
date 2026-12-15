@@ -205,7 +205,10 @@ fn enter_with_typed_text_and_escape_is_one_undo_step() {
     ed.feed_key(key_enter());
     ed.feed_key(key('x'));
     ed.feed_key(key_esc());
-    assert_eq!(ed.doc().text().to_string(), "fn f() {\n    a();\n\tx\n}\n");
+    assert_eq!(
+        ed.doc().text().to_string(),
+        "fn f() {\n    a();\n    x\n}\n"
+    );
     ed.feed_key(key('u'));
     assert_eq!(ed.doc().text().to_string(), "fn f() {\n    a();\n}\n");
 }
@@ -306,7 +309,7 @@ fn a_buffer_override_turns_smart_indent_on_over_a_global_off() {
     ed.doc_mut().overrides.indent_smart = Some(true);
     ed.feed_key(key('i'));
     ed.feed_key(key_enter());
-    assert_eq!(state(&ed), "fn f() {\n\t-[\n]>}\n");
+    assert_eq!(state(&ed), "fn f() {\n    -[\n]>}\n");
 }
 
 #[test]
@@ -342,7 +345,7 @@ fn enter_uses_the_tree_of_the_text_typed_since_the_last_parse() {
         ed.feed_key(key(ch));
     }
     ed.feed_key(key_enter());
-    assert_eq!(state(&ed), "fn f() {\n\t-[\n]>}\n");
+    assert_eq!(state(&ed), "fn f() {\n    -[\n]>}\n");
 }
 
 #[test]
@@ -384,7 +387,7 @@ fn enter_bound_through_insert_key_matches_the_enter_key() {
     );
 
     assert_eq!(state(&bound), state(&plain));
-    assert_eq!(state(&plain), "fn f() {\n\t-[\n]>}\n");
+    assert_eq!(state(&plain), "fn f() {\n    -[\n]>}\n");
 }
 
 #[test]

@@ -73,7 +73,7 @@ The tutor you started is the hands-on tour of everything else: carry on from its
 | Line numbers | `add-highlighter global/numbers number-lines -relative` | `(set-option! "gutter-line-numbers" "relative")` for the distance from the cursor line (0 on it), or `"hybrid"`, the default, for the cursor line's own number |
 | Tab width | `set-option global tabstop 4` | `(set-option! "indent-width" 4)` |
 | Indent width | `set-option global indentwidth 4` | same as tab width: HUME has one `indent-width` option, not two |
-| Spaces vs tabs | `set-option global indentwidth 0` (tabs) | `(set-option! "indent-style" "soft")` (spaces) or `"hard"` (tabs) |
+| Spaces vs tabs | `set-option global indentwidth 0` (tabs) | `(set-option! "indent-style" "soft")` (spaces), the default, or `"hard"` (tabs) |
 | Scroll padding | `set-option global scrolloff 5,0` | `(set-option! "scroll-margin" 5)` (lines only; HUME has no horizontal scroll margin) |
 | Extra word characters | `set-option global extra_word_chars '_'` | `(set-option! "word-chars" "_")` |
 | Reload on external change | `set-option global autoreload yes` | *(none)*: HUME never reloads on its own. It asks first (`file-reload-prompt`, on by default) |

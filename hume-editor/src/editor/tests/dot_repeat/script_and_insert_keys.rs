@@ -250,6 +250,7 @@ fn script_insert_binding_calling_native_command_is_recorded_for_dot_repeat() {
 fn dot_repeat_replays_tab_via_insert_key_once() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[h]>ello\n");
+    ed.state.settings.indent_style = hume_editing::tab_style::TabStyle::Hard;
     run(
         &mut ed,
         tmp.path(),
@@ -290,6 +291,7 @@ fn dot_repeat_replays_tab_via_insert_key_once() {
 fn insert_key_binding_reentering_insert_keeps_earlier_keys() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[h]>ello\nworld\n");
+    ed.state.settings.indent_style = hume_editing::tab_style::TabStyle::Hard;
     run(
         &mut ed,
         tmp.path(),
@@ -339,6 +341,7 @@ fn insert_key_binding_reentering_insert_keeps_earlier_keys() {
 fn record_insert_key_binding_then_move(body: &str) -> (Editor, tempfile::TempDir) {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[h]>ello\nworld\n");
+    ed.state.settings.indent_style = hume_editing::tab_style::TabStyle::Hard;
     run(
         &mut ed,
         tmp.path(),

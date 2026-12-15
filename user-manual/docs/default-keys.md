@@ -262,7 +262,7 @@ Under the kitty protocol, two keys also move focus without the prefix:
 | `Esc` / `Ctrl-c` | `exit-insert` |  | Return to Normal mode |
 | `←` / `→` / `↑` / `↓` | `move-left` / `move-right` / `move-up` / `move-down` |  | Move cursor |
 | `Home` / `End` | `goto-line-start` / `goto-line-end` |  | Go to line start / past the last character |
-| `Tab` | — |  | Insert a tab (a literal tab, or spaces to the next tab stop when `indent-style` is `soft`) |
+| `Tab` | — |  | Insert spaces to the next tab stop, or a literal tab when `indent-style` is `hard` |
 | `Backspace` | — |  | Delete character before cursor; snaps to previous tab stop when in leading whitespace (auto-pairs aware) |
 | `Delete` | — |  | Delete character under cursor |
 | `Enter` | — |  | Insert newline, indented as described in [Indentation](editing.md#indentation) |

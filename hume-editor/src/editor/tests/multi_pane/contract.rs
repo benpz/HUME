@@ -431,6 +431,7 @@ fn d3_undo_restores_acting_pane_and_translates_others() {
 fn indent_sibling_pane_cursor_at_line_start_clamps_past_new_indent() {
     // "  foo\n": two spaces of existing indent.
     let mut ed = editor_from("  -[f]>oo\n");
+    ed.state.settings.indent_style = hume_editing::tab_style::TabStyle::Hard;
     let bid = ed.focused_buffer_id();
     let pid_a = ed.view.focused_pane();
     let pid_b = ed.split_onto(bid, hume_engine::pipeline::Direction::Horizontal);
@@ -440,7 +441,7 @@ fn indent_sibling_pane_cursor_at_line_start_clamps_past_new_indent() {
     ed.switch_focused_pane(pid_b);
     select(&mut ed, &[(0, 0)], 0);
 
-    // Pane A indents the line. Default settings: indent-style=hard, indent-width=4;
+    // Pane A indents the line with indent-style=hard, indent-width=4:
     // the existing 2-space indent (width 2) shifts to width 6, rendered as
     // one tab plus 2 spaces ("\t  ", 3 chars).
     ed.switch_focused_pane(pid_a);

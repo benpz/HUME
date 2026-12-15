@@ -612,10 +612,10 @@ fn g_shift_l_dot_repeats() {
 
 #[test]
 fn angle_bracket_indents_and_unindents() {
-    // Default settings: indent-style=hard, indent-width=4.
+    // Default settings: indent-style=soft, indent-width=4.
     let mut ed = editor_from("-[f]>oo\n");
     ed.handle_key(key('>'));
-    assert_eq!(state(&ed), "\t-[f]>oo\n");
+    assert_eq!(state(&ed), "    -[f]>oo\n");
     ed.handle_key(key('<'));
     assert_eq!(state(&ed), "-[f]>oo\n");
 }
@@ -627,7 +627,7 @@ fn angle_bracket_indents_and_unindents() {
 fn three_indent_is_one_undo_step() {
     let mut ed = editor_from("-[f]>oo\n");
     ed.feed_keys([key('3'), key('>')]);
-    assert_eq!(state(&ed), "\t\t\t-[f]>oo\n");
+    assert_eq!(state(&ed), "            -[f]>oo\n");
 
     ed.handle_key(key('u'));
     assert_eq!(state(&ed), "-[f]>oo\n");

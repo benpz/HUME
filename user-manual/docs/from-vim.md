@@ -86,7 +86,7 @@ HUME has no `vimrc`. Every setting and keybinding is a call to a Scheme function
 | Theme | `colorscheme onedark` | `(set-option! "theme" "onedark")` |
 | Line numbers | `set number relativenumber` | `(set-option! "gutter-line-numbers" "hybrid")`, the default. `"relative"` shows 0 on the cursor line, like `relativenumber` without `number` |
 | Tab width | `set tabstop=4 shiftwidth=4` | `(set-option! "indent-width" 4)` |
-| Spaces vs tabs | `set expandtab` | `(set-option! "indent-style" "soft")` |
+| Spaces vs tabs | `set expandtab` | `(set-option! "indent-style" "soft")`, the default |
 | Scroll padding | `set scrolloff=5` | `(set-option! "scroll-margin" 5)` |
 | Mouse | `set mouse=a` | `(set-option! "mouse" #t)` |
 | Line wrapping | `set wrap linebreak breakindent` | `(set-option! "wrap-mode" "indent")`, the default |
@@ -97,14 +97,14 @@ HUME has no `vimrc`. Every setting and keybinding is a call to a Scheme function
 
 `word-chars` is a buffer option listing extra characters that count as part of a word (see [Buffer options](settings.md#buffer-options)). `iskeyword`'s range syntax (`48-57`, `@`, `192-255`) doesn't carry over: list the characters directly.
 
-Vim's per-filetype `autocmd FileType python set …` becomes an `on-language-set` hook:
+Vim's per-filetype `autocmd FileType go set …` becomes an `on-language-set` hook:
 
 ```scheme
 (register-hook! 'on-language-set
   (lambda (pane lang)
-    (when (equal? lang "python")
-      (set-buffer-option! pane "indent-width" 4)
-      (set-buffer-option! pane "indent-style" "soft"))))
+    (when (equal? lang "go")
+      (set-buffer-option! pane "indent-width" 8)
+      (set-buffer-option! pane "indent-style" "hard"))))
 ```
 
 `bind-key!` takes a command *name* (listed in [Editor Commands](editor-commands.md)), not a key sequence: there's no key-to-key remapping.

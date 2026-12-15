@@ -11,9 +11,9 @@ use hume_rope::width::indent_stop;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TabStyle {
     /// Tab key inserts one `\t` character per press.
-    #[default]
     Hard,
     /// Tab key inserts spaces up to the next tab stop.
+    #[default]
     Soft,
 }
 

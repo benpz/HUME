@@ -14,6 +14,7 @@ use pretty_assertions::assert_eq;
 fn dot_repeat_smart_accept_binding_fallback_branch() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[h]>ello\nworld\n");
+    ed.state.settings.indent_style = hume_editing::tab_style::TabStyle::Hard;
     let source = format!(
         "{}\n{}",
         completion_source("test", &completion_labels(&["hi"]), ""),
@@ -145,6 +146,7 @@ fn dot_repeat_continues_past_a_binding_that_fails_on_replay() {
 fn dot_repeat_binding_taking_the_interactive_branch_only_on_replay_errors_loudly() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[h]>ello\nworld\n");
+    ed.state.settings.indent_style = hume_editing::tab_style::TabStyle::Hard;
     run(
         &mut ed,
         tmp.path(),
@@ -239,6 +241,7 @@ fn dot_after_macro_leaves_insert_open_repeats_the_macros_own_session() {
 fn dot_repeat_completion_trigger_reached_only_on_replay_errors_loudly() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[h]>ello\nworld\n");
+    ed.state.settings.indent_style = hume_editing::tab_style::TabStyle::Hard;
     run(
         &mut ed,
         tmp.path(),
@@ -279,6 +282,7 @@ fn dot_repeat_completion_trigger_reached_only_on_replay_errors_loudly() {
 fn dot_repeat_stops_when_a_binding_leaves_insert_and_then_fails_on_replay() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[h]>ello\nworld\n");
+    ed.state.settings.indent_style = hume_editing::tab_style::TabStyle::Hard;
     run(
         &mut ed,
         tmp.path(),

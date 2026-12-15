@@ -17,7 +17,7 @@ fn editor_settings_default_values() {
     assert_eq!(s.undo_levels, 0);
     assert_eq!(s.indent_width, 4);
     assert!(s.indent_guides);
-    assert_eq!(s.indent_style, TabStyle::Hard);
+    assert_eq!(s.indent_style, TabStyle::Soft);
     assert_eq!(s.wrap_mode, WrapMode::Indent { width: 0 });
     assert_eq!(s.gutter_line_numbers, LineNumberStyle::Hybrid);
     assert!(s.insert_auto_pairs);
@@ -126,7 +126,7 @@ fn read_key_enum_key_returns_its_name() {
     let global = default_settings();
     assert_eq!(
         read_key("indent-style", &global, None),
-        Some(OptionValue::Str("hard".to_string()))
+        Some(OptionValue::Str("soft".to_string()))
     );
 }
 

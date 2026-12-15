@@ -93,7 +93,7 @@ fn get_option_reads_back_tab_style_as_its_name() {
 
     h.eval_source(
         r#"(define-command! "check" "" (lambda ()
-             (unless (equal? (get-option "indent-style") "hard")
+             (unless (equal? (get-option "indent-style") "soft")
                (error "unexpected indent-style"))))"#,
         &mut mock,
     )
