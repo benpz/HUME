@@ -360,6 +360,45 @@ fn structural_commands_are_no_ops_without_a_grammar() {
     assert_eq!(before, state(&ed), "goto-next-function without a grammar");
 }
 
+/// Run `keys` from a clean statusline and return the message they leave.
+fn message_after(ed: &mut Editor, keys: &str) -> String {
+    ed.state.status_msg.clear();
+    for ch in keys.chars() {
+        ed.handle_key(key(ch));
+    }
+    ed.state.status_msg.text().unwrap_or_default().to_owned()
+}
+
+#[test]
+fn a_grammar_only_kind_names_the_missing_syntax_tree() {
+    let mut ed = editor_from("fn f() {\n    -[1]>;\n}\n");
+    insta::assert_snapshot!(message_after(&mut ed, "gf"), @"no syntax tree for this buffer");
+    insta::assert_snapshot!(message_after(&mut ed, "gA"), @"no syntax tree for this buffer");
+    insta::assert_snapshot!(message_after(&mut ed, "mif"), @"no syntax tree for this buffer");
+    insta::assert_snapshot!(message_after(&mut ed, "mac"), @"no syntax tree for this buffer");
+}
+
+#[test]
+fn a_kind_the_grammar_leaves_out_names_the_grammar() {
+    let mut ed = grammar_editor("rust", "tree_sitter_rust", &[], "fn f() {\n    -[1]>;\n}\n");
+    insta::assert_snapshot!(message_after(&mut ed, "gf"), @"this buffer's grammar defines no such object");
+    insta::assert_snapshot!(message_after(&mut ed, "mif"), @"this buffer's grammar defines no such object");
+}
+
+/// A kind the buffer can find, through its grammar or a lexical scan, reports
+/// a failed search as every other seeking command does.
+#[test]
+fn a_kind_the_buffer_can_find_reports_no_match() {
+    let mut ed = rust_editor("fn f() {}\n// -[e]>nd\n");
+    insta::assert_snapshot!(message_after(&mut ed, "gf"), @"no match");
+    insta::assert_snapshot!(message_after(&mut ed, "mif"), @"no match");
+
+    let mut ed = editor_from("-[a]>bc\n");
+    insta::assert_snapshot!(message_after(&mut ed, "gx"), @"no match");
+    insta::assert_snapshot!(message_after(&mut ed, "mix"), @"no match");
+    insta::assert_snapshot!(message_after(&mut ed, "mia"), @"no match");
+}
+
 /// Before the background worker's first parse lands, `ensure_syntax_current`
 /// no-ops rather than blocking the UI thread on a full synchronous parse of
 /// the whole buffer. The command reads as the same "no grammar" no-op until

@@ -97,7 +97,8 @@ Lowercase jumps forward, uppercase backward, and each kind uses the same letter 
 
 - They stop at either end of the buffer instead of wrapping.
 - Each one records a jump-list entry, so `Ctrl-o` returns to where you jumped from.
-- With nothing to jump to, they show "no match" and the selection stays as it was. Without a matching grammar, `g x`/`g X` find tags with a lexical scan, and the others find nothing.
+- With nothing to jump to, they show "no match" and the selection stays as it was.
+- Without a matching grammar, `g x`/`g X` find tags with a lexical scan. The others say why they can't work: "no syntax tree for this buffer" when the buffer isn't parsed (no grammar for its language, or a file larger than `syntax-highlight-max-bytes`), and "this buffer's grammar defines no such object" when the grammar doesn't describe that kind.
 
 ## Jump to a line by number
 

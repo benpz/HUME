@@ -20,6 +20,7 @@ use hume_rope::cluster::{ClusterRange, ClusterStart};
 use hume_treesitter::textobjects::{Direction, ObjectKind, ObjectSpan, ObjectSpans, SpanSelector};
 
 use super::super::buffer::Buffer;
+use super::super::error::CommandError;
 use super::super::registry::StructuralBody;
 
 /// The spans this body probes.
@@ -88,6 +89,25 @@ pub(super) fn object_spans(buf: &Buffer, body: StructuralBody) -> Arc<ObjectSpan
 }
 
 impl StructuralBody {
+    /// Why this body finds nothing anywhere in `buf`, whose `spans` it probed:
+    /// its kind has no lexical scan, and `buf` has no syntax tree of its
+    /// current text or no layer's grammar defines the kind. `None` where a
+    /// search of the buffer can succeed.
+    pub(super) fn unfindable_in(self, buf: &Buffer, spans: &ObjectSpans) -> Option<CommandError> {
+        let kind = match self {
+            StructuralBody::Select { kind, .. } | StructuralBody::Goto { kind, .. } => kind,
+            StructuralBody::Argument { .. } => return None,
+        };
+        if spans.grammar_defines() || lexical_object(kind).is_some() {
+            return None;
+        }
+        Some(CommandError::transient(if buf.current_layers().is_some() {
+            "this buffer's grammar defines no such object"
+        } else {
+            "no syntax tree for this buffer"
+        }))
+    }
+
     /// Interpret this body against `spans`: the one place `Select`, `Goto`,
     /// and `Argument` become an actual selection transform, in place of a
     /// near-identical thin command function per structural command name.

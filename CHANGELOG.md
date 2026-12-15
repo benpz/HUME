@@ -28,6 +28,7 @@
 - Files with very long lines, such as minified JSON or JavaScript, draw and scroll much faster: with `wrap-mode` set to `none` a frame no longer slows down with the length of the line.
 
 ### Fixes
+- The structural keys such as `g f` and `m i f` say when the buffer has no syntax tree, or its grammar doesn't describe that kind, rather than "no match".
 - `m i` and `m a` with a quote, and `m s` with a character other than a bracket, select a string the language's grammar recognizes by its own quotes, raw, triple-quoted and multi-line strings included, and elsewhere skip a quote escaped with `\`, so `m a '` in `'it\'s'` selects the whole string.
 - Enter, `o`, `O` and `J` keep a repeated comment marker such as `;;` or `///` whole, rather than continuing or dropping only its first part.
 - `S` leaves the line break out of the last line's selection, as it does for every other line, rather than keeping it when the selection ended on it, as after `%` or `x`.

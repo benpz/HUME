@@ -87,7 +87,7 @@ A text object with nothing to select, such as `m i (` outside any parentheses or
 `m i a` / `m a a` and the last six rows above (`f`, `t`, `c`, `u`, `v`, `x`) are structure-aware. When the language's grammar supports it (see [Syntax Highlighting](syntax-highlighting.md)), they select the actual function, class, comment, unit test, value, or tag pair.
 
 - Wherever the grammar doesn't cover the cursor (a syntax error, a buffer with no grammar at all), `a` and `x` fall back to a lexical scan.
-- Without a grammar, `f`/`t`/`c`/`u`/`v` find nothing.
+- Without a grammar, `f`/`t`/`c`/`u`/`v` select nothing and show "no syntax tree for this buffer". With a grammar that doesn't describe the kind, they show "this buffer's grammar defines no such object".
 - Where the grammar covers it, a nested list, tuple, or struct literal passed as a call argument is itself the argument; use `m i v` / `m a v` for its members.
 
 `m i x` selects the content without its surrounding whitespace. With the cursor on a tag itself, it selects the content of the enclosing pair.

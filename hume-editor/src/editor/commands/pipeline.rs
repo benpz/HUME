@@ -562,6 +562,10 @@ pub(in crate::editor) fn run_body(
                     seek_pane_motion(state, view, t, |st| {
                         body.apply(st, count.get(), motion_mode, &spans)
                     })
+                    .map_err(|no_match| {
+                        body.unfindable_in(state.buffers.get(buf), &spans)
+                            .unwrap_or(no_match)
+                    })
                 }
                 SelectionBody::Quote { quote, object } => {
                     seek_quote_pair(state, view, t, |st, strings| {
