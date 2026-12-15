@@ -41,6 +41,11 @@ pub(in crate::editor) enum ClipboardRead {
     Failed(String),
 }
 
+/// The warning for a clipboard call that failed with `err`.
+pub(in crate::editor) fn unavailable(err: &str) -> String {
+    format!("system clipboard unavailable ({err})")
+}
+
 impl SystemClipboard {
     pub(in crate::editor) fn new() -> Self {
         Self::select(ssh_session())

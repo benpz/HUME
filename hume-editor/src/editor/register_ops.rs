@@ -10,7 +10,7 @@
 
 use std::borrow::Cow;
 
-use crate::editor::clipboard::{ClipboardRead, SystemClipboard};
+use crate::editor::clipboard::{self, ClipboardRead, SystemClipboard};
 use hume_ops::register::{CLIPBOARD_REGISTER, Pieces, RegisterSet};
 
 /// Read text from an explicitly named register.
@@ -57,7 +57,7 @@ pub(in crate::editor) fn read_register_text<'a>(
             }
             ClipboardRead::Mirror => (mirror(), None),
             ClipboardRead::Failed(e) => {
-                let warn = clipboard_unavailable(&e);
+                let warn = clipboard::unavailable(&e);
                 match mirror() {
                     Some(mem) => (Some(mem), Some(format!("{warn}, using in-memory 'c'"))),
                     None => (None, Some(warn)),
@@ -73,41 +73,6 @@ pub(in crate::editor) fn read_register_text<'a>(
     }
 }
 
-/// Write `pieces` into named register `name`, or empty it when there are
-/// none, routing `'c'` through the OS clipboard, which an emptied `'c'`
-/// leaves holding no text.
-///
-/// Returns `Some(warning)` if the native clipboard write failed; the text, or
-/// the emptying, is then sent through OSC 52 instead, and the text the
-/// clipboard still holds is recorded as seen, so no take-in reads it as an
-/// outside copy. The in-memory mirror is always updated.
-pub(in crate::editor) fn write_register(
-    registers: &mut RegisterSet,
-    clipboard: &mut SystemClipboard,
-    name: char,
-    pieces: Option<Pieces>,
-) -> Option<String> {
-    if name != CLIPBOARD_REGISTER {
-        registers.write_text_or_clear(name, pieces);
-        return None;
-    }
-    let (blob, outcome) = match pieces {
-        Some(pieces) => (
-            registers.write_clipboard(pieces),
-            "sent to the terminal (OSC 52) and kept in-memory 'c'",
-        ),
-        None => (
-            registers.clear_clipboard(),
-            "emptied through the terminal (OSC 52)",
-        ),
-    };
-    let failure = clipboard.write(blob).err()?;
-    if let ClipboardRead::Text(held) = clipboard.read() {
-        registers.clipboard_write_failed(held);
-    }
-    Some(format!("{}, {outcome}", clipboard_unavailable(&failure)))
-}
-
 /// Take in the OS clipboard when it holds text HUME has not seen (see
 /// [`RegisterSet::take_in_clipboard`]), returning its pieces for the kill
 /// ring. An OSC 52 clipboard cannot be read, so it never holds anything new.
@@ -120,12 +85,8 @@ pub(in crate::editor) fn take_in_clipboard(
     match clipboard.read() {
         ClipboardRead::Text(raw) => Ok(registers.take_in_clipboard(raw)),
         ClipboardRead::Mirror => Ok(None),
-        ClipboardRead::Failed(e) => Err(clipboard_unavailable(&e)),
+        ClipboardRead::Failed(e) => Err(clipboard::unavailable(&e)),
     }
-}
-
-fn clipboard_unavailable(err: &str) -> String {
-    format!("system clipboard unavailable ({err})")
 }
 
 #[cfg(test)]
