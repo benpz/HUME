@@ -340,6 +340,24 @@ fn sift_within_opens_over_bare_cursors_and_refuses_to_narrow_them() {
     assert_eq!(state(&ed), "-[h]>ello\n");
 }
 
+/// Over bare cursors, a pattern that narrows or splits previews nothing,
+/// as Enter refuses it.
+#[test]
+fn sift_within_previews_nothing_over_bare_cursors() {
+    for input in ["a", "!/a"] {
+        let mut ed = editor_from("-[a]>-[b]>-{a}>\n");
+        ed.handle_key(key('s'));
+        keys(&mut ed, input);
+        assert_eq!(state(&ed), "-[a]>-[b]>-{a}>\n", "{input}");
+        ed.handle_key(key_enter());
+        assert_eq!(
+            ed.state.status_msg.text(),
+            Some("sift-within needs a selection wider than one character"),
+            "{input}"
+        );
+    }
+}
+
 /// `k/` keeps the selections holding a match, bare cursors included.
 #[test]
 fn sift_within_keep_flag_keeps_cursors_holding_a_match() {

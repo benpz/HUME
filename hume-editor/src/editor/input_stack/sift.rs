@@ -214,9 +214,12 @@ fn update_live_sift(state: &mut EditorState, r: LayerRef) {
         }
         // An empty or invalid pattern, or nothing would remain: restore
         // originals.
-        Err(SiftFailure::Pattern(_) | SiftFailure::NoMatch | SiftFailure::AllMatch) => {
-            restore_sift_snapshot(state, r)
-        }
+        Err(
+            SiftFailure::Pattern(_)
+            | SiftFailure::Cursors
+            | SiftFailure::NoMatch
+            | SiftFailure::AllMatch,
+        ) => restore_sift_snapshot(state, r),
     }
 }
 
@@ -224,6 +227,9 @@ fn update_live_sift(state: &mut EditorState, r: LayerRef) {
 pub(in crate::editor) enum SiftFailure {
     /// The input gives no regex.
     Pattern(PatternError),
+    /// Every selection is a bare cursor, which only `k` tests: there is
+    /// nothing to narrow or split.
+    Cursors,
     /// Nothing would remain: no selection contains a match.
     NoMatch,
     /// Nothing would remain: under `!`, every selection is matched.
@@ -235,6 +241,7 @@ pub(in crate::editor) enum SiftFailure {
 /// them instead; `k` keeps the selections holding a match, `k!` those
 /// holding none. `v` (verbatim) literalizes the pattern as in search, and
 /// `m` (multi) is inert, since sift already acts on every selection.
+/// Without `k`, selections that are all bare cursors are refused.
 pub(in crate::editor) fn sift_within(
     text: &BufferText,
     sels: SelectionSet,
@@ -242,6 +249,9 @@ pub(in crate::editor) fn sift_within(
 ) -> Result<SelectionSet, SiftFailure> {
     let (flags, regex) = compile_search_input(raw).map_err(SiftFailure::Pattern)?;
     let state = EditState::bind(text.clone(), sels);
+    if !flags.keep && state.view().iter().all(|sel| sel.is_cursor()) {
+        return Err(SiftFailure::Cursors);
+    }
     let sifted = match (flags.keep, flags.invert) {
         (false, false) => sift_matches_within(state, &regex),
         (false, true) => sift_between_matches(state, &regex),
