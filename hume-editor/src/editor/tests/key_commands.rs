@@ -180,7 +180,7 @@ fn a_built_in_only_an_insert_mode_key_runs_is_listed_with_no_key() {
 }
 
 #[test]
-fn a_script_command_is_listed_only_when_bound() {
+fn an_unbound_script_command_is_listed_with_no_key() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[a]>bc\n");
     run(
@@ -191,7 +191,58 @@ fn a_script_command_is_listed_only_when_bound() {
            (bind-key! 'normal "M q" "test/bound")"#,
     );
     assert_eq!(keys_of(&ed, "test/bound"), Some(strings(&["M q"])));
-    assert_eq!(keys_of(&ed, "test/unbound"), None);
+    assert_eq!(
+        row_of(&ed, "test/unbound"),
+        Some(KeyCommand {
+            name: "test/unbound".to_owned(),
+            keys: Vec::new(),
+            doc: "Unbound.".to_owned(),
+        })
+    );
+}
+
+#[test]
+fn a_script_function_is_never_listed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ed = editor_from("-[a]>bc\n");
+    run(
+        &mut ed,
+        tmp.path(),
+        r#"(define-function! "test/bound-fn" "Bound." (lambda (pane) #t))
+           (define-function! "test/unbound-fn" "Unbound." (lambda (pane) #t))
+           (bind-key! 'normal "M q" "test/bound-fn")"#,
+    );
+    assert_eq!(keys_of(&ed, "test/bound-fn"), None);
+    assert_eq!(keys_of(&ed, "test/unbound-fn"), None);
+}
+
+#[test]
+fn an_unbound_lazy_command_is_listed_and_a_lazy_function_is_not() {
+    use hume_scripting::attribution::{EntryId, PluginId};
+    use hume_scripting::host::{DeclaredNames, EditorHost};
+
+    let mut ed = editor_from("-[a]>bc\n");
+    let plugin = PluginId::User {
+        user: "user".to_owned(),
+        repo: "tp".to_owned(),
+    };
+    {
+        let mut host = init_host!(ed);
+        host.commands()
+            .register_lazy_commands(
+                &EntryId::main(plugin),
+                &DeclaredNames {
+                    commands: vec!["tp/lazy".into()],
+                    functions: vec!["tp/lazy-fn".into()],
+                    ..Default::default()
+                },
+            )
+            .expect("free names");
+    }
+    let row = row_of(&ed, "tp/lazy").unwrap();
+    assert_eq!(row.keys, Vec::<String>::new());
+    assert!(row.doc.ends_with(", not loaded)"), "{}", row.doc);
+    assert_eq!(keys_of(&ed, "tp/lazy-fn"), None);
 }
 
 #[test]
@@ -264,7 +315,7 @@ fn extend_mode_lists_an_override_under_its_command() {
 }
 
 #[test]
-fn bound_rows_come_first_in_key_order_then_unbound_built_ins_by_name() {
+fn bound_rows_come_first_in_key_order_then_unbound_commands_by_name() {
     let ed = editor_from("-[a]>bc\n");
     let rows = listing(&ed);
     let split = rows

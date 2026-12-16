@@ -174,7 +174,7 @@ pub enum CallTarget {
 pub struct KeyCommand {
     pub name: String,
     /// Each sequence as `bind-key!` spells it, keys separated by a space.
-    /// Empty for a built-in command no key runs.
+    /// Empty for an editor command no key runs.
     pub keys: Vec<String>,
     /// The first line of the command's doc.
     pub doc: String,
@@ -185,8 +185,9 @@ pub struct KeyCommand {
 pub trait KeyCommandReads {
     /// The commands a key press in `buffer` can run, with the editor in its
     /// current mode: each command some key sequence runs there, with every
-    /// such sequence, first; then each built-in command no key runs, with
-    /// none. A sequence counts under the command it resolves to as the next
+    /// such sequence, first; then each editor command no key runs, built in,
+    /// a script's or a lazy plugin's, with none. Script functions are never
+    /// listed. A sequence counts under the command it resolves to as the next
     /// key press would resolve it. Insert-mode keys are not listed, and a
     /// built-in command that acts only in Insert mode is listed only when a
     /// key outside Insert mode runs it.

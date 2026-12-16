@@ -274,11 +274,12 @@ impl CommandRegistry {
         })
     }
 
-    /// Every built-in mappable command, in no particular order.
-    pub(in crate::editor) fn natives(&self) -> impl Iterator<Item = &MappableCommand> {
+    /// Every mappable command, built in, defined by a script or a lazy
+    /// stub, in no particular order.
+    pub(in crate::editor) fn mappable_commands(&self) -> impl Iterator<Item = &MappableCommand> {
         self.commands.values().filter_map(|v| match v {
-            Command::Mappable(cmd @ MappableCommand::Native(_)) => Some(cmd),
-            _ => None,
+            Command::Mappable(cmd) => Some(cmd),
+            Command::Typed(_) | Command::Function(_) => None,
         })
     }
 

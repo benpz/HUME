@@ -45,7 +45,7 @@ Untracked files are included by default. To leave them out, configure the plugin
 
 ## Running commands
 
-`H` opens a picker over the editor commands your keys run in this buffer. Each row shows the keys that run the command, its name and the first line of its description, and typing narrows the list by any of them. The built-in commands no key runs come after, with no keys. Built-in commands that work only in Insert mode, such as `exit-insert`, are left out unless one of your keys runs them. A command a plugin defines is listed only when a key runs it.
+`H` opens a picker over the editor commands your keys run in this buffer. Each row shows the keys that run the command, its name and the first line of its description, and typing narrows the list by any of them. The commands no key runs come after, with no keys, plugins' commands included. Built-in commands that work only in Insert mode, such as `exit-insert`, are left out unless one of your keys runs them.
 
 `Enter` runs the selected command in the pane you opened the picker from, as pressing its key would: a command that needs a character or a pattern asks for it, a motion extends the selection in Extend mode, and `.` repeats the command afterwards. A count or register typed before `H` is not passed on. `Ctrl-t`, `Ctrl-v` and `Ctrl-s` do nothing in this picker.
 

@@ -17,7 +17,7 @@ impl ConfigState {
     /// [`KeyCommandReads::key_commands`](hume_scripting::host::KeyCommandReads::key_commands)
     /// with the editor in `mode`. Bound rows come first, sorted by their
     /// first sequence, each with its sequences in key order; then the
-    /// unbound built-ins, sorted by name.
+    /// unbound editor commands, sorted by name.
     pub(in crate::editor) fn key_commands(
         &self,
         buffer: BufferId,
@@ -35,7 +35,7 @@ impl ConfigState {
         }
         let mut unbound: Vec<KeyCommand> = self
             .registry
-            .natives()
+            .mappable_commands()
             .filter(|cmd| !bound.contains_key(cmd.name()) && !cmd.insert_only())
             .map(row)
             .collect();
