@@ -25,7 +25,7 @@ use hume_ops::{MotionMode, WordCtx};
 use crate::editor::syntax::{SyntaxUse, ensure_syntax_current};
 
 use super::quote::seek_quote_pair;
-use super::structural::object_spans;
+use super::structural::{object_spans, seek_elements, selector_for};
 use super::target::{CommandPane, FocusedPane, TargetError};
 use super::{
     apply_pane_edit, apply_pane_motion, effective_word_chars, line_end_for, seek_pane_motion,
@@ -558,7 +558,7 @@ pub(in crate::editor) fn run_body(
                     // needs `&state.buffers` and `&mut state.panes.entries` at
                     // once. `ObjectSpans` is owned precisely so its tree borrow
                     // ends here, before that call.
-                    let spans = object_spans(state.buffers.get(buf), body);
+                    let spans = object_spans(state.buffers.get(buf), selector_for(body));
                     seek_pane_motion(state, view, t, |st| {
                         body.apply(st, count.get(), motion_mode, &spans)
                     })
@@ -567,6 +567,9 @@ pub(in crate::editor) fn run_body(
                             .unwrap_or(no_match)
                     })
                 }
+                SelectionBody::Elements(fun) => seek_elements(state, view, t, |st, elements| {
+                    fun(st, motion_mode, elements)
+                }),
                 SelectionBody::Quote { quote, object } => {
                     seek_quote_pair(state, view, t, |st, strings| {
                         object(st, motion_mode, quote, strings)

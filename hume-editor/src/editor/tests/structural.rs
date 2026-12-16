@@ -1,7 +1,8 @@
 // Editor-level tests for tree-sitter structural text objects (`m i f`, `m a
-// c`, …) and structural navigation (`goto-next-<kind>`, `goto-prev-<kind>`):
-// the `SelectionBody::Structural` wiring in `commands/structural.rs`,
-// `registry/defaults/structural.rs`, and `keymap/defaults.rs`.
+// c`, …), structural navigation (`goto-next-<kind>`, `goto-prev-<kind>`) and
+// `#`'s tag pairing: the `SelectionBody::Structural` and
+// `SelectionBody::Elements` wiring in `commands/structural.rs`,
+// `registry/defaults/`, and `keymap/defaults.rs`.
 //
 // Requires the `rust` and `html` grammar fixtures plus their
 // Helix-maintained `textobjects.scm`: run scripts/fetch-test-grammars.sh.
@@ -988,4 +989,136 @@ fn tags_in_a_rust_string_use_the_lexical_scan() {
     let mut ed = rust_editor("-[f]>n f() {\n    let s = \"<p>x</p>\";\n}\n");
     type_chars(&mut ed, "gx");
     assert_eq!(selected_text(&ed), "<p>x</p>");
+}
+
+// ── `#` on tags ──────────────────────────────────────────────────────────────
+
+/// The state `#` leaves from each `(from, to)` state, in an editor `editor`
+/// builds.
+fn assert_matching_pair(editor: fn(&str) -> Editor, cases: &[(&str, &str)]) {
+    for &(from, to) in cases {
+        let mut ed = editor(from);
+        type_chars(&mut ed, "#");
+        assert_eq!(state(&ed), to, "from {from:?}");
+    }
+}
+
+/// `#` from each state finds nothing: the selection stays and the command
+/// says so.
+fn assert_matching_pair_finds_nothing(editor: fn(&str) -> Editor, sources: &[&str]) {
+    for &source in sources {
+        let mut ed = editor(source);
+        type_chars(&mut ed, "#");
+        assert_eq!(state(&ed), source);
+        assert!(status(&ed).contains("no match"), "from {source:?}");
+    }
+}
+
+#[test]
+fn matching_pair_pairs_tags_by_the_grammars_elements() {
+    assert_matching_pair(
+        html_editor,
+        &[
+            ("-[<]>div><p>x</p></div>\n", "<div><p>x</p>-[<]>/div>\n"),
+            ("<d-[i]>v><p>x</p></div>\n", "<div><p>x</p>-[<]>/div>\n"),
+            (
+                "<div cl-[a]>ss=\"a\">x</div>\n",
+                "<div class=\"a\">x-[<]>/div>\n",
+            ),
+            (
+                "<div title=\"a>b\"-[>]>x</div>\n",
+                "<div title=\"a>b\">x-[<]>/div>\n",
+            ),
+            ("<div><p>x</p></di-[v]>>\n", "-[<]>div><p>x</p></div>\n"),
+            (
+                "<div>-[<]>div>x</div></div>\n",
+                "<div><div>x-[<]>/div></div>\n",
+            ),
+            (
+                "<div><div>x</div></div-[>]>\n",
+                "-[<]>div><div>x</div></div>\n",
+            ),
+        ],
+    );
+}
+
+/// The html grammar reads a `<script>`'s body as raw text, so a tag-shaped
+/// run in it pairs with nothing, where the lexical scan would pair it.
+#[test]
+fn matching_pair_on_a_tag_in_script_text_finds_nothing() {
+    assert_matching_pair_finds_nothing(
+        html_editor,
+        &["<script>var s = \"-[<]>b>x</b>\";</script>\n"],
+    );
+}
+
+#[test]
+fn matching_pair_pairs_tags_the_grammar_pairs_whatever_their_case() {
+    assert_matching_pair(
+        html_editor,
+        &[
+            ("-[<]>DIV>x</div>\n", "<DIV>x-[<]>/div>\n"),
+            ("<DIV>x</-[d]>iv>\n", "-[<]>DIV>x</div>\n"),
+        ],
+    );
+}
+
+#[test]
+fn matching_pair_on_a_tag_without_its_own_end_tag_finds_nothing() {
+    assert_matching_pair_finds_nothing(
+        html_editor,
+        &[
+            "<p>a<b-[r]>>b</p>\n",
+            "<p>a<im-[g]>/>b</p>\n",
+            "<div>-[x]></div>\n",
+            "<ul><-[l]>i><b>x</b></ul>\n",
+        ],
+    );
+}
+
+#[test]
+fn matching_pair_on_the_last_child_of_an_implicitly_closed_element_pairs_its_tags() {
+    assert_matching_pair(
+        html_editor,
+        &[("<ul><li><b>x</-[b]>></ul>\n", "<ul><li>-[<]>b>x</b></ul>\n")],
+    );
+}
+
+#[test]
+fn matching_pair_on_a_bracket_in_a_markup_buffer_pairs_the_bracket() {
+    assert_matching_pair(html_editor, &[("<p>-[(]>x)</p>\n", "<p>(x-[)]></p>\n")]);
+}
+
+/// A buffer with no grammar, and one whose grammar defines no element
+/// object, pair tags by the lexical scan.
+#[test]
+fn matching_pair_without_a_markup_grammar_uses_the_lexical_scan() {
+    assert_matching_pair(editor_from, &[("-[<]>b>x</b>\n", "<b>x-[<]>/b>\n")]);
+    assert_matching_pair(
+        rust_editor,
+        &[(
+            "fn f() {\n    let s = \"-[<]>b>x</b>\";\n}\n",
+            "fn f() {\n    let s = \"<b>x-[<]>/b>\";\n}\n",
+        )],
+    );
+}
+
+/// `#` reads the element spans `g x`/`g X` collect, so the three keep
+/// agreeing in one buffer.
+#[test]
+fn matching_pair_between_tag_navigations() {
+    let mut ed = html_editor("-[a]> <p>x</p>\n");
+    type_chars(&mut ed, "gx");
+    assert_eq!(state(&ed), "a <[<p>x</p>]-\n");
+    type_chars(&mut ed, "#");
+    assert_eq!(state(&ed), "a <p>x-[<]>/p>\n");
+    type_chars(&mut ed, "gX");
+    assert_eq!(state(&ed), "a <[<p>x</p>]-\n");
+}
+
+#[test]
+fn matching_pair_ignores_a_count() {
+    let mut ed = editor_from("-[(]>hello)\n");
+    type_chars(&mut ed, "2#");
+    assert_eq!(state(&ed), "(hello-[)]>\n");
 }

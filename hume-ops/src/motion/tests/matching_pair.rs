@@ -1,5 +1,78 @@
 use super::super::*;
+use std::cell::Cell;
+
+use hume_editing::selection::SelectionSet;
+use hume_editing::text::BufferText;
+use hume_rope::cluster::ClusterRange;
+use test_fixtures::testing::{parse_state, serialize_state};
 use test_fixtures::{assert_finds_nothing, assert_state};
+
+/// A text no parser defines elements in: tags pair by the lexical scan.
+struct Lexical;
+
+impl ParsedElements for Lexical {
+    fn defined(&self) -> bool {
+        false
+    }
+
+    fn enclosing(&self, _: ClusterStart) -> Option<ClusterRange> {
+        panic!("the lexical scan asks for no element")
+    }
+}
+
+/// The elements a parser would report, counting what `#` asks of them.
+struct Elements {
+    spans: Vec<ClusterRange>,
+    defined_calls: Cell<usize>,
+    lookups: Cell<usize>,
+}
+
+impl Elements {
+    /// Each of `elements` is one element's text, found at its first
+    /// occurrence in `text`.
+    fn new(text: &BufferText, elements: &[&str]) -> Self {
+        let whole = text.full_slice().to_string();
+        let spans = elements
+            .iter()
+            .map(|element| {
+                let start = whole.find(element).expect("the element is in the text");
+                text.covering_bytes(start..start + element.len())
+                    .expect("an element is not empty")
+            })
+            .collect();
+        Self {
+            spans,
+            defined_calls: Cell::new(0),
+            lookups: Cell::new(0),
+        }
+    }
+}
+
+impl ParsedElements for Elements {
+    fn defined(&self) -> bool {
+        self.defined_calls.set(self.defined_calls.get() + 1);
+        true
+    }
+
+    fn enclosing(&self, pos: ClusterStart) -> Option<ClusterRange> {
+        self.lookups.set(self.lookups.get() + 1);
+        self.spans
+            .iter()
+            .copied()
+            .filter(|span| span.contains(pos))
+            .min_by_key(|span| span.chars().end.chars_since(span.chars().start))
+    }
+}
+
+/// `#` in a text whose parser reports `elements`.
+fn pair_parsed(elements: &[&str], (text, sels): (BufferText, SelectionSet)) -> Option<EditState> {
+    let elements = Elements::new(&text, elements);
+    cmd_goto_matching_pair(
+        test_fixtures::testing::state(text, sels),
+        MotionMode::Move,
+        &elements,
+    )
+}
 
 // ── Brackets ──────────────────────────────────────────────────────────────
 
@@ -9,8 +82,8 @@ fn goto_matching_pair_paren_open_to_close() {
         "-[(]>hello)\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "(hello-[)]>\n"
     );
@@ -22,8 +95,8 @@ fn goto_matching_pair_paren_close_to_open() {
         "(hello-[)]>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "-[(]>hello)\n"
     );
@@ -35,8 +108,8 @@ fn goto_matching_pair_bracket() {
         "-[[]>hello]\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "[hello-[]]>\n"
     );
@@ -48,8 +121,8 @@ fn goto_matching_pair_brace() {
         "-[{]>hello}\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "{hello-[}]>\n"
     );
@@ -62,8 +135,8 @@ fn goto_matching_pair_nested() {
         "(a -[(]>b) c)\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "(a (b-[)]> c)\n"
     );
@@ -73,8 +146,8 @@ fn goto_matching_pair_nested() {
 fn goto_matching_pair_unmatched_finds_nothing() {
     assert_finds_nothing!("-[(]>hello\n", |(text, sels)| cmd_goto_matching_pair(
         test_fixtures::testing::state(text, sels),
-        1,
-        MotionMode::Move
+        MotionMode::Move,
+        &Lexical
     ));
 }
 
@@ -83,8 +156,8 @@ fn goto_matching_pair_not_on_delimiter_finds_nothing() {
     // Strict mode: no forward line-scan. Cursor mid-word finds nothing.
     assert_finds_nothing!("hel-[l]>o(x)\n", |(text, sels)| cmd_goto_matching_pair(
         test_fixtures::testing::state(text, sels),
-        1,
-        MotionMode::Move
+        MotionMode::Move,
+        &Lexical
     ));
 }
 
@@ -96,8 +169,8 @@ fn goto_matching_pair_extend_keeps_anchor() {
         "-[foo(]>x)\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Extend
+            MotionMode::Extend,
+            &Lexical
         ),
         "-[foo(x)]>\n"
     );
@@ -117,8 +190,8 @@ fn goto_matching_pair_head_on_whitespace_after_close_resolves() {
         "pub(crate-[) ]>foo\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "pub-[(]>crate) foo\n"
     );
@@ -132,8 +205,8 @@ fn goto_matching_pair_backward_selection_head_before_open_resolves() {
         "x<[ (y)]- z\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "x (y-[)]> z\n"
     );
@@ -149,8 +222,8 @@ fn goto_matching_pair_picks_nearest_bracket_not_leftmost() {
         "-[(a)(b]>)\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "(a)(b-[)]>\n"
     );
@@ -162,8 +235,8 @@ fn goto_matching_pair_extend_from_non_head_bracket_keeps_anchor() {
         "(-[x) ]>z\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Extend
+            MotionMode::Extend,
+            &Lexical
         ),
         "<[(x]-) z\n"
     );
@@ -175,8 +248,8 @@ fn goto_matching_pair_bracket_outside_selection_finds_nothing() {
     // resolution is bounded by the selection, not the whole line.
     assert_finds_nothing!("a-[bc d]>e(f)\n", |(text, sels)| cmd_goto_matching_pair(
         test_fixtures::testing::state(text, sels),
-        1,
-        MotionMode::Move
+        MotionMode::Move,
+        &Lexical
     ));
 }
 
@@ -191,8 +264,8 @@ fn goto_matching_pair_multiline_selection_ignores_bracket_elsewhere_in_span() {
     // motivating `") "` case.
     assert_finds_nothing!("-[(x\ny]>)\n", |(text, sels)| cmd_goto_matching_pair(
         test_fixtures::testing::state(text, sels),
-        1,
-        MotionMode::Move
+        MotionMode::Move,
+        &Lexical
     ));
 }
 
@@ -205,8 +278,8 @@ fn goto_matching_pair_multiline_selection_head_on_bracket_still_resolves() {
         "-[x\n(]>y)\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "x\n(y-[)]>\n"
     );
@@ -218,8 +291,8 @@ fn goto_matching_pair_tag_in_selection_but_not_under_head_finds_nothing() {
     // doesn't make `#` jump when the head itself isn't on the tag's markup.
     assert_finds_nothing!("-[<div>x]>\n", |(text, sels)| cmd_goto_matching_pair(
         test_fixtures::testing::state(text, sels),
-        1,
-        MotionMode::Move
+        MotionMode::Move,
+        &Lexical
     ));
 }
 
@@ -231,8 +304,8 @@ fn goto_matching_pair_tag_open_to_close() {
         "-[<]>div>x</div>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "<div>x-[<]>/div>\n"
     );
@@ -244,8 +317,8 @@ fn goto_matching_pair_tag_close_to_open() {
         "<div>x-[<]>/div>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "-[<]>div>x</div>\n"
     );
@@ -259,8 +332,8 @@ fn goto_matching_pair_tag_gt_lands_on_partner_lt() {
         "<div-[>]>x</div>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "<div>x-[<]>/div>\n"
     );
@@ -274,8 +347,8 @@ fn goto_matching_pair_tag_cursor_on_name_resolves() {
         "<d-[i]>v class=\"x\">y</div>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "<div class=\"x\">y-[<]>/div>\n"
     );
@@ -287,8 +360,8 @@ fn goto_matching_pair_tag_cursor_in_attribute_value_resolves() {
         "<div class=\"-[x]>\">y</div>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "<div class=\"x\">y-[<]>/div>\n"
     );
@@ -301,8 +374,8 @@ fn goto_matching_pair_self_closing_tag_cursor_inside_finds_nothing() {
     assert_finds_nothing!("<b-[r]> class=\"x\"/>\n", |(text, sels)| {
         cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
             MotionMode::Move,
+            &Lexical,
         )
     });
 }
@@ -314,8 +387,8 @@ fn goto_matching_pair_element_body_content_finds_nothing() {
     // everything between an open and close tag.
     assert_finds_nothing!("<div>-[x]></div>\n", |(text, sels)| cmd_goto_matching_pair(
         test_fixtures::testing::state(text, sels),
-        1,
-        MotionMode::Move
+        MotionMode::Move,
+        &Lexical
     ));
 }
 
@@ -325,8 +398,8 @@ fn goto_matching_pair_tag_nested_same_name() {
         "-[<]>div><div>x</div></div>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "<div><div>x</div>-[<]>/div>\n"
     );
@@ -336,8 +409,8 @@ fn goto_matching_pair_tag_nested_same_name() {
 fn goto_matching_pair_self_closing_tag_finds_nothing() {
     assert_finds_nothing!("-[<]>br/>\n", |(text, sels)| cmd_goto_matching_pair(
         test_fixtures::testing::state(text, sels),
-        1,
-        MotionMode::Move
+        MotionMode::Move,
+        &Lexical
     ));
 }
 
@@ -346,8 +419,8 @@ fn goto_matching_pair_tag_in_comment_finds_nothing() {
     assert_finds_nothing!("<!-- -[<]>div> -->\n", |(text, sels)| {
         cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
             MotionMode::Move,
+            &Lexical,
         )
     });
 }
@@ -360,8 +433,8 @@ fn goto_matching_pair_gt_inside_quoted_attribute_is_not_tag_end() {
         "-[<]>div title=\"a>b\">x</div>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "<div title=\"a>b\">x-[<]>/div>\n"
     );
@@ -376,8 +449,8 @@ fn goto_matching_pair_tag_gt_after_quoted_lt_attribute_resolves() {
         "<a t=\"<\"-[>]>x</a>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "<a t=\"<\">x-[<]>/a>\n"
     );
@@ -389,8 +462,8 @@ fn goto_matching_pair_angle_generic_finds_nothing() {
     // no matching `</String>` anywhere, so it never resolves.
     assert_finds_nothing!("Vec-[<]>String>\n", |(text, sels)| cmd_goto_matching_pair(
         test_fixtures::testing::state(text, sels),
-        1,
-        MotionMode::Move
+        MotionMode::Move,
+        &Lexical
     ));
 }
 
@@ -399,8 +472,8 @@ fn goto_matching_pair_comparison_operators_finds_nothing() {
     assert_finds_nothing!("a -[<]> b && c > d\n", |(text, sels)| {
         cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
             MotionMode::Move,
+            &Lexical,
         )
     });
 }
@@ -410,8 +483,8 @@ fn goto_matching_pair_doctype_finds_nothing() {
     assert_finds_nothing!("-[<]>!DOCTYPE html>\n", |(text, sels)| {
         cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
             MotionMode::Move,
+            &Lexical,
         )
     });
 }
@@ -424,8 +497,8 @@ fn goto_matching_pair_stray_close_does_not_drain_enclosing_open() {
         "-[<]>div>\n</span>\n<b>x</b>\n</div>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "<div>\n</span>\n<b>x</b>\n-[<]>/div>\n"
     );
@@ -440,8 +513,8 @@ fn goto_matching_pair_unspaced_comparison_does_not_swallow_next_tag() {
         "a<b\n-[<]>div>x</div>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "a<b\n<div>x-[<]>/div>\n"
     );
@@ -457,8 +530,8 @@ fn goto_matching_pair_doubled_lt_does_not_hide_nested_same_name_open() {
         "-[<]>div><<div>x</div></div>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "<div><<div>x</div>-[<]>/div>\n"
     );
@@ -473,8 +546,8 @@ fn goto_matching_pair_tag_close_to_open_nested_same_name() {
         "<div><div>x</div>-[<]>/div>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "-[<]>div><div>x</div></div>\n"
     );
@@ -489,8 +562,8 @@ fn goto_matching_pair_tag_close_to_open_picks_innermost_unclosed_open() {
         "<div>\n<div>x-[<]>/div>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "<div>\n-[<]>div>x</div>\n"
     );
@@ -505,8 +578,8 @@ fn goto_matching_pair_tag_close_to_open_doubled_lt_does_not_stop_walk() {
         "<div><<div>x</div>-[<]>/div>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "-[<]>div><<div>x</div></div>\n"
     );
@@ -518,8 +591,8 @@ fn goto_matching_pair_tag_close_to_open_skips_a_commented_close_tag() {
         "<div><!-- </div> -->x-[<]>/div>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "-[<]>div><!-- </div> -->x</div>\n"
     );
@@ -536,8 +609,8 @@ fn goto_matching_pair_tag_quoted_close_tag_before_partner_is_known_limitation() 
     assert_finds_nothing!("<div title=\"</div>\">x-[<]>/div>\n", |(text, sels)| {
         cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
             MotionMode::Move,
+            &Lexical,
         )
     });
 }
@@ -549,8 +622,8 @@ fn goto_matching_pair_unspaced_comparison_body_text_finds_nothing() {
     assert_finds_nothing!("a<b -[t]>hen</b>x</b>\n", |(text, sels)| {
         cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
             MotionMode::Move,
+            &Lexical,
         )
     });
 }
@@ -563,8 +636,8 @@ fn goto_matching_pair_jsx_expression_attribute_resolves() {
         "-[<]>div onClick={() => f()}>x</div>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "<div onClick={() => f()}>x-[<]>/div>\n"
     );
@@ -578,8 +651,8 @@ fn goto_matching_pair_jsx_expression_attribute_ignores_quoted_close_tag() {
         "-[<]>div onClick={() => f()} title=\"</div>\">x</div>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "<div onClick={() => f()} title=\"</div>\">x-[<]>/div>\n"
     );
@@ -593,8 +666,8 @@ fn goto_matching_pair_abruptly_closed_comment_zero_dashes() {
         "<!-->\n-[<]>div>x</div>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "<!-->\n<div>x-[<]>/div>\n"
     );
@@ -607,8 +680,8 @@ fn goto_matching_pair_abruptly_closed_comment_one_dash() {
         "<!--->\n-[<]>div>x</div>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "<!--->\n<div>x-[<]>/div>\n"
     );
@@ -624,8 +697,8 @@ fn goto_matching_pair_lands_on_grapheme_boundary_not_mid_cluster() {
         "-[(]>\u{0600})\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "(-[\u{0600})]>\n"
     );
@@ -642,30 +715,13 @@ fn goto_matching_pair_twice_is_involution_across_prepend_cluster() {
         |(text, sels)| {
             let once = cmd_goto_matching_pair(
                 test_fixtures::testing::state(text, sels),
-                1,
                 MotionMode::Move,
+                &Lexical,
             )
             .expect("the first press finds the partner");
-            cmd_goto_matching_pair(once, 1, MotionMode::Move)
+            cmd_goto_matching_pair(once, MotionMode::Move, &Lexical)
         },
         "-[(]>\u{0600})\n"
-    );
-}
-
-#[test]
-fn goto_matching_pair_ignores_count() {
-    // `#` is an involution: folding it N times would make even counts a
-    // no-op and odd counts identical to a bare `#`. Vim's `count%` means "go
-    // to N% of the file", a different operation this motion doesn't
-    // implement, so count is ignored entirely rather than folded.
-    assert_state!(
-        "-[(]>hello)\n",
-        |(text, sels)| cmd_goto_matching_pair(
-            test_fixtures::testing::state(text, sels),
-            2,
-            MotionMode::Move
-        ),
-        "(hello-[)]>\n"
     );
 }
 
@@ -675,8 +731,8 @@ fn goto_matching_pair_tag_with_an_accented_name() {
         "-[<]>caf\u{e9}>x</caf\u{e9}>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "<caf\u{e9}>x-[<]>/caf\u{e9}>\n"
     );
@@ -688,8 +744,8 @@ fn goto_matching_pair_tag_with_a_decomposed_accent_in_its_name() {
         "-[<]>cafe\u{301}>x</cafe\u{301}>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "<cafe\u{301}>x-[<]>/cafe\u{301}>\n"
     );
@@ -701,8 +757,8 @@ fn goto_matching_pair_tag_with_a_cjk_name() {
         "-[<]>\u{65e5}\u{672c}>x</\u{65e5}\u{672c}>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "<\u{65e5}\u{672c}>x-[<]>/\u{65e5}\u{672c}>\n"
     );
@@ -714,8 +770,8 @@ fn goto_matching_pair_tag_self_closing_with_a_non_breaking_space_before_the_gt()
         "-[<]>a><a/\u{a0}></a>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "<a><a/\u{a0}>-[<]>/a>\n"
     );
@@ -727,8 +783,8 @@ fn goto_matching_pair_tag_with_non_ascii_text_and_attributes_between() {
         "-[<]>p title=\"caf\u{e9}>\">\u{6f22}\u{5b57}e\u{301}</p>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "<p title=\"caf\u{e9}>\">\u{6f22}\u{5b57}e\u{301}-[<]>/p>\n"
     );
@@ -740,9 +796,167 @@ fn goto_matching_pair_tag_close_to_open_over_a_multi_codepoint_cluster() {
         "<p>\u{1f468}\u{200d}\u{1f469}-[<]>/p>\n",
         |(text, sels)| cmd_goto_matching_pair(
             test_fixtures::testing::state(text, sels),
-            1,
-            MotionMode::Move
+            MotionMode::Move,
+            &Lexical
         ),
         "-[<]>p>\u{1f468}\u{200d}\u{1f469}</p>\n"
+    );
+}
+
+// ── Tags paired by a parser's elements ───────────────────────────────────
+
+#[test]
+fn parsed_tag_open_to_close() {
+    assert_state!(
+        "-[<]>div><p>x</p></div>\n",
+        |ts| pair_parsed(&["<div><p>x</p></div>", "<p>x</p>"], ts),
+        "<div><p>x</p>-[<]>/div>\n"
+    );
+}
+
+#[test]
+fn parsed_tag_close_to_open() {
+    assert_state!(
+        "<div><p>x</p></-[d]>iv>\n",
+        |ts| pair_parsed(&["<div><p>x</p></div>", "<p>x</p>"], ts),
+        "-[<]>div><p>x</p></div>\n"
+    );
+}
+
+#[test]
+fn parsed_tag_from_an_attribute_past_a_quoted_gt() {
+    assert_state!(
+        "<div cl-[a]>ss=\"a>b\">x</div>\n",
+        |ts| pair_parsed(&["<div class=\"a>b\">x</div>"], ts),
+        "<div class=\"a>b\">x-[<]>/div>\n"
+    );
+}
+
+#[test]
+fn parsed_tag_from_the_gt_of_the_start_tag() {
+    assert_state!(
+        "<p-[>]>x</p>\n",
+        |ts| pair_parsed(&["<p>x</p>"], ts),
+        "<p>x-[<]>/p>\n"
+    );
+}
+
+#[test]
+fn parsed_tag_nested_same_name() {
+    assert_state!(
+        "<b>-[<]>b>x</b></b>\n",
+        |ts| pair_parsed(&["<b><b>x</b></b>", "<b>x</b>"], ts),
+        "<b><b>x-[<]>/b></b>\n"
+    );
+}
+
+#[test]
+fn parsed_tag_pairs_names_the_parser_pairs_whatever_their_case() {
+    assert_state!(
+        "-[<]>DIV>x</div>\n",
+        |ts| pair_parsed(&["<DIV>x</div>"], ts),
+        "<DIV>x-[<]>/div>\n"
+    );
+}
+
+#[test]
+fn lexical_tag_does_not_pair_names_differing_in_case() {
+    assert_finds_nothing!("-[<]>DIV>x</div>\n", |(text, sels)| {
+        cmd_goto_matching_pair(
+            test_fixtures::testing::state(text, sels),
+            MotionMode::Move,
+            &Lexical,
+        )
+    });
+}
+
+#[test]
+fn parsed_tag_in_text_the_parser_keeps_out_of_its_elements_finds_nothing() {
+    assert_finds_nothing!("<script>-[<]>b>x</b></script>\n", |ts| {
+        pair_parsed(&["<script><b>x</b></script>"], ts)
+    });
+}
+
+#[test]
+fn parsed_tag_element_content_finds_nothing() {
+    assert_finds_nothing!("<div>-[x]></div>\n", |ts| pair_parsed(
+        &["<div>x</div>"],
+        ts
+    ));
+}
+
+#[test]
+fn parsed_tag_void_element_finds_nothing() {
+    assert_finds_nothing!("<p>a<b-[r]>>b</p>\n", |ts| pair_parsed(
+        &["<p>a<br>b</p>", "<br>b"],
+        ts
+    ));
+}
+
+#[test]
+fn parsed_tag_self_closing_element_finds_nothing() {
+    assert_finds_nothing!("<p>a<im-[g]>/>b</p>\n", |ts| pair_parsed(
+        &["<p>a<img/>b</p>", "<img/>"],
+        ts
+    ));
+}
+
+#[test]
+fn parsed_tag_element_ended_by_its_last_childs_end_tag_finds_nothing() {
+    assert_finds_nothing!("<ul><-[l]>i><b>x</b></ul>\n", |ts| pair_parsed(
+        &["<ul><li><b>x</b></ul>", "<li><b>x</b>", "<b>x</b>"],
+        ts
+    ));
+}
+
+#[test]
+fn parsed_tag_last_child_of_an_implicitly_closed_element_pairs_its_own_tags() {
+    assert_state!(
+        "<ul><li><b>x</-[b]>></ul>\n",
+        |ts| pair_parsed(&["<ul><li><b>x</b></ul>", "<li><b>x</b>", "<b>x</b>"], ts),
+        "<ul><li>-[<]>b>x</b></ul>\n"
+    );
+}
+
+#[test]
+fn parsed_tag_element_whose_start_is_not_a_tag_finds_nothing() {
+    for source in ["-[<]>><b>x</b></>\n", "<><b>x</b><-[/]>>\n"] {
+        assert_finds_nothing!(source, |ts| pair_parsed(&["<><b>x</b></>", "<b>x</b>"], ts));
+    }
+}
+
+#[test]
+fn parsed_tag_on_a_bracket_asks_nothing_of_the_elements() {
+    let (text, sels) = parse_state("<p>-[(]>x)</p>\n");
+    let elements = Elements::new(&text, &["<p>(x)</p>"]);
+    let moved = cmd_goto_matching_pair(
+        test_fixtures::testing::state(text, sels),
+        MotionMode::Move,
+        &elements,
+    )
+    .expect("the bracket pairs");
+    let (text, sels) = moved.into_parts();
+    assert_eq!(serialize_state(&text, &sels), "<p>(x-[)]></p>\n");
+    assert_eq!(elements.defined_calls.get(), 0);
+    assert_eq!(elements.lookups.get(), 0);
+}
+
+#[test]
+fn parsed_tag_asks_for_at_most_two_elements_per_selection() {
+    let (text, sels) = parse_state("-[<]>p>x</p> <i>y</-{i}>>\n");
+    let selections = 2;
+    let elements = Elements::new(&text, &["<p>x</p>", "<i>y</i>"]);
+    let moved = cmd_goto_matching_pair(
+        test_fixtures::testing::state(text, sels),
+        MotionMode::Move,
+        &elements,
+    )
+    .expect("both tags pair");
+    let (text, sels) = moved.into_parts();
+    assert_eq!(serialize_state(&text, &sels), "<p>x-[<]>/p> -{<}>i>y</i>\n");
+    assert!(
+        elements.lookups.get() <= 2 * selections,
+        "{} lookups for {selections} selections",
+        elements.lookups.get()
     );
 }

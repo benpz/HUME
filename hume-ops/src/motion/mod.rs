@@ -97,7 +97,7 @@ pub use find::{
     find_char_backward, find_char_forward, repeat_find_char_backward, repeat_find_char_forward,
 };
 mod object;
-pub use crate::tag::adjacent_tag;
+pub use crate::tag::{ParsedElements, adjacent_tag};
 pub use object::seek_object_motion;
 
 #[cfg(test)]
@@ -177,18 +177,18 @@ motion_cmd!(
     goto_first_nonblank
 );
 
-/// Move or extend cursors to the matching bracket or tag (`#`).
+/// Move or extend cursors to the matching bracket or tag (`#`), pairing tags
+/// by `elements` where a parser defines them.
 ///
-/// Not a `motion_cmd!`: the motion is an involution (applying it twice
-/// returns to the start), so folding it `count` times the way every other
-/// motion does would make an even count a no-op and an odd count identical
-/// to a bare `#`. Vim's `count%` means "go to N% of the file" (a different
-/// operation this motion doesn't implement), so `count` is ignored rather
-/// than given a meaning nobody asked for.
+/// Takes no count: the motion is an involution (applying it twice returns
+/// to the start), so folding it `count` times the way every other motion
+/// does would make an even count a no-op and an odd count identical to a
+/// bare `#`. Vim's `count%` means "go to N% of the file", a different
+/// operation this motion doesn't implement.
 pub fn cmd_goto_matching_pair(
     state: EditState,
-    _count: usize,
     mode: MotionMode,
+    elements: &dyn ParsedElements,
 ) -> Option<EditState> {
-    seek_motion(state, mode, goto_matching_pair)
+    seek_motion(state, mode, |sel| goto_matching_pair(sel, elements))
 }

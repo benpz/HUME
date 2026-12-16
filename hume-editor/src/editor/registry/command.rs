@@ -9,6 +9,7 @@ use hume_core::Count;
 use hume_editing::edit::Edited;
 use hume_editing::state::EditState;
 use hume_engine::pipeline::EngineView;
+use hume_ops::motion::ParsedElements;
 use hume_ops::pair::ParsedStrings;
 use hume_ops::search::SearchDirection;
 use hume_ops::{LineEnd, MotionMode, WordCtx};
@@ -237,14 +238,18 @@ pub(in crate::editor) type EditFn = fn(EditState) -> Edited;
 pub(in crate::editor) enum SelectionBody {
     Plain(fn(EditState, usize, MotionMode) -> EditState),
     /// A command that searches from each selection for a target (a bracket
-    /// pair, a matching bracket or tag, or a paragraph): `None` when no
-    /// selection found one, and the pipeline then refuses the command.
+    /// pair or a paragraph): `None` when no selection found one, and the
+    /// pipeline then refuses the command.
     Seek(fn(EditState, usize, MotionMode) -> Option<EditState>),
     Word(fn(EditState, usize, WordCtx<'_>) -> EditState),
     /// `goto-line-end`, whose landing the pipeline resolves per pane through
     /// `line_end_for`.
     LineEnd(fn(EditState, usize, MotionMode, LineEnd) -> EditState),
     Structural(StructuralBody),
+    /// `goto-matching-pair`, a [`Self::Seek`] that pairs tags by the elements
+    /// the buffer's grammar parses, run through `commands/structural.rs`,
+    /// which collects them only when a selection asks.
+    Elements(fn(EditState, MotionMode, &dyn ParsedElements) -> Option<EditState>),
     /// `m i`/`m a` with a quote char, run through `commands/quote.rs`,
     /// which reads the strings the buffer's grammars parse.
     Quote {

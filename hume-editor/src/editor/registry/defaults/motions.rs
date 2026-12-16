@@ -90,7 +90,7 @@ impl CommandRegistry {
             "Move cursors to the matching bracket or tag.",
             cmd_goto_matching_pair,
             jump(Selections),
-            seek
+            elements
         );
 
         // ── Word motions ──────────────────────────────────────────────────────

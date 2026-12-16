@@ -1,12 +1,14 @@
 //! Lexical `<tag>` / `</tag>` scanning: `%`-style matching ([`matching_tag`])
 //! and the tag-pair objects and navigation ([`inner_tag`], [`around_tag`],
 //! [`adjacent_tag`]) that `hume-editor` falls back to where no tree-sitter
-//! element object applies.
+//! element object applies, plus `%`-style matching by a parser's elements
+//! ([`matching_parsed_tag`]), which reads the tags at an element's edges
+//! with the same tag parser.
 //!
-//! Not tree-sitter-backed: `hume-ops` cannot depend on `hume-treesitter`.
-//! This scan works in any buffer, including a scratch buffer with no
-//! language at all. It's the same trade [`crate::pair`]'s lexical bracket
-//! and quote scans make.
+//! Not tree-sitter-backed: `hume-ops` cannot depend on `hume-treesitter`, so
+//! a parser's elements arrive through [`ParsedElements`]. The scan works in
+//! any buffer, including a scratch buffer with no language at all. It's the
+//! same trade [`crate::pair`]'s lexical bracket and quote scans make.
 //!
 //! Scans one char at a time via `chars_at` (never grapheme boundaries): the
 //! same sanctioned exception `pair.rs` uses, since no grapheme cluster can be
@@ -33,6 +35,13 @@ struct Tag {
     name: ExclusiveRange<CharOffset>,
     lt_pos: CharOffset,
     gt_pos: CharOffset,
+}
+
+impl Tag {
+    /// Whether `pos` is on this tag's own markup, its `<` through its `>`.
+    fn holds(&self, pos: CharOffset) -> bool {
+        self.lt_pos <= pos && pos <= self.gt_pos
+    }
 }
 
 fn same_name(
@@ -264,9 +273,7 @@ fn tag_at(text: &BufferText, pos: CharOffset) -> Option<Tag> {
             return None;
         }
         match parse_tag_at(text, lt_pos) {
-            Some(tag) if tag.lt_pos <= pos && pos <= tag.gt_pos => {
-                return Some(tag);
-            }
+            Some(tag) if tag.holds(pos) => return Some(tag),
             Some(_) => return None,
             None => continue,
         }
@@ -401,6 +408,60 @@ pub(crate) fn matching_tag(text: &BufferText, pos: ClusterStart) -> Option<Clust
         element.close?
     };
     Some(text.snap(partner.lt_pos))
+}
+
+/// The elements a parser finds in a text, which `#` pairs tags by in place
+/// of the lexical scan.
+pub trait ParsedElements {
+    /// Whether a parser defines elements for this text. Where none does,
+    /// every tag pairs by the lexical scan.
+    fn defined(&self) -> bool;
+
+    /// The smallest element holding `pos`, from its start tag's `<` through
+    /// its last char.
+    fn enclosing(&self, pos: ClusterStart) -> Option<ClusterRange>;
+}
+
+/// [`matching_tag`] by the elements a parser finds: the smallest element
+/// holding `pos` pairs its start tag, the tag parsed at its first char, with
+/// its end tag, the closing tag whose `>` is its last char and whose `<` no
+/// smaller element holds. `None` when `pos` is on neither tag's markup, or
+/// the element has no such end tag (a void or self-closing element, one an
+/// end tag of its last child closes), or its start does not parse as a tag.
+///
+/// Asks `elements` for at most two elements. The tag names are not compared:
+/// the parser decides which tags pair, case rules included.
+pub(crate) fn matching_parsed_tag(
+    text: &BufferText,
+    pos: ClusterStart,
+    elements: &dyn ParsedElements,
+) -> Option<ClusterStart> {
+    let element = elements.enclosing(pos)?;
+    let open = tag_starting_at(text, element.start().offset()).filter(|tag| !tag.closing)?;
+    // `prev_tag` stops at the start tag at the latest, which parsed.
+    let close = prev_tag(text, element.end().offset())
+        .filter(|tag| tag.closing && tag.gt_pos == element.last().offset())
+        .filter(|tag| elements.enclosing(text.snap(tag.lt_pos)) == Some(element))?;
+    let pos = pos.offset();
+    let partner = if open.holds(pos) {
+        close
+    } else if close.holds(pos) {
+        open
+    } else {
+        return None;
+    };
+    Some(text.snap(partner.lt_pos))
+}
+
+/// The tag construct whose `<` is at `pos`, or `None` when `pos` holds no
+/// `<` or what starts there does not parse as a tag.
+fn tag_starting_at(text: &BufferText, pos: CharOffset) -> Option<Tag> {
+    let mut cursor = text.chars_at(pos);
+    if cursor.next()?.1 != '<' {
+        return None;
+    }
+    let first = cursor.next()?;
+    parse_tag(&mut cursor, pos, first)
 }
 
 /// An opening tag and the tag that closes it. `close` is `None` for a

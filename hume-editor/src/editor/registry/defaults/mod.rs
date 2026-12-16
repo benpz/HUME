@@ -51,6 +51,12 @@ macro_rules! motion {
             SelectionBody::Plain($fun),
             jump: Some($crate::editor::jump_list::JumpRule::$rule), aligns_view: false)
     };
+    // `goto-matching-pair`; see [`SelectionBody::Elements`].
+    ($reg:expr, $name:literal, $doc:literal, $fun:expr, jump($rule:ident), elements) => {
+        $crate::editor::registry::defaults::motion!(@build $reg, $name, $doc,
+            SelectionBody::Elements($fun),
+            jump: Some($crate::editor::jump_list::JumpRule::$rule), aligns_view: false)
+    };
     // Word-family motions (`w`/`W`/`b`/`B`); see [`SelectionBody::Word`].
     ($reg:expr, $name:literal, $doc:literal, $fun:expr, word) => {
         $crate::editor::registry::defaults::motion!(@build $reg, $name, $doc,
