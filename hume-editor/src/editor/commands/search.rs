@@ -11,11 +11,11 @@ use hume_ops::search::{
     MatchScan, MatchSeed, PatternError, SearchDirection, SearchFlags, find_all_matches,
     render_search_input, word_search_pattern,
 };
+use hume_ops::selection_cmd::{SiftFailure, sift};
 use hume_ops::text_object::inner_word_impl;
 
 use super::super::input_stack::{
-    PaneSnapshot, SearchLayer, SearchOrigin, SiftFailure, SiftLayer, commit_search, preview_search,
-    sift_within,
+    PaneSnapshot, SearchLayer, SearchOrigin, SiftLayer, commit_search, preview_search,
 };
 use super::super::minibuf::history::HistoryKind;
 use super::super::replay::WaitingInput;
@@ -260,7 +260,7 @@ pub(in crate::editor) fn cmd_select_all_matches(
 
 // ── Sift within (s) ──────────────────────────────────────────────────────────
 
-/// Sift the selections in `t` by `pattern` ([`sift_within`]).
+/// Sift the selections in `t` by `pattern` ([`sift`]).
 pub(in crate::editor) fn cmd_sift_within(
     state: &mut EditorState,
     view: &mut EngineView,
@@ -287,7 +287,11 @@ pub(in crate::editor) fn cmd_sift_within(
     {
         state.sift_scans += 1;
     }
-    let sifted = sift_within(doc(state, view, t).text(), sels, pattern).map_err(|e| match e {
+    let sifted = sift(
+        EditState::bind(doc(state, view, t).text().clone(), sels),
+        pattern,
+    )
+    .map_err(|e| match e {
         SiftFailure::Pattern(e) => pattern_error(pattern, e),
         SiftFailure::Cursors => {
             CommandError::transient("sift-within needs a selection wider than one character")
@@ -295,7 +299,7 @@ pub(in crate::editor) fn cmd_sift_within(
         SiftFailure::NoMatch => CommandError::transient("no match"),
         SiftFailure::AllMatch => CommandError::transient("every selection matches"),
     })?;
-    set_pane_selections(state, view, t, sifted);
+    set_pane_selections(state, view, t, sifted.into_selections());
     Ok(())
 }
 

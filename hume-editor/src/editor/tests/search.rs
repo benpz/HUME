@@ -323,38 +323,24 @@ fn typing_in_insert_defers_the_search_scan_until_insert_ends() {
 
 // ── Sift within (s) ────────────────────────────────────────────────────────
 
-/// `s` opens over bare cursors, since `k` tests them, but narrowing them
-/// is refused on Enter: a cursor has nothing to narrow.
+/// `s` opens over bare cursors, since `k` tests them, but a pattern that
+/// narrows or splits them previews nothing and is refused on Enter.
 #[test]
 fn sift_within_opens_over_bare_cursors_and_refuses_to_narrow_them() {
-    let mut ed = editor_from("-[h]>ello\n");
-    ed.handle_key(key('s'));
-    assert_eq!(ed.state.mode(), Mode::Sift);
-    keys(&mut ed, "h");
-    ed.handle_key(key_enter());
-    assert_eq!(ed.state.mode(), Mode::Normal);
-    assert_eq!(
-        ed.state.status_msg.text(),
-        Some("sift-within needs a selection wider than one character")
-    );
-    assert_eq!(state(&ed), "-[h]>ello\n");
-}
-
-/// Over bare cursors, a pattern that narrows or splits previews nothing,
-/// as Enter refuses it.
-#[test]
-fn sift_within_previews_nothing_over_bare_cursors() {
     for input in ["a", "!/a"] {
         let mut ed = editor_from("-[a]>-[b]>-{a}>\n");
         ed.handle_key(key('s'));
+        assert_eq!(ed.state.mode(), Mode::Sift, "{input}");
         keys(&mut ed, input);
         assert_eq!(state(&ed), "-[a]>-[b]>-{a}>\n", "{input}");
         ed.handle_key(key_enter());
+        assert_eq!(ed.state.mode(), Mode::Normal, "{input}");
         assert_eq!(
             ed.state.status_msg.text(),
             Some("sift-within needs a selection wider than one character"),
             "{input}"
         );
+        assert_eq!(state(&ed), "-[a]>-[b]>-{a}>\n", "{input}");
     }
 }
 

@@ -1,7 +1,9 @@
 use regex_cursor::engines::meta::Regex;
 
 use crate::MotionMode;
-use crate::search::find_matches_in_range;
+use crate::search::{
+    PatternError, compile_search_input, find_matches_in_range, has_match_in_range,
+};
 use crate::text_object::trim_blank;
 use hume_editing::selection::{Facing, Selection};
 use hume_editing::state::EditState;
@@ -62,6 +64,46 @@ pub fn cmd_split_selection_on_newlines(
     })
 }
 
+// ── Sift ──────────────────────────────────────────────────────────────────────
+
+/// Why [`sift`] left the selections alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SiftFailure {
+    /// The input gives no regex.
+    Pattern(PatternError),
+    /// Every selection is a bare cursor, which only `k` tests: there is
+    /// nothing to narrow or split.
+    Cursors,
+    /// Nothing would remain: no selection contains a match.
+    NoMatch,
+    /// Nothing would remain: under `!`, every selection is matched.
+    AllMatch,
+}
+
+/// Sift `state`'s selections by `raw`, parsed with the search prompt's flag
+/// grammar: with no flag, narrow each selection to its matches; `!` keeps
+/// the text between them instead; `k` keeps the selections holding a match,
+/// `k!` those holding none. `v` (verbatim) literalizes the pattern as in
+/// search, and `m` (multi) is inert, since sift already acts on every
+/// selection. Without `k`, selections that are all bare cursors are refused.
+pub fn sift(state: EditState, raw: &str) -> Result<EditState, SiftFailure> {
+    let (flags, regex) = compile_search_input(raw).map_err(SiftFailure::Pattern)?;
+    if !flags.keep && state.view().all_cursors() {
+        return Err(SiftFailure::Cursors);
+    }
+    let sifted = match (flags.keep, flags.invert) {
+        (false, false) => sift_matches_within(state, &regex),
+        (false, true) => sift_between_matches(state, &regex),
+        (true, false) => keep_selections(state, &regex, Keep::Matching),
+        (true, true) => keep_selections(state, &regex, Keep::NotMatching),
+    };
+    sifted.ok_or(if flags.invert {
+        SiftFailure::AllMatch
+    } else {
+        SiftFailure::NoMatch
+    })
+}
+
 // ── Sift matches within ────────────────────────────────────────────────────────
 
 /// Replace each selection with the regex matches found within it.
@@ -76,7 +118,7 @@ pub fn cmd_split_selection_on_newlines(
 ///
 /// Returns `None` when no matches are found in any selection; the caller
 /// should keep the original selections unchanged.
-pub fn sift_matches_within(state: EditState, regex: &Regex) -> Option<EditState> {
+pub(super) fn sift_matches_within(state: EditState, regex: &Regex) -> Option<EditState> {
     state
         .try_flat_map(|sel| {
             sel.content()
@@ -98,36 +140,36 @@ pub fn sift_matches_within(state: EditState, regex: &Regex) -> Option<EditState>
 ///
 /// Returns `None` when matches cover every selection; the caller should keep
 /// the original selections unchanged.
-pub fn sift_between_matches(state: EditState, regex: &Regex) -> Option<EditState> {
+fn sift_between_matches(state: EditState, regex: &Regex) -> Option<EditState> {
     state
         .try_flat_map(|sel| {
             let text = sel.text();
-            let Some((content, matches)) = sel
-                .content()
-                .map(|content| (content, find_matches_in_range(text, regex, content)))
-                .filter(|(_, matches)| !matches.is_empty())
-            else {
+            let Some(content) = sel.content() else {
                 return vec![sel.selection()];
+            };
+            let matches = find_matches_in_range(text, regex, content);
+            if matches.is_empty() {
+                return vec![sel.selection()];
+            }
+            let piece = |from, to| {
+                text.covering(ExclusiveRange::new(from, to))
+                    .map(|piece| Selection::covering(piece, Facing::Forward))
             };
             let mut from = content.chars().start;
             let mut pieces = Vec::new();
             for found in matches {
-                let found = found.chars();
-                pieces.extend(text.covering(ExclusiveRange::new(from, found.start)));
-                from = found.end;
+                pieces.extend(piece(from, found.chars().start));
+                from = found.chars().end;
             }
-            pieces.extend(text.covering(ExclusiveRange::new(from, content.chars().end)));
+            pieces.extend(piece(from, content.chars().end));
             pieces
-                .into_iter()
-                .map(|piece| Selection::covering(piece, Facing::Forward))
-                .collect()
         })
         .ok()
 }
 
 /// Which selections [`keep_selections`] keeps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Keep {
+enum Keep {
     /// Those whose content holds a match.
     Matching,
     /// Those whose content holds none.
@@ -143,12 +185,12 @@ pub enum Keep {
 ///
 /// Returns `None` when no selection would remain; the caller should keep
 /// the original selections unchanged.
-pub fn keep_selections(state: EditState, regex: &Regex, keep: Keep) -> Option<EditState> {
+fn keep_selections(state: EditState, regex: &Regex, keep: Keep) -> Option<EditState> {
     state
         .try_flat_map(|sel| {
-            let matched = sel.content().is_some_and(|content| {
-                !find_matches_in_range(sel.text(), regex, content).is_empty()
-            });
+            let matched = sel
+                .content()
+                .is_some_and(|content| has_match_in_range(sel.text(), regex, content));
             let kept = match keep {
                 Keep::Matching => matched,
                 Keep::NotMatching => !matched,

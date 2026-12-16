@@ -79,12 +79,24 @@ pub struct SearchFlags {
     pub invert: bool,
 }
 
+/// The [`SearchFlags`] field a flag letter sets.
+type FlagField = fn(&mut SearchFlags) -> &mut bool;
+
+/// Each flag's letter and the field it sets, in the order
+/// [`render_search_input`] writes them.
+const FLAG_LETTERS: [(char, FlagField); 4] = [
+    ('m', |f| &mut f.multi),
+    ('v', |f| &mut f.verbatim),
+    ('k', |f| &mut f.keep),
+    ('!', |f| &mut f.invert),
+];
+
 /// Split a raw prompt input into its leading flags and the pattern.
 ///
 /// Grammar: if every character before the first `/` is a known flag
-/// (`m`, `v`, `k`, `!`) *and that run is non-empty*, it is the flag set and everything
-/// after the `/` (verbatim, including any further `/`) is the pattern.
-/// Otherwise there are no flags and `input` is the pattern as-is.
+/// ([`SearchFlags`]) *and that run is non-empty*, it is the flag set and
+/// everything after the `/` (verbatim, including any further `/`) is the
+/// pattern. Otherwise there are no flags and `input` is the pattern as-is.
 ///
 /// Only the first `/` after a non-empty flag run is ever a separator, so a
 /// pattern never needs escaping for `/`s of its own (`v/a/b/c` means literal
@@ -108,13 +120,10 @@ pub fn parse_search_input(input: &str) -> (SearchFlags, &str) {
     }
     let mut flags = SearchFlags::default();
     for c in prefix.chars() {
-        match c {
-            'm' => flags.multi = true,
-            'v' => flags.verbatim = true,
-            'k' => flags.keep = true,
-            '!' => flags.invert = true,
-            _ => return (SearchFlags::default(), input),
-        }
+        let Some((_, field)) = FLAG_LETTERS.iter().find(|(letter, _)| *letter == c) else {
+            return (SearchFlags::default(), input);
+        };
+        *field(&mut flags) = true;
     }
     (flags, &input[slash + 1..])
 }
@@ -131,22 +140,16 @@ pub fn parse_search_input(input: &str) -> (SearchFlags, &str) {
 /// Every current caller is safe. A `word_search_pattern` result (`*`, and
 /// `word-search-pattern` for any word a script passes) starts with `\b`
 /// whenever its word starts with a letter, and with `\!` when it starts with
-/// `!`, so no run of flags comes before a `/`. Ctrl-`/` always sets `verbatim`, which puts a non-empty `v`
-/// run in front regardless of `pattern`'s own text.
+/// `!`, so no run of flags comes before a `/`. Ctrl-`/` always sets
+/// `verbatim`, which puts a non-empty `v` run in front regardless of
+/// `pattern`'s own text.
 pub fn render_search_input(flags: SearchFlags, pattern: &str) -> String {
-    let mut prefix = String::new();
-    if flags.multi {
-        prefix.push('m');
-    }
-    if flags.verbatim {
-        prefix.push('v');
-    }
-    if flags.keep {
-        prefix.push('k');
-    }
-    if flags.invert {
-        prefix.push('!');
-    }
+    let mut read = flags;
+    let prefix: String = FLAG_LETTERS
+        .iter()
+        .filter(|(_, field)| *field(&mut read))
+        .map(|(letter, _)| letter)
+        .collect();
     let rendered = if prefix.is_empty() {
         pattern.to_string()
     } else {
@@ -258,6 +261,14 @@ pub fn find_matches_in_range(
     range: ClusterRange,
 ) -> Vec<ClusterRange> {
     matches_in(text, regex, range.chars())
+}
+
+/// Whether [`find_matches_in_range`] would return a match in `range`. The
+/// search stops at the first non-empty match.
+pub(crate) fn has_match_in_range(text: &BufferText, regex: &Regex, range: ClusterRange) -> bool {
+    regex
+        .find_iter(Input::new(RopeyCursor::new(text.slice(range.chars()))))
+        .any(|m| !m.is_empty())
 }
 
 /// Return all non-overlapping regex matches in the string `text`, in order,

@@ -63,5 +63,5 @@ pub(in crate::editor) use popup::{PopupLayer, ResolvedPopupLayout};
 pub(in crate::editor) use prompt::PromptLayer;
 pub(in crate::editor) use search::{SearchLayer, SearchOrigin, commit_search, preview_search};
 pub(in crate::editor) use shell_prompt::open_shell_prompt;
-pub(in crate::editor) use sift::{SiftFailure, SiftLayer, SiftReuse, sift_within};
+pub(in crate::editor) use sift::{SiftLayer, SiftReuse};
 pub(in crate::editor) use snapshot::PaneSnapshot;

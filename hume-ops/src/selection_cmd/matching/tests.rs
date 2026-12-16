@@ -569,11 +569,6 @@ fn between_drops_the_empty_pieces_at_edges_and_between_adjacent_matches() {
 }
 
 #[test]
-fn between_leaves_a_selection_without_a_match_whole() {
-    assert_state!("-[a,b]> -{cd}>\n", between(","), "-[a]>,-[b]> -{cd}>\n");
-}
-
-#[test]
 fn between_leaves_a_selection_without_a_match_with_its_line_break() {
     assert_state!("-[a,b\n]>-{cd\n}>", between(","), "-[a]>,-[b]>\n-{cd\n}>");
 }
@@ -681,7 +676,62 @@ fn keep_tests_a_selection_without_the_line_break_it_ends_on() {
 }
 
 #[test]
+fn keep_ignores_empty_matches() {
+    assert_state!(
+        "-[foo]> -{xb}>\n",
+        keep("x*", Keep::Matching),
+        "foo -[xb]>\n"
+    );
+}
+
+#[test]
 fn keep_finds_nothing_when_no_selection_would_remain() {
     test_fixtures::assert_finds_nothing!("-[foo]> -{bar}>\n", keep("z", Keep::Matching));
     test_fixtures::assert_finds_nothing!("-[foo]> -{bar}>\n", keep("o|a", Keep::NotMatching));
+}
+
+// ── sift ────────────────────────────────────────────────────────────
+
+fn sifted(raw: &str) -> impl Fn((BufferText, SelectionSet)) -> EditState + '_ {
+    move |(text, sels)| {
+        super::sift(test_fixtures::testing::state(text, sels), raw).expect("sift refused")
+    }
+}
+
+fn refusal(initial: &str, raw: &str) -> SiftFailure {
+    let (text, sels) = parse_state(initial);
+    super::sift(test_fixtures::testing::state(text, sels), raw).expect_err("sift acted")
+}
+
+#[test]
+fn sift_runs_the_operation_its_flags_name() {
+    let initial = "-[foo]> -{bar}>\n";
+    assert_state!(initial, sifted("a"), "foo b-[a]>r\n");
+    assert_state!(initial, sifted("!/a"), "-[foo]> -{b}>a-[r]>\n");
+    assert_state!(initial, sifted("k/a"), "foo -[bar]>\n");
+    assert_state!(initial, sifted("k!/a"), "-[foo]> bar\n");
+}
+
+#[test]
+fn sift_refuses_bare_cursors_unless_it_keeps() {
+    let initial = "-[a]>-[b]>-{a}>\n";
+    assert_eq!(refusal(initial, "a"), SiftFailure::Cursors);
+    assert_eq!(refusal(initial, "!/a"), SiftFailure::Cursors);
+    assert_state!(initial, sifted("k/a"), "-[a]>b-{a}>\n");
+}
+
+#[test]
+fn sift_names_why_it_left_the_selections_alone() {
+    let initial = "-[foo]> -{bar}>\n";
+    let cases = [
+        ("", SiftFailure::Pattern(PatternError::Empty)),
+        ("(", SiftFailure::Pattern(PatternError::Invalid)),
+        ("z", SiftFailure::NoMatch),
+        ("k/z", SiftFailure::NoMatch),
+        ("!/foo|bar", SiftFailure::AllMatch),
+        ("k!/o|a", SiftFailure::AllMatch),
+    ];
+    for (raw, failure) in cases {
+        assert_eq!(refusal(initial, raw), failure, "{raw:?}");
+    }
 }

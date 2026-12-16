@@ -1,3 +1,4 @@
+use super::matching::sift_matches_within;
 use super::*;
 use hume_editing::selection::SelectionSet;
 use hume_rope::offset::CharOffset;
