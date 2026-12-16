@@ -171,7 +171,7 @@ When nothing matches, `sift-within` leaves the selections as they were and retur
 
 ## Register prefix
 
-To make the following `(call! …)`s in a command body target a register, call `set-register-prefix!` with a one-character register name (`0`–`9`, `k`, `c`, `b`; see [Register prefix](../copy-and-paste.md#register-prefix) for what each one holds):
+To make the following `(call! …)`s in a command body target a register, call `set-register-prefix!` with a one-character register name (`0`–`9`, `q`, `k`, `c`, `b`; see [Register prefix](../copy-and-paste.md#register-prefix) for what each one holds):
 
 ```scheme
 (define-command! "my-plugin/paste-kill-ring-after"

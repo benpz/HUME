@@ -37,6 +37,23 @@ fn paste_from_named_register() {
     );
 }
 
+/// The macro register takes the `"` prefix like a numbered one: `"qy`
+/// writes it and `"qp` pastes it.
+#[test]
+fn paste_from_the_macro_register() {
+    let mut ed = editor_from("-[hello]>\nx\n");
+    for k in ['"', 'q', 'y'] {
+        ed.handle_key(key(k));
+    }
+    assert_eq!(reg(&ed, 'q'), &["hello"]);
+
+    ed.handle_key(key('j'));
+    for k in ['"', 'q', 'p'] {
+        ed.handle_key(key(k));
+    }
+    assert_eq!(ed.doc().text().to_string(), "hello\nxhello\n");
+}
+
 /// `d` pushes to the kill ring; `"3p` reads in-memory register '3' (empty),
 /// NOT ring slot 3. Digit registers are decoupled from the ring.
 #[test]

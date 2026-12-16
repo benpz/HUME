@@ -324,7 +324,7 @@ fn read_only_buffer_blocks_change_kill() {
 /// A `"3` + `d` refused on a read-only buffer writes nothing to register
 /// `3`, and the register goes with the refused command, so the next yank
 /// does not write `3` either. `3`, not `a`: `a` is not a valid register
-/// name (`is_valid_register_name` accepts only `0`–`9`, `k`, `c`, `b`), so
+/// name (`is_valid_register_name` accepts only `0`–`9`, `q`, `k`, `c`, `b`), so
 /// `"a` alone names no register, and the test could not tell whether the
 /// register outlives the refused command.
 #[test]

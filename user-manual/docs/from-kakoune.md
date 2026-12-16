@@ -226,6 +226,7 @@ With a grammar that supports them, HUME also has function, class, comment, unit 
 Kakoune names any register with `"` plus a character. HUME's set is small and fixed:
 
 - `"0`–`"9` for your own storage (text or macros)
+- `"q` for the default macro register
 - `"k` for the kill-ring head
 - `"c` for the system clipboard
 - `"b` for the black hole

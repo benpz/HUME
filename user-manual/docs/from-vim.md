@@ -231,6 +231,7 @@ Vim's confirm-each-match flag (`:%s/…/gc`) has no equivalent, but you see ever
 HUME has no letter registers `a`–`z`. The registers you name after `"` are:
 
 - `"0`–`"9` hold text or macros, written only when you name them (`"0y`)
+- `"q` is the default macro register, which `Q Q` records into
 - `"c` is the system clipboard (Vim's `"+`)
 - `"b` is the black hole (Vim's `"_`)
 - `"k` is the kill-ring head
@@ -241,10 +242,7 @@ The default paste (`p`) reads the kill ring. Text copied in another application 
 
 Yanking to a named register (`"0y`) leaves both untouched, so `p` behaves as if the `"0y` never happened; use `"0p` to paste from that register.
 
-Two more registers exist but can't be typed after `"`. You reach both through the commands that use them:
-
-- the search register (the last pattern, Vim's `"/`), written by `/`, `?`, `*` and `Ctrl-/`
-- the macro register `q`, written by `Q` recording
+The search register (the last pattern, Vim's `"/`) exists but can't be typed after `"`. `/`, `?`, `*` and `Ctrl-/` write it.
 
 `[` and `]` work only right after a paste: they swap the pasted text for an older or newer kill-ring entry.
 

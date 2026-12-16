@@ -42,7 +42,7 @@ pub(crate) const SEARCH_REGISTER: char = 's';
 
 /// The default macro register (`q`).
 /// `QQ` starts/stops recording into this register; `qq` replays from it.
-/// Can also hold yanked text if the user explicitly writes to it.
+/// `"q` names it as it names any other register.
 pub const MACRO_REGISTER: char = 'q';
 
 /// The system clipboard register (`c`).
@@ -74,12 +74,12 @@ pub fn is_valid_macro_register(ch: char) -> bool {
 
 /// Returns `true` if `ch` is a valid register name for the `"<reg>` prefix.
 ///
-/// Accepts the numbered storage registers (`0`–`9`), kill-ring head (`k`),
-/// black hole (`b`), and clipboard (`c`). The default register (`"`), search
-/// register (`s`), and macro register (`q`) are intentionally excluded: `q`
-/// is written via `Q` recording, not the prefix; the others cannot be named.
+/// Accepts the numbered storage registers (`0`–`9`), the macro register
+/// (`q`), kill-ring head (`k`), black hole (`b`), and clipboard (`c`). The
+/// search register (`s`) is read and written by search alone.
 pub fn is_valid_register_name(ch: char) -> bool {
     ch.is_ascii_digit()
+        || ch == MACRO_REGISTER
         || ch == KILL_RING_REGISTER
         || ch == CLIPBOARD_REGISTER
         || ch == BLACK_HOLE_REGISTER

@@ -98,11 +98,12 @@ Prefix a yank, delete, change, or paste with `"` + a register name to target a s
 | `"5p` | Paste from register 5 |
 | `"bd` | Delete to the black hole (nothing saved) |
 
-Four kinds of register are addressable via `"`:
+These registers are addressable via `"`:
 
 | Register | Contents |
 |----------|----------|
 | `0`–`9` | Numbered storage: `"5y` writes and `"5p` reads the same slot |
+| `q` | Default macro register: `Q Q` recording and `"qy` write it, `q q` replay and `"qp` read it |
 | `k` | Kill-ring head |
 | `c` | System clipboard |
 | `b` | Black hole: writes are discarded, reads return nothing |
@@ -111,12 +112,7 @@ Four kinds of register are addressable via `"`:
 `"3y` and `Q 3` write to the same slot, and the last write wins: recording a macro into `3` overwrites text you stored there, and yanking into `3` destroys the macro. Keep the two uses on separate numbers.
 :::
 
-Two further registers exist but can't be named through the `"` prefix:
-
-| Register | How it's used |
-|----------|---------------|
-| `q` | Default macro register: written by `Q` recording, read by `q` replay |
-| `s` | Search register: holds the last search pattern; written by `/`, `?`, `*` and `Ctrl-/`, and reused when you repeat the search |
+One further register exists but can't be named through the `"` prefix: `s`, the search register. It holds the last search pattern, written by `/`, `?`, `*` and `Ctrl-/`, and reused when you repeat the search.
 
 ## Macros
 

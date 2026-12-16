@@ -14,8 +14,8 @@ fn single_char(s: &str) -> Option<char> {
 }
 
 /// `name` as a register: a single character the `"<reg>` keymap prefix
-/// accepts (`0`-`9`, `k`, `c`, `b`). One wording for every procedure that
-/// takes a register name.
+/// accepts (`0`-`9`, `q`, `k`, `c`, `b`). One wording for every procedure
+/// that takes a register name.
 fn register_arg(name: &str) -> Result<char, String> {
     let Some(reg) = single_char(name) else {
         return Err(format!(
@@ -23,7 +23,7 @@ fn register_arg(name: &str) -> Result<char, String> {
         ));
     };
     if !is_valid_register_name(reg) {
-        return Err(format!("invalid register '{reg}'; valid: 0-9, k, c, b"));
+        return Err(format!("invalid register '{reg}'; valid: 0-9, q, k, c, b"));
     }
     Ok(reg)
 }

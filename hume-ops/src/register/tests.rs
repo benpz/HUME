@@ -879,6 +879,7 @@ fn valid_register_names_accepted() {
         is_valid_register_name(KILL_RING_REGISTER),
         "'k' must be valid"
     );
+    assert!(is_valid_register_name(MACRO_REGISTER), "'q' must be valid");
 }
 
 #[test]
@@ -888,11 +889,7 @@ fn letter_a_is_not_a_valid_register_name() {
 }
 
 #[test]
-fn macro_and_search_registers_not_valid_for_prefix() {
-    assert!(
-        !is_valid_register_name(MACRO_REGISTER),
-        "'q' not prefix-accessible"
-    );
+fn search_register_not_valid_for_prefix() {
     assert!(
         !is_valid_register_name(SEARCH_REGISTER),
         "'s' not prefix-accessible"

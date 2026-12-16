@@ -28,21 +28,21 @@ fn register_arg_accepts_digit_and_special_names() {
 }
 
 #[test]
-fn register_arg_rejects_macro_and_search() {
-    for name in ["q", "s"] {
-        let err = register_arg(name).unwrap_err().to_string();
-        assert!(
-            err.contains(&format!("invalid register '{name}'")),
-            "got: {err}"
-        );
-    }
+fn register_arg_rejects_search() {
+    let err = register_arg("s").unwrap_err().to_string();
+    assert!(err.contains("invalid register 's'"), "got: {err}");
+}
+
+#[test]
+fn register_arg_takes_the_macro_register() {
+    assert_eq!(register_arg("q"), Ok('q'));
 }
 
 #[test]
 fn register_arg_message_lists_the_valid_registers() {
     let err = register_arg("x").unwrap_err().to_string();
     assert!(
-        err.contains("invalid register 'x'; valid: 0-9, k, c, b"),
+        err.contains("invalid register 'x'; valid: 0-9, q, k, c, b"),
         "got: {err}"
     );
 }

@@ -315,7 +315,7 @@ fn set_register_prefix_arms_the_register_and_refuses_a_name_register_name_reject
     for (call, text) in [
         (
             r#"(set-register-prefix! "z")"#,
-            "invalid register 'z'; valid: 0-9, k, c, b",
+            "invalid register 'z'; valid: 0-9, q, k, c, b",
         ),
         (
             r#"(set-register-prefix! "kk")"#,

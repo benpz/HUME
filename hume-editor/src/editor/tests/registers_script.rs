@@ -29,6 +29,24 @@ fn write_register_stores_text_for_a_named_register() {
     assert_eq!(reg(&ed, '3'), &["hi"]);
 }
 
+/// `write-register!` and `read-register` take the macro register `q`.
+#[test]
+fn scripts_read_and_write_the_macro_register() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ed = editor_from("-[a]>\n");
+
+    let fired = run_probe(
+        &mut ed,
+        bare_host(&Dirs::none()),
+        tmp.path(),
+        r#"(begin (write-register! "q" (list "hi"))
+                  (and (register-name? "q") (equal? (read-register "q") (list "hi"))))"#,
+    );
+
+    assert!(fired);
+    assert_eq!(reg(&ed, 'q'), &["hi"]);
+}
+
 /// Multiple entries (one per selection) round-trip in order.
 #[test]
 fn write_register_multi_value_preserves_order() {

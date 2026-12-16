@@ -164,7 +164,7 @@ Macros are stored in registers; see [Macros](copy-and-paste.md#macros) and [Regi
 | Key | Action |
 |-----|--------|
 | `Esc` | Cancel a half-typed key sequence, count, or register/macro prompt; clear search highlights; leave Extend mode |
-| `"` + reg | Register prefix (`0`–`9`, `k`, `c`, `b`) |
+| `"` + reg | Register prefix (`0`–`9`, `q`, `k`, `c`, `b`) |
 | `1`–`9` then `[0-9]*` | Numeric count prefix (`0` is a digit only inside a count; otherwise unbound) |
 
 ## Goto prefix (`g`)

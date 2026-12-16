@@ -8,6 +8,7 @@
 - Enter, `o`, `O`, `J` and `:reflow` treat the ` * ` that starts a line inside a `/* … */` or `(* … *)` comment like a comment marker.
 - Insert mode highlights the bracket matching the one beside the cursor, so typing `)` shows the `(` it closes.
 - A `"` register applies only to the command right after it, as a count does.
+- `"q` names the macro register like any other: `"qy` yanks into it and `"qp` pastes it. `read-register` and `write-register!` take it too.
 - `p` and `P` take a count: `3p` pastes the text three times.
 - `_` drops the selections that hold only whitespace.
 - `s` can split selections on a regex, and keep or drop the selections that match one.

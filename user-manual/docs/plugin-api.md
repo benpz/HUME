@@ -99,7 +99,7 @@ See [Reading options from Scheme](writing-plugins/options.md#reading-options-fro
 | `bind-keys!`<br>`bind-keys-extend!`<br>`unbind-keys!` | `(bind-keys! mode [#:keymap name] (key cmd) ...)`{.sig} `(bind-keys-extend! mode [#:keymap name] (key cmd) ...)`{.sig} `(unbind-keys! mode [#:keymap name] key ...)`{.sig} Batched forms of the three above |
 | `attach-keymap!` | `(attach-keymap! pane name)`{.sig} Turn on keymap `name` in `pane`'s buffer, ahead of the keymaps attached before it (an already attached one keeps its place). A name with nothing bound into it logs a warning and does nothing |
 | `detach-keymap!` | `(detach-keymap! pane name)`{.sig} Turn off keymap `name` in `pane`'s buffer; a name with nothing bound into it logs a warning |
-| `set-register-prefix!` | `(set-register-prefix! name)`{.sig} Target a specific register (`0`–`9`, `k`, `c`, `b`) for the rest of the current command body's `call!`s |
+| `set-register-prefix!` | `(set-register-prefix! name)`{.sig} Target a specific register (`0`–`9`, `q`, `k`, `c`, `b`) for the rest of the current command body's `call!`s |
 
 See [Key bindings](configuration.md#key-bindings) for the key-string grammar and full examples, [Keys for one buffer](configuration.md#keys-for-one-buffer) for keymaps, and [Register prefix](writing-plugins/commands.md#register-prefix) for `set-register-prefix!`.
 
@@ -411,7 +411,7 @@ For example, a key that inserts the working directory, in Insert mode and on the
 
 Both use the same list shape. A string a script writes pastes as whole lines when it ends in a newline, inline otherwise. So `(write-register! "3" (read-register "3"))` keeps the text but loses the shape of an entry that was yanked inline and happens to end in a newline.
 
-Valid names are `0`–`9`, `k` (kill-ring head), `c` (system clipboard), and `b` (black hole), the set the [`"` register prefix](copy-and-paste.md#register-prefix) accepts. Writing `k` acts like a yank to the kill ring, so values with no text add nothing to it. Writing `b` discards the values, with no message. Reading an unwritten register, `b`, a register holding a recorded macro, or `c` while the system clipboard holds no text answers `#f`.
+Valid names are `0`–`9`, `q` (the default macro register), `k` (kill-ring head), `c` (system clipboard), and `b` (black hole), the set the [`"` register prefix](copy-and-paste.md#register-prefix) accepts. Writing `k` acts like a yank to the kill ring, so values with no text add nothing to it. Writing `b` discards the values, with no message. Reading an unwritten register, `b`, a register holding a recorded macro, or `c` while the system clipboard holds no text answers `#f`.
 
 ## Language & syntax
 

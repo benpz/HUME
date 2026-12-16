@@ -46,7 +46,7 @@ fn read_register_and_write_register_refuse_a_name_no_register_has() {
     for (call, text) in [
         (
             r#"(read-register "z")"#,
-            "invalid register 'z'; valid: 0-9, k, c, b",
+            "invalid register 'z'; valid: 0-9, q, k, c, b",
         ),
         (
             r#"(write-register! "ab" (list "a"))"#,
@@ -70,7 +70,7 @@ fn read_register_and_write_register_refuse_a_name_no_register_has() {
 fn register_name_is_true_for_the_names_read_register_takes() {
     let mut host = editor_host();
     let mut editor = RecordingHost::new();
-    for name in ["0", "5", "9", "k", "c", "b"] {
+    for name in ["0", "5", "9", "q", "k", "c", "b"] {
         holds_on(
             &mut host,
             &mut editor,
