@@ -28,6 +28,7 @@
 - `define-typed-command!` refuses `#:complete` on a procedure that takes no argument: give the procedure an `arg` parameter, or drop `#:complete`.
 - `define-command!` and `define-typed-command!` raise for a procedure that needs more than three arguments, rather than failing when the command runs. An editor command whose arguments after `(pane count extend)` are optional now runs from a key: make a procedure that needs more a script function with `define-function!`.
 - `write-register!` with no text empties the register, and `read-register` then answers `#f`.
+- `bind-key!` and `--keys` take the `super-`, `hyper-` and `meta-` modifiers, function keys past `f12`, and names for the lock, media and modifier keys. Lists of keys show Enter as `ret`.
 - An `on-paste` handler that returns `""` leaves that selection as it is, rather than deleting it.
 - `core:markdown`'s `m i |` and `m |` select a blank cell's whole width, rather than its last blank.
 

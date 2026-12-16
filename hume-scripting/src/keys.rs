@@ -4,11 +4,13 @@
 //!
 //! A key string is whitespace-separated tokens of the form
 //! `[modifier-]* key_name`:
-//! - Modifiers: `ctrl-`/`c-`, `shift-`/`s-`, `alt-`/`a-` (case-insensitive,
-//!   any order).
-//! - Named keys: `esc`, `tab`, `enter`, `space`, `backspace`, `delete`, `insert`,
-//!   `home`, `end`, `pageup`, `pagedown`, `up`, `down`, `left`, `right`, `f1`–`f12`.
+//! - Modifiers: `ctrl-`/`c-`, `shift-`/`s-`, `alt-`/`a-`, `super-`,
+//!   `hyper-`, `meta-` (case-insensitive, any order).
+//! - Named keys: [`NAMED_KEYS`], and `f0`–`f255`.
 //! - Otherwise any single Unicode character (`f`, `G`, `<`).
+//!
+//! Every key a terminal can send has a name, so [`key_name`] spells any key
+//! as a token that parses back to it.
 //!
 //! ```text
 //! "ctrl-x"    -> [Char('x') | CONTROL]
@@ -16,14 +18,12 @@
 //! "g h"       -> [Char('g'), Char('h')]
 //! ```
 
-use termina::event::{KeyCode, KeyEvent, Modifiers};
+use termina::event::{KeyCode, KeyEvent, MediaKeyCode, ModifierKeyCode, Modifiers};
 
 /// Parse a key-sequence string into a `Vec<KeyEvent>`.
 ///
-/// The string is a whitespace-separated list of key tokens.  Each token has
-/// the form `[modifier-]* key_name` where modifiers are `ctrl-`/`c-`,
-/// `shift-`/`s-`, or `alt-`/`a-` (case-insensitive) and `key_name` is either
-/// a named key or a single Unicode character.
+/// The string is a whitespace-separated list of key tokens, each
+/// `[modifier-]* key_name` as the module doc describes.
 ///
 /// Returns an error string if the sequence is empty or any token is
 /// unrecognised.
@@ -51,26 +51,33 @@ pub(crate) fn single_key(spec: &str, ctx_name: &str) -> Result<KeyEvent, String>
     Ok(keys.remove(0))
 }
 
-/// Each modifier the parser takes: its long spelling (`bind-key!`), which
-/// [`key_name`] shows, then its short golf form (inside `<…>`), in the
-/// order [`key_name`] writes them. No long form starts with a short one
-/// (`"ctrl-"` does not begin `"c-"`), so match order carries no meaning.
-const MODIFIER_PREFIXES: &[(Modifiers, &str, &str)] = &[
-    (Modifiers::CONTROL, "ctrl-", "c-"),
-    (Modifiers::ALT, "alt-", "a-"),
-    (Modifiers::SHIFT, "shift-", "s-"),
+/// Each modifier's spellings, matched case-insensitively. The first is the
+/// one [`key_name`] shows, in the order [`key_name`] writes them; a short
+/// golf form follows where one exists. No spelling starts with another
+/// (`"ctrl-"` does not begin `"c-"`, nor `"super-"` `"s-"`), so match order
+/// carries no meaning.
+const MODIFIER_PREFIXES: &[(Modifiers, &[&str])] = &[
+    (Modifiers::CONTROL, &["ctrl-", "c-"]),
+    (Modifiers::ALT, &["alt-", "a-"]),
+    (Modifiers::SHIFT, &["shift-", "s-"]),
+    (Modifiers::SUPER, &["super-"]),
+    (Modifiers::HYPER, &["hyper-"]),
+    (Modifiers::META, &["meta-"]),
 ];
 
 /// Each named key's spellings, matched case-insensitively. A key's first
 /// spelling is the one [`key_name`] shows; `lt` names `<` for the golf form,
-/// and [`key_name`] shows a character other than space as itself.
+/// and [`key_name`] shows a character other than space as itself. A key
+/// past the common ones is named after its termina variant, lowercased, with
+/// `media` before a media key's name unless it is a volume key. Every
+/// [`KeyCode`] but `Char`, `Function` and `BackTab` is here.
 const NAMED_KEYS: &[(&str, KeyCode)] = &[
     ("space", KeyCode::Char(' ')),
     ("tab", KeyCode::Tab),
+    ("ret", KeyCode::Enter),
     ("enter", KeyCode::Enter),
     ("return", KeyCode::Enter),
     ("cr", KeyCode::Enter),
-    ("ret", KeyCode::Enter),
     ("esc", KeyCode::Escape),
     ("escape", KeyCode::Escape),
     ("lt", KeyCode::Char('<')),
@@ -88,6 +95,59 @@ const NAMED_KEYS: &[(&str, KeyCode)] = &[
     ("down", KeyCode::Down),
     ("left", KeyCode::Left),
     ("right", KeyCode::Right),
+    ("keypadbegin", KeyCode::KeypadBegin),
+    ("capslock", KeyCode::CapsLock),
+    ("scrolllock", KeyCode::ScrollLock),
+    ("numlock", KeyCode::NumLock),
+    ("printscreen", KeyCode::PrintScreen),
+    ("pause", KeyCode::Pause),
+    ("menu", KeyCode::Menu),
+    ("null", KeyCode::Null),
+    ("mediaplay", KeyCode::Media(MediaKeyCode::Play)),
+    ("mediapause", KeyCode::Media(MediaKeyCode::Pause)),
+    ("mediaplaypause", KeyCode::Media(MediaKeyCode::PlayPause)),
+    ("mediareverse", KeyCode::Media(MediaKeyCode::Reverse)),
+    ("mediastop", KeyCode::Media(MediaKeyCode::Stop)),
+    (
+        "mediafastforward",
+        KeyCode::Media(MediaKeyCode::FastForward),
+    ),
+    ("mediarewind", KeyCode::Media(MediaKeyCode::Rewind)),
+    ("mediatracknext", KeyCode::Media(MediaKeyCode::TrackNext)),
+    (
+        "mediatrackprevious",
+        KeyCode::Media(MediaKeyCode::TrackPrevious),
+    ),
+    ("mediarecord", KeyCode::Media(MediaKeyCode::Record)),
+    ("lowervolume", KeyCode::Media(MediaKeyCode::LowerVolume)),
+    ("raisevolume", KeyCode::Media(MediaKeyCode::RaiseVolume)),
+    ("mutevolume", KeyCode::Media(MediaKeyCode::MuteVolume)),
+    ("leftshift", KeyCode::Modifier(ModifierKeyCode::LeftShift)),
+    (
+        "leftcontrol",
+        KeyCode::Modifier(ModifierKeyCode::LeftControl),
+    ),
+    ("leftalt", KeyCode::Modifier(ModifierKeyCode::LeftAlt)),
+    ("leftsuper", KeyCode::Modifier(ModifierKeyCode::LeftSuper)),
+    ("lefthyper", KeyCode::Modifier(ModifierKeyCode::LeftHyper)),
+    ("leftmeta", KeyCode::Modifier(ModifierKeyCode::LeftMeta)),
+    ("rightshift", KeyCode::Modifier(ModifierKeyCode::RightShift)),
+    (
+        "rightcontrol",
+        KeyCode::Modifier(ModifierKeyCode::RightControl),
+    ),
+    ("rightalt", KeyCode::Modifier(ModifierKeyCode::RightAlt)),
+    ("rightsuper", KeyCode::Modifier(ModifierKeyCode::RightSuper)),
+    ("righthyper", KeyCode::Modifier(ModifierKeyCode::RightHyper)),
+    ("rightmeta", KeyCode::Modifier(ModifierKeyCode::RightMeta)),
+    (
+        "isolevel3shift",
+        KeyCode::Modifier(ModifierKeyCode::IsoLevel3Shift),
+    ),
+    (
+        "isolevel5shift",
+        KeyCode::Modifier(ModifierKeyCode::IsoLevel5Shift),
+    ),
 ];
 
 /// Split a key token into its modifier set and the key name that follows.
@@ -100,13 +160,12 @@ fn split_modifiers(token: &str) -> (Modifiers, &str) {
     let mut modifiers = Modifiers::NONE;
 
     while let Some((modifier, tail)) =
-        MODIFIER_PREFIXES
-            .iter()
-            .find_map(|&(modifier, long, short)| {
-                rest.strip_prefix(long)
-                    .or_else(|| rest.strip_prefix(short))
-                    .map(|tail| (modifier, tail))
-            })
+        MODIFIER_PREFIXES.iter().find_map(|&(modifier, spellings)| {
+            spellings
+                .iter()
+                .find_map(|spelling| rest.strip_prefix(spelling))
+                .map(|tail| (modifier, tail))
+        })
     {
         modifiers |= modifier;
         rest = tail;
@@ -142,12 +201,7 @@ fn parse_key_code(key_name: &str) -> Result<KeyCode, String> {
         return Ok(code);
     }
 
-    // F-keys: f1 … f12.
-    if let Some(n) = lower
-        .strip_prefix('f')
-        .and_then(|s| s.parse::<u8>().ok())
-        .filter(|&n| (1..=12).contains(&n))
-    {
+    if let Some(n) = lower.strip_prefix('f').and_then(|s| s.parse::<u8>().ok()) {
         return Ok(KeyCode::Function(n));
     }
 
@@ -167,10 +221,11 @@ fn parse_key_code(key_name: &str) -> Result<KeyCode, String> {
 /// ## Format
 ///
 /// - Bare printable characters → `Char(c)` each.
-/// - `<name>` → named or modified key, using the same names and modifier
-///   prefixes (short or long) as `parse_key_sequence`, plus:
-///   - `<ret>` → Enter (alias for `<enter>` / `<cr>`).
-///   - `<lt>` → literal `<`.
+/// - A literal newline → Enter, a literal tab → Tab. Any other control
+///   character is an error: no key types it.
+/// - `<name>` → named or modified key, one token of `parse_key_sequence`,
+///   so `<lt>` is a literal `<`. A modified `>` closes its brackets with a
+///   second `>`: `<c->>`.
 ///
 /// ## Examples
 ///
@@ -191,20 +246,35 @@ pub fn parse_key_stream(s: &str) -> Result<Vec<KeyEvent>, String> {
             // Scan forward for the closing '>'.  Both '<' and '>' are ASCII
             // (one byte), so byte indexing into the str slice is safe here.
             let start = i + 1;
-            let close = bytes[start..]
-                .iter()
-                .position(|&b| b == b'>')
-                .ok_or_else(|| format!("unclosed '<' at position {i}"))?;
-            let inner = &s[start..start + close];
-            keys.push(parse_single_key(inner)?);
-            i = start + close + 1; // advance past '>'
+            let mut close = start
+                + bytes[start..]
+                    .iter()
+                    .position(|&b| b == b'>')
+                    .ok_or_else(|| format!("unclosed '<' at position {i}"))?;
+            if split_modifiers(&s[start..close]).1.is_empty() && bytes.get(close + 1) == Some(&b'>')
+            {
+                close += 1;
+            }
+            keys.push(parse_single_key(&s[start..close])?);
+            i = close + 1;
         } else {
             // Literal character: may be multi-byte UTF-8.
             let ch = s[i..]
                 .chars()
                 .next()
                 .expect("i is on a char boundary: advanced by len_utf8 each iteration");
-            keys.push(KeyEvent::new(KeyCode::Char(ch), Modifiers::NONE));
+            let code = match ch {
+                '\n' => KeyCode::Enter,
+                '\t' => KeyCode::Tab,
+                ch if ch.is_control() => {
+                    return Err(format!(
+                        "control character U+{:04X} at position {i}",
+                        u32::from(ch)
+                    ));
+                }
+                ch => KeyCode::Char(ch),
+            };
+            keys.push(KeyEvent::new(code, Modifiers::NONE));
             i += ch.len_utf8();
         }
     }
@@ -212,12 +282,10 @@ pub fn parse_key_stream(s: &str) -> Result<Vec<KeyEvent>, String> {
 }
 
 /// The spelling `bind-key!` takes for `key`, the inverse of
-/// `parse_key_sequence` on one token: modifiers in `ctrl-alt-shift-`
+/// `parse_key_sequence` on one token: modifiers in `MODIFIER_PREFIXES`
 /// order, one name per key where the parser takes aliases. An uppercase
-/// ASCII letter's SHIFT is implied by its case, so `G | SHIFT` is `G`. A key
-/// or modifier the parser has no name for, which only a Rust binding can
-/// make, keeps its lowercase termina name (`f13`, `super-`, `menu`), so no
-/// two keys share a name.
+/// ASCII letter's SHIFT is implied by its case, so `G | SHIFT` is `G`. Caps
+/// Lock and Num Lock are states, not modifiers, and are not spelled.
 pub fn key_name(key: &KeyEvent) -> String {
     let mut modifiers = key.modifiers;
     let name = match key.code {
@@ -235,22 +303,13 @@ pub fn key_name(key: &KeyEvent) -> String {
         code => NAMED_KEYS
             .iter()
             .find(|&&(_, named)| named == code)
-            .map_or_else(
-                || format!("{code:?}").to_lowercase(),
-                |(name, _)| (*name).to_owned(),
-            ),
+            .map(|(name, _)| (*name).to_owned())
+            .expect("NAMED_KEYS names every key code but Char, Function and BackTab"),
     };
-    let unparsed = [
-        (Modifiers::SUPER, "super-"),
-        (Modifiers::HYPER, "hyper-"),
-        (Modifiers::META, "meta-"),
-    ];
     let mut spelled: String = MODIFIER_PREFIXES
         .iter()
-        .map(|&(modifier, long, _)| (modifier, long))
-        .chain(unparsed)
         .filter(|(modifier, _)| modifiers.contains(*modifier))
-        .map(|(_, prefix)| prefix)
+        .map(|(_, spellings)| spellings[0])
         .collect();
     spelled.push_str(&name);
     spelled

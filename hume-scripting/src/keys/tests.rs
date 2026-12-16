@@ -1,4 +1,5 @@
 use super::*;
+use termina::event::{MediaKeyCode, ModifierKeyCode};
 
 fn parse(s: &str) -> Result<Vec<KeyEvent>, String> {
     parse_key_sequence(s)
@@ -90,9 +91,39 @@ fn function_keys() {
 }
 
 #[test]
-fn f_key_out_of_range_errors() {
-    assert!(parse("f0").is_err());
-    assert!(parse("f13").is_err());
+fn function_keys_take_every_number_a_terminal_can_send() {
+    for n in [0, 13, 35, u8::MAX] {
+        assert_eq!(
+            parse(&format!("f{n}")).unwrap(),
+            vec![key(KeyCode::Function(n))]
+        );
+    }
+    assert!(parse("f256").is_err());
+}
+
+#[test]
+fn super_hyper_and_meta_are_modifiers() {
+    assert_eq!(
+        parse("super-hyper-meta-x").unwrap(),
+        vec![KeyEvent::new(
+            KeyCode::Char('x'),
+            Modifiers::SUPER | Modifiers::HYPER | Modifiers::META
+        )]
+    );
+}
+
+#[test]
+fn lock_media_and_modifier_keys_have_names() {
+    assert_eq!(
+        parse("capslock mediaplaypause raisevolume leftshift isolevel5shift").unwrap(),
+        vec![
+            key(KeyCode::CapsLock),
+            key(KeyCode::Media(MediaKeyCode::PlayPause)),
+            key(KeyCode::Media(MediaKeyCode::RaiseVolume)),
+            key(KeyCode::Modifier(ModifierKeyCode::LeftShift)),
+            key(KeyCode::Modifier(ModifierKeyCode::IsoLevel5Shift)),
+        ]
+    );
 }
 
 #[test]
@@ -278,6 +309,39 @@ fn stream_unclosed_bracket_errors() {
 }
 
 #[test]
+fn stream_newline_and_tab_are_enter_and_tab() {
+    assert_eq!(
+        stream("a\nb\tc").unwrap(),
+        vec![
+            key(KeyCode::Char('a')),
+            key(KeyCode::Enter),
+            key(KeyCode::Char('b')),
+            key(KeyCode::Tab),
+            key(KeyCode::Char('c')),
+        ],
+    );
+}
+
+#[test]
+fn stream_other_control_characters_are_errors() {
+    for text in ["\u{1b}", "a\u{7}", "\r", "\u{7f}", "\u{85}"] {
+        assert!(stream(text).is_err(), "{text:?}");
+    }
+}
+
+/// `>` is the one key whose own name ends the brackets, so a modified `>`
+/// is the brackets' modifiers and a second `>`.
+#[test]
+fn stream_modified_gt() {
+    assert_eq!(stream("<ctrl->>").unwrap(), vec![ctrl(KeyCode::Char('>'))]);
+    assert_eq!(
+        stream("<a->>x").unwrap(),
+        vec![alt(KeyCode::Char('>')), key(KeyCode::Char('x'))]
+    );
+    assert!(stream("<ctrl->").is_err());
+}
+
+#[test]
 fn stream_empty_is_ok() {
     assert_eq!(stream("").unwrap(), vec![]);
 }
@@ -314,7 +378,7 @@ const NAMED: &[&str] = &[
     "space",
     "tab",
     "shift-tab",
-    "enter",
+    "ret",
     "esc",
     "backspace",
     "del",
@@ -329,6 +393,43 @@ const NAMED: &[&str] = &[
     "right",
     "f1",
     "f12",
+    "f13",
+    "f255",
+    "keypadbegin",
+    "capslock",
+    "scrolllock",
+    "numlock",
+    "printscreen",
+    "pause",
+    "menu",
+    "null",
+    "mediaplay",
+    "mediapause",
+    "mediaplaypause",
+    "mediareverse",
+    "mediastop",
+    "mediafastforward",
+    "mediarewind",
+    "mediatracknext",
+    "mediatrackprevious",
+    "mediarecord",
+    "lowervolume",
+    "raisevolume",
+    "mutevolume",
+    "leftshift",
+    "leftcontrol",
+    "leftalt",
+    "leftsuper",
+    "lefthyper",
+    "leftmeta",
+    "rightshift",
+    "rightcontrol",
+    "rightalt",
+    "rightsuper",
+    "righthyper",
+    "rightmeta",
+    "isolevel3shift",
+    "isolevel5shift",
     "ctrl-a",
     "ctrl-X",
     "alt-x",
@@ -338,7 +439,12 @@ const NAMED: &[&str] = &[
     "ctrl-space",
     "ctrl--",
     "alt-<",
-    "ctrl-enter",
+    "ctrl-ret",
+    "super-x",
+    "hyper-x",
+    "meta-x",
+    "ctrl-alt-shift-super-hyper-meta-capslock",
+    "alt->",
     "shift-left",
     "ctrl-alt-shift-f5",
 ];
@@ -367,22 +473,11 @@ fn key_name_drops_the_shift_an_uppercase_letter_implies() {
 
 #[test]
 fn key_name_spells_aliases_one_way() {
-    let names: Vec<String> = ["ret", "cr", "escape", "lt", "delete", "c-s-k", "s-tab"]
+    let names: Vec<String> = ["enter", "cr", "escape", "lt", "delete", "c-s-k", "s-tab"]
         .iter()
         .map(|spelling| key_name(&parse_single_key(spelling).unwrap()))
         .collect();
-    insta::assert_snapshot!(names.join(" "), @"enter enter esc < del ctrl-shift-k shift-tab");
-}
-
-/// A modifier the parser has no name for still shows, so the key does not
-/// read as the same key without it.
-#[test]
-fn key_name_spells_a_modifier_the_parser_does_not_take() {
-    let names: Vec<String> = [Modifiers::SUPER, Modifiers::HYPER, Modifiers::META]
-        .into_iter()
-        .map(|modifier| key_name(&KeyEvent::new(KeyCode::Char('x'), modifier)))
-        .collect();
-    insta::assert_snapshot!(names.join(" "), @"super-x hyper-x meta-x");
+    insta::assert_snapshot!(names.join(" "), @"ret ret esc < del ctrl-shift-k shift-tab");
 }
 
 /// Only an ASCII letter's case implies SHIFT, as in a binding lookup.
