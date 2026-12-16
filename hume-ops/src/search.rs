@@ -56,22 +56,33 @@ fn compile_search_regex(pattern: &str) -> Option<Regex> {
 
 /// Leading flags on a search/sift prompt's raw input (`m/bar`, `v/.rs`).
 ///
-/// `multi`: every selection searches independently and moves to its own next
-/// match, instead of only the primary. Inert at the sift prompt: sift already
-/// operates on every selection.
+/// Both prompts read one grammar, so a pattern a script builds works at
+/// either; a flag that does not apply to a prompt is accepted there and has
+/// no effect.
 ///
-/// `verbatim`: the pattern is matched literally (via `escape_regex`) instead
-/// of as a regex.
+/// `multi` (`m`, search only): every selection searches independently and
+/// moves to its own next match, instead of only the primary.
+///
+/// `verbatim` (`v`): the pattern is matched literally (via `escape_regex`)
+/// instead of as a regex.
+///
+/// `keep` (`k`, sift only): test whole selections, keeping or dropping each,
+/// instead of narrowing each selection to parts of itself.
+///
+/// `invert` (`!`, sift only): act on what does not match: the text between
+/// matches, or under `keep` the selections that hold no match.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SearchFlags {
     pub multi: bool,
     pub verbatim: bool,
+    pub keep: bool,
+    pub invert: bool,
 }
 
 /// Split a raw prompt input into its leading flags and the pattern.
 ///
-/// Grammar: if every character before the first `/` is a known flag letter
-/// (`m`, `v`) *and that run is non-empty*, it is the flag set and everything
+/// Grammar: if every character before the first `/` is a known flag
+/// (`m`, `v`, `k`, `!`) *and that run is non-empty*, it is the flag set and everything
 /// after the `/` (verbatim, including any further `/`) is the pattern.
 /// Otherwise there are no flags and `input` is the pattern as-is.
 ///
@@ -80,7 +91,7 @@ pub struct SearchFlags {
 /// `a/b/c`), including a pattern that itself starts with `/`: `input`
 /// `"/usr/bin"` has an empty prefix before its first `/`, which is not a
 /// flag run, so the whole string is the pattern. There is no way to write a
-/// literal pattern that starts with a flag letter followed by `/` (e.g. the
+/// literal pattern that starts with a flag followed by `/` (e.g. the
 /// two characters `m/`) other than going through `v/`, which forces the
 /// question moot: `v/m/s` matches the literal text `m/s`. An unknown letter
 /// (`x/foo`) falls back to "no flags" rather than erroring: during live
@@ -100,6 +111,8 @@ pub fn parse_search_input(input: &str) -> (SearchFlags, &str) {
         match c {
             'm' => flags.multi = true,
             'v' => flags.verbatim = true,
+            'k' => flags.keep = true,
+            '!' => flags.invert = true,
             _ => return (SearchFlags::default(), input),
         }
     }
@@ -109,7 +122,7 @@ pub fn parse_search_input(input: &str) -> (SearchFlags, &str) {
 /// Render `flags` and `pattern` back into the prompt input that
 /// `parse_search_input` recovers unchanged: the inverse of `parse_search_input`,
 /// over the range that grammar can represent. A default-flags `pattern` that
-/// itself starts with a flag letter followed by `/` (e.g. `"m/s"`) is outside
+/// itself starts with a run of flags followed by `/` (e.g. `"m/s"`) is outside
 /// that range: `parse_search_input` cannot tell it apart from an actual `m`
 /// flag. The `debug_assert!` below catches a producer that hands this function
 /// such a pattern. `set_search_pattern` re-parses this function's own output
@@ -117,8 +130,8 @@ pub fn parse_search_input(input: &str) -> (SearchFlags, &str) {
 /// compile the *wrong regex* in release, not just mangle the register text.
 /// Every current caller is safe. A `word_search_pattern` result (`*`, and
 /// `word-search-pattern` for any word a script passes) starts with `\b`
-/// whenever its word starts with a letter, so no run of flag letters comes
-/// before a `/`. Ctrl-`/` always sets `verbatim`, which puts a non-empty `v`
+/// whenever its word starts with a letter, and with `\!` when it starts with
+/// `!`, so no run of flags comes before a `/`. Ctrl-`/` always sets `verbatim`, which puts a non-empty `v`
 /// run in front regardless of `pattern`'s own text.
 pub fn render_search_input(flags: SearchFlags, pattern: &str) -> String {
     let mut prefix = String::new();
@@ -127,6 +140,12 @@ pub fn render_search_input(flags: SearchFlags, pattern: &str) -> String {
     }
     if flags.verbatim {
         prefix.push('v');
+    }
+    if flags.keep {
+        prefix.push('k');
+    }
+    if flags.invert {
+        prefix.push('!');
     }
     let rendered = if prefix.is_empty() {
         pattern.to_string()
@@ -351,9 +370,18 @@ pub fn word_search_pattern(word: &str, chars: WordChars<'_>) -> String {
     // Anchoring *after* a mark is right: rust-regex's `\w` includes `\p{M}`,
     // so the boundary holds against whatever letter follows.
     let trail = anchorable_at(&word[prev_str_boundary(word, word.len())..]);
+    // A punctuation run is never anchored, and one starting with `!` would
+    // read as the prompt's `!` flag. `regex_syntax::escape` leaves `!` bare,
+    // and `\!` matches it literally.
     format!(
         "{}{escaped}{}",
-        if lead { r"\b" } else { "" },
+        if lead {
+            r"\b"
+        } else if escaped.starts_with('!') {
+            "\\"
+        } else {
+            ""
+        },
         if trail { r"\b" } else { "" },
     )
 }

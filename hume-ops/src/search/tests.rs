@@ -47,7 +47,20 @@ fn buf(text: &str) -> BufferText {
 }
 
 fn fl(multi: bool, verbatim: bool) -> SearchFlags {
-    SearchFlags { multi, verbatim }
+    SearchFlags {
+        multi,
+        verbatim,
+        ..SearchFlags::default()
+    }
+}
+
+/// The sift flags `k` and `!` alone.
+fn sift_fl(keep: bool, invert: bool) -> SearchFlags {
+    SearchFlags {
+        keep,
+        invert,
+        ..SearchFlags::default()
+    }
 }
 
 // ── parse_search_input / render_search_input / compile_search_input ────────
@@ -98,6 +111,47 @@ fn parse_unknown_letter_falls_back_to_literal() {
 }
 
 #[test]
+fn parse_keep_flag() {
+    assert_eq!(parse_search_input("k/foo"), (sift_fl(true, false), "foo"));
+}
+
+#[test]
+fn parse_invert_flag() {
+    assert_eq!(parse_search_input("!/foo"), (sift_fl(false, true), "foo"));
+}
+
+#[test]
+fn parse_keep_and_invert_in_either_order() {
+    assert_eq!(parse_search_input("k!/foo"), (sift_fl(true, true), "foo"));
+    assert_eq!(parse_search_input("!k/foo"), (sift_fl(true, true), "foo"));
+}
+
+#[test]
+fn parse_every_flag_at_once() {
+    let all = SearchFlags {
+        multi: true,
+        verbatim: true,
+        keep: true,
+        invert: true,
+    };
+    assert_eq!(parse_search_input("!vkm/.rs"), (all, ".rs"));
+}
+
+#[test]
+fn parse_verbatim_makes_a_flag_run_literal() {
+    assert_eq!(parse_search_input("v/!/x"), (fl(false, true), "!/x"));
+    assert_eq!(parse_search_input("v/k/x"), (fl(false, true), "k/x"));
+}
+
+#[test]
+fn parse_unknown_letter_beside_sift_flags_falls_back_to_literal() {
+    assert_eq!(
+        parse_search_input("kx/foo"),
+        (SearchFlags::default(), "kx/foo")
+    );
+}
+
+#[test]
 fn parse_no_slash_at_all() {
     assert_eq!(parse_search_input("mv"), (SearchFlags::default(), "mv"));
 }
@@ -114,9 +168,22 @@ fn parse_empty_input() {
 
 #[test]
 fn render_round_trips_through_parse() {
-    let flags = fl(true, true);
-    let rendered = render_search_input(flags, ".rs");
-    assert_eq!(parse_search_input(&rendered), (flags, ".rs"));
+    for (multi, verbatim, keep, invert) in [
+        (true, true, false, false),
+        (false, false, true, false),
+        (false, false, false, true),
+        (false, false, true, true),
+        (true, true, true, true),
+    ] {
+        let flags = SearchFlags {
+            multi,
+            verbatim,
+            keep,
+            invert,
+        };
+        let rendered = render_search_input(flags, ".rs");
+        assert_eq!(parse_search_input(&rendered), (flags, ".rs"), "{rendered}");
+    }
 }
 
 #[test]
@@ -1089,4 +1156,20 @@ fn match_scan_steps_over_multi_byte_text_between_matches() {
         advance(&scan, test_fixtures::testing::sel(&text, 0, 1), 1).expect("a second match");
     assert!(!wrapped);
     assert_eq!((sel.anchor().offset(), sel.head().offset()), (co(3), co(4)));
+}
+
+#[test]
+fn word_search_pattern_of_a_bang_run_is_not_read_as_flags() {
+    let chars = hume_editing::word::WordChars::default();
+    for run in ["!/", "!!/", "!k/"] {
+        let pattern = word_search_pattern(run, chars);
+        let (flags, regex) = compile_search_input(&pattern).expect("valid pattern");
+        assert_eq!(flags, SearchFlags::default(), "{run}");
+        let b = buf(&format!("a {run} b\n"));
+        assert_eq!(
+            incls(&find_all_matches(&b, &regex)),
+            vec![(2, 1 + run.chars().count())],
+            "{run}"
+        );
+    }
 }

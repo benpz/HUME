@@ -88,6 +88,72 @@ pub fn sift_matches_within(state: EditState, regex: &Regex) -> Option<EditState>
         .ok()
 }
 
+/// Replace each selection with the text between the regex matches within it.
+///
+/// Matches are found as [`sift_matches_within`] finds them. A selection with
+/// no match stays whole; empty pieces (between adjacent matches, or between
+/// a match and an edge) are left out, as is a line break the selection ends
+/// on. Each piece becomes a forward `Selection`, and the primary follows
+/// [`EditState::flat_map`]'s rule.
+///
+/// Returns `None` when matches cover every selection; the caller should keep
+/// the original selections unchanged.
+pub fn sift_between_matches(state: EditState, regex: &Regex) -> Option<EditState> {
+    state
+        .try_flat_map(|sel| {
+            let text = sel.text();
+            let Some(content) = sel.content() else {
+                return Vec::new();
+            };
+            let mut from = content.chars().start;
+            let mut pieces = Vec::new();
+            for found in find_matches_in_range(text, regex, content) {
+                let found = found.chars();
+                pieces.extend(text.covering(ExclusiveRange::new(from, found.start)));
+                from = found.end;
+            }
+            pieces.extend(text.covering(ExclusiveRange::new(from, content.chars().end)));
+            pieces
+                .into_iter()
+                .map(|piece| Selection::covering(piece, Facing::Forward))
+                .collect()
+        })
+        .ok()
+}
+
+/// Which selections [`keep_selections`] keeps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Keep {
+    /// Those whose content holds a match.
+    Matching,
+    /// Those whose content holds none.
+    NotMatching,
+}
+
+/// Keep the selections that do, or do not, hold a match of `regex`, each
+/// left as it was.
+///
+/// A selection holds a match when [`sift_matches_within`] would find one in
+/// it, so a selection covering only a line break holds none. The primary
+/// follows [`EditState::flat_map`]'s rule.
+///
+/// Returns `None` when no selection would remain; the caller should keep
+/// the original selections unchanged.
+pub fn keep_selections(state: EditState, regex: &Regex, keep: Keep) -> Option<EditState> {
+    state
+        .try_flat_map(|sel| {
+            let matched = sel.content().is_some_and(|content| {
+                !find_matches_in_range(sel.text(), regex, content).is_empty()
+            });
+            let kept = match keep {
+                Keep::Matching => matched,
+                Keep::NotMatching => !matched,
+            };
+            kept.then(|| sel.selection())
+        })
+        .ok()
+}
+
 // ── Trim whitespace ───────────────────────────────────────────────────────────
 
 /// Trim leading and trailing whitespace from every selection's range.

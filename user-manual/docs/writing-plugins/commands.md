@@ -150,7 +150,7 @@ A few built-in commands take one more argument after the optional count and exte
 - `search-forward`, `search-backward`, and `sift-within` take a pattern, and work as if you had typed it at their prompt and pressed `Enter`, without opening the prompt. The pattern is required: to use one the user types, read it with [`prompt!`](input.md#reading-a-line-of-text) and pass it on. `call!` returns `#f` when:
   - a search finds no match. The pattern still becomes the current search, as after `Enter`.
   - the pattern is invalid or empty. This is also reported in `:messages`, and the current search stays as it was.
-  - `sift-within` finds no match.
+  - `sift-within` would leave no selection: nothing matches, or with `!/` or `k!/` everything does.
 
 `call!` raises an error for a string passed to a character command, a character passed to a pattern command, or an argument passed to a command that takes none.
 

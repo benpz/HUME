@@ -7,7 +7,7 @@ use hume_editing::text::BufferText;
 use hume_engine::pipeline::EngineView;
 use hume_engine::types::EditorMode;
 use hume_ops::search::{PatternError, compile_search_input};
-use hume_ops::selection_cmd::sift_matches_within;
+use hume_ops::selection_cmd::{Keep, keep_selections, sift_between_matches, sift_matches_within};
 
 use super::super::error::CommandError;
 use super::super::line_input::LineEdit;
@@ -176,8 +176,8 @@ fn handle_sift_event(ed: &mut Editor, r: LayerRef, event: MiniBufferEvent) {
     }
 }
 
-/// Replace selections with the matches within the original selections
-/// ([`sift_within`]). Called on every keystroke in Sift mode. An empty
+/// Replace selections with what [`sift_within`] leaves of the original
+/// selections. Called on every keystroke in Sift mode. An empty
 /// pattern restores the original selections.
 fn update_live_sift(state: &mut EditorState, r: LayerRef) {
     let Some(pattern) = state.input.minibuf().map(|mb| mb.line().text().to_owned()) else {
@@ -212,8 +212,11 @@ fn update_live_sift(state: &mut EditorState, r: LayerRef) {
                 });
             }
         }
-        // An empty or invalid pattern, or nothing matched: restore originals.
-        Err(SiftFailure::Pattern(_) | SiftFailure::NoMatch) => restore_sift_snapshot(state, r),
+        // An empty or invalid pattern, or nothing would remain: restore
+        // originals.
+        Err(SiftFailure::Pattern(_) | SiftFailure::NoMatch | SiftFailure::AllMatch) => {
+            restore_sift_snapshot(state, r)
+        }
     }
 }
 
@@ -221,23 +224,37 @@ fn update_live_sift(state: &mut EditorState, r: LayerRef) {
 pub(in crate::editor) enum SiftFailure {
     /// The input gives no regex.
     Pattern(PatternError),
-    /// No selection contains a match.
+    /// Nothing would remain: no selection contains a match.
     NoMatch,
+    /// Nothing would remain: under `!`, every selection is matched.
+    AllMatch,
 }
 
-/// Narrow each of `sels` to the matches of `raw` inside it, parsed with the
-/// search prompt's flag grammar: `v` (verbatim) literalizes the pattern the
-/// same way it does in search, `m` (multi) parses but is inert, since sift
-/// already operates on every selection.
+/// Sift `sels` by `raw`, parsed with the search prompt's flag grammar: with
+/// no flag, narrow each selection to its matches; `!` keeps the text between
+/// them instead; `k` keeps the selections holding a match, `k!` those
+/// holding none. `v` (verbatim) literalizes the pattern as in search, and
+/// `m` (multi) is inert, since sift already acts on every selection.
 pub(in crate::editor) fn sift_within(
     text: &BufferText,
     sels: SelectionSet,
     raw: &str,
 ) -> Result<SelectionSet, SiftFailure> {
-    let (_, regex) = compile_search_input(raw).map_err(SiftFailure::Pattern)?;
-    sift_matches_within(EditState::bind(text.clone(), sels), &regex)
+    let (flags, regex) = compile_search_input(raw).map_err(SiftFailure::Pattern)?;
+    let state = EditState::bind(text.clone(), sels);
+    let sifted = match (flags.keep, flags.invert) {
+        (false, false) => sift_matches_within(state, &regex),
+        (false, true) => sift_between_matches(state, &regex),
+        (true, false) => keep_selections(state, &regex, Keep::Matching),
+        (true, true) => keep_selections(state, &regex, Keep::NotMatching),
+    };
+    sifted
         .map(EditState::into_selections)
-        .ok_or(SiftFailure::NoMatch)
+        .ok_or(if flags.invert {
+            SiftFailure::AllMatch
+        } else {
+            SiftFailure::NoMatch
+        })
 }
 
 // ── Snapshot restore helpers ────────────────────────────────────────────────

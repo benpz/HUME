@@ -9,7 +9,7 @@ use super::super::input_stack::{open_shell_prompt, read_command_char};
 use super::super::registry::TextPrompt;
 use super::super::replay::{Answer, InputOpener, InputScope, PendingAnswer};
 use super::super::{Editor, EditorState};
-use super::search::{all_cursors, open_search_prompt, open_sift_prompt};
+use super::search::{open_search_prompt, open_sift_prompt};
 use super::{
     BoundCommand, FocusedPane, Missing, MissingOperand, PendingDispatch, report_arg_error,
 };
@@ -52,9 +52,8 @@ pub(in crate::editor) fn collect_operand(
 }
 
 /// Open `prompt` in `fp` to read the text `then` was dispatched without.
-/// Selections that are all bare cursors have nothing to sift, so the sift
-/// prompt doesn't open over them. The shell prompt is an overlay, so it
-/// refuses to open while another minibuffer is open under it.
+/// The shell prompt is an overlay, so it refuses to open while another
+/// minibuffer is open under it.
 ///
 /// The prompt passes `EditorState::waiting_input` with `then`'s `opener` as
 /// it opens. During `.` it opens nothing and takes the recorded text
@@ -69,7 +68,6 @@ fn open_text_prompt(
     opener: InputOpener,
 ) -> Result<(), String> {
     match prompt {
-        TextPrompt::Sift if all_cursors(state, view, fp.pane()) => return Ok(()),
         TextPrompt::Shell if state.input.minibuf().is_some() => {
             return Err(format!("{}: a minibuffer is already open", then.cmd.name()));
         }

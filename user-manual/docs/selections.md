@@ -166,7 +166,7 @@ HUME can hold several selections at once. Editing commands act on all of them, e
 
 | Action | Key | Effect |
 |--------|-----|--------|
-| Sift within selection | `s` | Enter a regex pattern; each selection is narrowed to its sub-matches |
+| Sift within selection | `s` | Enter a regex pattern; each selection is narrowed to its sub-matches. Start it with `!/` to split at the matches instead, `k/` to keep the selections holding a match, `k!/` to keep the others |
 | Split on newlines | `S` | Split multi-line selections into one selection per line |
 | Copy to next line | `C` | Add a copy of each selection on the line below, at the same columns. No text is copied |
 | Trim whitespace | `_` | Shrink each selection so it starts and ends on non-whitespace; the text is unchanged. A selection of only whitespace is dropped, unless all of them are: then each becomes a cursor |
@@ -192,4 +192,16 @@ The pattern sees each selection's text on its own, without a line break the sele
 - `\b` treats the selection's edges as the edges of the text.
 - A line break the selection ends on is never matched, so a selection covering only an empty line has nothing to sift.
 
-`s` needs at least one selection wider than a single character; on a bare single-character cursor it does nothing. Pressing `Enter` on an invalid pattern, or one with no match, reports it and leaves the selections as they were. See [Regex syntax](moving-around.md#regex-syntax) for the pattern flavor and case-sensitivity rules.
+Start the pattern with one of these to do something else with the matches:
+
+| Start | Effect |
+|-------|--------|
+| `!/` | Split each selection at its matches: the text between them is selected and the matches are left out. A selection without a match stays whole |
+| `k/` | Keep the selections that contain a match, as they are, and drop the others |
+| `k!/` | Keep the selections that contain no match, and drop the others |
+
+For example, select a line with `x`, then `s` `!/,\s*` selects each item of a comma-separated list. After `%` and `S`, which select every line, `s` `k/\S` keeps the ones that aren't blank.
+
+They combine with the `v` flag of [search](moving-around.md#flags), in any order: `kv/.rs` keeps the selections that contain a literal `.rs`.
+
+Narrowing and splitting need at least one selection wider than a single character; on bare single-character cursors, `Enter` reports it and changes nothing. `k/` and `k!/` test single-character selections too. Pressing `Enter` on an invalid pattern, or one that would leave no selection, reports it and leaves the selections as they were. See [Regex syntax](moving-around.md#regex-syntax) for the pattern flavor and case-sensitivity rules.

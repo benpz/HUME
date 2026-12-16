@@ -381,6 +381,26 @@ fn dot_repeat_sifts_again_with_the_recorded_pattern() {
     assert!(ed.state.minibuf().is_none());
 }
 
+/// `x`, `s !/oo`, `d` deletes what lies between the line's `oo`s. `.` on the
+/// next line splits it with the same flag and pattern.
+#[test]
+fn dot_repeat_sifts_again_with_the_recorded_flags() {
+    let mut ed = editor_from("-[f]>oo boo\nzoo moo\n");
+
+    ed.feed_key(key('x'));
+    ed.feed_key(key('s'));
+    keys(&mut ed, "!/oo");
+    ed.feed_key(key_enter());
+    ed.feed_key(key('d'));
+    assert_eq!(text(&ed), "oooo\nzoo moo\n");
+
+    ed.feed_key(key(','));
+    ed.feed_key(key('j'));
+    ed.feed_key(key('.'));
+
+    assert_eq!(text(&ed), "oooo\noooo\n");
+}
+
 /// A recorded sift whose pattern matches nothing on the new line refuses
 /// `.` before the edit runs.
 #[test]

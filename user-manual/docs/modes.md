@@ -46,7 +46,7 @@ Search mode opens a prompt for a search pattern. `n` / `N` cycle through matches
 
 ## Sift mode
 
-Sift mode opens a regex prompt (`⫽`) that narrows each selection to the parts matching the pattern, for example to break a line into words. See [Sift within](selections.md#sift-within-s).
+Sift mode opens a regex prompt (`⫽`) that narrows each selection to the parts matching the pattern, for example to break a line into words, or splits selections at the matches, or keeps only the selections that do or don't match. See [Sift within](selections.md#sift-within-s).
 
 **Enter:** `s`
 

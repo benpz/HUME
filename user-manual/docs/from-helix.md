@@ -165,7 +165,9 @@ Both editors share the same foundations (multiple cursors, `;` to collapse), but
 | Copy selection on line below | `C` | `C`: duplicates each selection to the same column on the next line, adding a cursor. Column editing works through these cursors; there is no rectangular block selection |
 | Copy selection on line above | `Alt-C` | no default key: bind `copy-selection-on-prev-line` (see below) |
 | Split selections into lines | `Alt-s` | `S` |
-| Split selections on a regex | `S` | *(none)*: `s` keeps the regex matches instead |
+| Split selections on a regex | `S` | `s`, then the regex after `!/` |
+| Keep selections matching a regex | `K` | `s`, then the regex after `k/` |
+| Remove selections matching a regex | `Alt-K` | `s`, then the regex after `k!/` |
 | Remove primary selection | `Alt-,` | `Ctrl-,` (kitty only) |
 | Flip selections | `Alt-;` (Normal and Select mode) | `Ctrl-e` (Normal and Extend mode) |
 | Merge consecutive selections | `Alt-_` (touching selections only); `Alt--` merges all into one span | automatic: selections that share a character merge; touching ones stay separate |
@@ -234,7 +236,6 @@ Helix's bracket mode (`]` or `[` plus an object letter) jumps to the next or pre
 ## What Helix has that HUME doesn't
 
 - `*` searching the selection with automatic word-boundary anchors (see [Multiple selections](#multiple-selections))
-- Splitting selections on a regex (`S`)
 - Inserting or appending a command's output (`!`, `Alt-!`), piping selections to a command and ignoring its output (`Alt-|`), and filtering selections by a command's exit status (`$`)
   - HUME's `|` pipes each selection through a command, as Helix's does, and in Insert mode `Ctrl-|` (kitty only) inserts a command's output at each cursor. See [Shell commands](editing.md#shell-commands)
 - Merging every selection into one span across gaps (`Alt--`)

@@ -1,7 +1,8 @@
 mod matching;
 
 pub use matching::{
-    cmd_split_selection_on_newlines, cmd_trim_selection_whitespace, sift_matches_within,
+    Keep, cmd_split_selection_on_newlines, cmd_trim_selection_whitespace, keep_selections,
+    sift_between_matches, sift_matches_within,
 };
 
 use super::MotionMode;

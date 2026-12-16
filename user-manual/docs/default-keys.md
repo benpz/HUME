@@ -136,7 +136,7 @@ Text objects (use the `m` prefix):
 | `:` | `command-mode` |  | Open the `:` prompt |
 | `/` | `search-forward` |  | Search forward |
 | `?` | `search-backward` |  | Search backward. `Ctrl-?` (kitty) extends the selection to the match |
-| `s` | `sift-within` |  | Keep each selection's matches of a typed regex |
+| `s` | `sift-within` |  | Narrow each selection to a typed regex's matches, split at them, or keep the selections that do or don't match |
 
 ### Search
 
@@ -336,7 +336,7 @@ Open it with `/` (forward) or `?` (backward). Each keystroke previews the next m
 
 ## Sift mode
 
-Open it with `s` from Normal mode; at least one selection must be wider than a single character. As you type, the matches inside the original selections preview as new selections. Sift mode leaves the search register alone, so after `Enter`, `n`/`N` continue the previous search.
+Open it with `s` from Normal mode. As you type, the selections the pattern would leave preview in place of the original ones. Sift mode leaves the search register alone, so after `Enter`, `n`/`N` continue the previous search.
 
 | Key | Action |
 |-----|--------|

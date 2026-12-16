@@ -323,13 +323,87 @@ fn typing_in_insert_defers_the_search_scan_until_insert_ends() {
 
 // ── Sift within (s) ────────────────────────────────────────────────────────
 
-/// `s` is a noop when all selections are collapsed (anchor == head).
+/// `s` opens over bare cursors, since `k` tests them, but narrowing them
+/// is refused on Enter: a cursor has nothing to narrow.
 #[test]
-fn sift_within_noop_when_collapsed() {
+fn sift_within_opens_over_bare_cursors_and_refuses_to_narrow_them() {
     let mut ed = editor_from("-[h]>ello\n");
     ed.handle_key(key('s'));
+    assert_eq!(ed.state.mode(), Mode::Sift);
+    keys(&mut ed, "h");
+    ed.handle_key(key_enter());
     assert_eq!(ed.state.mode(), Mode::Normal);
-    assert!(ed.state.minibuf().is_none());
+    assert_eq!(
+        ed.state.status_msg.text(),
+        Some("sift-within needs a selection wider than one character")
+    );
+    assert_eq!(state(&ed), "-[h]>ello\n");
+}
+
+/// `k/` keeps the selections holding a match, bare cursors included.
+#[test]
+fn sift_within_keep_flag_keeps_cursors_holding_a_match() {
+    let mut ed = editor_from("-[a]>-[b]>-{a}>\n");
+    ed.handle_key(key('s'));
+    keys(&mut ed, "k/a");
+    ed.handle_key(key_enter());
+    assert_eq!(state(&ed), "-[a]>b-{a}>\n");
+}
+
+/// `k!/` keeps the selections holding no match, dropping the others.
+#[test]
+fn sift_within_keep_invert_flags_drop_matching_selections() {
+    let mut ed = editor_from("-[foo]> -{bar}> -[baz]>\n");
+    ed.handle_key(key('s'));
+    keys(&mut ed, "k!/a");
+    ed.handle_key(key_enter());
+    assert_eq!(state(&ed), "-[foo]> bar baz\n");
+}
+
+/// `!/` splits each selection at its matches, previewing the pieces as the
+/// pattern is typed; Esc brings the selection back whole.
+#[test]
+fn sift_within_invert_flag_splits_at_matches_with_a_preview() {
+    let mut ed = editor_from("-[let foo = bar;]>\n");
+    ed.handle_key(key('s'));
+    keys(&mut ed, "!/foo");
+    assert_eq!(state(&ed), "-{let }>foo-[ = bar;]>\n");
+    ed.handle_key(key_esc());
+    assert_eq!(state(&ed), "-[let foo = bar;]>\n");
+
+    ed.handle_key(key('s'));
+    keys(&mut ed, "!/foo");
+    ed.handle_key(key_enter());
+    assert_eq!(state(&ed), "-{let }>foo-[ = bar;]>\n");
+}
+
+/// Each flag that would leave no selection reports why and keeps the
+/// selections as they were.
+#[test]
+fn sift_within_flags_that_leave_nothing_report_it() {
+    for (initial, input, message) in [
+        ("-[foo]> -{bar}>\n", "k/z", "no match"),
+        ("-[foo]> -{bar}>\n", "k!/o|a", "every selection matches"),
+        ("-[ab]> -{cd}>\n", "!/.+", "every selection matches"),
+    ] {
+        let mut ed = editor_from(initial);
+        ed.handle_key(key('s'));
+        keys(&mut ed, input);
+        ed.handle_key(key_enter());
+        assert_eq!(ed.state.status_msg.text(), Some(message), "{input}");
+        assert_eq!(state(&ed), initial, "{input}");
+    }
+}
+
+/// The search prompt reads the sift flags and ignores them, so a pattern
+/// built for either prompt searches the same at `/`.
+#[test]
+fn search_ignores_the_sift_flags() {
+    let mut ed = editor_from("-[a]> foo\n");
+    ed.handle_key(key('/'));
+    keys(&mut ed, "k!/foo");
+    ed.handle_key(key_enter());
+    assert_eq!(state(&ed), "a -[foo]>\n");
 }
 
 /// `s` enters Sift mode, sets up minibuffer, and snapshots selections.

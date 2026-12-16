@@ -170,16 +170,20 @@ Press `z` then a second key to reposition the view; the cursor itself stays put:
 
 ### Flags
 
-Start a pattern typed at `/`, `?`, or `s` with one or more of these letters followed by `/` to change how it's matched:
+Start a pattern typed at `/`, `?`, or `s` with one or more of these flags followed by `/` to change how it's matched:
 
 | Flag | Effect |
 |------|--------|
 | `m` | Move (or extend) every selection to its own next match, instead of only the primary. No effect at `s`, which already applies to every selection. |
 | `v` | Match the pattern literally: none of its characters are treated as regex syntax. |
+| `k` | At `s`, keep the selections that contain a match instead of narrowing them. No effect at `/` and `?`. |
+| `!` | At `s`, select what doesn't match: the text between matches, or with `k` the selections that contain none. No effect at `/` and `?`. |
+
+Every prompt accepts every flag, so a pattern works at any of them. See [Sift within](selections.md#sift-within-s) for `k` and `!`.
 
 Flags combine in any order: `mv/.rs` moves every selection to its own next literal `.rs`. `n` and `N` keep repeating with whichever flags were last used, until you search again.
 
-Only `m` and/or `v` followed by `/` is read as flags. A pattern that starts with a `/` of its own (a path, say) is plain text: `/usr/bin` searches for `/usr/bin`. To search literally for text that looks like flags, prefix it with `v/`: `v/m/s` searches for `m/s`.
+Only a run of `m`, `v`, `k` and `!` followed by `/` is read as flags. A pattern that starts with a `/` of its own (a path, say) is plain text: `/usr/bin` searches for `/usr/bin`. To search literally for text that looks like flags, prefix it with `v/`: `v/m/s` searches for `m/s`.
 
 ## Search and replace
 

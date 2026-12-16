@@ -546,3 +546,127 @@ fn sift_widens_a_match_on_a_bare_combining_mark_to_its_cluster() {
         (co(3), co(3))
     );
 }
+
+// ── sift_between_matches ────────────────────────────────────────────
+
+fn between(pattern: &str) -> impl Fn((BufferText, SelectionSet)) -> Option<EditState> {
+    let regex = regex_cursor::engines::meta::Regex::new(pattern).unwrap();
+    move |(text, sels)| sift_between_matches(test_fixtures::testing::state(text, sels), &regex)
+}
+
+#[test]
+fn between_keeps_the_text_around_a_match() {
+    assert_state!(
+        "-[let foo = bar;]>\n",
+        between("foo"),
+        "-{let }>foo-[ = bar;]>\n"
+    );
+}
+
+#[test]
+fn between_drops_the_empty_pieces_at_edges_and_between_adjacent_matches() {
+    assert_state!(",-[,a,,b,]>\n", between(","), ",,-{a}>,,-[b]>,\n");
+}
+
+#[test]
+fn between_leaves_a_selection_without_a_match_whole() {
+    assert_state!("-[a,b]> -{cd}>\n", between(","), "-[a]>,-[b]> -{cd}>\n");
+}
+
+#[test]
+fn between_drops_a_selection_its_matches_cover_and_moves_the_primary_on() {
+    assert_state!("-{aa}> -[bac]>\n", between("a+"), "aa -{b}>a-[c]>\n");
+}
+
+#[test]
+fn between_finds_nothing_when_matches_cover_every_selection() {
+    test_fixtures::assert_finds_nothing!("-[aa]> -{a}>\n", between("a+"));
+}
+
+#[test]
+fn between_pieces_face_forward() {
+    assert_state!("<[a,b]-\n", between(","), "-{a}>,-[b]>\n");
+}
+
+#[test]
+fn between_leaves_out_the_line_break_a_selection_ends_on() {
+    assert_state!("-[a,b\n]>", between(","), "-{a}>,-[b]>\n");
+}
+
+#[test]
+fn between_treats_a_matched_combining_mark_as_its_whole_cluster() {
+    assert_state!(
+        "-[ae\u{301}b]>\n",
+        between("\u{301}"),
+        "-{a}>e\u{301}-[b]>\n"
+    );
+    assert_state!(
+        "-[e\u{301}xe\u{301}]>\n",
+        between("x"),
+        "-{e\u{301}}>x-[e\u{301}]>\n"
+    );
+}
+
+// ── keep_selections ─────────────────────────────────────────────────
+
+fn keep(pattern: &str, which: Keep) -> impl Fn((BufferText, SelectionSet)) -> Option<EditState> {
+    let regex = regex_cursor::engines::meta::Regex::new(pattern).unwrap();
+    move |(text, sels)| keep_selections(test_fixtures::testing::state(text, sels), &regex, which)
+}
+
+#[test]
+fn keep_matching_keeps_the_selections_holding_a_match() {
+    assert_state!(
+        "-[foo]> -{bar}> -[baz]>\n",
+        keep("a", Keep::Matching),
+        "foo -{bar}> -[baz]>\n"
+    );
+}
+
+#[test]
+fn keep_not_matching_keeps_the_selections_without_a_match() {
+    assert_state!(
+        "-[foo]> -{bar}> -[baz]>\n",
+        keep("a", Keep::NotMatching),
+        "-[foo]> bar baz\n"
+    );
+}
+
+#[test]
+fn keep_leaves_a_kept_selection_as_it_was() {
+    assert_state!(
+        "<[foo]- -{bar}>\n",
+        keep("a", Keep::NotMatching),
+        "<[foo]- bar\n"
+    );
+}
+
+#[test]
+fn keep_moves_a_dropped_primary_to_the_next_kept_selection() {
+    assert_state!(
+        "-[bar]> -{foo}> -[baz]>\n",
+        keep("a", Keep::Matching),
+        "-[bar]> foo -{baz}>\n"
+    );
+}
+
+#[test]
+fn keep_tests_one_character_selections() {
+    assert_state!(
+        "-[a]>-[b]>-{a}>\n",
+        keep("a", Keep::Matching),
+        "-[a]>b-{a}>\n"
+    );
+}
+
+#[test]
+fn keep_tests_a_selection_without_the_line_break_it_ends_on() {
+    test_fixtures::assert_finds_nothing!("-[foo\n]>", keep("\n", Keep::Matching));
+    assert_state!("-[foo\n]>", keep("\n", Keep::NotMatching), "-[foo\n]>");
+}
+
+#[test]
+fn keep_finds_nothing_when_no_selection_would_remain() {
+    test_fixtures::assert_finds_nothing!("-[foo]> -{bar}>\n", keep("z", Keep::Matching));
+    test_fixtures::assert_finds_nothing!("-[foo]> -{bar}>\n", keep("o|a", Keep::NotMatching));
+}

@@ -9,7 +9,7 @@ use hume_engine::pipeline::EngineView;
 use hume_ops::MotionMode;
 use hume_ops::search::{
     MatchScan, MatchSeed, PatternError, SearchDirection, SearchFlags, find_all_matches,
-    render_search_input, word_search_pattern,
+    parse_search_input, render_search_input, word_search_pattern,
 };
 use hume_ops::text_object::inner_word_impl;
 
@@ -260,8 +260,9 @@ pub(in crate::editor) fn cmd_select_all_matches(
 
 // ── Sift within (s) ──────────────────────────────────────────────────────────
 
-/// Sift each selection in `t` down to `pattern`'s matches. Selections that
-/// are all bare cursors have nothing to sift, and are refused.
+/// Sift the selections in `t` by `pattern` ([`sift_within`]). Selections
+/// that are all bare cursors are refused unless `pattern` keeps whole
+/// selections (`k`).
 pub(in crate::editor) fn cmd_sift_within(
     state: &mut EditorState,
     view: &mut EngineView,
@@ -271,7 +272,7 @@ pub(in crate::editor) fn cmd_sift_within(
     pattern: &str,
 ) -> Result<(), CommandError> {
     let reuse = state.sift_reuse.take();
-    if all_cursors(state, view, t) {
+    if !parse_search_input(pattern).0.keep && all_cursors(state, view, t) {
         return Err(CommandError::transient(
             "sift-within needs a selection wider than one character",
         ));
@@ -296,6 +297,7 @@ pub(in crate::editor) fn cmd_sift_within(
     let sifted = sift_within(doc(state, view, t).text(), sels, pattern).map_err(|e| match e {
         SiftFailure::Pattern(e) => pattern_error(pattern, e),
         SiftFailure::NoMatch => CommandError::transient("no match"),
+        SiftFailure::AllMatch => CommandError::transient("every selection matches"),
     })?;
     set_pane_selections(state, view, t, sifted);
     Ok(())
@@ -324,7 +326,7 @@ pub(super) fn open_sift_prompt(
 }
 
 /// Whether every selection in `t` is a bare cursor.
-pub(super) fn all_cursors(state: &EditorState, view: &EngineView, t: CommandPane) -> bool {
+fn all_cursors(state: &EditorState, view: &EngineView, t: CommandPane) -> bool {
     pane_view(state, view, t).iter().all(|sel| sel.is_cursor())
 }
 
@@ -402,8 +404,8 @@ pub(in crate::editor) fn cmd_search_selection(
     }
 
     let flags = SearchFlags {
-        multi: false,
         verbatim: true,
+        ..SearchFlags::default()
     };
     set_search_pattern(state, view, t, render_search_input(flags, &selected))
 }

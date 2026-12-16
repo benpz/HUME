@@ -170,7 +170,8 @@ HUME's `x` re-anchors instead: each press selects one line and moves on, rather 
 | Kakoune | HUME |
 |---------|------|
 | `<a-s>` (split on line boundaries) | `S` |
-| `S` (split on a regex) | *(none)*: `s` narrows to regex matches instead |
+| `S` (split on a regex) | `s`, then the regex after `!/` |
+| `<a-k>` / `<a-K>` (keep selections matching / not matching a regex) | `s`, then the regex after `k/` / `k!/` |
 | `<a-C>` (copy selection onto the line above) | no default key: bind `copy-selection-on-prev-line` (see below) |
 | `<a-_>` (merge contiguous selections) | automatic: selections that share a character merge; touching ones stay separate |
 | `<a-u>` / `<a-U>` (undo / redo a selection change) | `m u` / `m U` |
@@ -269,7 +270,6 @@ Language server support is a core plugin rather than a separate process you conf
 - The client/server model, and multiple clients on one session
 - Marks (Kakoune's `^` register)
 - Adding a selection at the next match (`N`)
-- Splitting selections on a regex (`S`)
 - Rotating selection *contents* (`<a-)>`), as opposed to rotating which selection is primary
 - Named user modes (`declare-user-mode`)
 - Arbitrary single-character registers

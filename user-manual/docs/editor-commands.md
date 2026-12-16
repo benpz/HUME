@@ -101,7 +101,7 @@ Create, refine, or manipulate the selection set.
 | `remove-primary-selection` | `Ctrl-,` *(kitty)* | Remove the primary selection, promoting the next. |
 | `select-all` | `%` | Select the entire buffer. |
 | `select-last-insertion` | `m i i` | Select the text typed during the most recently completed insert session. |
-| `sift-within` | `s` | Narrow each selection down to its regex matches. From `call!`, the pattern is required. |
+| `sift-within` | `s` | Narrow each selection down to its regex matches. A pattern starting with `!/` splits at the matches instead, `k/` keeps the selections holding a match and `k!/` the others. From `call!`, the pattern is required. |
 | `split-selection-on-newlines` | `S` | Split each multi-line selection into one per line. |
 | `trim-selection-whitespace` | `_` | Trim leading and trailing whitespace from each selection, dropping selections of only whitespace unless all of them are: then each becomes a cursor. |
 | `undo-selection-change` | `m u` | Go back to the selections last built, then to earlier ones. |
