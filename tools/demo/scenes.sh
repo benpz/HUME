@@ -1,5 +1,6 @@
-# HUME demo scenes, sourced by tools/demo/record.sh, which defines type_text,
-# press, pause, screen_shows, wait_screen and show. See tools/demo/README.md.
+# HUME demo scenes, sourced by tools/demo/record.sh, which defines type_keys,
+# type_prompt, type_insert, press, pause, screen_shows, wait_screen and show.
+# See tools/demo/README.md.
 #
 # The recording edits real files of this repo (hume-grid/src/geometry.rs and
 # user-manual/docs/getting-started.md), and record.sh quits with :qa! once the
@@ -7,11 +8,15 @@
 #
 # Story: jump across the workspace with the LSP symbol pickers, add a method
 # with auto-pairs, auto-indent and a completion with its documentation box,
-# wrap words in backticks with surround, toggle a comment, rename with sift,
-# hoist two lines with a few multi-cursor edits, and step back through the
-# session in the undo tree. Then open the Scheme plugin through the file picker,
-# the manual page in a split below it, and run the plugin's command on the
-# manual page, which the Markdown preview draws without its syntax.
+# wrap words in backticks with surround, rename with sift, hoist two fields
+# that sift keeps and align the bindings they become, and step back through
+# the session in the undo tree opened from the command palette. Then select a
+# two-line string in the Scheme plugin, run its command on the manual page,
+# move a table column, add a numbered item and reflow a paragraph, while the
+# key-hint box shows what can follow `m`, `Ctrl-p` and `G`.
+#
+# Enter typed in Insert mode is type_insert $'\r', so the caption strip leaves
+# it out with the rest of the typed text.
 
 # ── Launch (off-camera) ───────────────────────────────────────────────────────
 # rust-analyzer answers a workspace symbol query with the crates it has loaded
@@ -21,12 +26,12 @@
 # pending, and the count ends at the picker's border once it is in. Each
 # attempt types the query only once the picker is open, since with no server
 # `zS` opens none and the query's keys would edit the buffer.
-rect_matches='symbols: Rect +37/37'
+rect_matches='symbols: Rect +20/20'
 warm_deadline=$((SECONDS + 300))
 until
-  type_text "zS"
+  type_keys "zS"
   screen_shows 'workspace symbols:' 2 &&
-    type_text "Rect" &&
+    type_prompt "Rect" &&
     screen_shows 'symbols: Rect +[0-9]+/[0-9]+[^ 0-9]|timed out' 30 &&
     screen_shows "$rect_matches" 0
 do
@@ -43,63 +48,65 @@ show
 
 # ── Scene 1 — workspace and document symbol pickers, inlay hints, hover ──────
 # The workspace picker lists matches alphabetically, so Rect's definition in
-# geometry.rs is the sixteenth row, below the picker's fifteen visible rows;
-# fifteen Downs reach it.
-pause 1200
-type_text "zS"
+# geometry.rs is the thirteenth row; twelve Downs reach it.
+pause 800
+type_keys "zS"
 pause 400
-type_text "Rect"
+type_prompt "Rect"
 wait_screen "$rect_matches" 20
 pause 600
-press Down 15
+press Down 12
 pause 300
 press Enter
 pause 800
-type_text "zs"
+type_keys "zs"
 pause 400
-type_text "cent"
-pause 1200
+type_prompt "cent"
+pause 800
 press Enter
+pause 1000
+type_keys "/"
+type_prompt "min"
+press Enter
+pause 300
+type_keys "K"
 pause 1500
-type_text "/min"
-press Enter
-pause 300
-type_text "K"
-pause 300
-press Ctrl+D
-pause 300
-press Ctrl+D
-pause 300
-press Ctrl+D
-pause 300
 press Escape
 pause 400
 
 # ── Scene 2 — a new method: auto-pairs, auto-indent and a completion ─────────
-# `.` is a trigger character for rust-analyzer, so the menu opens without a
-# key; `ating_su` narrows it to saturating_sub, whose docs show in the box
-# beside the menu. Accepting inserts the bare name, without parens. The first
-# Escape closes the signature popup, the second leaves Insert mode.
-type_text ":102"
+# Enter after the doc line continues the comment, and Ctrl+W takes the
+# continued `/// ` back. Typing `(` inserts `()`, and the pause inside them
+# shows the `(` matched while the cursor is in Insert mode; the `)` typed after
+# it steps over the paired one. `.` is a trigger character for rust-analyzer, so the menu opens
+# without a key; `ating_su` narrows it to saturating_sub, whose docs show in
+# the box beside the menu. Accepting inserts the bare name, without parens. The
+# first Escape closes the signature popup, the second leaves Insert mode.
+type_keys ":"
+type_prompt "102"
 press Enter
-type_text "o"
-press Enter
-type_text "/// Removes rows from the bottom of self, saturating at a height of zero." 45
-press Enter
-type_text "pub fn without_bottom(self, rows: u16) -> Rect {" 45
-press Enter
-type_text "Rect {" 45
-press Enter
-type_text "height: self.height.satur" 60
+type_keys "o"
+type_insert $'\r'
+type_insert "/// Removes rows from the bottom of self, saturating at a height of zero." 45
+type_insert $'\r'
+pause 400
+press Ctrl+W
+type_insert "pub fn without_bottom(self, rows: u16" 45
+pause 1200
+type_insert ") -> Rect {" 45
+type_insert $'\r'
+type_insert "Rect {" 45
+type_insert $'\r'
+type_insert "height: self.height.satur" 60
 pause 600
-type_text "ating_su"
+type_insert "ating_su"
 pause 600
 press Ctrl+D
 pause 1200
 press Enter
-type_text "(rows),"
-press Enter
-type_text "..self"
+type_insert "(rows),"
+type_insert $'\r'
+type_insert "..self"
 pause 900
 press Escape
 pause 300
@@ -109,152 +116,201 @@ pause 500
 # ── Scene 3 — surround: backticks around three words at once ─────────────────
 # `s` sifts the doc line down to one cursor per match; `m w` adds the pair the
 # next key names.
-type_text ":104"
+type_keys ":"
+type_prompt "104"
 press Enter
-type_text "x"
-type_text "s"
-type_text '\b(rows|self|height)\b'
+type_keys "xs"
+type_prompt '\b(rows|self|height)\b'
 pause 500
 press Enter
 pause 700
-type_text "mw"
-type_text '`'
+type_keys 'mw`'
 pause 1200
 
-# `G G` toggles a comment on the selected function; a second press undoes it.
-type_text ":106"
-press Enter
-type_text "maf"
-pause 600
-type_text "GG"
-pause 600
-type_text "GG"
-pause 300
-type_text ";"
-
 # ── Scene 4 — document symbols, then rename with sift ────────────────────────
-# `m i p` selects the doc comment and the function together, so the doc's
-# mention of the parameter is renamed with the six others. Ctrl+O returns to
-# the previous jump.
-type_text "zs"
+# The pause after `m` shows the key-hint box. `m i p` selects the doc comment
+# and the function together, so the doc's mention of the parameter is renamed
+# with the six others. Ctrl+O returns to the previous jump.
+type_keys "zs"
 pause 400
-type_text "contains"
-pause 1000
+type_prompt "contains"
+pause 700
 press Enter
 pause 800
-type_text "mip"
+type_keys "m"
+pause 1200
+type_keys "ip"
 pause 400
-type_text "s"
-type_text '\bpos\b'
+type_keys "s"
+type_prompt '\bpos\b'
 pause 500
 press Enter
 pause 800
-type_text "c"
-type_text "cell"
+type_keys "c"
+type_insert "cell"
 press Escape
 pause 800
-type_text "u"
+type_keys "u"
 pause 400
 press Ctrl+O 2
 pause 800
 
-# ── Scene 5 — move lines and turn them into bindings ─────────────────────────
-# `x` then Ctrl+X selects two lines. They paste above `Rect {` one level too
-# deep, and `<` dedents the pasted selection. `S` splits it into one cursor per
-# line, `I` inserts at each line's start, and `x` re-selects each cursor's line
-# for the next sift. The struct literal then takes shorthand fields.
-type_text ":97"
+# ── Scene 5 — keep two fields, turn them into bindings, align them ───────────
+# `m i {`, `_` and `S` select the four field lines of centered's Rect literal. The
+# sift prompt previews `k!/saturating`, the lines without a match; deleting the
+# `!` flips the preview to the lines with one. They paste above `Rect {` one
+# level too deep, and `<` dedents the pasted selection. `S` splits it into one
+# cursor per line, `I` inserts at each line's start, and `x` re-selects each
+# cursor's line for the next sift. The struct literal then takes shorthand
+# fields, and `&` lines up the `=` of the function's four bindings.
+type_keys ":"
+type_prompt "97"
 press Enter
-type_text "x"
-press Ctrl+X
-pause 600
-type_text "d"
-pause 300
-type_text ":96"
-press Enter
-type_text "P"
-pause 1000
-type_text "<"
-pause 600
-type_text "S"
+type_keys "mi{_"
 pause 400
-type_text "I"
-type_text "let "
+type_keys "S"
+pause 400
+type_keys "s"
+type_prompt "k!/saturating"
+pause 1200
+press Left 11
+press Backspace
+pause 1200
+press Enter
+pause 400
+type_keys "xd"
+pause 300
+type_keys ":"
+type_prompt "96"
+press Enter
+type_keys "P"
+pause 700
+type_keys "<"
+pause 400
+type_keys "S"
+pause 400
+type_keys "I"
+type_insert "let "
 press Escape
 pause 300
-type_text "x"
-type_text "s"
-type_text ":"
+type_keys "xs"
+type_prompt ":"
 press Enter
-type_text "c"
-type_text " ="
+type_keys "c"
+type_insert " ="
 press Escape
 pause 300
-type_text "x"
-type_text "s"
-type_text ","
+type_keys "xs"
+type_prompt ","
 press Enter
-type_text "c"
-type_text ";"
+type_keys "c"
+type_insert ";"
 press Escape
 pause 600
-type_text ":98"
+type_keys ":"
+type_prompt "98"
 press Enter
-type_text "o"
-type_text "x,"
-press Enter
-type_text "y,"
+type_keys "o"
+type_insert "x,"
+type_insert $'\r'
+type_insert "y,"
 press Escape
-pause 1000
+pause 700
+type_keys ":"
+type_prompt "94"
+press Enter
+type_keys "x"
+press Ctrl+X 3
+pause 400
+type_keys "s"
+type_prompt "="
+press Enter
+pause 600
+type_keys "&"
+pause 1500
 
-# ── Scene 6 — step back through the session in the undo tree ─────────────────
+# ── Scene 6 — the command palette opens the undo tree ────────────────────────
 # Enter moves the buffer to the highlighted revision and draws what that
 # revision changed inline. The last jump returns to the newest revision.
-type_text ":undotree"
-press Enter
-pause 2000
-press Down 4
-press Enter
-pause 1500
-press Down 2
-press Enter
-pause 1500
-press Ctrl+U
-press Enter
-pause 800
-press Escape
-pause 800
-
-# ── Scene 7 — the plugin builds the manual's table of contents, in two panes ─
-# The file picker opens demo.scm, and Ctrl+S in a second picker opens the
-# manual page in a split below it. `z k` on the line above the table brings the
-# whole table into view, drawn by the preview while the cursor stays off it.
-# :demo-toc inserts a list of links to the page's sections below the cursor, so
-# the preview draws it at once. Each `j` then shows one line's source while the
-# cursor is on it.
-type_text "zf"
+type_keys "H"
 pause 400
-type_text "demo.scm"
+type_prompt "undotree"
 pause 600
 press Enter
-pause 1200
-type_text "zf"
-pause 400
-type_text "gettin"
-pause 800
-press Ctrl+S
-pause 1500
-type_text ":34"
+pause 1000
+press Down 5
 press Enter
-type_text "zk"
-pause 2500
-type_text "gg"
-pause 800
-type_text ":demo-toc"
-press Enter
-pause 2000
-type_text ":5"
+pause 1300
+press Ctrl+U
 press Enter
 pause 500
-type_text "jjjj" 500
+press Escape
+pause 500
+
+# ── Scene 7 — a two-line string in the Scheme plugin ─────────────────────────
+# The grammar knows the docstring's extent, so `m i "` selects it from either
+# of its lines.
+type_keys "zf"
+pause 400
+type_prompt "demo.scm"
+pause 400
+press Enter
+pause 700
+type_keys ":"
+type_prompt "31"
+press Enter
+pause 400
+type_keys 'mi"'
+pause 1500
+
+# ── Scene 8 — the plugin builds the manual's table of contents ───────────────
+# Ctrl+S in the file picker opens the manual page in a split below. :demo-toc
+# inserts a list of links to the page's sections, ten lines with its blank
+# line, so the lines below move down by ten. Ctrl-p z zooms the manual's pane.
+type_keys "zf"
+pause 400
+type_prompt "gettin"
+pause 800
+press Ctrl+S
+pause 1000
+type_keys ":"
+type_prompt "demo-toc"
+press Enter
+pause 1500
+press Ctrl+P
+pause 1200
+type_keys "z"
+pause 600
+
+# ── Scene 9 — a table column, a numbered item and a reflow ───────────────────
+# In the Modes table, `m |` selects the "What it does" column, and `G T h`,
+# after a pause on the hint box `G` opens, moves it left of "How to enter". A new item after the first of the
+# numbered list renumbers the items below it. `:reflow 60` rewraps the
+# paragraph `m i p` selects, one line further down for the new item.
+type_keys "/"
+type_prompt "Grow"
+press Enter
+pause 500
+type_keys "m|"
+pause 800
+type_keys "G"
+pause 1200
+type_keys "Th"
+pause 1000
+type_keys ":"
+type_prompt "27"
+press Enter
+type_keys "o"
+type_insert "Find a command: press H and type part of its name." 45
+pause 500
+press Escape
+pause 800
+type_keys ":"
+type_prompt "41"
+press Enter
+type_keys "mip"
+pause 400
+type_keys ":"
+type_prompt "reflow 60"
+press Enter
 pause 2500

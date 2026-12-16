@@ -27,7 +27,8 @@
   (string-append "- [" (cdr heading) "](#" (demo/slug (cdr heading)) ")\n"))
 
 (define-typed-command! "demo-toc"
-  "Insert a table of contents linking every `##` heading, above the first one."
+  "Insert a table of contents linking every `##` heading,
+above the first one."
   (lambda (pane)
     (let ([headings (demo/headings (buffer-lines pane))])
       (if (null? headings)

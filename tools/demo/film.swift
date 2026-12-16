@@ -1,7 +1,9 @@
-// Usage: film <pid> <output.mov>
+// Usage: film <pid> <output.mov> <keys.tsv>
 // Films the on-screen window of process <pid> with ScreenCaptureKit into a
 // lossless QuickTime Animation film, until SIGINT. Prints "filming" once the
-// first frame is in. The film has no alpha channel, so the window's rounded
+// first frame is in. Each line read from stdin goes to <keys.tsv> after the
+// film time it arrived at, in seconds and a tab, so record.sh's key log shares
+// the film's clock. The film has no alpha channel, so the window's rounded
 // corners come out black: given transparent pixels, ffmpeg's GIF encoder
 // stores each frame nearly whole.
 //
@@ -22,10 +24,13 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
-guard CommandLine.arguments.count == 3, let pid = Int32(CommandLine.arguments[1]) else {
-    fail("usage: film <pid> <output.mov>")
+guard CommandLine.arguments.count == 4, let pid = Int32(CommandLine.arguments[1]) else {
+    fail("usage: film <pid> <output.mov> <keys.tsv>")
 }
 let output = CommandLine.arguments[2]
+guard FileManager.default.createFile(atPath: CommandLine.arguments[3], contents: nil),
+    let keys = FileHandle(forWritingAtPath: CommandLine.arguments[3])
+else { fail("cannot write \(CommandLine.arguments[3])") }
 
 // The lock guards latest and end, the only state that changes after init.
 final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
@@ -131,13 +136,31 @@ func start() async throws {
     try await stream.startCapture()
 
     while frames.current == nil { try await Task.sleep(nanoseconds: 10_000_000) }
+    // The film's first frame is due at began, and so is a key stamped 0.
+    let began = Date()
     print("filming")
     fflush(stdout)
+
+    // Stamps each stdin line until record.sh closes its end, which it does
+    // before it stops the film.
+    let stamped = DispatchSemaphore(value: 0)
+    let reader = Thread {
+        while let line = readLine() {
+            let stamp = String(format: "%.3f\t", Date().timeIntervalSince(began)) + line + "\n"
+            keys.write(stamp.data(using: .utf8)!)
+        }
+        do {
+            try keys.close()
+        } catch {
+            fail("could not close the key log: \(error.localizedDescription)")
+        }
+        stamped.signal()
+    }
+    reader.start()
 
     // Writes as many frames as the wall clock says are due, so the film keeps
     // real time even when ffmpeg falls behind for a moment.
     let writer = Thread {
-        let began = Date()
         var written = 0
         while true {
             let end = frames.stoppedAt
@@ -169,7 +192,12 @@ func start() async throws {
                 fail("could not stop filming: \(error.localizedDescription)")
             }
             ffmpeg.waitUntilExit()
-            exit(ffmpeg.terminationStatus)
+            let status = ffmpeg.terminationStatus
+            // A semaphore can't be waited on from a task.
+            Thread {
+                stamped.wait()
+                exit(status)
+            }.start()
         }
     }
     interrupt.resume()
