@@ -801,7 +801,7 @@ fn git_modified_picker_invalid_untracked_config_fails_load() {
 
 /// Loading `core:pickers` without `core:stdlib` must fail to load
 /// (contained, not aborting `eval_init`): its `pickers/untracked` config
-/// read's `call!` raises, naming the stdlib command.
+/// read's `call!` raises, naming the stdlib function.
 #[test]
 fn missing_stdlib_errors_at_load() {
     let guard = RuntimeDirs::new();

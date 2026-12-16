@@ -456,3 +456,16 @@ fn bind_shift_lowercase_and_uppercase_are_the_same_binding() {
         WalkResult::Leaf(ref c) if &*c.name == "my-cmd"
     ));
 }
+
+// ── key_order ────────────────────────────────────────────────────────────
+
+/// Two sequences that differ only in which key is shifted still have an
+/// order: the one whose first differing key is lowercase comes first.
+#[test]
+fn key_order_orders_sequences_that_differ_only_in_case() {
+    assert!(key_order("x") < key_order("X"));
+    assert!(key_order("X") < key_order("x a"));
+    assert!(key_order("g s") < key_order("g S"));
+    assert!(key_order("g S") < key_order("G s"));
+    assert!(key_order("G s") < key_order("G S"));
+}

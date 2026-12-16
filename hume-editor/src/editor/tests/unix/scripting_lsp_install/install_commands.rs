@@ -226,7 +226,7 @@ fn lsp_install_ignores_a_lock_file_nobody_holds() {
 }
 
 /// Proves the minibuffer's count of `1` standing for no argument (see
-/// `dispatch.rs`'s `marshal_leading_args`) takes the buffer-language
+/// `dispatch.rs`'s `leading_args`) takes the buffer-language
 /// fallback branch, not the "no argument given" branch: a made-up language
 /// name only this test's buffer has makes the distinction unambiguous.
 #[test]

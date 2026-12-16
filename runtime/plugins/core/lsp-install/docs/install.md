@@ -38,7 +38,7 @@ install, `:lsp-install`:
 
 1. Unregisters it at once, with no blocker check.
 2. Runs the steps on the next tick through `call!` to `lsp-install/install-server`, an
-   `#:inline-output` command. A timer runs outside `:lsp-install`'s own output screen,
+   `#:inline-output` script function. A timer runs outside `:lsp-install`'s own output screen,
    where running an installer would raise.
 
 The install's own unregister step then runs again. A reinstall that the blocker check

@@ -95,7 +95,7 @@ A plugin can't load another plugin's Scheme files. A procedure it offers to othe
 Other code runs it with `call!`, which passes it the arguments as given and returns what it returns: `(call! "my-plugin/greeting" "Ada")`.
 
 - Its procedure takes any arguments: a function has no pane, count or extend flag unless it asks for them.
-- No key runs it: a key bound to one reports an error, and the command palette doesn't list it.
+- No key runs it: a key bound to one reports an error, and the command picker doesn't list it.
 - Its name follows the editor command rules above: lowercase, with the plugin's prefix.
 - `#:inline-output #t` works as it does for `define-command!`.
 - List it in the plugin's `manifest.scm` under `#:functions`, so the first `call!` of it loads the plugin. See [Packaging](packaging.md).

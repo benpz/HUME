@@ -149,7 +149,7 @@ pub(super) fn command_params(
     let least = (0..=MOST)
         .find(|&count| accepts(count))
         .ok_or_else(|| refuse(parameter, "a procedure", value))?;
-    let variadic = (least + 1..=(least + 1).max(LeadingParams::MOST)).all(accepts);
+    let variadic = (least + 1..=(least + 1).max(u16::from(LeadingParams::MOST))).all(accepts);
     LeadingParams::of(least, variadic).ok_or_else(|| {
         Error::new(
             format!(

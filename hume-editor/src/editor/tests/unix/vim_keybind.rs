@@ -426,7 +426,7 @@ fn shift_d_is_dot_repeatable() {
 
 /// Loading `core:vim-keybind` with the default `'smart` `change-to-eol` but
 /// without `core:stdlib` must fail to load (contained, not aborting
-/// `eval_init`), naming the stdlib command its config read calls, not
+/// `eval_init`), naming the stdlib function its config read calls, not
 /// succeed and leave `C` picking the wrong branch the first time it's
 /// pressed.
 #[test]

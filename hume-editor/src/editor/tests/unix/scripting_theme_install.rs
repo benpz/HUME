@@ -502,7 +502,7 @@ fn remove_theme_survives_a_failed_sync() {
 }
 
 /// `core:plum` `call!`s into `core:stdlib` from its commands. Without
-/// `core:stdlib`, a command that reaches it fails, naming the stdlib command
+/// `core:stdlib`, a command that reaches it fails, naming the stdlib function
 /// it called.
 #[test]
 fn plum_requires_core_stdlib() {
@@ -520,7 +520,7 @@ fn plum_requires_core_stdlib() {
         errors
             .iter()
             .any(|e| e.contains("unknown command: stdlib/")),
-        "a plum command without core:stdlib must fail naming the stdlib command: {errors:?}"
+        "a plum command without core:stdlib must fail naming the stdlib function: {errors:?}"
     );
 }
 

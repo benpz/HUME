@@ -21,7 +21,7 @@ impl<'a> CommandReads for EditorHostImpl<'a> {
         self.state.config.registry.script_proc(name)
     }
 
-    /// The plugin owning `name`'s `Lazy` stub, mappable or typed alike.
+    /// The plugin owning `name`'s `Lazy` stub, of any kind.
     /// See [`crate::editor::registry::CommandRegistry::lazy_owner`].
     fn lazy_command_owner(&self, name: &str) -> Option<hume_scripting::attribution::EntryId> {
         self.state.config.registry.lazy_owner(name).cloned()
@@ -113,6 +113,8 @@ impl<'a> CommandWrites for EditorHostImpl<'a> {
         self.state
             .config
             .registry
+            // `def.doc` stops here: the registry has no reader for a
+            // function's doc.
             .register_function(ScriptFunction::Defined {
                 name: def.name.into(),
                 body: def.body,

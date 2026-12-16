@@ -7,8 +7,8 @@ Its public API is a set of `define-function!` script functions, since plugins re
 other only through `call!` (see the index's
 [Depending on `core:stdlib`](../README.md#depending-on-corestdlib)). A script function's
 name and a Scheme binding live in separate namespaces, so the script function
-`"stdlib/git-toplevel"` does not collide with the procedure it wraps. The prelude (convenience macros for `init.scm`) is a
-separate layer, not part of this plugin.
+`"stdlib/git-toplevel"` does not collide with the procedure it wraps. The prelude
+(convenience macros for `init.scm`) is a separate layer, not part of this plugin.
 
 ## Usage
 

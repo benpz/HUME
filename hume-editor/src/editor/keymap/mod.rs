@@ -57,10 +57,14 @@ pub(in crate::editor) fn follow_up_mode(mode: EditorMode, key: &KeyEvent) -> Bin
     }
 }
 
-/// The order keys are listed in: by their `bind-key!` spelling, with a
-/// lowercase letter before its uppercase one.
-pub(in crate::editor) fn key_order(name: &str) -> (String, bool) {
-    (name.to_lowercase(), name.chars().any(char::is_uppercase))
+/// The order keys are listed in: by their `bind-key!` spelling with case
+/// ignored, then, for two spellings that differ only in case, the one with
+/// the lowercase letter where they first differ.
+pub(in crate::editor) fn key_order(name: &str) -> (String, Vec<bool>) {
+    (
+        name.to_lowercase(),
+        name.chars().map(char::is_uppercase).collect(),
+    )
 }
 
 /// What a key binding resolves to after trie lookup.

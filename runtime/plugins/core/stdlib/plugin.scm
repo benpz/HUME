@@ -245,7 +245,7 @@
                    (callback (map (lambda (i) (hashmap-ref (unbox answers) i)) (iota n)))))))
             (loop (cdr rest) (+ index 1) (if (pair? keys) (cdr keys) '())))))))
 
-;; ── call!-able commands (public API) ────────────────────────────────────────
+;; ── call!-able functions (public API) ───────────────────────────────────────
 
 (define-function! "stdlib/primary-selection"
   "The primary selection in the given list, or #f."

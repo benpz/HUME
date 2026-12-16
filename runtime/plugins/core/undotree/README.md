@@ -180,7 +180,7 @@ deleted lines, word highlights and a line tint. The source is the plugin's own, 
 or a clear leaves `core:git-diff`'s decorations alone. The hunks come from
 `(buffer-revision-diff pane parent-id)`'s `'hunks`, so the parent's text is the old side and
 the buffer's text the new, and `core:git-diff` draws them through its `git-diff/render-diff`
-command (see its
+script function (see its
 [Rendering another plugin's hunks](../git-diff/docs/rendering.md#rendering-another-plugins-hunks)).
 The root has no parent and shows nothing. From the first draw until the session clears it
 through `git-diff/release-diff`, `core:git-diff` hides its own inline diff of the buffer, so

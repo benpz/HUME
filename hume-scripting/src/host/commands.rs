@@ -244,9 +244,10 @@ pub trait CommandWrites {
         names: &DeclaredNames,
     ) -> Result<(), String>;
 
-    /// Removes every remaining `Lazy` stub `plugin` owns, of any kind, after its activation either way. On success an unreplaced stub
-    /// is dead, since the body never runs again; on failure every claimed
-    /// name must be freed for a later plugin. Resolved script commands stay.
+    /// Removes every remaining `Lazy` stub `plugin` owns, of any kind, after
+    /// its activation either way. On success an unreplaced stub is dead,
+    /// since the body never runs again; on failure every claimed name must
+    /// be freed for a later plugin. Resolved script commands stay.
     fn unregister_lazy_stubs_of(&mut self, plugin: &EntryId);
 }
 

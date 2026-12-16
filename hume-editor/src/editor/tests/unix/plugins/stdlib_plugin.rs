@@ -424,7 +424,7 @@ fn core_stdlib_lsp_batch_keeps_another_buffers_batch() {
 ///
 /// `bid` only exists as a dispatched command's own injected leading
 /// parameter (an `Init` session eval has no dispatch to inject it from), so
-/// unlike the other `stdlib` command tests this defines a throwaway probe
+/// unlike the other `stdlib` function tests this defines a throwaway probe
 /// command and dispatches it via `:`, the same shape `run_probe`
 /// (`tests/mod.rs`) uses, rather than [`eval`]'s bare init-mode
 /// assertions.

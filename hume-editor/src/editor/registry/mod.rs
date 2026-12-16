@@ -49,8 +49,10 @@ pub(in crate::editor) use command::{
 pub(in crate::editor) use defaults::structural::STRUCTURAL_OBJECTS;
 
 use hume_scripting::command_name::fold;
+use hume_scripting::host::CommandKind;
 
-/// Registry of all commands: the single namespace for mappable and typed commands.
+/// Registry of all commands: the single namespace for mappable commands,
+/// typed commands and script functions.
 ///
 /// Built once via [`CommandRegistry::with_defaults`] and stored on the editor.
 ///
@@ -60,10 +62,13 @@ use hume_scripting::command_name::fold;
 /// - **Typed commands** are invoked from the `:` command line. The dispatcher
 ///   (`run_command_line` in `input_stack/command.rs`) resolves them via
 ///   [`Self::get_typed`]. Aliases are supported via [`Self::alias_map`].
+/// - **Script functions** are called by a script's `call!`, which resolves
+///   them via [`Self::get_function`].
 ///
-/// The two are strictly separate: `:` resolves only typed commands ([`Self::get_typed`]),
-/// a key binding resolves only mappable commands ([`Self::get_mappable`]). The single
-/// `commands` map still prevents name collisions between them.
+/// The kinds are strictly separate: `:` resolves only typed commands
+/// ([`Self::get_typed`]), a key binding resolves only mappable commands
+/// ([`Self::get_mappable`]), and neither resolves a script function. The
+/// single `commands` map still prevents name collisions between them.
 ///
 /// Names ignore case: every entry is keyed by its name folded
 /// ([`hume_scripting::command_name::fold`]), and every lookup folds the name
@@ -76,10 +81,10 @@ pub(in crate::editor) struct CommandRegistry {
     alias_map: FxHashMap<Cow<'static, str>, Cow<'static, str>>,
 }
 
-/// A command stored in [`CommandRegistry`].
+/// An entry stored in [`CommandRegistry`].
 ///
-/// Mappable and typed commands share the same namespace but have different
-/// signatures and dispatch paths.
+/// Mappable commands, typed commands and script functions share the same
+/// namespace but have different signatures and dispatch paths.
 pub(in crate::editor) enum Command {
     Mappable(MappableCommand),
     Typed(TypedCommand),
@@ -97,16 +102,25 @@ impl CommandRegistry {
         reg
     }
 
-    /// Register a mappable command.
-    ///
-    /// The name is copied from the command into the `FxHashMap` key.
-    /// Refuses the command, registering nothing, when its name is not
-    /// lowercase ([`hume_scripting::command_name::check_mappable`]), so the
-    /// name is its own folded key.
+    /// Register a mappable command. Refuses the command, registering
+    /// nothing, when its name is not lowercase
+    /// ([`hume_scripting::command_name::check_mappable`]).
     pub(in crate::editor) fn register(&mut self, cmd: MappableCommand) -> Result<(), String> {
-        hume_scripting::command_name::check_mappable(cmd.name())?;
-        let key = Cow::Owned(cmd.name().to_string());
-        self.commands.insert(key, Command::Mappable(cmd));
+        let name = cmd.name().clone();
+        self.insert_lowercase(CommandKind::Mappable, &name, Command::Mappable(cmd))
+    }
+
+    /// Insert `command` under `name`, which `kind`'s naming rule
+    /// ([`CommandKind::check_name`]) requires to be lowercase, so the name
+    /// is its own folded key. Refuses any other name, inserting nothing.
+    fn insert_lowercase(
+        &mut self,
+        kind: CommandKind,
+        name: &str,
+        command: Command,
+    ) -> Result<(), String> {
+        kind.check_name(name)?;
+        self.commands.insert(Cow::Owned(name.to_owned()), command);
         Ok(())
     }
 
@@ -133,10 +147,11 @@ impl CommandRegistry {
         self.commands.get(canonical)
     }
 
-    /// Returns `true` if `name` is registered as either a mappable or typed command.
+    /// Returns `true` if `name` is registered as an entry of any kind.
     ///
-    /// Unlike [`Self::get_mappable`], this also matches typed commands. Use it
-    /// when checking whether a name is already claimed by anything in the registry.
+    /// Unlike [`Self::get_mappable`], this also matches typed commands and
+    /// script functions. Use it when checking whether a name is already
+    /// claimed by anything in the registry.
     pub(in crate::editor) fn contains(&self, name: &str) -> bool {
         self.entry(name).is_some()
     }
@@ -228,10 +243,8 @@ impl CommandRegistry {
         &mut self,
         function: ScriptFunction,
     ) -> Result<(), String> {
-        hume_scripting::command_name::check_function(function.name())?;
-        let key = Cow::Owned(function.name().to_string());
-        self.commands.insert(key, Command::Function(function));
-        Ok(())
+        let name = function.name().clone();
+        self.insert_lowercase(CommandKind::Function, &name, Command::Function(function))
     }
 
     /// Look up a mappable command by name, in any case.
@@ -283,7 +296,7 @@ impl CommandRegistry {
         })
     }
 
-    /// Total number of registered commands (mappable + typed, not counting aliases).
+    /// Total number of registered entries of every kind, not counting aliases.
     #[cfg(test)]
     pub(in crate::editor) fn len(&self) -> usize {
         self.commands.len()
@@ -311,11 +324,7 @@ impl CommandRegistry {
     /// need a key binding, `:` or `call!` once its plugin loads.
     pub(in crate::editor) fn lazy_stubs(
         &self,
-    ) -> Vec<(
-        String,
-        hume_scripting::attribution::EntryId,
-        hume_scripting::host::CommandKind,
-    )> {
+    ) -> Vec<(String, hume_scripting::attribution::EntryId, CommandKind)> {
         self.commands
             .values()
             .filter_map(|cmd| {
@@ -382,13 +391,7 @@ impl CommandRegistry {
 /// free function (not a `&self` method) so it can be called from inside
 /// `self.commands`'s own iterator/`retain` closures without a borrow
 /// conflict.
-fn lazy_stub_of(
-    cmd: &Command,
-) -> Option<(
-    &hume_scripting::attribution::EntryId,
-    hume_scripting::host::CommandKind,
-)> {
-    use hume_scripting::host::CommandKind;
+fn lazy_stub_of(cmd: &Command) -> Option<(&hume_scripting::attribution::EntryId, CommandKind)> {
     match cmd {
         Command::Mappable(MappableCommand::Lazy { plugin, .. }) => {
             Some((plugin, CommandKind::Mappable))

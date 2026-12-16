@@ -128,7 +128,7 @@
                             "outside " dir ": " escaping)))
     (extracted-tree-files entries)))
 
-;; ── call!-able commands (public API) ────────────────────────────────────────
+;; ── call!-able functions (public API) ───────────────────────────────────────
 
 (define-function! "stdlib/list-subdirs"
   "List a directory's subdirectories, sorted."

@@ -27,17 +27,16 @@ pub struct LeadingParams(u8);
 
 impl LeadingParams {
     /// The most leading arguments the editor passes.
-    pub(crate) const MOST: u16 = 3;
+    pub(crate) const MOST: u8 = 3;
 
     /// The params of a procedure that needs `least` arguments and, when
     /// `variadic`, takes a rest parameter. `None` when `least` exceeds
     /// [`Self::MOST`].
     pub(crate) fn of(least: u16, variadic: bool) -> Option<Self> {
-        let passed = if variadic { Self::MOST } else { least };
-        (least <= Self::MOST)
-            .then(|| u8::try_from(passed).ok())
-            .flatten()
-            .map(Self)
+        let least = u8::try_from(least)
+            .ok()
+            .filter(|&least| least <= Self::MOST)?;
+        Some(Self(if variadic { Self::MOST } else { least }))
     }
 
     /// How many leading arguments the procedure is passed.
@@ -49,7 +48,7 @@ impl LeadingParams {
     /// test that builds a command body by hand. Panics past three.
     #[cfg(any(test, feature = "test-util"))]
     pub fn for_test(count: u8) -> Self {
-        assert!(u16::from(count) <= Self::MOST, "at most 3 leading params");
+        assert!(count <= Self::MOST, "at most 3 leading params");
         Self(count)
     }
 }
@@ -87,6 +86,10 @@ pub struct ScriptCmdBody {
 #[derive(Debug)]
 pub struct ScriptFnDef {
     pub name: String,
+    /// The function's description, for help and completion to show. The
+    /// editor's registry does not store it, since nothing there shows a
+    /// function's doc; `define-function!` requires it so every plugin's
+    /// functions carry one.
     pub doc: String,
     /// What the editor stores on the registry entry and `call!` runs.
     pub body: ScriptFnBody,

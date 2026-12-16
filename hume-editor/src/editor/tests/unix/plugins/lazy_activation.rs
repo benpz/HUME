@@ -910,3 +910,28 @@ fn a_key_bound_to_a_lazy_command_names_its_plugin_in_the_key_hints() {
         "listing the key must not load the plugin"
     );
 }
+
+/// `run-command-as-key!` on a lazy command activates its plugin and runs the
+/// command the plugin defined, as a key bound to the stub does.
+#[test]
+fn a_lazy_command_run_as_its_key_activates_its_plugin_and_runs() {
+    let (mut ed, _dir) = setup_lazy_editor(
+        r#"(declare-plugin! "user/tp" #:commands '("bar"))
+           (define-command! "test/run-bar" "" (lambda (pane) (run-command-as-key! pane "bar")))
+           (bind-key! 'normal "M q" "test/run-bar")"#,
+        r#"(define-command! "bar" "doc" (lambda (pane) (call! "move-right" pane)))"#,
+    );
+    assert!(matches!(
+        ed.state.config.registry.get_mappable("bar"),
+        Some(MappableCommand::Lazy { .. })
+    ));
+
+    ed.feed_events([key('M'), key('q')]);
+
+    assert_eq!(state(&ed), "a-[b]>\n");
+    assert!(matches!(
+        ed.state.config.registry.get_mappable("bar"),
+        Some(MappableCommand::ScriptBacked(_))
+    ));
+    assert_eq!(error_log(&ed), Vec::<String>::new());
+}

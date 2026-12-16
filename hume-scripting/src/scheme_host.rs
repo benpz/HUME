@@ -422,8 +422,8 @@ impl SchemeHost {
     /// Format a human-readable plugin status table for `:plugin-status`.
     ///
     /// `lazy_cmds` is the editor's current `Lazy`-stub list (`name`, owning
-    /// plugin, `is_typed`). This crate doesn't track pending command
-    /// activations itself, so the caller supplies its live registry snapshot.
+    /// plugin, kind). This crate doesn't track pending name activations
+    /// itself, so the caller supplies its live registry snapshot.
     pub fn lazy_status_string(
         &self,
         lazy_cmds: &[(String, EntryId, crate::host::CommandKind)],
