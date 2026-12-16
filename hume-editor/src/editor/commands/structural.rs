@@ -36,7 +36,7 @@ use super::target::CommandPane;
 /// `Argument` resolves to `parameter.inside`, not `.around`, which Helix
 /// hulls with the trailing comma `m i a`/`m a a` reject, and the
 /// same span the lexical `inner_argument` fallback produces.
-pub(super) fn selector_for(body: StructuralBody) -> SpanSelector {
+fn selector_for(body: StructuralBody) -> SpanSelector {
     match body {
         StructuralBody::Select { kind, span } => SpanSelector::Exact(kind, span),
         StructuralBody::Goto { kind, .. } => SpanSelector::Navigation(kind),
@@ -79,9 +79,9 @@ fn lexical_object(kind: ObjectKind) -> Option<LexicalObject> {
     }
 }
 
-/// The `ObjectSpans` `selector` names. Shared borrows only: the pipeline arm
-/// calling this still holds `&state.buffers` when it does, and the memo
-/// behind `for_selector` is why that stays true.
+/// The `ObjectSpans` `selector` names. Shared borrows only: a caller still
+/// holds `&state.buffers` when it calls this, and the memo behind
+/// `for_selector` is why that stays true.
 ///
 /// An empty set (via `Arc<ObjectSpans>::default`) when the buffer has no
 /// syntax, no layers yet, or layers of an older text (a buffer over the size
@@ -89,16 +89,56 @@ fn lexical_object(kind: ObjectKind) -> Option<LexicalObject> {
 /// "nothing here" through the same code path every other probe uses, with
 /// no early return. A body with a lexical scan falls back to it; any other
 /// finds nothing.
-pub(super) fn object_spans(buf: &Buffer, selector: SpanSelector) -> Arc<ObjectSpans> {
+fn object_spans(buf: &Buffer, selector: SpanSelector) -> Arc<ObjectSpans> {
     let Some(layers) = buf.current_layers() else {
         return Arc::default();
     };
     ObjectSpans::for_selector(layers, buf.text(), selector)
 }
 
-/// A buffer's tag elements, the spans `goto-next-tag` navigates, collected
-/// the first time a selection asks: a whole-tree walk after each edit,
-/// which a `#` that pairs only brackets never pays.
+/// Run `body` on `t`'s selections against the spans it probes.
+pub(super) fn seek_structural(
+    state: &mut EditorState,
+    view: &mut EngineView,
+    t: CommandPane,
+    body: StructuralBody,
+    count: usize,
+    mode: MotionMode,
+) -> Result<(), CommandError> {
+    let buf = t.bid(view);
+    let selector = selector_for(body);
+    // Bring the tree up to date before collecting spans from it: `settle`'s
+    // async reparse tick only posts a request, and the worker may still be
+    // parsing it when this runs (most reliably during macro replay, which
+    // dispatches the next key faster than tree-sitter finishes), so a stale
+    // tree would yield wrong spans (or a panic on an out-of-range byte
+    // offset).
+    ensure_syntax_current(
+        state,
+        &mut view.registry,
+        buf,
+        SyntaxUse::TextObjects(selector),
+    );
+    // Collected before `seek_buffer_motion`'s call below, which needs
+    // `&state.buffers` and `&mut state.panes.entries` at once. `ObjectSpans`
+    // is owned so its tree borrow ends here, before that call.
+    let spans = object_spans(state.buffers.get(buf), selector);
+    seek_buffer_motion(state, view, t, |_, st| body.apply(st, count, mode, &spans)).map_err(
+        |no_match| {
+            body.unfindable_in(state.buffers.get(buf), &spans)
+                .unwrap_or(no_match)
+        },
+    )
+}
+
+/// The spans `#` pairs tags by: the tag elements `goto-next-tag` navigates.
+const TAG_ELEMENTS: SpanSelector = SpanSelector::Navigation(ObjectKind::XmlElement);
+
+/// A buffer's tag elements, collected the first time a selection asks: a
+/// whole-tree walk after each edit, which a `#` that pairs only brackets
+/// never pays. The reparse before it is paid by every `#` in a buffer whose
+/// grammar defines elements, brackets included, since it runs before any
+/// selection is tried.
 struct LazyElements<'a> {
     buffer: &'a Buffer,
     spans: OnceCell<Arc<ObjectSpans>>,
@@ -106,12 +146,8 @@ struct LazyElements<'a> {
 
 impl LazyElements<'_> {
     fn spans(&self) -> &ObjectSpans {
-        self.spans.get_or_init(|| {
-            object_spans(
-                self.buffer,
-                SpanSelector::Navigation(ObjectKind::XmlElement),
-            )
-        })
+        self.spans
+            .get_or_init(|| object_spans(self.buffer, TAG_ELEMENTS))
     }
 }
 
@@ -127,7 +163,8 @@ impl ParsedElements for LazyElements<'_> {
 
 /// Seek `t`'s selections with `f`, handing it the tag elements of the
 /// buffer's current tree: none defined without a tree (no grammar, a buffer
-/// over the size cap) or where no grammar defines the element object.
+/// over the size cap) or where no grammar defines the element object, and
+/// no reparse where none does.
 pub(super) fn seek_elements(
     state: &mut EditorState,
     view: &mut EngineView,
@@ -135,7 +172,12 @@ pub(super) fn seek_elements(
     f: impl FnOnce(EditState, &dyn ParsedElements) -> Option<EditState>,
 ) -> Result<(), CommandError> {
     let buf = t.bid(view);
-    ensure_syntax_current(state, &mut view.registry, buf, SyntaxUse::TextObjects);
+    ensure_syntax_current(
+        state,
+        &mut view.registry,
+        buf,
+        SyntaxUse::TextObjects(TAG_ELEMENTS),
+    );
     seek_buffer_motion(state, view, t, |buffer, st| {
         f(
             st,
@@ -152,7 +194,7 @@ impl StructuralBody {
     /// its kind has no lexical scan, and `buf` has no syntax tree of its
     /// current text or no layer's grammar defines the kind. `None` where a
     /// search of the buffer can succeed.
-    pub(super) fn unfindable_in(self, buf: &Buffer, spans: &ObjectSpans) -> Option<CommandError> {
+    fn unfindable_in(self, buf: &Buffer, spans: &ObjectSpans) -> Option<CommandError> {
         let kind = match self {
             StructuralBody::Select { kind, .. } | StructuralBody::Goto { kind, .. } => kind,
             StructuralBody::Argument { .. } => return None,

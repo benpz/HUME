@@ -4,6 +4,7 @@ use hume_ops::edit::CommentSites;
 use hume_treesitter::parse_worker::ParseDone;
 use hume_treesitter::registry::LanguageId;
 use hume_treesitter::syntax::{ChainBreak, Syntax};
+use hume_treesitter::textobjects::{ObjectSpans, SpanSelector};
 
 use super::GrammarLoads;
 use crate::editor::{Editor, EditorState};
@@ -279,8 +280,9 @@ impl Editor {
 /// decides whether a blocking parse can change its answer.
 #[derive(Clone, Copy, Debug)]
 pub(in crate::editor) enum SyntaxUse<'a> {
-    /// Structural text objects and navigation.
-    TextObjects,
+    /// The structural objects this selector names: text objects,
+    /// navigation, and the tag elements `#` pairs by.
+    TextObjects(SpanSelector),
     /// The language of each injected layer.
     InjectedLanguages,
     /// The comment marker at each of these sites, which the comment tokens
@@ -325,9 +327,10 @@ pub(in crate::editor) enum SyntaxUse<'a> {
 ///   the worker's identical one;
 /// - over the byte cap: a paste can outgrow it before the next frame detaches
 ///   syntax;
-/// - for [`SyntaxUse::TextObjects`], no layer has a textobjects query:
-///   `object_spans` would return nothing anyway. An edit that adds a new
-///   injected layer with one is missed for that one keypress;
+/// - for [`SyntaxUse::TextObjects`], no layer's textobjects query defines
+///   the object its selector names: `object_spans` would return nothing
+///   anyway. An edit that adds a new injected layer with one is missed for
+///   that one keypress;
 /// - for [`SyntaxUse::Indent`], no layer has an indents query;
 /// - for [`SyntaxUse::Strings`], no layer's highlight query captures
 ///   strings;
@@ -369,10 +372,7 @@ pub(in crate::editor) fn ensure_syntax_current(
     }
     let can_change = syn.reresolve_pending()
         || match use_ {
-            SyntaxUse::TextObjects => layers
-                .layers
-                .iter()
-                .any(|layer| layer.bundle.textobjects.is_some()),
+            SyntaxUse::TextObjects(selector) => ObjectSpans::defined_by(layers, selector),
             SyntaxUse::Indent => layers
                 .layers
                 .iter()

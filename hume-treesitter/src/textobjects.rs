@@ -96,6 +96,35 @@ pub enum SpanSelector {
     Navigation(ObjectKind),
 }
 
+impl SpanSelector {
+    fn kind(self) -> ObjectKind {
+        match self {
+            SpanSelector::Exact(kind, _) | SpanSelector::Navigation(kind) => kind,
+        }
+    }
+
+    /// The span this selector collects from a layer with `query`, `None`
+    /// when `query` defines none of the spans it accepts. The navigation
+    /// priority is [`ObjectSpans::collect_for_navigation`]'s.
+    fn pick(self, query: &TextObjectsQuery) -> Option<ObjectSpan> {
+        const DEFAULT_PRIORITY: [ObjectSpan; 3] =
+            [ObjectSpan::Movement, ObjectSpan::Around, ObjectSpan::Inside];
+        const PARAMETER_PRIORITY: [ObjectSpan; 3] =
+            [ObjectSpan::Inside, ObjectSpan::Movement, ObjectSpan::Around];
+        match self {
+            SpanSelector::Exact(kind, span) => query.defines(kind, span).then_some(span),
+            SpanSelector::Navigation(kind) => {
+                let priority = if kind == ObjectKind::Parameter {
+                    PARAMETER_PRIORITY
+                } else {
+                    DEFAULT_PRIORITY
+                };
+                priority.into_iter().find(|&span| query.defines(kind, span))
+            }
+        }
+    }
+}
+
 /// The only direction enum for structural navigation. `hume-ops` takes a
 /// `backward: bool` at its API boundary (the `apply_word_select`
 /// convention) rather than importing this type.
@@ -415,9 +444,7 @@ impl ObjectSpans {
         kind: ObjectKind,
         span: ObjectSpan,
     ) -> Self {
-        Self::collect_with(layers, text, kind, |query| {
-            query.defines(kind, span).then_some(span)
-        })
+        Self::collect_with(layers, text, SpanSelector::Exact(kind, span))
     }
 
     /// Navigation spans for `kind`: per layer, the first span in priority
@@ -440,18 +467,7 @@ impl ObjectSpans {
         text: &BufferText,
         kind: ObjectKind,
     ) -> Self {
-        const DEFAULT_PRIORITY: [ObjectSpan; 3] =
-            [ObjectSpan::Movement, ObjectSpan::Around, ObjectSpan::Inside];
-        const PARAMETER_PRIORITY: [ObjectSpan; 3] =
-            [ObjectSpan::Inside, ObjectSpan::Movement, ObjectSpan::Around];
-        let priority = if kind == ObjectKind::Parameter {
-            PARAMETER_PRIORITY
-        } else {
-            DEFAULT_PRIORITY
-        };
-        Self::collect_with(layers, text, kind, |query| {
-            priority.into_iter().find(|&span| query.defines(kind, span))
-        })
+        Self::collect_with(layers, text, SpanSelector::Navigation(kind))
     }
 
     /// [`Self::collect`] / [`Self::collect_for_navigation`] as `selector`
@@ -487,33 +503,28 @@ impl ObjectSpans {
         {
             return Arc::clone(spans);
         }
-        let spans = Arc::new(match selector {
-            SpanSelector::Exact(kind, span) => Self::collect(layers, text, kind, span),
-            SpanSelector::Navigation(kind) => Self::collect_for_navigation(layers, text, kind),
-        });
+        let spans = Arc::new(Self::collect_with(layers, text, selector));
         *memo = Some((selector, Arc::clone(&spans)));
         spans
     }
 
+    /// Whether some layer's query defines the object `selector` names: the
+    /// [`Self::grammar_defines`] its collection reports, without walking any
+    /// tree.
+    pub fn defined_by(layers: &SyntaxLayers, selector: SpanSelector) -> bool {
+        defining_layers(layers, selector).next().is_some()
+    }
+
     /// Shared walk behind [`Self::collect`] and
-    /// [`Self::collect_for_navigation`]: every layer whose bundle defines a
-    /// textobjects query, collected at the `kind` span `pick` picks for that
-    /// query; a layer whose `pick` returns `None` contributes nothing.
-    fn collect_with(
-        layers: &SyntaxLayers,
-        text: &BufferText,
-        kind: ObjectKind,
-        pick: impl Fn(&TextObjectsQuery) -> Option<ObjectSpan>,
-    ) -> Self {
+    /// [`Self::collect_for_navigation`]: each layer whose query defines the
+    /// object `selector` names, collected at the span it picks for that
+    /// query.
+    fn collect_with(layers: &SyntaxLayers, text: &BufferText, selector: SpanSelector) -> Self {
         let mut spans = Vec::new();
         let mut grammar_defines = false;
-        for layer in &layers.layers {
-            if let Some(query) = layer.bundle.textobjects.as_ref()
-                && let Some(span) = pick(query)
-            {
-                grammar_defines = true;
-                collect_hulls(query, kind, span, layer, text, &mut spans);
-            }
+        for (layer, query, span) in defining_layers(layers, selector) {
+            grammar_defines = true;
+            collect_hulls(query, selector.kind(), span, layer, text, &mut spans);
         }
         Self {
             grammar_defines,
@@ -582,6 +593,18 @@ impl ObjectSpans {
             }
         }
     }
+}
+
+/// Each layer whose textobjects query defines the object `selector` names,
+/// with that query and the span `selector` picks from it.
+fn defining_layers(
+    layers: &SyntaxLayers,
+    selector: SpanSelector,
+) -> impl Iterator<Item = (&SyntaxLayer, &TextObjectsQuery, ObjectSpan)> {
+    layers.layers.iter().filter_map(move |layer| {
+        let query: &TextObjectsQuery = layer.bundle.textobjects.as_ref()?;
+        Some((layer, query, selector.pick(query)?))
+    })
 }
 
 /// Run `query`'s matches over `layer`'s tree and push the clusters holding

@@ -534,11 +534,11 @@ fn dot_repeat_of_around_function_deletes_the_function_under_the_new_cursor() {
 /// `drain_replay_queue()` batch, must see the post-edit tree for its second
 /// step, not the pre-edit byte ranges the first step invalidated.
 ///
-/// Without the `ensure_syntax_current` call in `SelectionBody::Structural`'s
-/// dispatch arm, the `m i f` step would compute its span
-/// from the stale pre-`x d` tree, either mismatching `direct`'s result or
-/// tripping the `end_byte <= text.len_bytes()` debug_assert in
-/// `hume-treesitter`'s hull collector.
+/// Without the `ensure_syntax_current` call in `seek_structural`, the
+/// `m i f` step would compute its span from the stale pre-`x d` tree,
+/// either mismatching `direct`'s result or tripping the
+/// `end_byte <= text.len_bytes()` debug_assert in `hume-treesitter`'s hull
+/// collector.
 #[test]
 fn macro_replay_reparses_before_each_structural_step() {
     const SRC: &str = "fn macro_fn() {\n    -[l]>et a = 1;\n    let b = 2;\n}\n";
@@ -619,9 +619,9 @@ fn inner_argument_in_a_scratch_buffer_with_no_grammar_still_works() {
 
 /// A grammar attached but with no `textobjects.scm` at all (a `QueryFiles`
 /// with no textobjects path): `object_spans` finds nothing, so `m i a`
-/// falls back to the lexical scan exactly as the no-grammar case does, and
-/// `ensure_syntax_current`'s no-textobjects-anywhere gate must not break
-/// that fallback along the way.
+/// falls back to the lexical scan as the no-grammar case does, and
+/// `ensure_syntax_current`'s gate for a grammar that defines no such object
+/// must not break that fallback along the way.
 #[test]
 fn inner_argument_with_a_grammar_but_no_textobjects_query_falls_back_to_the_lexical_scan() {
     require_fixtures();
@@ -1121,4 +1121,22 @@ fn matching_pair_ignores_a_count() {
     let mut ed = editor_from("-[(]>hello)\n");
     type_chars(&mut ed, "2#");
     assert_eq!(state(&ed), "(hello-[)]>\n");
+}
+
+/// `#` reparses before reading the element spans only where a grammar
+/// defines them: in a rust buffer, a `#` right after an edit pairs its
+/// bracket without bringing the tree up to date.
+#[test]
+fn matching_pair_without_an_element_grammar_does_not_reparse() {
+    let mut ed = rust_editor("fn f() {\n    -[l]>et y = (1);\n}\n");
+    let bid = ed.focused_buffer_id();
+    // `feed_key` bypasses `settle`, so no reparse is posted or drained.
+    ed.feed_key(key('x'));
+    ed.feed_key(key('d'));
+    select_marked(&mut ed, "fn f() -[{]>\n}\n");
+    ed.feed_key(key('#'));
+    assert_eq!(state(&ed), "fn f() {\n-[}]>\n");
+    let buf = ed.state.buffers.get(bid);
+    let syn = buf.syntax.as_ref().expect("syntax");
+    assert!(!syn.is_current(buf.text().generation()));
 }

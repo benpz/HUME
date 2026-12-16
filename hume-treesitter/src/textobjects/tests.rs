@@ -883,3 +883,34 @@ fn an_unsupported_textobjects_directive_skips_its_pattern() {
         ],
     );
 }
+
+/// `defined_by` answers what a collection's `grammar_defines` reports, for
+/// an object the query defines and one it does not, by both selectors.
+#[test]
+fn defined_by_agrees_with_a_collections_grammar_defines() {
+    let (syn, text) = rust_syntax("fn foo() {}\n");
+    let layers = syn.layers().expect("layers installed");
+    for (selector, defined) in [
+        (SpanSelector::Navigation(ObjectKind::Function), true),
+        (
+            SpanSelector::Exact(ObjectKind::Function, ObjectSpan::Around),
+            true,
+        ),
+        (SpanSelector::Navigation(ObjectKind::XmlElement), false),
+        (
+            SpanSelector::Exact(ObjectKind::XmlElement, ObjectSpan::Around),
+            false,
+        ),
+    ] {
+        assert_eq!(
+            ObjectSpans::defined_by(layers, selector),
+            defined,
+            "{selector:?}"
+        );
+        assert_eq!(
+            ObjectSpans::for_selector(layers, &text, selector).grammar_defines(),
+            defined,
+            "{selector:?}"
+        );
+    }
+}

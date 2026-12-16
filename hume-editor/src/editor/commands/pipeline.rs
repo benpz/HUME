@@ -22,10 +22,8 @@ use crate::editor::settings::ObjectJumpAlign;
 use hume_core::{CommandArg, PaneHandle, Severity};
 use hume_ops::{MotionMode, WordCtx};
 
-use crate::editor::syntax::{SyntaxUse, ensure_syntax_current};
-
 use super::quote::seek_quote_pair;
-use super::structural::{object_spans, seek_elements, selector_for};
+use super::structural::{seek_elements, seek_structural};
 use super::target::{CommandPane, FocusedPane, TargetError};
 use super::{
     apply_pane_edit, apply_pane_motion, effective_word_chars, line_end_for, seek_pane_motion,
@@ -546,26 +544,7 @@ pub(in crate::editor) fn run_body(
                     Ok(())
                 }
                 SelectionBody::Structural(body) => {
-                    // Bring the tree up to date before collecting spans from it:
-                    // `settle`'s async reparse tick only posts a request, and the
-                    // worker may still be parsing it when this runs (most
-                    // reliably during macro replay, which dispatches the next
-                    // key faster than tree-sitter finishes), so a stale tree
-                    // would yield wrong spans (or a panic on an out-of-range
-                    // byte offset).
-                    ensure_syntax_current(state, &mut view.registry, buf, SyntaxUse::TextObjects);
-                    // Collected before `seek_pane_motion`'s call below, which
-                    // needs `&state.buffers` and `&mut state.panes.entries` at
-                    // once. `ObjectSpans` is owned precisely so its tree borrow
-                    // ends here, before that call.
-                    let spans = object_spans(state.buffers.get(buf), selector_for(body));
-                    seek_pane_motion(state, view, t, |st| {
-                        body.apply(st, count.get(), motion_mode, &spans)
-                    })
-                    .map_err(|no_match| {
-                        body.unfindable_in(state.buffers.get(buf), &spans)
-                            .unwrap_or(no_match)
-                    })
+                    seek_structural(state, view, t, body, count.get(), motion_mode)
                 }
                 SelectionBody::Elements(fun) => seek_elements(state, view, t, |st, elements| {
                     fun(st, motion_mode, elements)
