@@ -532,6 +532,22 @@ fn sift_within_no_matches_keeps_originals() {
     assert_eq!(state(&ed), original);
 }
 
+/// While the pattern does not parse, as with a trailing `\`, the preview
+/// keeps what the last pattern selected, and Enter on the completed pattern
+/// keeps it too.
+#[test]
+fn sift_within_invalid_pattern_keeps_the_last_preview() {
+    let mut ed = editor_from("-[foo bar]>\n");
+    ed.handle_key(key('s'));
+    keys(&mut ed, "foo");
+    assert_eq!(state(&ed), "-[foo]> bar\n");
+    keys(&mut ed, "\\");
+    assert_eq!(state(&ed), "-[foo]> bar\n");
+    keys(&mut ed, "b");
+    ed.handle_key(key_enter());
+    assert_eq!(state(&ed), "-[foo]> bar\n");
+}
+
 // ── sift-within with multiple cursors ───────────────────────────────────────
 
 /// Two pre-existing selections each containing matches: `s` produces one

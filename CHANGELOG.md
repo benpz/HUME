@@ -50,6 +50,7 @@
 - `p` after a yank that included a cursor on the buffer's last line break adds a copy beside the other selections, rather than pasting over them.
 - When the system clipboard can't be written, `p` and `"cp` paste the yanked text, rather than the clipboard's old text.
 - `&` lines up selections with tabs inside or between them, such as tab-separated columns.
+- The `s` preview keeps its selections while the pattern is briefly invalid, as after typing the `\` of `\b`, rather than flashing back to the original selection.
 
 ## [0.24.0] - 2026-12-12
 

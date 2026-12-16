@@ -5,6 +5,7 @@ use hume_editing::selection::SelectionSet;
 use hume_editing::state::EditState;
 use hume_engine::pipeline::EngineView;
 use hume_engine::types::EditorMode;
+use hume_ops::search::PatternError;
 use hume_ops::selection_cmd::{self, SiftFailure};
 
 use super::super::error::CommandError;
@@ -175,8 +176,10 @@ fn handle_sift_event(ed: &mut Editor, r: LayerRef, event: MiniBufferEvent) {
 }
 
 /// Replace selections with what [`selection_cmd::sift`] leaves of the
-/// original selections. Called on every keystroke in Sift mode. An input it
-/// refuses restores the original selections.
+/// original selections. Called on every keystroke in Sift mode. An invalid
+/// regex leaves the last preview in place, as search's does, since typing
+/// `\b` or `(a|b)` passes through one; any other input it refuses, an empty
+/// pattern included, restores the original selections.
 fn update_live_sift(state: &mut EditorState, r: LayerRef) {
     let Some(pattern) = state.input.minibuf().map(|mb| mb.line().text().to_owned()) else {
         return;
@@ -212,8 +215,9 @@ fn update_live_sift(state: &mut EditorState, r: LayerRef) {
                 });
             }
         }
+        Err(SiftFailure::Pattern(PatternError::Invalid)) => {}
         Err(
-            SiftFailure::Pattern(_)
+            SiftFailure::Pattern(PatternError::Empty)
             | SiftFailure::Cursors
             | SiftFailure::NoMatch
             | SiftFailure::AllMatch,
