@@ -32,6 +32,19 @@ A command's lambda declares the leading arguments it wants, `pane` always first:
 
 Declare only as many leading arguments as the command uses: one that only touches selections takes `(pane)`, not `(pane count extend)`.
 
+`define-command!` and `define-typed-command!` raise for a lambda that needs more than three arguments. An editor command may take more after `(pane count extend)` as optional ones, through a rest parameter or a `case-lambda` clause. A key passes none of them, and a script can pass them with `call!`. A command that asks the user for a value from a key can take that value this way from a script:
+
+```scheme
+(define-command! "my-plugin/insert-snippet"
+  "Pick a snippet and insert it."
+  (lambda (pane count extend . snippet)
+    (if (null? snippet)
+        (pick-snippet pane)
+        (paste-text! pane (car snippet)))))
+```
+
+From a key it opens the picker; `(call! "my-plugin/insert-snippet" pane 1 #f "Hello")` inserts `Hello` without it. `pick-snippet` stands for your own picker code.
+
 The doc is one line: the `:` prompt shows it beside the command's name as you type. A typed command that takes `arg` says how to write it with `#:usage`, shown after its name once the name is typed, with square brackets around an optional argument. This one takes both an argument and `!`:
 
 ```scheme

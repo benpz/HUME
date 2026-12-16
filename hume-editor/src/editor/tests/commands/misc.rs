@@ -245,44 +245,15 @@ fn mil_on_empty_line_is_noop() {
 
 // ── Typed-command arity rule for script commands ──────────────────────────
 
-/// Wire up a Scheme *typed* command and return the editor + scripting host
-/// ready for use.
-///
-/// Uses `EditorHostImpl` so `define-typed-command!` registers the command
-/// directly into the editor's `CommandRegistry` inline. The `arity` /
-/// `is_variadic` override re-registers with explicit values (useful when the
-/// test arity differs from what Scheme infers).
-fn setup_typed_arity_test(src: &str, name: &str, arity: u16, is_variadic: bool) -> Editor {
-    use crate::editor::registry::{TypedBody, TypedCommand};
-
+/// An editor with the scripting host that ran `src`, which defines a Scheme
+/// *typed* command, registered in the editor's `CommandRegistry`.
+fn setup_typed_arity_test(src: &str) -> Editor {
     let mut ed = editor_from("-[a]>b\n");
     let mut host = bare_host(&Dirs::none());
     {
         let mut init_host = init_host!(ed);
         host.eval_source(src, &mut init_host).unwrap();
     }
-    let Some(hume_scripting::CommandProc::Typed(proc)) = ed.state.config.registry.script_proc(name)
-    else {
-        panic!("`src` must define the typed command '{name}'");
-    };
-    // Override arity/is_variadic so typed dispatch uses the test-supplied values.
-    ed.state
-        .config
-        .registry
-        .register_typed(TypedCommand {
-            name: name.to_owned().into(),
-            doc: std::borrow::Cow::Borrowed(""),
-            aliases: &[],
-            body: TypedBody::Script(hume_scripting::ScriptTypedCmdBody {
-                arity,
-                is_variadic,
-                inline_output: false,
-                usage: None,
-                completer: None,
-                proc,
-            }),
-        })
-        .expect("a valid typed command name");
     ed.scripting = Some(host);
     ed
 }
@@ -309,9 +280,6 @@ fn logged(ed: &Editor, text: &str) -> bool {
 fn typed_arity_1_rejects_an_argument() {
     let mut ed = setup_typed_arity_test(
         r#"(define-typed-command! "move-cmd" "" (lambda (bid) (call! "move-right" bid)))"#,
-        "move-cmd",
-        1,
-        false,
     );
 
     let before = state(&ed);
@@ -328,9 +296,6 @@ fn typed_arity_1_rejects_an_argument() {
 fn typed_arity_0_rejects_an_argument() {
     let mut ed = setup_typed_arity_test(
         r#"(define-typed-command! "move-cmd" "" (lambda () (call! "move-right" (focused-pane))))"#,
-        "move-cmd",
-        0,
-        false,
     );
 
     let before = state(&ed);
@@ -347,12 +312,9 @@ fn typed_arity_below_3_rejects_bang() {
         (1, "(lambda (bid) (call! \"move-right\" bid))"),
         (2, "(lambda (bid x) (call! \"move-right\" bid))"),
     ] {
-        let mut ed = setup_typed_arity_test(
-            &format!(r#"(define-typed-command! "move-cmd" "" {lambda})"#),
-            "move-cmd",
-            arity,
-            false,
-        );
+        let mut ed = setup_typed_arity_test(&format!(
+            r#"(define-typed-command! "move-cmd" "" {lambda})"#
+        ));
 
         let before = state(&ed);
         type_command_line(&mut ed, "move-cmd!");
@@ -371,9 +333,6 @@ fn typed_variadic_lambda_accepts_argument_and_bang() {
     let mut ed = setup_typed_arity_test(
         r#"(define-typed-command! "echo-cmd" ""
              (lambda (bid . rest) (when (and (string? (car rest)) (cadr rest)) (call! (car rest) bid))))"#,
-        "echo-cmd",
-        1,
-        true,
     );
 
     let before = state(&ed);
@@ -388,9 +347,6 @@ fn typed_variadic_lambda_accepts_argument_and_bang() {
 fn typed_arity_rule_forwards_string_arg_to_arity_2() {
     let mut ed = setup_typed_arity_test(
         r#"(define-typed-command! "echo-cmd" "" (lambda (bid x) (when (string? x) (call! x bid))))"#,
-        "echo-cmd",
-        2,
-        false,
     );
 
     let before = state(&ed);
@@ -416,9 +372,6 @@ fn typed_arity_rule_forwards_string_arg_to_arity_2() {
 fn typed_arity_rule_passes_false_when_no_arg() {
     let mut ed = setup_typed_arity_test(
         r#"(define-typed-command! "echo-cmd" "" (lambda (bid x) (when (string? x) (call! x bid))))"#,
-        "echo-cmd",
-        2,
-        false,
     );
 
     let before = state(&ed);
@@ -443,9 +396,6 @@ fn typed_arity_rule_forwards_arg_and_force_to_arity_3() {
     let mut ed = setup_typed_arity_test(
         r#"(define-typed-command! "echo-cmd" ""
              (lambda (bid x force) (when (and (string? x) force) (call! x bid))))"#,
-        "echo-cmd",
-        3,
-        false,
     );
 
     let before = state(&ed);
@@ -460,54 +410,6 @@ fn typed_arity_rule_forwards_arg_and_force_to_arity_3() {
         state(&ed),
         before,
         "arity-3 rule must forward both arg and force; cursor must have moved"
-    );
-}
-
-/// arity-4 (more than a typed command can supply): the rule reports an error
-/// and never invokes the command. Cursor stays; error is logged. The command
-/// needs no real lambda; the early return fires before call_script_cmd.
-#[test]
-fn typed_arity_rule_errors_on_arity_4() {
-    use crate::editor::registry::{TypedBody, TypedCommand};
-
-    let mut ed = editor_from("-[a]>b\n");
-    ed.state
-        .config
-        .registry
-        .register_typed(TypedCommand {
-            name: "needs-four".to_owned().into(),
-            doc: std::borrow::Cow::Borrowed(""),
-            aliases: &[],
-            body: TypedBody::Script(hume_scripting::ScriptTypedCmdBody {
-                arity: 4,
-                is_variadic: false,
-                inline_output: false,
-                usage: None,
-                completer: None,
-                proc: hume_scripting::TypedProc::for_test(),
-            }),
-        })
-        .expect("a valid typed command name");
-
-    let before = state(&ed);
-    // `:needs-four<Enter>`: arity-4 command, typed dispatch supplies at most 3.
-    ed.handle_key(key(':'));
-    for ch in "needs-four".chars() {
-        ed.handle_key(key(ch));
-    }
-    ed.handle_key(key_enter());
-
-    assert_eq!(
-        state(&ed),
-        before,
-        "arity rule must not dispatch the command"
-    );
-    assert!(
-        ed.state
-            .message_log
-            .entries()
-            .any(|e| e.text.contains("supplies at most 3")),
-        "arity rule must log a user-facing error"
     );
 }
 

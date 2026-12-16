@@ -11,8 +11,7 @@ mod mock_host {
             name: name.to_string(),
             doc: String::new(),
             body: hume_scripting::ScriptCmdBody {
-                arity: 0,
-                is_variadic: false,
+                params: hume_scripting::LeadingParams::for_test(0),
                 inline_output: false,
                 repeatable: false,
                 proc: hume_scripting::CallableProc::for_test(),

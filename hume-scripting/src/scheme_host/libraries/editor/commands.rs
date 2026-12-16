@@ -78,11 +78,16 @@ fn define_command(
 ) -> Result<Value, Error> {
     let name = command_name(heap, name)?;
     let doc = decode::string(heap, doc, "doc")?.into_owned();
-    let shape = decode::command_shape(heap, proc, "proc")?;
+    let params = decode::command_params(
+        heap,
+        proc,
+        "proc",
+        "a command is given at most 3: pane, count, extend",
+    )?;
     let repeatable = decode::boolean(or_false(repeatable), "#:repeatable")?;
     let inline_output = decode::boolean(or_false(inline_output), "#:inline-output")?;
     let proc = keep(heap, proc);
-    commands::define_command(ctx, name, doc, proc, shape, repeatable, inline_output)
+    commands::define_command(ctx, name, doc, proc, params, repeatable, inline_output)
         .map_err(raise)?;
     Ok(Value::Unspecified)
 }
@@ -121,7 +126,12 @@ fn define_typed_command(
 ) -> Result<Value, Error> {
     let name = command_name(heap, name)?;
     let doc = decode::string(heap, doc, "doc")?.into_owned();
-    let shape = decode::command_shape(heap, proc, "proc")?;
+    let params = decode::command_params(
+        heap,
+        proc,
+        "proc",
+        "a typed command is given at most 3: pane, arg, force",
+    )?;
     let inline_output = decode::boolean(or_false(inline_output), "#:inline-output")?;
     let completer = decode::optional_string(heap, or_false(complete), "#:complete")?;
     let usage = decode::optional_string(heap, or_false(usage), "#:usage")?;
@@ -131,7 +141,7 @@ fn define_typed_command(
         completer,
         usage,
     };
-    commands::define_typed_command(ctx, name, doc, proc, shape, options).map_err(raise)?;
+    commands::define_typed_command(ctx, name, doc, proc, params, options).map_err(raise)?;
     Ok(Value::Unspecified)
 }
 

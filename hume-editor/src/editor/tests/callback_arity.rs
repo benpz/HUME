@@ -136,30 +136,3 @@ fn a_variadic_lambda_or_a_builtin_is_accepted() {
     );
     assert!(error_log(&ed).is_empty(), "{:?}", error_log(&ed));
 }
-
-/// A 4-param non-variadic lambda can be *registered* (it is valid for `call!`
-/// invocations with explicit args) but must produce a graceful error when
-/// dispatched via keymap injection, which supplies at most 3 args (`pane`,
-/// `count`, `extend`).
-///
-/// `marshal_leading_args`'s `cmd_arity > 3` guard reports it as an error
-/// before the dispatch reaches Scheme with too few args.
-#[test]
-fn keymap_dispatch_arity_over_3_reports_error() {
-    let mut ed = editor_from("-[a]>b\n");
-    // A 4-param lambda is valid for `call!` use; only keymap dispatch rejects it.
-    attach_script(
-        &mut ed,
-        r#"(define-command! "four-params" "" (lambda (a b c d) (+ a b c d)))"#,
-    );
-
-    ed.execute_keymap_command("four-params", Count::typed(1), false);
-
-    assert!(
-        ed.state
-            .message_log
-            .entries()
-            .any(|e| e.severity == hume_core::Severity::Error),
-        "dispatch of arity-4 command via keymap must report a user-facing error"
-    );
-}

@@ -33,7 +33,7 @@ use crate::procedures::shapes::{END_CHAR, END_LINE, START_CHAR, START_LINE};
 use crate::procedures::ui::{
     DrawerRows, ITEMS, ROW_DISPLAY_KEYS, ROW_SPAN_KEYS, false_payload, row_display as styled_row,
 };
-use crate::types::{DocSpan, LspServerTarget, Params, RequestParams};
+use crate::types::{DocSpan, LeadingParams, LspServerTarget, Params, RequestParams};
 use crate::{Callback, DocPos, DocRange, DocUri, Rooted, ServerRef};
 
 pub(super) mod lsp;
@@ -129,30 +129,35 @@ pub(super) fn handler(
     Ok((keep(heap, value), takes_done))
 }
 
-/// The shape the editor dispatches the command procedure `value` by: how
-/// many leading arguments (pane, then count or argument, then extend or
-/// force) it takes, and whether it takes all three.
+/// How many leading arguments the editor passes the command procedure
+/// `value`, refused when it needs more than three. `receiver` is what the
+/// refusal says is given the three, such as "a command is given at most 3:
+/// pane, count, extend".
 ///
 /// Let `n` be the fewest arguments it accepts. A procedure that also accepts
 /// every count from `n + 1` through three (just `n + 1` when `n` is three or
-/// more) takes a rest parameter: its shape is `(n + 1, true)`. Any other has
-/// the shape `(n, false)`.
-pub(super) fn command_shape(
+/// more) takes a rest parameter.
+pub(super) fn command_params(
     heap: &Heap,
     value: Value,
     parameter: &str,
-) -> Result<(u16, bool), Error> {
+    receiver: &str,
+) -> Result<LeadingParams, Error> {
     /// The largest count searched for the fewest a procedure accepts.
     const MOST: u16 = 255;
     let accepts = |count: u16| heap.accepts(value, usize::from(count)) == Some(true);
     let least = (0..=MOST)
         .find(|&count| accepts(count))
         .ok_or_else(|| refuse(parameter, "a procedure", value))?;
-    let variadic = (least + 1..=(least + 1).max(3)).all(accepts);
-    Ok(if variadic {
-        (least + 1, true)
-    } else {
-        (least, false)
+    let variadic = (least + 1..=(least + 1).max(LeadingParams::MOST)).all(accepts);
+    LeadingParams::of(least, variadic).ok_or_else(|| {
+        Error::new(
+            format!(
+                "{parameter}: needs {}, but {receiver}",
+                arguments_phrase(usize::from(least))
+            ),
+            Vec::new(),
+        )
     })
 }
 

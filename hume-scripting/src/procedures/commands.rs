@@ -14,7 +14,8 @@ use crate::host::{CallTarget, CommandReads, FocusedHandle, NativeCall};
 use crate::procedures::plugins::{self, Failures};
 use crate::run_state::RunState;
 use crate::types::{
-    ScriptCmdBody, ScriptCmdDef, ScriptFnBody, ScriptFnDef, ScriptTypedCmdBody, ScriptTypedCmdDef,
+    LeadingParams, ScriptCmdBody, ScriptCmdDef, ScriptFnBody, ScriptFnDef, ScriptTypedCmdBody,
+    ScriptTypedCmdDef,
 };
 
 /// The failure of a plugin body still running when the `call!` that started
@@ -76,10 +77,10 @@ pub(crate) enum NativeArg {
 }
 
 /// Registers `proc`, a script's mappable command, as `name`, run as the code
-/// that defines it. `shape` is its `(arity, is_variadic)`, which decides
-/// what the editor passes it. Errors when `repeatable` and `inline_output`
-/// are both set, since a shell-out command must not take part in dot-repeat,
-/// and when the host refuses `name`: one already taken, in any case
+/// that defines it. `params` is how many of `(pane count extend)` the editor
+/// passes it. Errors when `repeatable` and `inline_output` are both set,
+/// since a shell-out command must not take part in dot-repeat, and when the
+/// host refuses `name`: one already taken, in any case
 /// ([`CommandProc::check_define`]), or, as the editor does, one that is not
 /// lowercase ([`crate::command_name::check_mappable`]). Only valid while
 /// `init.scm` or a plugin loads.
@@ -88,7 +89,7 @@ pub(crate) fn define_command(
     name: String,
     doc: String,
     proc: Rooted,
-    shape: (u16, bool),
+    params: LeadingParams,
     repeatable: bool,
     inline_output: bool,
 ) -> Result<(), String> {
@@ -99,14 +100,12 @@ pub(crate) fn define_command(
                 .to_owned(),
         );
     }
-    let (arity, is_variadic) = shape;
     let proc = CallableProc::new(proc, Rc::clone(run.owner()), run.activation());
     run.host.write()?.commands().register_command(ScriptCmdDef {
         name,
         doc,
         body: ScriptCmdBody {
-            arity,
-            is_variadic,
+            params,
             inline_output,
             repeatable,
             proc,
@@ -157,14 +156,13 @@ pub(crate) fn define_typed_command(
     name: String,
     doc: String,
     proc: Rooted,
-    shape: (u16, bool),
+    params: LeadingParams,
     TypedOptions {
         inline_output,
         completer,
         usage,
     }: TypedOptions,
 ) -> Result<(), String> {
-    let (arity, is_variadic) = shape;
     let proc = TypedProc::new(proc, Rc::clone(run.owner()), run.activation());
     run.host
         .write()?
@@ -173,8 +171,7 @@ pub(crate) fn define_typed_command(
             name,
             doc,
             body: ScriptTypedCmdBody {
-                arity,
-                is_variadic,
+                params,
                 inline_output,
                 usage: usage.map(Rc::from),
                 completer: completer.map(Rc::from),

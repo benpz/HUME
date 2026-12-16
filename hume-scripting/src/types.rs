@@ -17,6 +17,43 @@ pub use lsp::{
     RequestParams, RouteSpec, TriggerScope, WhenUnavailable,
 };
 
+/// How many leading arguments the editor passes a command's procedure: the
+/// pane, then count and extend for an editor command, or arg and force for
+/// a typed command. A procedure with a rest parameter is passed all three.
+/// Minted at definition from the procedure's shape, so a procedure that
+/// needs more than three never registers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LeadingParams(u8);
+
+impl LeadingParams {
+    /// The most leading arguments the editor passes.
+    pub(crate) const MOST: u16 = 3;
+
+    /// The params of a procedure that needs `least` arguments and, when
+    /// `variadic`, takes a rest parameter. `None` when `least` exceeds
+    /// [`Self::MOST`].
+    pub(crate) fn of(least: u16, variadic: bool) -> Option<Self> {
+        let passed = if variadic { Self::MOST } else { least };
+        (least <= Self::MOST)
+            .then(|| u8::try_from(passed).ok())
+            .flatten()
+            .map(Self)
+    }
+
+    /// How many leading arguments the procedure is passed.
+    pub fn count(self) -> usize {
+        usize::from(self.0)
+    }
+
+    /// The params of a procedure passed `count` leading arguments, for a
+    /// test that builds a command body by hand. Panics past three.
+    #[cfg(any(test, feature = "test-util"))]
+    pub fn for_test(count: u8) -> Self {
+        assert!(u16::from(count) <= Self::MOST, "at most 3 leading params");
+        Self(count)
+    }
+}
+
 /// A script command definition built by `define-command!` during init or
 /// plugin load, passed straight to
 /// [`crate::host::CommandWrites::register_command`].
@@ -31,11 +68,8 @@ pub struct ScriptCmdDef {
 /// The part of a `define-command!` definition that only a script command has.
 #[derive(Clone, Debug)]
 pub struct ScriptCmdBody {
-    /// Number of required positional parameters the lambda accepts, read
-    /// from its arity at definition.
-    pub arity: u16,
-    /// `true` if the lambda accepts a rest parameter (variadic).
-    pub is_variadic: bool,
+    /// How many of `(pane count extend)` the lambda is passed.
+    pub params: LeadingParams,
     /// `true` if dispatch should bracket this command with an alt-screen exit
     /// so subprocess output streams live to the terminal.
     pub inline_output: bool,
@@ -85,11 +119,8 @@ pub struct ScriptTypedCmdDef {
 /// `define-typed-command!` declares no `#:repeatable` keyword.
 #[derive(Clone, Debug)]
 pub struct ScriptTypedCmdBody {
-    /// Number of required positional parameters the lambda accepts, at most
-    /// 3: `(pane arg force)`, or a prefix of it.
-    pub arity: u16,
-    /// `true` if the lambda accepts a rest parameter (variadic).
-    pub is_variadic: bool,
+    /// How many of `(pane arg force)` the lambda is passed.
+    pub params: LeadingParams,
     /// `true` if dispatch should bracket this command with an alt-screen exit
     /// so subprocess output streams live to the terminal.
     pub inline_output: bool,

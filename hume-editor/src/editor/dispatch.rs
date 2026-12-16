@@ -10,7 +10,7 @@ use super::error::CommandError;
 use super::registry::{Dispatchable, MappableCommand, ScriptCommand, TypedBody};
 use super::{Editor, commands, replay};
 use hume_core::{Count, PaneHandle, Severity};
-use hume_scripting::ScriptValue;
+use hume_scripting::{LeadingParams, ScriptValue};
 
 // ── Command dispatch context ──────────────────────────────────────────────────
 
@@ -301,17 +301,12 @@ impl Editor {
 
         let name = cmd.name.as_ref();
 
-        // Inject pane, count, and extend as leading lambda args based on
-        // declared arity.
-        let effective_args = marshal_leading_args(
-            cmd.body.arity,
-            cmd.body.is_variadic,
+        let effective_args = leading_args(
+            cmd.body.params,
             crate::editor::commands::FocusedPane::current(&self.view).handle(&self.view),
             ScriptValue::Count(ctx.count),
             ScriptValue::Bool(extend),
-            "keymap injection supplies at most 3 (pane, count, extend)",
-        )
-        .map_err(|msg| CommandError::new(format!("{name}: {msg}")))?;
+        );
 
         self.call_script_command_body(
             name,
@@ -337,15 +332,12 @@ impl Editor {
         let arg_val = input
             .arg()
             .map_or(ScriptValue::ABSENT, |s| ScriptValue::String(s.to_owned()));
-        let effective_args = marshal_leading_args(
-            body.arity,
-            body.is_variadic,
+        let effective_args = leading_args(
+            body.params,
             crate::editor::commands::FocusedPane::current(&self.view).handle(&self.view),
             arg_val,
             ScriptValue::Bool(input.force()),
-            "typed-command injection supplies at most 3 (pane, arg, force)",
-        )
-        .map_err(|msg| CommandError::new(format!("{name}: {msg}")))?;
+        );
 
         self.call_script_command_body(
             name,
@@ -481,114 +473,45 @@ pub(in crate::editor) fn unknown_command_text(name: &str) -> String {
     format!("unknown command: {name}")
 }
 
-/// How many of the three injected leading parameters (the pane, then two
-/// more) a command lambda of `arity` receives: all three with a rest
-/// parameter.
-pub(in crate::editor) fn injected_params(arity: u16, is_variadic: bool) -> u16 {
-    if is_variadic { 3 } else { arity }
-}
-
-/// Shared arity guard + argument marshalling behind
+/// The leading arguments a script command's lambda is passed, behind
 /// [`Editor::run_script_command`] and [`Editor::run_typed_script_command`]:
-/// both cap a script command lambda at three leading injected params:
-/// `pane` always first, then `first`/`second`, and marshal 0..=3 of them
-/// based on declared arity. The two callers differ only in what `first`/
-/// `second` are (`count`/`extend` vs `arg`/`force`) and how the overflow
-/// error names them; `injection_desc` supplies that trailing clause
-/// verbatim.
-fn marshal_leading_args(
-    cmd_arity: u16,
-    cmd_is_variadic: bool,
+/// the first `params` of `pane`, then `first` and `second` (count and
+/// extend, or arg and force).
+fn leading_args(
+    params: LeadingParams,
     pane: hume_core::PaneHandle,
     first: ScriptValue,
     second: ScriptValue,
-    injection_desc: &str,
-) -> Result<Vec<ScriptValue>, String> {
-    if cmd_arity > 3 {
-        return Err(format!(
-            "lambda declares {cmd_arity} required params; {injection_desc}"
-        ));
-    }
-    let params = injected_params(cmd_arity, cmd_is_variadic);
-    Ok([ScriptValue::Pane(pane), first, second]
+) -> Vec<ScriptValue> {
+    [ScriptValue::Pane(pane), first, second]
         .into_iter()
-        .take(usize::from(params))
-        .collect())
+        .take(params.count())
+        .collect()
 }
 
 #[cfg(test)]
-mod marshal_leading_args_tests {
-    use super::marshal_leading_args;
+mod leading_args_tests {
+    use super::leading_args;
     use hume_core::BufferId;
-    use hume_scripting::ScriptValue;
+    use hume_scripting::{LeadingParams, ScriptValue};
 
-    fn pane_stand_in() -> ScriptValue {
-        ScriptValue::Pane(hume_core::PaneHandle::buffer_only(BufferId::default()))
-    }
-
-    fn probe(cmd_arity: u16, cmd_is_variadic: bool) -> Vec<ScriptValue> {
-        marshal_leading_args(
-            cmd_arity,
-            cmd_is_variadic,
-            hume_core::PaneHandle::buffer_only(BufferId::default()),
-            ScriptValue::Int(2), // first stand-in
-            ScriptValue::Int(3), // second stand-in
-            "test injects at most 3 (pane, first, second)",
-        )
-        .expect("arity 0..=3 must not error")
-    }
-
-    /// Arity 0 stays a no-op injection: a command with no parameters at all
-    /// (the common case) is unaffected by pane becoming the leading slot.
-    #[test]
-    fn arity_zero_gets_nothing() {
-        assert_eq!(probe(0, false), Vec::<ScriptValue>::new());
-    }
-
-    /// Arity 1 gets pane alone, not `first`: pane is always the leading slot.
-    ///
-    /// Injecting `first` here would silently bind the pane to whatever a
-    /// `(lambda (arg) …)`-style command names its single parameter.
-    #[test]
-    fn arity_one_gets_pane_only() {
-        assert_eq!(probe(1, false), vec![pane_stand_in()]);
-    }
-
-    /// Arity 2 gets `(pane, first)`.
-    #[test]
-    fn arity_two_gets_pane_and_first() {
-        assert_eq!(probe(2, false), vec![pane_stand_in(), ScriptValue::Int(2)]);
-    }
-
-    /// Arity 3 (or variadic) gets all three: `(pane, first, second)`.
-    #[test]
-    fn arity_three_gets_all_three() {
-        assert_eq!(
-            probe(3, false),
-            vec![pane_stand_in(), ScriptValue::Int(2), ScriptValue::Int(3)]
-        );
-    }
-
-    #[test]
-    fn variadic_gets_all_three_regardless_of_declared_arity() {
-        assert_eq!(
-            probe(0, true),
-            vec![pane_stand_in(), ScriptValue::Int(2), ScriptValue::Int(3)]
-        );
-    }
-
-    /// Arity 4 overflows the 3-slot cap (pane, first, second).
-    #[test]
-    fn arity_four_errors() {
-        let result = marshal_leading_args(
-            4,
-            false,
+    fn probe(params: u8) -> Vec<ScriptValue> {
+        leading_args(
+            LeadingParams::for_test(params),
             hume_core::PaneHandle::buffer_only(BufferId::default()),
             ScriptValue::Int(2),
             ScriptValue::Int(3),
-            "test injects at most 3 (pane, first, second)",
-        );
-        assert!(result.is_err());
-        assert!(result.unwrap_err().contains("at most 3"));
+        )
+    }
+
+    /// The pane always leads: a one-parameter lambda gets the pane, never
+    /// `first`.
+    #[test]
+    fn each_count_passes_that_prefix_of_pane_first_second() {
+        let pane = ScriptValue::Pane(hume_core::PaneHandle::buffer_only(BufferId::default()));
+        let all = [pane, ScriptValue::Int(2), ScriptValue::Int(3)];
+        for count in 0..=3u8 {
+            assert_eq!(probe(count), all[..usize::from(count)], "{count} params");
+        }
     }
 }

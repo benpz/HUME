@@ -2,15 +2,17 @@ use super::editor::editor_host;
 use super::*;
 use crate::testing::null_host::CommandStoreHost;
 
-/// Formals of a command's procedure, and the `(arity, is_variadic)` Scheme's
-/// shape reading gives a lambda of them: its arity counts a rest parameter.
-const SHAPES: &[(&str, (u16, bool))] = &[
-    ("()", (0, false)),
-    ("(p)", (1, false)),
-    ("(p c)", (2, false)),
-    ("(p c e)", (3, false)),
-    ("(p . r)", (2, true)),
-    ("r", (1, true)),
+/// Formals of a command's procedure, and how many leading arguments the
+/// editor passes a lambda of them: all three to one with a rest parameter,
+/// an optional fourth included.
+const SHAPES: &[(&str, usize)] = &[
+    ("()", 0),
+    ("(p)", 1),
+    ("(p c)", 2),
+    ("(p c e)", 3),
+    ("(p . r)", 3),
+    ("r", 3),
+    ("(p c e . choice)", 3),
 ];
 
 /// `source` run as init code on `store`.
@@ -36,21 +38,21 @@ fn refused(host: &mut SchemeHost, store: &mut CommandStoreHost, source: &str) ->
         .to_owned()
 }
 
-/// What `define-command!` registered, one `(name, arity, is_variadic)` for
-/// each command.
-fn mappable_shapes(store: &CommandStoreHost) -> Vec<(&str, u16, bool)> {
+/// What `define-command!` registered, one `(name, leading params)` for each
+/// command.
+fn mappable_shapes(store: &CommandStoreHost) -> Vec<(&str, usize)> {
     store
         .registered
         .iter()
-        .map(|def| (def.name.as_str(), def.body.arity, def.body.is_variadic))
+        .map(|def| (def.name.as_str(), def.body.params.count()))
         .collect()
 }
 
-fn typed_shapes(store: &CommandStoreHost) -> Vec<(&str, u16, bool)> {
+fn typed_shapes(store: &CommandStoreHost) -> Vec<(&str, usize)> {
     store
         .registered_typed
         .iter()
-        .map(|def| (def.name.as_str(), def.body.arity, def.body.is_variadic))
+        .map(|def| (def.name.as_str(), def.body.params.count()))
         .collect()
 }
 
@@ -68,17 +70,17 @@ fn a_command_procedure_registers_the_shape_of_its_formals() {
             ),
         );
     }
-    let expected = |prefix: &str| -> Vec<(String, u16, bool)> {
+    let expected = |prefix: &str| -> Vec<(String, usize)> {
         SHAPES
             .iter()
             .enumerate()
-            .map(|(index, &(_, (arity, variadic)))| (format!("{prefix}{index}"), arity, variadic))
+            .map(|(index, &(_, params))| (format!("{prefix}{index}"), params))
             .collect()
     };
-    let owned = |shapes: Vec<(&str, u16, bool)>| -> Vec<(String, u16, bool)> {
+    let owned = |shapes: Vec<(&str, usize)>| -> Vec<(String, usize)> {
         shapes
             .into_iter()
-            .map(|(name, arity, variadic)| (name.to_owned(), arity, variadic))
+            .map(|(name, params)| (name.to_owned(), params))
             .collect()
     };
     assert_eq!(owned(mappable_shapes(&store)), expected("m"));
@@ -86,7 +88,7 @@ fn a_command_procedure_registers_the_shape_of_its_formals() {
 }
 
 #[test]
-fn a_procedure_of_two_clauses_has_the_shape_of_its_longest_fixed_one() {
+fn a_procedure_of_two_clauses_is_passed_what_its_shortest_one_takes() {
     let mut host = editor_host();
     let mut store = CommandStoreHost::default();
     define(
@@ -95,8 +97,21 @@ fn a_procedure_of_two_clauses_has_the_shape_of_its_longest_fixed_one() {
         r#"(define-command! "m" "doc" (case-lambda ((p) 1) ((p c) 2)))
            (define-typed-command! "t" "doc" (case-lambda ((p) 1) ((p c) 2)))"#,
     );
-    assert_eq!(mappable_shapes(&store), [("m", 1, false)]);
-    assert_eq!(typed_shapes(&store), [("t", 1, false)]);
+    assert_eq!(mappable_shapes(&store), [("m", 1)]);
+    assert_eq!(typed_shapes(&store), [("t", 1)]);
+}
+
+#[test]
+fn a_procedure_with_an_optional_fourth_argument_is_passed_all_three() {
+    let mut host = editor_host();
+    let mut store = CommandStoreHost::default();
+    define(
+        &mut host,
+        &mut store,
+        r#"(define-command! "m" "doc"
+             (case-lambda ((p c e) 1) ((p c e choice) 2)))"#,
+    );
+    assert_eq!(mappable_shapes(&store), [("m", 3)]);
 }
 
 #[test]
@@ -111,6 +126,25 @@ fn a_value_that_is_no_procedure_is_refused_naming_proc() {
             refused(&mut host, &mut store, call),
             "proc: expected a procedure 5"
         );
+    }
+    assert!(store.registered.is_empty() && store.registered_typed.is_empty());
+}
+
+#[test]
+fn a_procedure_that_needs_more_than_three_arguments_is_refused_at_definition() {
+    let mut host = editor_host();
+    let mut store = CommandStoreHost::default();
+    for (call, text) in [
+        (
+            r#"(define-command! "m" "doc" (lambda (a b c d) 1))"#,
+            "proc: needs 4 arguments, but a command is given at most 3: pane, count, extend",
+        ),
+        (
+            r#"(define-typed-command! "t" "doc" (lambda (a b c d . r) 1))"#,
+            "proc: needs 4 arguments, but a typed command is given at most 3: pane, arg, force",
+        ),
+    ] {
+        assert_eq!(refused(&mut host, &mut store, call), text, "{call}");
     }
     assert!(store.registered.is_empty() && store.registered_typed.is_empty());
 }

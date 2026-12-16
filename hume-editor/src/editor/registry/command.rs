@@ -695,8 +695,8 @@ pub(in crate::editor) enum TypedBody {
         /// in the focused pane's jump list.
         jump: Option<JumpRule>,
     },
-    /// The lambda receives `(arg force)`, `(arg)`, or `()` by its declared
-    /// arity.
+    /// The lambda receives the leading part of `(pane arg force)` its
+    /// `params` names.
     Script(hume_scripting::ScriptTypedCmdBody),
     /// A lazy plugin's typed command that has not been loaded yet, like
     /// [`MappableCommand::Lazy`].
@@ -758,7 +758,7 @@ impl<'a> Takes<'a> {
     /// completer are `#:usage` and `#:complete`, which registration refuses
     /// on a lambda that takes no argument, and its `%`/`#` expand to paths.
     pub(in crate::editor) fn of_script(body: &'a hume_scripting::ScriptTypedCmdBody) -> Self {
-        let params = super::super::dispatch::injected_params(body.arity, body.is_variadic);
+        let params = body.params.count();
         Self {
             arg: if params >= 2 {
                 ArgTaken::Optional {

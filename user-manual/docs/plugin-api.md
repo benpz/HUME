@@ -61,7 +61,7 @@ The standard procedures, the SRFIs' and your own `define`s are plain Scheme proc
 - A procedure you hand over to be called later (a hook handler, a callback, a `#:render`) must take the arguments its call's entry lists, and the call that takes it raises at once when it can't.
   - A lambda with a fitting rest or optional parameter is accepted, as is an editor function.
   - An `on-before-buffer-save` handler is the exception: it must take one argument or two, not both.
-  - `define-command!`, `define-function!` and `define-typed-command!` check only that their `proc` is a procedure. Whether it takes a command's arguments is checked when the command runs.
+  - `define-function!` checks only that its `proc` is a procedure. `define-command!` and `define-typed-command!` also raise for one that needs more than the three arguments a command is given.
 - Settings, key bindings, language definitions and grammars rank by whose behalf they are made: the user's beat a plugin's, and a plugin's beat HUME's own. The entries below say which of two values from the same rank wins.
   - Code acts for the user in `init.scm`, at `:set`, and in any command run from a key or the `:` prompt, including one a plugin defined, along with the hooks, timers and callbacks that code sets up.
   - A plugin's body acts for the plugin, as do the hooks, timers and callbacks the body sets up.

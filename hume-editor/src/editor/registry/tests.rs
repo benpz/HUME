@@ -291,8 +291,7 @@ fn is_extendable_script_backed_always_true() {
         name: "x".into(),
         doc: "".into(),
         body: hume_scripting::ScriptCmdBody {
-            arity: 0,
-            is_variadic: false,
+            params: hume_scripting::LeadingParams::for_test(0),
             inline_output: false,
             repeatable: false,
             proc: hume_scripting::CallableProc::for_test(),
@@ -514,8 +513,7 @@ fn script_backed_names_filters_by_variant() {
         name: "my-script-cmd".into(),
         doc: "doc".into(),
         body: hume_scripting::ScriptCmdBody {
-            arity: 0,
-            is_variadic: false,
+            params: hume_scripting::LeadingParams::for_test(0),
             inline_output: false,
             repeatable: false,
             proc: hume_scripting::CallableProc::for_test(),
@@ -526,8 +524,7 @@ fn script_backed_names_filters_by_variant() {
         name: "another-script-cmd".into(),
         doc: "doc".into(),
         body: hume_scripting::ScriptCmdBody {
-            arity: 0,
-            is_variadic: false,
+            params: hume_scripting::LeadingParams::for_test(0),
             inline_output: false,
             repeatable: false,
             proc: hume_scripting::CallableProc::for_test(),
@@ -586,8 +583,7 @@ fn unregister_registered_in_removes_only_the_entrys_script_commands() {
             name: name.into(),
             doc: "".into(),
             body: ScriptCmdBody {
-                arity: 0,
-                is_variadic: false,
+                params: hume_scripting::LeadingParams::for_test(0),
                 inline_output: false,
                 repeatable: false,
                 proc,
@@ -599,8 +595,7 @@ fn unregister_registered_in_removes_only_the_entrys_script_commands() {
             name,
             &[],
             TypedBody::Script(ScriptTypedCmdBody {
-                arity: 0,
-                is_variadic: false,
+                params: hume_scripting::LeadingParams::for_test(0),
                 inline_output: false,
                 usage: None,
                 completer: None,

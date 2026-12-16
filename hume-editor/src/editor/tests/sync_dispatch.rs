@@ -929,6 +929,41 @@ fn a_key_bound_to_a_script_function_runs_nothing_and_says_why() {
     );
 }
 
+/// A command whose lambda takes an optional fourth argument, for a script to
+/// pass what a key press would ask for, runs from a key with the keymap's
+/// count and no fourth argument.
+#[test]
+fn a_lambda_with_an_optional_fourth_argument_runs_from_a_key() {
+    let mut ed = editor_from("-[a]>bcdefghij\n");
+
+    attach_script(
+        &mut ed,
+        r#"(define-command! "step-or-jump" ""
+             (lambda (pane count extend . choice)
+               (call! "move-right" pane (if (null? choice) count (car choice)))))"#,
+    );
+
+    ed.execute_keymap_command("step-or-jump", Count::typed(2), false);
+    let idx = ed
+        .state
+        .panes
+        .entries
+        .shown(&ed.view.panes, ed.view.focused_pane())
+        .view(ed.doc().text())
+        .primary()
+        .head()
+        .offset();
+    assert_eq!(idx, co(2), "count=2 must move the cursor 2 places");
+    assert!(
+        ed.state
+            .message_log
+            .entries()
+            .all(|e| !matches!(e.severity, hume_core::Severity::Error)),
+        "{:?}",
+        ed.state.message_log.entries().collect::<Vec<_>>()
+    );
+}
+
 /// **Extend-exit via inner native dispatch**: a script command that calls native
 /// `(delete)` while Extend mode is active must exit Extend, even though
 /// `ScriptBacked.clears_extend` is always `false`.
