@@ -13,7 +13,7 @@
 (declare-plugin! "./demo.scm" #:typed-commands '("demo-toc"))
 
 (configure-statusline!
-  '("Position" "custom:git-branch" "FilePath" "Language" "ReadOnly" "DirtyIndicator")
+  '("Position" "custom:git-branch" "FilePath" "Language" "ReadOnly" "DirtyIndicator" "Zoom")
   '()
   '("MacroRecording" "SearchMatches" "Diagnostics" "KittyProtocol" "Separator" "Mode"))
 

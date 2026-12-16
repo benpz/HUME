@@ -54,7 +54,7 @@ type_keys "zS"
 pause 400
 type_prompt "Rect"
 wait_screen "$rect_matches" 20
-pause 600
+pause 200
 press Down 12
 pause 300
 press Enter
@@ -89,10 +89,10 @@ type_keys "o"
 type_insert $'\r'
 type_insert "/// Removes rows from the bottom of self, saturating at a height of zero." 45
 type_insert $'\r'
-pause 400
+pause 800
 press Ctrl+W
 type_insert "pub fn without_bottom(self, rows: u16" 45
-pause 1200
+pause 600
 type_insert ") -> Rect {" 45
 type_insert $'\r'
 type_insert "Rect {" 45
@@ -142,27 +142,26 @@ pause 1200
 type_keys "ip"
 pause 400
 type_keys "s"
-type_prompt '\bpos\b'
-pause 500
+type_prompt 'pos'
+pause 400
 press Enter
-pause 800
+pause 400
 type_keys "c"
 type_insert "cell"
 press Escape
 pause 800
 type_keys "u"
-pause 400
+pause 600
 press Ctrl+O 2
 pause 800
 
 # ── Scene 5 — keep two fields, turn them into bindings, align them ───────────
 # `m i {`, `_` and `S` select the four field lines of centered's Rect literal. The
-# sift prompt previews `k!/saturating`, the lines without a match; deleting the
-# `!` flips the preview to the lines with one. They paste above `Rect {` one
-# level too deep, and `<` dedents the pasted selection. `S` splits it into one
-# cursor per line, `I` inserts at each line's start, and `x` re-selects each
-# cursor's line for the next sift. The struct literal then takes shorthand
-# fields, and `&` lines up the `=` of the function's four bindings.
+# sift prompt previews `k/saturating`, the lines with a match. They paste above
+# `Rect {` one level too deep, and `<` dedents the pasted selection. `S` splits
+# it into one cursor per line, `I` inserts at each line's start, and `x`
+# re-selects each cursor's line for the next sift. The struct literal then takes
+# shorthand fields, and `&` lines up the `=` of the function's four bindings.
 type_keys ":"
 type_prompt "97"
 press Enter
@@ -171,11 +170,8 @@ pause 400
 type_keys "S"
 pause 400
 type_keys "s"
-type_prompt "k!/saturating"
-pause 1200
-press Left 11
-press Backspace
-pause 1200
+type_prompt "k/sat"
+pause 800
 press Enter
 pause 400
 type_keys "xd"
@@ -184,7 +180,7 @@ type_keys ":"
 type_prompt "96"
 press Enter
 type_keys "P"
-pause 700
+pause 600
 type_keys "<"
 pause 400
 type_keys "S"
@@ -219,8 +215,8 @@ pause 700
 type_keys ":"
 type_prompt "94"
 press Enter
-type_keys "x"
-press Ctrl+X 3
+type_keys 4
+press Ctrl+X
 pause 400
 type_keys "s"
 type_prompt "="
@@ -272,15 +268,16 @@ pause 400
 type_prompt "gettin"
 pause 800
 press Ctrl+S
-pause 1000
+pause 800
 type_keys ":"
 type_prompt "demo-toc"
 press Enter
-pause 1500
-press Ctrl+P
-pause 1200
-type_keys "z"
+pause 800
+press Ctrl+D
 pause 600
+press Ctrl+P
+type_keys "z"
+pause 200
 
 # ── Scene 9 — a table column, a numbered item and a reflow ───────────────────
 # In the Modes table, `m |` selects the "What it does" column, and `G T h`,
@@ -294,17 +291,17 @@ pause 500
 type_keys "m|"
 pause 800
 type_keys "G"
-pause 1200
 type_keys "Th"
-pause 1000
+pause 600
 type_keys ":"
 type_prompt "27"
 press Enter
+pause 600
 type_keys "o"
 type_insert "Find a command: press H and type part of its name." 45
-pause 500
+pause 200
 press Escape
-pause 800
+pause 200
 type_keys ":"
 type_prompt "41"
 press Enter
