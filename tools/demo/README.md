@@ -62,8 +62,9 @@ film shows a hollow cursor once another window has focus.
 
 The first scene picks `Rect`'s definition from the workspace symbol picker with twelve Down
 presses, because the picker lists its matches alphabetically and rust-analyzer's fuzzy match
-returns other symbols first. A new symbol in the workspace whose name contains the letters of
-`Rect` in order changes the match count, and `record.sh` then stops while waiting for the list.
+returns other symbols first. A type added to or removed from the workspace whose name contains
+the letters of `Rect` in order changes the match count, and `record.sh` then reopens the picker
+for five minutes before it stops.
 Walk the scenes by hand, recount the row, and update both the count in `rect_matches` and the
 Down presses in `scenes.sh`.
 

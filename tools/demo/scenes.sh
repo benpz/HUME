@@ -26,7 +26,7 @@
 # pending, and the count ends at the picker's border once it is in. Each
 # attempt types the query only once the picker is open, since with no server
 # `zS` opens none and the query's keys would edit the buffer.
-rect_matches='symbols: Rect +20/20'
+rect_matches='symbols: Rect +19/19'
 warm_deadline=$((SECONDS + 300))
 until
   type_keys "zS"
@@ -70,9 +70,14 @@ type_prompt "min"
 press Enter
 pause 300
 type_keys "K"
-pause 1500
-press Escape
+pause 600
+press Ctrl+D
 pause 400
+press Ctrl+D
+pause 400
+press Ctrl+D
+pause 400
+press Escape
 
 # ── Scene 2 — a new method: auto-pairs, auto-indent and a completion ─────────
 # Enter after the doc line continues the comment, and Ctrl+W takes the
@@ -176,10 +181,7 @@ press Enter
 pause 400
 type_keys "xd"
 pause 300
-type_keys ":"
-type_prompt "96"
-press Enter
-type_keys "P"
+type_keys "kP"
 pause 600
 type_keys "<"
 pause 400
@@ -203,10 +205,7 @@ type_keys "c"
 type_insert ";"
 press Escape
 pause 600
-type_keys ":"
-type_prompt "98"
-press Enter
-type_keys "o"
+type_keys ",2jo"
 type_insert "x,"
 type_insert $'\r'
 type_insert "y,"
