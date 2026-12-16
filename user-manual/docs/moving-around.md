@@ -76,7 +76,7 @@ The idiomatic line movements live under the `g` prefix:
 From an opening bracket or tag, `#` jumps to the closing one, and back again from the closing side.
 
 ::: details Where the cursor needs to be
-For a bracket, `#` searches a selection that stays on one line, so it still finds `(` `)` `[` `]` `{` `}` when a motion leaves the cursor past one. For a tag, the cursor must be on the tag's own markup: its `<`, its `>`, the name, or an attribute. When the language's grammar supports tags (see [Syntax Highlighting](syntax-highlighting.md)), `#` pairs tags as the grammar parses them, and finds nothing for tag-like text the grammar does not read as a tag. Without such a grammar, it pairs tags by name with a plain-text scan. A count has no effect. With no bracket or tag to match, `#` shows "no match" and the selection stays as it was.
+For a bracket, `#` searches a selection that stays on one line, so it still finds `(` `)` `[` `]` `{` `}` when a motion leaves the cursor past one. For a tag, the cursor must be on the tag's own markup: its `<`, its `>`, the name, or an attribute. When a grammar that supports tags parses any part of the buffer, the language's own or one embedded in it (see [Syntax Highlighting](syntax-highlighting.md)), `#` pairs tags as that grammar parses them everywhere in the buffer, and finds nothing for tag-like text no such grammar reads as a tag. Without such a grammar, it pairs tags by name with a plain-text scan. A count has no effect. With no bracket or tag to match, `#` shows "no match" and the selection stays as it was.
 :::
 
 ## Structural navigation

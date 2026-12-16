@@ -19,9 +19,12 @@ matches a `<tag>` against its `</tag>`, tracking depth by tag name.
 
 Depth tracking is direction-symmetric: scanning outward from the cursor
 gives the same answer as scanning from the start of the buffer, by starting
-the count somewhere other than zero. Tag matching relies on this. Rather
-than parsing the buffer from the top on every press, it scans outward from
-the cursor and touches only the tags between the cursor and its partner.
+the count somewhere other than zero. The lexical tag scan, which `#` uses
+where no grammar defines elements (see
+[Lexical scan and tree-sitter](#lexical-scan-and-tree-sitter)), relies on
+this. Rather than parsing the buffer from the top on every press, it scans
+outward from the cursor and touches only the tags between the cursor and its
+partner.
 
 ## `<>` is not a bracket pair
 
@@ -92,10 +95,11 @@ for the element when it defines one, and fall back to the lexical scan
 otherwise.
 
 `#` makes that choice once per buffer, as the motions do, not once per
-cursor position. Where the grammar defines elements, a tag pairs with the
-end tag of the smallest element holding the cursor, and tag-shaped text the
-grammar reads as something else (a script's body, a string) pairs with
-nothing. Falling back per position would let that text pair again wherever
+cursor position. Where any grammar parsing the buffer defines elements, the
+language's own or one embedded in it (HTML inside Markdown), a tag pairs
+with the end tag of the smallest element holding the cursor, and tag-shaped
+text no such grammar reads as a tag (a script's body, a string, a code
+block in another language) pairs with nothing. Falling back per position would let that text pair again wherever
 no element happens to cover it. The grammar also decides which names pair,
 so an HTML grammar pairs `<DIV>` with `</div>` while the lexical scan
 compares names as written.
