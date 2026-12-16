@@ -135,10 +135,7 @@ pub fn paste_before(state: EditState, placed: &Placed<Piece>) -> Edited {
 /// one per selection when the counts match, otherwise all of them joined, in
 /// the shape of the last.
 pub fn paste_placed(values: &Pieces, selections: usize, count: usize) -> Placed<Piece> {
-    let shape = values.last().shape();
-    let placed = Placed::new(values, selections, |values| {
-        Piece::new(values.iter().map(Piece::text).collect::<String>(), shape)
-    });
+    let placed = Placed::new(values, selections, |_| values.joined());
     if count == 1 {
         return placed;
     }

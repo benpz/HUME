@@ -179,7 +179,12 @@ fn split_modifiers(token: &str) -> (Modifiers, &str) {
 /// Parse a single key token (no spaces) into a [`KeyEvent`].
 fn parse_single_key(token: &str) -> Result<KeyEvent, String> {
     let (modifiers, key_name) = split_modifiers(token);
+    parse_split_key(token, modifiers, key_name)
+}
 
+/// The key `token` names, already split into its `modifiers` and the
+/// `key_name` after them.
+fn parse_split_key(token: &str, modifiers: Modifiers, key_name: &str) -> Result<KeyEvent, String> {
     if key_name.is_empty() {
         return Err(format!(
             "key token '{token}' has no key name after modifiers"
@@ -238,6 +243,9 @@ fn parse_key_code(key_name: &str) -> Result<KeyCode, String> {
 /// "<ret>"       → [Enter]
 /// ```
 pub fn parse_key_stream(s: &str) -> Result<Vec<KeyEvent>, String> {
+    // An error names a character counted from 1, as a person editing the
+    // text counts; `i` is a byte index.
+    let at = |i: usize| s[..i].chars().count() + 1;
     let mut keys = Vec::new();
     let mut i = 0;
     let bytes = s.as_bytes();
@@ -246,17 +254,24 @@ pub fn parse_key_stream(s: &str) -> Result<Vec<KeyEvent>, String> {
             // Scan forward for the closing '>'.  Both '<' and '>' are ASCII
             // (one byte), so byte indexing into the str slice is safe here.
             let start = i + 1;
-            let mut close = start
+            let close = start
                 + bytes[start..]
                     .iter()
                     .position(|&b| b == b'>')
-                    .ok_or_else(|| format!("unclosed '<' at position {i}"))?;
-            if split_modifiers(&s[start..close]).1.is_empty() && bytes.get(close + 1) == Some(&b'>')
+                    .ok_or_else(|| format!("unclosed '<' at character {}", at(i)))?;
+            let token = &s[start..close];
+            let (modifiers, name) = split_modifiers(token);
+            let (key, end) = if !modifiers.is_empty()
+                && name.is_empty()
+                && bytes.get(close + 1) == Some(&b'>')
             {
-                close += 1;
-            }
-            keys.push(parse_single_key(&s[start..close])?);
-            i = close + 1;
+                let token = &s[start..=close];
+                (parse_split_key(token, modifiers, ">")?, close + 1)
+            } else {
+                (parse_split_key(token, modifiers, name)?, close)
+            };
+            keys.push(key);
+            i = end + 1;
         } else {
             // Literal character: may be multi-byte UTF-8.
             let ch = s[i..]
@@ -268,8 +283,9 @@ pub fn parse_key_stream(s: &str) -> Result<Vec<KeyEvent>, String> {
                 '\t' => KeyCode::Tab,
                 ch if ch.is_control() => {
                     return Err(format!(
-                        "control character U+{:04X} at position {i}",
-                        u32::from(ch)
+                        "control character U+{:04X} at character {}",
+                        u32::from(ch),
+                        at(i)
                     ));
                 }
                 ch => KeyCode::Char(ch),
@@ -287,32 +303,65 @@ pub fn parse_key_stream(s: &str) -> Result<Vec<KeyEvent>, String> {
 /// ASCII letter's SHIFT is implied by its case, so `G | SHIFT` is `G`. Caps
 /// Lock and Num Lock are states, not modifiers, and are not spelled.
 pub fn key_name(key: &KeyEvent) -> String {
-    let mut modifiers = key.modifiers;
-    let name = match key.code {
-        KeyCode::Char(c) if c != ' ' => {
-            if c.is_ascii_uppercase() {
-                modifiers -= Modifiers::SHIFT;
+    let mut name = String::new();
+    push_key_name(&mut name, key);
+    name
+}
+
+/// The key-stream text [`parse_key_stream`] reads back as `keys`: a
+/// character whose [`key_name`] spells no modifier as itself, `<` as
+/// `<lt>`, and any other key as its [`key_name`] in brackets. Enter and Tab
+/// are named keys, so the text never holds a line break or a tab.
+pub fn key_stream_text(keys: &[KeyEvent]) -> String {
+    let mut text = String::new();
+    for key in keys {
+        let plain = spelled_modifiers(key).is_empty();
+        match key.code {
+            KeyCode::Char('<') if plain => text.push_str("<lt>"),
+            KeyCode::Char(c) if plain => text.push(c),
+            _ => {
+                text.push('<');
+                push_key_name(&mut text, key);
+                text.push('>');
             }
-            c.to_string()
         }
-        KeyCode::BackTab => {
-            modifiers |= Modifiers::SHIFT;
-            "tab".to_owned()
+    }
+    text
+}
+
+/// The modifiers [`key_name`] spells for `key`.
+fn spelled_modifiers(key: &KeyEvent) -> Modifiers {
+    let modifiers = key.modifiers - Modifiers::CAPS_LOCK - Modifiers::NUM_LOCK;
+    match key.code {
+        KeyCode::Char(c) if c.is_ascii_uppercase() => modifiers - Modifiers::SHIFT,
+        KeyCode::BackTab => modifiers | Modifiers::SHIFT,
+        _ => modifiers,
+    }
+}
+
+/// Append [`key_name`] of `key` to `out`.
+fn push_key_name(out: &mut String, key: &KeyEvent) {
+    let modifiers = spelled_modifiers(key);
+    for (modifier, spellings) in MODIFIER_PREFIXES {
+        if modifiers.contains(*modifier) {
+            out.push_str(spellings[0]);
         }
-        KeyCode::Function(n) => format!("f{n}"),
-        code => NAMED_KEYS
-            .iter()
-            .find(|&&(_, named)| named == code)
-            .map(|(name, _)| (*name).to_owned())
-            .expect("NAMED_KEYS names every key code but Char, Function and BackTab"),
-    };
-    let mut spelled: String = MODIFIER_PREFIXES
-        .iter()
-        .filter(|(modifier, _)| modifiers.contains(*modifier))
-        .map(|(_, spellings)| spellings[0])
-        .collect();
-    spelled.push_str(&name);
-    spelled
+    }
+    match key.code {
+        KeyCode::Char(c) if c != ' ' => out.push(c),
+        KeyCode::BackTab => out.push_str("tab"),
+        KeyCode::Function(n) => {
+            out.push('f');
+            out.push_str(&n.to_string());
+        }
+        code => out.push_str(
+            NAMED_KEYS
+                .iter()
+                .find(|&&(_, named)| named == code)
+                .map(|&(name, _)| name)
+                .expect("NAMED_KEYS names every key code but Char, Function and BackTab"),
+        ),
+    }
 }
 
 /// The spelling `bind-key!` takes for the sequence `keys`: each key's

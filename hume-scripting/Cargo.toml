@@ -29,4 +29,9 @@ hume-platform = { path = "../hume-platform", features = ["test-util"] }
 hume-scheme = { path = "../hume-scheme", features = ["test-util"] }
 insta.workspace = true
 tempfile = "3"
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
+
+[[bench]]
+name = "key_stream"
+harness = false
 

@@ -94,7 +94,7 @@ fn repeated_piece_keeps_its_shape_and_repeats_its_text() {
 fn write_and_read() {
     let mut regs = RegisterSet::new();
     regs.write_text('"', vs("hello"));
-    assert_eq!(regs.read('"').unwrap().as_pieces(), Some(&ps(&["hello"])));
+    assert_eq!(regs.read('"'), Some(&ps(&["hello"])));
 }
 
 #[test]
@@ -102,7 +102,7 @@ fn overwrite_replaces_previous() {
     let mut regs = RegisterSet::new();
     regs.write_text('0', vs("first"));
     regs.write_text('0', vs("second"));
-    assert_eq!(regs.read('0').unwrap().as_pieces(), Some(&ps(&["second"])));
+    assert_eq!(regs.read('0'), Some(&ps(&["second"])));
 }
 
 #[test]
@@ -111,10 +111,7 @@ fn write_text_normalizes_line_endings() {
     // A plugin or the OS clipboard can write either convention.
     let mut regs = RegisterSet::new();
     regs.write_text('"', ps(&["a\r\nb", "c\rd"]));
-    assert_eq!(
-        regs.read('"').unwrap().as_pieces(),
-        Some(&ps(&["a\nb", "c\nd"]))
-    );
+    assert_eq!(regs.read('"'), Some(&ps(&["a\nb", "c\nd"])));
 }
 
 #[test]
@@ -131,57 +128,12 @@ fn black_hole_write_text_is_discarded() {
 }
 
 #[test]
-fn black_hole_write_macro_is_discarded() {
-    use termina::event::{KeyCode, Modifiers};
-    let mut regs = RegisterSet::new();
-    let keys = vec![KeyEvent::new(KeyCode::Char('j'), Modifiers::NONE)];
-    regs.write_macro(BLACK_HOLE_REGISTER, keys);
-    // The black-hole guard must apply to macro writes too.
-    assert!(regs.read(BLACK_HOLE_REGISTER).is_none());
-}
-
-#[test]
 fn named_registers_are_independent() {
     let mut regs = RegisterSet::new();
     regs.write_text('1', vs("one"));
     regs.write_text('2', vs("two"));
-    assert_eq!(regs.read('1').unwrap().as_pieces(), Some(&ps(&["one"])));
-    assert_eq!(regs.read('2').unwrap().as_pieces(), Some(&ps(&["two"])));
-}
-
-#[test]
-fn write_macro_and_read_back() {
-    use termina::event::{KeyCode, Modifiers};
-    let mut regs = RegisterSet::new();
-    let keys = vec![KeyEvent::new(KeyCode::Char('j'), Modifiers::NONE)];
-    regs.write_macro('q', keys.clone());
-    assert_eq!(regs.read('q').unwrap().as_macro(), Some(keys.as_slice()));
-    // as_pieces() returns None for a macro register
-    assert!(regs.read('q').unwrap().as_pieces().is_none());
-}
-
-#[test]
-fn macro_overwrites_text_last_write_wins() {
-    use termina::event::{KeyCode, Modifiers};
-    let mut regs = RegisterSet::new();
-    regs.write_text('0', vs("hello"));
-    let keys = vec![KeyEvent::new(KeyCode::Char('j'), Modifiers::NONE)];
-    regs.write_macro('0', keys.clone());
-    // now holds a macro, not text
-    assert!(regs.read('0').unwrap().as_pieces().is_none());
-    assert_eq!(regs.read('0').unwrap().as_macro(), Some(keys.as_slice()));
-}
-
-#[test]
-fn text_overwrites_macro_last_write_wins() {
-    use termina::event::{KeyCode, Modifiers};
-    let mut regs = RegisterSet::new();
-    let keys = vec![KeyEvent::new(KeyCode::Char('j'), Modifiers::NONE)];
-    regs.write_macro('0', keys);
-    regs.write_text('0', vs("text"));
-    // now holds text, not a macro
-    assert!(regs.read('0').unwrap().as_macro().is_none());
-    assert_eq!(regs.read('0').unwrap().as_pieces(), Some(&ps(&["text"])));
+    assert_eq!(regs.read('1'), Some(&ps(&["one"])));
+    assert_eq!(regs.read('2'), Some(&ps(&["two"])));
 }
 
 #[test]
@@ -198,12 +150,22 @@ fn search_register_none_when_unset() {
 }
 
 #[test]
-fn search_register_none_when_slot_holds_macro() {
-    use termina::event::{KeyCode, Modifiers};
-    let mut regs = RegisterSet::new();
-    let keys = vec![KeyEvent::new(KeyCode::Char('j'), Modifiers::NONE)];
-    regs.write_macro(SEARCH_REGISTER, keys);
-    assert_eq!(regs.search_register(), None);
+fn joined_pieces_concatenate_in_the_shape_of_the_last() {
+    let joined = ps(&["ia", "b<esc>"]).joined();
+    assert_eq!(
+        (joined.text(), joined.shape()),
+        ("iab<esc>", Shape::Charwise)
+    );
+    let joined = ps(&["one\n", "two"]).joined();
+    assert_eq!(
+        (joined.text(), joined.shape()),
+        ("one\ntwo", Shape::Charwise)
+    );
+    let joined = ps(&["one", "two\n"]).joined();
+    assert_eq!(
+        (joined.text(), joined.shape()),
+        ("onetwo\n", Shape::Linewise)
+    );
 }
 
 #[test]
@@ -218,7 +180,7 @@ fn constants_have_expected_values() {
 // -- take_in_clipboard --------------------------------------------------------
 
 fn clipboard_pieces(regs: &RegisterSet) -> Option<&Pieces> {
-    regs.read(CLIPBOARD_REGISTER).and_then(Register::as_pieces)
+    regs.read(CLIPBOARD_REGISTER)
 }
 
 #[test]
@@ -880,6 +842,16 @@ fn valid_register_names_accepted() {
         "'k' must be valid"
     );
     assert!(is_valid_register_name(MACRO_REGISTER), "'q' must be valid");
+}
+
+#[test]
+fn register_names_list_the_prefix_registers() {
+    assert_eq!(register_names(), "0-9, q, k, c, b");
+}
+
+#[test]
+fn every_macro_register_is_a_prefix_register() {
+    assert!(MACRO_REGISTERS.into_iter().all(is_valid_register_name));
 }
 
 #[test]

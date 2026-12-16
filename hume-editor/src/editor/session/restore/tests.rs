@@ -2,8 +2,8 @@ use hume_editing::selection::{SelectionSet, SelectionsSnapshot};
 use hume_editing::text::BufferText;
 
 use super::super::snapshot::{
-    BufferSnapshot, JumpSnapshot, PaneBufferSnapshot, PaneSnapshot, RegisterSnapshot,
-    SessionSnapshot, SplitDirection, SplitStep, TabSnapshot,
+    BufferSnapshot, JumpSnapshot, PaneBufferSnapshot, PaneSnapshot, SessionSnapshot,
+    SplitDirection, SplitStep, TabSnapshot,
 };
 use super::check;
 use crate::editor::stamped_file::decode_whole;
@@ -100,9 +100,7 @@ fn an_mru_that_does_not_list_each_buffer_once_is_refused() {
 
 #[test]
 fn a_register_no_session_keeps_is_refused() {
-    assert!(refused(|s| s
-        .registers
-        .push(('c', RegisterSnapshot::Text(vec![])))));
+    assert!(refused(|s| s.registers.push(('c', vec![]))));
 }
 
 #[test]

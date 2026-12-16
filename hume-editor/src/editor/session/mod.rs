@@ -31,7 +31,6 @@ macro_rules! mirror {
     };
 }
 
-mod keys;
 mod restore;
 mod snapshot;
 
@@ -52,7 +51,7 @@ pub(in crate::editor) use restore::rewrite_saved_shares;
 
 const STAMP: Stamp = Stamp {
     magic: b"HUMESESS",
-    format: 2,
+    format: 3,
     kind: "a session file",
 };
 
@@ -126,6 +125,3 @@ pub(crate) fn report_unsaved(out: &mut impl io::Write, saved: &Result<(), String
         let _ = writeln!(out, "hume: session not saved: {e}");
     }
 }
-
-#[cfg(test)]
-mod tests;

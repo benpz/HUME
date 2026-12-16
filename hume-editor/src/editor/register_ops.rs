@@ -37,12 +37,7 @@ pub(in crate::editor) fn read_register_text<'a>(
         let read = clipboard.read();
         let own = matches!(&read, ClipboardRead::Text(text) if registers.recognize_clipboard(text));
         let registers: &'a RegisterSet = registers;
-        let mirror = || {
-            registers
-                .read(CLIPBOARD_REGISTER)
-                .and_then(|r| r.as_pieces())
-                .map(Cow::Borrowed)
-        };
+        let mirror = || registers.read(CLIPBOARD_REGISTER).map(Cow::Borrowed);
         match read {
             ClipboardRead::Text(text) => {
                 // When the OS clipboard holds what HUME last wrote or took in, or
@@ -65,10 +60,7 @@ pub(in crate::editor) fn read_register_text<'a>(
             }
         }
     } else {
-        let v = registers
-            .read(name)
-            .and_then(|r| r.as_pieces())
-            .map(Cow::Borrowed);
+        let v = registers.read(name).map(Cow::Borrowed);
         (v, None)
     }
 }

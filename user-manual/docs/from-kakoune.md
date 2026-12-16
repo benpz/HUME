@@ -239,7 +239,7 @@ There are no other single-character registers, and none like Kakoune's `%`, `.` 
 
 Same keys (`Q` starts and stops recording, `q` replays), but the storage differs. Kakoune records into `@` by default and takes any other register through the `"` prefix.
 
-HUME records into `q` by default (`Q Q` to record, `q q` to play) and otherwise only accepts digits: `Q 3` records into register 3. Those are the same digit slots `"3y` writes to, so keep macros and yanked text on separate numbers. See [Macros](editing.md#macros).
+HUME records into `q` by default (`Q Q` to record, `q q` to play) and otherwise only accepts digits: `Q 3` records into register 3. Those are the same digit slots `"3y` writes to, so keep macros and yanked text on separate numbers. As in Kakoune, a macro is its keys as text, such as `wbc<esc>`, which `"qp` pastes and `"qy` stores back. See [Macros](copy-and-paste.md#macros).
 
 ### Repeat
 

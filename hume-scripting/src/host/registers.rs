@@ -3,7 +3,7 @@
 /// Register reads.
 pub trait RegisterReads {
     /// Contents of `name` as one string per selection, or `None` when the
-    /// register is empty, is the black hole, or holds a macro.
+    /// register is empty or is the black hole.
     ///
     /// `&mut self` because the clipboard register (`'c'`) may need to read
     /// the live OS clipboard.
@@ -22,10 +22,8 @@ pub trait RegisterWrites {
 
 /// Register content reads/writes, accessed through [`EditorHost::registers`](super::EditorHost::registers).
 ///
-/// A register holds one string per selection captured at yank time. Macro
-/// registers (recorded key sequences, not text) are out of scope: there is no
-/// wire format yet for handing a `Vec<KeyEvent>` to Scheme, so [`RegisterReads::read_register`]
-/// answers `None` for one, exactly as it would for an empty register.
+/// A register holds one string per selection captured at yank time. A
+/// recorded macro is text too: one string, its keys in key-stream notation.
 pub trait RegisterHost: RegisterReads + RegisterWrites {}
 
 impl<T: RegisterReads + RegisterWrites + ?Sized> RegisterHost for T {}

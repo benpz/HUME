@@ -98,7 +98,7 @@ fn quitting_a_run_started_with_no_files_saves_its_session() {
 
     let bytes = std::fs::read(project.session_file()).expect("a session file");
     let mut header = b"HUMESESS".to_vec();
-    header.extend_from_slice(&2u32.to_le_bytes());
+    header.extend_from_slice(&3u32.to_le_bytes());
     assert_eq!(bytes[..header.len()], header[..]);
 }
 
@@ -627,26 +627,35 @@ fn jumps_into_a_file_not_kept_are_left_out() {
 fn macros_and_numbered_registers_come_back() {
     let project = Project::new(&[]);
     let mut ed = project.start(&[], PERSIST);
-    let keys = vec![
-        key_ctrl('w'),
+    for k in [
+        key('Q'),
+        key('Q'),
+        key('i'),
+        key('x'),
         key_esc(),
-        key_shift_tab(),
-        KeyEvent::from(KeyCode::Function(5)),
-        key('é'),
-    ];
-    ed.state.registers.write_macro('q', keys.clone());
+        key('Q'),
+        key('u'),
+    ] {
+        ed.feed_key(k);
+    }
     let pieces = Pieces::of([
         hume_ops::register::Piece::new("one\n", hume_ops::register::Shape::Linewise),
         hume_ops::register::Piece::new("two", hume_ops::register::Shape::Charwise),
     ]);
     ed.state.registers.write_text('3', pieces.clone());
-    ed.state.registers.write_macro('7', vec![key('x')]);
+    ed.state
+        .registers
+        .write_text('7', ps(&["<ctrl-w><shift-tab><f5>é"]));
 
-    let again = restart(&project, ed);
-    let read = |name| again.state.registers.read(name);
-    assert_eq!(read('q').and_then(|r| r.as_macro()), Some(&keys[..]));
-    assert_eq!(read('3').and_then(|r| r.as_pieces()), Some(&pieces));
-    assert_eq!(read('7').and_then(|r| r.as_macro()), Some(&[key('x')][..]));
+    let mut again = restart(&project, ed);
+    assert_eq!(reg(&again, 'q'), ["ix<esc>"]);
+    assert_eq!(again.state.registers.read('3'), Some(&pieces));
+    assert_eq!(reg(&again, '7'), ["<ctrl-w><shift-tab><f5>é"]);
+
+    let text = again.doc().text().to_string();
+    again.feed_key(key('q'));
+    again.feed_key(key('q'));
+    assert_eq!(again.doc().text().to_string(), format!("x{text}"));
 }
 
 /// Every prompt's history, oldest entry first, in `HistoryKind::ALL` order.
@@ -805,7 +814,7 @@ fn a_file_that_is_not_a_session_warns() {
 fn a_session_of_another_format_is_ignored_without_a_warning() {
     let project = saved_two_files();
     let mut bytes = std::fs::read(project.session_file()).unwrap();
-    bytes[8..12].copy_from_slice(&1u32.to_le_bytes());
+    bytes[8..12].copy_from_slice(&2u32.to_le_bytes());
     std::fs::write(project.session_file(), &bytes).unwrap();
 
     let ed = project.start(&[], PERSIST);
@@ -918,16 +927,13 @@ fn with_every_file_gone_the_scratch_stays_and_registers_come_back() {
     let project = Project::new(&[("a.txt", "a\n")]);
     let mut ed = project.start(&[], PERSIST);
     type_cmd(&mut ed, ":e a.txt");
-    ed.state.registers.write_macro('q', vec![key('x')]);
+    ed.state.registers.write_text('q', ps(&["x"]));
     quit(&mut ed).expect("the session saves");
     std::fs::remove_file(project.file("a.txt")).unwrap();
 
     let again = project.start(&[], PERSIST);
     assert!(opens_no_file(&again));
-    assert_eq!(
-        again.state.registers.read('q').and_then(|r| r.as_macro()),
-        Some(&[key('x')][..])
-    );
+    assert_eq!(reg(&again, 'q'), ["x"]);
 }
 
 // ── :save-session ────────────────────────────────────────────────────────

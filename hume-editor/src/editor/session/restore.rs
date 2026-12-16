@@ -13,10 +13,9 @@ use hume_engine::pipeline::{SplitShare, SplitTooSmall};
 use hume_ops::register::{Piece, Pieces, is_valid_macro_register};
 use hume_platform::path::AbsolutePath;
 use hume_rope::line::ContentLine;
-use termina::event::KeyEvent;
 
 use super::STAMP;
-use super::snapshot::{PaneSnapshot, RegisterSnapshot, SessionSnapshot, TabSnapshot};
+use super::snapshot::{PaneSnapshot, SessionSnapshot, TabSnapshot};
 use crate::editor::buffer::lifecycle::{self, CloseBufferRefused};
 use crate::editor::commands::{open_pane_as_new_tab, open_pane_in_layout};
 use crate::editor::jump_list::{JumpEntry, JumpList, kept_with_cursor};
@@ -58,20 +57,12 @@ impl Editor {
             search,
             history,
         } = snapshot;
-        for (name, register) in registers {
-            match register {
-                RegisterSnapshot::Text(pieces) => {
-                    let pieces = pieces
-                        .into_iter()
-                        .map(|(text, shape)| Piece::new(text, shape.into()));
-                    if let Some(pieces) = Pieces::new(pieces) {
-                        self.state.registers.write_text(name, pieces);
-                    }
-                }
-                RegisterSnapshot::Macro(keys) => {
-                    let keys = keys.into_iter().map(KeyEvent::from).collect();
-                    self.state.registers.write_macro(name, keys);
-                }
+        for (name, pieces) in registers {
+            let pieces = pieces
+                .into_iter()
+                .map(|(text, shape)| Piece::new(text, shape.into()));
+            if let Some(pieces) = Pieces::new(pieces) {
+                self.state.registers.write_text(name, pieces);
             }
         }
         if let Some(pattern) = search {

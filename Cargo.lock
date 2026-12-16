@@ -1030,7 +1030,6 @@ dependencies = [
  "regex-syntax",
  "ropey",
  "rustc-hash",
- "termina",
  "test-fixtures",
  "unicode-normalization",
  "unicode-segmentation",
@@ -1078,6 +1077,7 @@ dependencies = [
 name = "hume-scripting"
 version = "0.25.0"
 dependencies = [
+ "criterion",
  "hume-core",
  "hume-editing",
  "hume-lsp",

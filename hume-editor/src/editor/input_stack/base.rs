@@ -290,9 +290,7 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
     if ed.state.pending.keys().is_empty() && key.modifiers == Modifiers::NONE {
         match key.code {
             KeyCode::Char('Q') => {
-                if let Some((reg, keys)) = ed.state.macros.stop_recording() {
-                    ed.state.registers.write_macro(reg, keys);
-                } else if !ed.state.macros.is_replaying() {
+                if !ed.state.stop_macro_recording() && !ed.state.macros.is_replaying() {
                     // What was typed before `Q<reg>` (a count, a register)
                     // has no meaning for recording, and would otherwise
                     // reach the first recorded key.

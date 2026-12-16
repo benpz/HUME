@@ -25,7 +25,7 @@ letters free for the special registers:
 | `k` | yes | Kill ring. Paste reads the head; yank, delete, and change push onto the ring without writing the clipboard. |
 | `c` | yes | System clipboard. Yank writes the clipboard only, after copied text it overwrites joins the ring; paste always reads it. |
 | `b` | yes | Black hole. Writes are discarded; paste reads nothing. |
-| `q` | no | Default macro register: `QQ` records into it, `qq` replays it. |
+| `q` | yes | Default macro register: `QQ` records into it, `qq` replays it. A macro is text, its keys spelled as `wbc<esc>`, so `"qp` pastes it and `"qy` puts edited keys back. |
 | `s` | no | The last search pattern, written by search. |
 
 A register prefix bypasses everything the rest of this page describes about

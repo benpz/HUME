@@ -280,7 +280,7 @@ A macro records a sequence of keys into a register and replays it. Register `q` 
 | `q <0-9>` | Replay a numbered register |
 | `<count> q q` | Replay register `q` `<count>` times |
 
-See [Macros](copy-and-paste.md#macros) for how macros share registers with yanked text and how recording behaves.
+A macro is stored as text, so you can paste it, edit it and yank it back. See [Macros](copy-and-paste.md#macros) for how macros share registers with yanked text, how the text spells keys, and how recording behaves.
 
 ## Numeric count
 

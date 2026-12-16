@@ -4,7 +4,7 @@ use pretty_assertions::assert_eq;
 // ── Keyboard macros ───────────────────────────────────────────────────────────
 
 /// `QQ` starts recording into register `q`, second `Q` stops.
-/// Keys typed during recording are stored as a macro.
+/// Keys typed during recording are stored as their key-stream text.
 #[test]
 fn macro_qq_records_into_register_q() {
     let mut ed = editor_from("-[a]>bcd\n");
@@ -34,21 +34,27 @@ fn macro_qq_records_into_register_q() {
         "recording should stop after stop-Q"
     );
 
-    // Register 'q' should now hold a macro with [j] (not the register-name Q or stop Q)
-    let keys = ed
-        .state
-        .registers
-        .read('q')
-        .and_then(|r| r.as_macro())
-        .map(|k| k.to_vec());
-    assert!(keys.is_some(), "register q should hold a macro");
-    let keys = keys.unwrap();
-    assert_eq!(
-        keys.len(),
-        1,
-        "only the j key should be recorded, not Q keys"
-    );
-    assert_eq!(keys[0].code, KeyCode::Char('j'));
+    // Not the register-name Q or the stop Q.
+    assert_eq!(reg(&ed, 'q'), ["j"]);
+}
+
+/// A recording is one inline piece of key-stream text, named keys in
+/// brackets.
+#[test]
+fn a_recording_is_one_piece_of_key_text() {
+    let mut ed = editor_from("-[a]>bcd\n");
+    for k in [
+        key('Q'),
+        key('Q'),
+        key('i'),
+        key('a'),
+        key('b'),
+        key_esc(),
+        key('Q'),
+    ] {
+        ed.handle_key(k);
+    }
+    assert_eq!(reg(&ed, 'q'), ["iab<esc>"]);
 }
 
 /// `Q0` records into register `0`.
@@ -62,14 +68,7 @@ fn macro_q_digit_records_into_named_register() {
     ed.handle_key(key('j'));
     ed.handle_key(key('Q'));
     assert!(ed.state.macros.recording_register().is_none());
-    let keys = ed
-        .state
-        .registers
-        .read('0')
-        .and_then(|r| r.as_macro())
-        .map(|k| k.to_vec());
-    assert!(keys.is_some());
-    assert_eq!(keys.unwrap()[0].code, KeyCode::Char('j'));
+    assert_eq!(reg(&ed, '0'), ["j"]);
 }
 
 /// `Q Esc` cancels: no recording starts.
@@ -172,17 +171,9 @@ fn macro_no_nested_recording_during_replay() {
     // During replay, the `Q` intercept should be suppressed.
     let mut ed = editor_from("-[a]>bcd\n");
 
-    // Manually seed a macro that contains `Q Q j` into register 'q'.
-    // We can't record this via the normal path (Q would stop recording),
-    // so we write directly to the register.
-    ed.state.registers.write_macro(
-        'q',
-        vec![
-            KeyEvent::new(KeyCode::Char('Q'), Modifiers::NONE),
-            KeyEvent::new(KeyCode::Char('Q'), Modifiers::NONE),
-            KeyEvent::new(KeyCode::Char('j'), Modifiers::NONE),
-        ],
-    );
+    // Recording can't make `Q Q j` (Q would stop recording), so the
+    // register is written directly.
+    ed.state.registers.write_text('q', ps(&["QQj"]));
 
     // Trigger replay: qq
     ed.handle_key(key('q'));
@@ -211,13 +202,7 @@ fn macro_trailing_q_does_not_arm_pending() {
     let mut ed = editor_from("-[a]>\nb\nc\n");
 
     // Seed a macro ending with Q (can't be recorded normally).
-    ed.state.registers.write_macro(
-        'q',
-        vec![
-            KeyEvent::new(KeyCode::Char('j'), Modifiers::NONE),
-            KeyEvent::new(KeyCode::Char('Q'), Modifiers::NONE),
-        ],
-    );
+    ed.state.registers.write_text('q', ps(&["jQ"]));
 
     // Replay: qq
     ed.handle_key(key('q'));
@@ -270,24 +255,7 @@ fn macro_records_insert_mode_keys() {
     // Stop recording
     ed.handle_key(key('Q'));
 
-    // The recorded macro should contain: i, x, Esc (3 keys)
-    let keys = ed
-        .state
-        .registers
-        .read('q')
-        .and_then(|r| r.as_macro())
-        .map(|k| k.to_vec())
-        .unwrap();
-    assert_eq!(
-        keys.len(),
-        3,
-        "expected i, x, Esc; got {} keys: {:?}",
-        keys.len(),
-        keys
-    );
-    assert_eq!(keys[0].code, KeyCode::Char('i'));
-    assert_eq!(keys[1].code, KeyCode::Char('x'));
-    assert_eq!(keys[2].code, KeyCode::Escape);
+    assert_eq!(reg(&ed, 'q'), ["ix<esc>"]);
 }
 
 // ── New edge-case tests ───────────────────────────────────────────────────────
@@ -335,26 +303,71 @@ fn macro_replay_with_count() {
     );
 }
 
-/// Replaying a register that holds text (not a macro) is a no-op.
-///
-/// `enqueue_macro_replay` calls `as_macro()` which returns `None` for text
-/// registers. The queue must stay empty and the state unchanged.
+/// Text a script writes replays as the keys it spells, `count` times over.
 #[test]
-fn macro_replay_of_text_register_is_noop() {
+fn a_register_a_script_wrote_replays_as_keys() {
+    let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[a]>bcd\n");
+    run(
+        &mut ed,
+        tmp.path(),
+        r#"(write-register! "q" (list "ix<esc>"))"#,
+    );
+
+    ed.feed_key(key('q'));
+    ed.feed_key(key('q'));
+    assert_eq!(ed.doc().text().to_string(), "xabcd\n");
+
+    ed.feed_key(key('3'));
+    ed.feed_key(key('q'));
+    ed.feed_key(key('q'));
+    assert_eq!(ed.doc().text().to_string(), "xxxxabcd\n");
+}
+
+/// Text that does not parse as keys is reported, naming the register, and
+/// nothing of it runs.
+#[test]
+fn a_register_whose_text_does_not_parse_replays_nothing() {
+    let mut ed = editor_from("-[a]>bcd\n");
+    ed.state.registers.write_text('3', ps(&["i<bogus>"]));
     let before = state(&ed);
 
-    // Write text (not a macro) directly into register '0', then try to replay.
-    ed.state.registers.write_text('0', ps(&["some text"]));
     ed.handle_key(key('q'));
-    assert!(reading_char(&ed));
-    ed.handle_key(key('0'));
-    assert!(!reading_char(&ed));
-    assert!(
-        !ed.state.macros.has_queued_keys(),
-        "text register must not enqueue any keys"
-    );
-    assert_eq!(state(&ed), before, "state must be unchanged");
+    ed.handle_key(key('3'));
+
+    assert!(!ed.state.macros.has_queued_keys());
+    assert_eq!(state(&ed), before);
+    let reported = "cannot replay register '3': unrecognised key name 'bogus'";
+    assert!(has_error(&ed, reported), "{:?}", error_log(&ed));
+    assert_eq!(status(&ed), reported);
+}
+
+/// A register of several pieces replays them joined, as a paste into one
+/// cursor joins them.
+#[test]
+fn a_register_of_several_pieces_replays_them_joined() {
+    let mut ed = editor_from("-[a]>bcd\n");
+    ed.state.registers.write_text('3', ps(&["ia", "b<esc>"]));
+    ed.feed_key(key('q'));
+    ed.feed_key(key('3'));
+    assert_eq!(ed.doc().text().to_string(), "ababcd\n");
+}
+
+/// A whole line's line break replays as Enter.
+#[test]
+fn a_whole_line_replays_its_line_break_as_enter() {
+    let mut recorded = editor_from("-[a]>bc\n");
+    recorded.state.registers.write_text('3', ps(&["ifoo\n"]));
+    recorded.feed_key(key('q'));
+    recorded.feed_key(key('3'));
+
+    let mut direct = editor_from("-[a]>bc\n");
+    for k in [key('i'), key('f'), key('o'), key('o'), key_enter()] {
+        direct.feed_key(k);
+    }
+
+    assert_eq!(state(&recorded), state(&direct));
+    assert_eq!(recorded.doc().text().to_string(), "foo\nabc\n");
 }
 
 /// Record `f` + `x` (find-char). Both keys must be captured in the macro.
@@ -371,21 +384,7 @@ fn macro_with_find_char() {
     ed.handle_key(key('x'));
     ed.handle_key(key('Q'));
 
-    let keys = ed
-        .state
-        .registers
-        .read('q')
-        .and_then(|r| r.as_macro())
-        .map(|k| k.to_vec())
-        .unwrap();
-    assert_eq!(
-        keys.len(),
-        2,
-        "macro should contain exactly 2 keys (f and x), got {:?}",
-        keys
-    );
-    assert_eq!(keys[0].code, KeyCode::Char('f'));
-    assert_eq!(keys[1].code, KeyCode::Char('x'));
+    assert_eq!(reg(&ed, 'q'), ["fx"]);
 
     // After recording, cursor is on first 'x'. Move to 'c' so replay can find next 'x'.
     ed.handle_key(key('l')); // step right to 'c'
@@ -480,9 +479,7 @@ fn dot_inside_a_macro_repeats_the_change_made_before_it() {
     ed.feed_key(key('d'));
     assert_eq!(ed.doc().text().to_string(), "b\ncd\n");
 
-    ed.state
-        .registers
-        .write_macro('q', vec![key('j'), key('.')]);
+    ed.state.registers.write_text('q', ps(&["j."]));
     ed.feed_key(key('q'));
     ed.feed_key(key('q'));
     assert_eq!(ed.doc().text().to_string(), "b\nd\n");
@@ -492,7 +489,7 @@ fn dot_inside_a_macro_repeats_the_change_made_before_it() {
 #[test]
 fn dot_after_a_macro_repeats_the_macros_last_change() {
     let mut ed = editor_from("-[a]>bcd\n");
-    ed.state.registers.write_macro('q', vec![key('d')]);
+    ed.state.registers.write_text('q', ps(&["d"]));
     ed.feed_key(key('q'));
     ed.feed_key(key('q'));
     assert_eq!(ed.doc().text().to_string(), "bcd\n");
@@ -528,20 +525,7 @@ fn macro_q_during_recording_is_captured() {
     ed.handle_key(key('Q'));
 
     // The `q` must have been captured as a recorded key.
-    let keys = ed
-        .state
-        .registers
-        .read('q')
-        .and_then(|r| r.as_macro())
-        .map(|k| k.to_vec())
-        .unwrap();
-    assert_eq!(
-        keys.len(),
-        1,
-        "macro should contain exactly 1 key (the q), got {:?}",
-        keys
-    );
-    assert_eq!(keys[0].code, KeyCode::Char('q'));
+    assert_eq!(reg(&ed, 'q'), ["q"]);
 }
 
 /// A macro containing `qq` (self-replay) must not actually replay during replay:
@@ -550,14 +534,8 @@ fn macro_q_during_recording_is_captured() {
 fn macro_recursive_replay_suppressed() {
     let mut ed = editor_from("-[a]>\nb\nc\n");
 
-    // Seed a macro `[q, q]` (self-replay) into 'q' manually.
-    ed.state.registers.write_macro(
-        'q',
-        vec![
-            KeyEvent::new(KeyCode::Char('q'), Modifiers::NONE),
-            KeyEvent::new(KeyCode::Char('q'), Modifiers::NONE),
-        ],
-    );
+    // Seed a macro `qq` (self-replay) into 'q' manually.
+    ed.state.registers.write_text('q', ps(&["qq"]));
 
     // Replay: qq. The macro contains `qq` which should be suppressed.
     ed.handle_key(key('q'));
@@ -579,29 +557,19 @@ fn macro_recursive_replay_suppressed() {
     );
 }
 
-/// `QQ Q`: record with zero keys, then stop. The register should hold an
-/// empty macro. Replaying it is a no-op.
+/// `QQ Q`: a recording of no keys empties the register, and replaying it
+/// does nothing.
 #[test]
 fn macro_empty_recording() {
     let mut ed = editor_from("-[a]>bcd\n");
+    ed.state.registers.write_text('q', ps(&["x"]));
     let before = state(&ed);
 
-    // Start and immediately stop recording.
     ed.handle_key(key('Q'));
     ed.handle_key(key('Q'));
     ed.handle_key(key('Q'));
+    assert!(ed.state.registers.read('q').is_none());
 
-    // Register 'q' should hold an empty macro (Some, but zero keys).
-    let keys = ed
-        .state
-        .registers
-        .read('q')
-        .and_then(|r| r.as_macro())
-        .map(|k| k.to_vec());
-    assert!(keys.is_some(), "register should hold a macro (not None)");
-    assert!(keys.unwrap().is_empty(), "macro should have zero keys");
-
-    // Replay: no-op.
     ed.handle_key(key('q'));
     ed.handle_key(key('q'));
     ed.drain_replay_queue();
@@ -610,6 +578,15 @@ fn macro_empty_recording() {
         before,
         "replay of empty macro must not change state"
     );
+
+    let tmp = tempfile::tempdir().unwrap();
+    let empty = run_probe(
+        &mut ed,
+        bare_host(&hume_platform::dirs::Dirs::none()),
+        tmp.path(),
+        r#"(eq? (read-register "q") #f)"#,
+    );
+    assert!(empty, "a recording of no keys reads as #f");
 }
 
 /// `Esc` while recording should be captured as a key (stopping insert/extend),
@@ -637,23 +614,7 @@ fn macro_esc_during_recording_is_captured() {
     ed.handle_key(key('Q'));
     assert!(ed.state.macros.recording_register().is_none());
 
-    // Macro should contain Esc and j.
-    let keys = ed
-        .state
-        .registers
-        .read('q')
-        .and_then(|r| r.as_macro())
-        .map(|k| k.to_vec())
-        .unwrap();
-    assert_eq!(
-        keys.len(),
-        2,
-        "expected [Esc, j], got {} keys: {:?}",
-        keys.len(),
-        keys
-    );
-    assert_eq!(keys[0].code, KeyCode::Escape);
-    assert_eq!(keys[1].code, KeyCode::Char('j'));
+    assert_eq!(reg(&ed, 'q'), ["<esc>j"]);
 }
 
 /// A count prefix before `Q` (e.g. `3Qq`) must not leak into the recording
@@ -737,14 +698,7 @@ fn macro_q1_replay_after_undo() {
     // Q: stop recording
     ed.handle_key(key('Q'));
     assert!(ed.state.macros.recording_register().is_none());
-    assert!(
-        ed.state
-            .registers
-            .read('1')
-            .and_then(|r| r.as_macro())
-            .is_some(),
-        "macro saved"
-    );
+    assert_eq!(reg(&ed, '1'), ["wcx<esc>"]);
 
     // Undo the edit
     ed.handle_key(key('u'));
@@ -769,10 +723,8 @@ fn macro_with_two_pastes_does_not_panic() {
     // Push "AB" onto the ring by deleting it.
     ed.handle_key(key('d')); // kill "AB"; ring head = "AB"; buffer = "-[C]>D\n"
 
-    // Seed a macro [p, p] (two consecutive pastes) into register 'q'.
-    ed.state
-        .registers
-        .write_macro('q', vec![key('p'), key('p')]);
+    // Seed a macro of two consecutive pastes into register 'q'.
+    ed.state.registers.write_text('q', ps(&["pp"]));
 
     // Replay: qq + drain. Must not panic.
     ed.handle_key(key('q'));
@@ -798,11 +750,9 @@ fn dot_inside_macro_replay_fires_drain() {
     // Four chars so deletes leave visible residue.
     let mut ed = editor_from("-[a]>bcde\n");
 
-    // Record a macro ["d", "."]: d deletes, then . repeats the delete.
+    // Record a macro `d.`: d deletes, then . repeats the delete.
     // Seed directly to avoid mutating the buffer during the recording phase.
-    ed.state
-        .registers
-        .write_macro('q', vec![key('d'), key('.')]);
+    ed.state.registers.write_text('q', ps(&["d."]));
 
     // Replay: qq + drain. The doc comment above explains what each replayed
     // key does inside `drain_replay_queue`'s loop.
@@ -824,44 +774,42 @@ fn dot_inside_macro_replay_fires_drain() {
     );
 }
 
-/// A macro register can hold a raw `KeyEvent` from a non-conformant delivery
-/// (the uppercase codepoint with SHIFT still set, per `handle_normal`'s doc
-/// comment), however it got recorded. Replaying it must resolve identically
-/// to a live press of the same key delivered cleanly: the stored key routes
-/// back through `handle_key`, which applies the same SHIFT-strip and trie
-/// canonicalization it would for any live keypress.
-///
-/// The register is written directly (rather than via `QQ...Q` recording) so
-/// this test isolates the replay path from live dispatch during recording:
-/// `non_conformant_i` here is never dispatched except through replay.
+/// A key delivered as its uppercase codepoint with SHIFT still set (per
+/// `handle_normal`'s doc comment) records as the letter, and replays as a
+/// clean press of it resolves.
 #[test]
 fn macro_replay_resolves_non_conformant_shift_delivery_like_clean_press() {
-    use termina::event::{KeyCode, KeyEvent, Modifiers};
-
     let non_conformant_i = KeyEvent::new(KeyCode::Char('I'), Modifiers::SHIFT);
 
-    let mut recorded = editor_from("-[a]>bcd\n");
-    recorded
-        .state
-        .registers
-        .write_macro('q', vec![non_conformant_i]);
+    let mut recorded = editor_from("ab-[c]>d\n");
+    for k in [
+        key('Q'),
+        key('Q'),
+        non_conformant_i,
+        key('x'),
+        key_esc(),
+        key('Q'),
+    ] {
+        recorded.handle_key(k);
+    }
+    assert_eq!(reg(&recorded, 'q'), ["Ix<esc>"]);
+    recorded.handle_key(key('u'));
+    assert_eq!(recorded.doc().text().to_string(), "abcd\n");
     recorded.handle_key(key('q'));
     recorded.handle_key(key('q'));
     recorded.drain_replay_queue();
 
-    let mut direct = editor_from("-[a]>bcd\n");
-    direct.handle_key(key('I'));
+    let mut direct = editor_from("ab-[c]>d\n");
+    for k in [key('I'), key('x'), key_esc()] {
+        direct.handle_key(k);
+    }
 
+    assert_eq!(recorded.doc().text().to_string(), "xabcd\n");
     assert_eq!(
-        recorded.state.mode(),
-        direct.state.mode(),
-        "mode must match"
+        recorded.doc().text().to_string(),
+        direct.doc().text().to_string()
     );
-    assert_eq!(
-        recorded.current_view().primary().head().offset(),
-        direct.current_view().primary().head().offset(),
-        "cursor position must match"
-    );
+    assert_eq!(recorded.state.mode(), direct.state.mode());
 }
 
 /// A hook a macro's own early key queues must run before the macro's later
@@ -889,7 +837,7 @@ fn macro_replay_runs_a_replayed_keys_own_hook_before_the_next_replayed_key() {
     recorded
         .state
         .registers
-        .write_macro('q', vec![key('i'), key_tab(), key_esc()]);
+        .write_text('q', ps(&["i<tab><esc>"]));
     recorded.handle_key(key('q'));
     recorded.handle_key(key('q'));
     recorded.drain_replay_queue();
@@ -955,4 +903,104 @@ fn macro_ending_mid_read_keeps_its_change() {
     ed.feed_key(key('h'));
     ed.feed_key(key('.'));
     assert_eq!(ed.doc().text().to_string(), "(z)ello\n(z)orld\n");
+}
+
+/// A recorded macro holding a `"`-prefixed paste and a `.` replays as
+/// typing its keys again does.
+#[test]
+fn a_recorded_paste_and_dot_replay_as_typed() {
+    const START: &str = "-[a]>bc\nxyz\nuvw\nrst\n";
+    let keys = ['d', '"', '3', 'P', 'j', '.'];
+
+    let mut recorded = editor_from(START);
+    recorded.state.registers.write_text('3', ps(&["Q"]));
+    recorded.feed_key(key('Q'));
+    recorded.feed_key(key('Q'));
+    for k in keys {
+        recorded.feed_key(key(k));
+    }
+    recorded.feed_key(key('Q'));
+    assert_eq!(reg(&recorded, 'q'), ["d\"3Pj."]);
+    recorded.feed_key(key('j'));
+    recorded.feed_key(key('q'));
+    recorded.feed_key(key('q'));
+
+    let mut direct = editor_from(START);
+    direct.state.registers.write_text('3', ps(&["Q"]));
+    for k in keys.into_iter().chain(['j']).chain(keys) {
+        direct.feed_key(key(k));
+    }
+
+    assert_eq!(state(&recorded), state(&direct));
+}
+
+/// A whole line yanked with `x"3y` replays its line break as Enter.
+#[test]
+fn a_yanked_line_replays_as_its_keys_and_enter() {
+    let mut recorded = editor_from("-[i]>foo\nabc\n");
+    for k in ['x', '"', '3', 'y', 'j'] {
+        recorded.feed_key(key(k));
+    }
+    assert_eq!(reg(&recorded, '3'), ["ifoo\n"]);
+    let before = state(&recorded);
+    recorded.feed_key(key('q'));
+    recorded.feed_key(key('3'));
+
+    let mut direct = editor_from(&before);
+    for k in [key('i'), key('f'), key('o'), key('o'), key_enter()] {
+        direct.feed_key(k);
+    }
+    assert_eq!(state(&recorded), state(&direct));
+}
+
+/// A yank of two selections replays its pieces joined.
+#[test]
+fn a_two_selection_yank_replays_its_pieces_joined() {
+    let mut recorded = editor_from("-{ia}>\n-[bc]>\n");
+    for k in ['"', '3', 'y'] {
+        recorded.feed_key(key(k));
+    }
+    assert_eq!(reg(&recorded, '3'), ["ia", "bc"]);
+    let before = state(&recorded);
+    recorded.feed_key(key('q'));
+    recorded.feed_key(key('3'));
+
+    let mut direct = editor_from(&before);
+    for k in "iabc".chars() {
+        direct.feed_key(key(k));
+    }
+    assert_eq!(state(&recorded), state(&direct));
+}
+
+/// A recorded macro pasted with `"qp`, edited, and yanked back with `"qy`
+/// replays the edited keys.
+#[test]
+fn a_macro_pasted_edited_and_yanked_back_replays_the_edit() {
+    let mut ed = editor_from("-[a]>bc\n");
+    for k in [key('Q'), key('Q'), key('i'), key('x'), key_esc(), key('Q')] {
+        ed.feed_key(k);
+    }
+    assert_eq!(reg(&ed, 'q'), ["ix<esc>"]);
+
+    for k in [key('o'), key_esc(), key('"'), key('q'), key('p')] {
+        ed.feed_key(k);
+    }
+    for k in [key('s'), key('x'), key_enter(), key('r'), key('y')] {
+        ed.feed_key(k);
+    }
+    for k in ['x', '"', 'q', 'y', 'x', 'd'] {
+        ed.feed_key(key(k));
+    }
+    assert_eq!(reg(&ed, 'q'), ["iy<esc>\n"]);
+
+    let before = state(&ed);
+    ed.feed_key(key('q'));
+    ed.feed_key(key('q'));
+
+    let mut direct = editor_from(&before);
+    for k in [key('i'), key('y'), key_esc(), key_enter()] {
+        direct.feed_key(k);
+    }
+    assert_eq!(state(&ed), state(&direct));
+    assert!(ed.doc().text().to_string().contains('y'));
 }

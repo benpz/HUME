@@ -10,6 +10,7 @@
 - A `"` register applies only to the command right after it, as a count does.
 - `"q` names the macro register like any other: `"qy` yanks into it and `"qp` pastes it. `read-register` and `write-register!` take it too.
 - `p` and `P` take a count: `3p` pastes the text three times.
+- A recorded macro is stored in its register as text such as `wbc<esc>`, so `"qp` pastes it and `"qy` stores edited text back. See [Macros](user-manual/docs/copy-and-paste.md#macros). A session saved by an earlier version is not restored.
 - `_` drops the selections that hold only whitespace.
 - `s` can split selections on a regex, and keep or drop the selections that match one.
 - `#` pairs tags as the language's grammar parses them, where the grammar supports tags.
@@ -29,7 +30,9 @@
 - `define-typed-command!` refuses `#:complete` on a procedure that takes no argument: give the procedure an `arg` parameter, or drop `#:complete`.
 - `define-command!` and `define-typed-command!` raise for a procedure that needs more than three arguments, rather than failing when the command runs. An editor command whose arguments after `(pane count extend)` are optional now runs from a key: make a procedure that needs more a script function with `define-function!`.
 - `write-register!` with no text empties the register, and `read-register` then answers `#f`.
+- `read-register` answers a recorded macro's keys as text, and `write-register!` can write a macro.
 - `bind-key!` and `--keys` take the `super-`, `hyper-` and `meta-` modifiers, function keys past `f12`, and names for the lock, media and modifier keys. Lists of keys show Enter as `ret`.
+- In `--keys`, a line break presses Enter and a tab presses Tab, and any other control character is an error: write that key's name in angle brackets instead.
 - An `on-paste` handler that returns `""` leaves that selection as it is, rather than deleting it.
 - `core:markdown`'s `m i |` and `m |` select a blank cell's whole width, rather than its last blank.
 

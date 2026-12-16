@@ -184,25 +184,28 @@ fn read_register_unwritten_returns_false() {
     assert!(fired, "an unwritten register must read as #f");
 }
 
-/// A register holding a recorded macro reads as `#f`, indistinguishable
-/// from empty, since there is no wire format yet for a `Vec<KeyEvent>`. See
-/// `registers.rs`'s (the builtins module) doc comment for the *why*.
+/// A recorded macro reads as a list of its text, and writing that list back
+/// replays the same keys.
 #[test]
-fn read_register_holding_a_macro_returns_false() {
+fn a_recorded_macro_reads_as_its_text_and_writes_back() {
     let tmp = tempfile::tempdir().unwrap();
-    let mut ed = editor_from("-[a]>\n");
-    ed.state.registers.write_macro('3', Vec::new());
+    let mut ed = editor_from("-[a]>bc\n");
+    for k in [key('Q'), key('Q'), key('i'), key('x'), key_esc(), key('Q')] {
+        ed.feed_key(k);
+    }
 
     let fired = run_probe(
         &mut ed,
         bare_host(&Dirs::none()),
         tmp.path(),
-        r#"(eq? (read-register "3") #f)"#,
+        r#"(begin (write-register! "q" (read-register "q"))
+                  (equal? (read-register "q") (list "ix<esc>")))"#,
     );
-    assert!(
-        fired,
-        "a macro register must read as #f, not raise or panic"
-    );
+    assert!(fired);
+
+    ed.feed_key(key('q'));
+    ed.feed_key(key('q'));
+    assert_eq!(ed.doc().text().to_string(), "xxabc\n");
 }
 
 /// Writing values with no text empties a register: it reads as one never

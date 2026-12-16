@@ -11,11 +11,10 @@ use hume_core::{BufferId, PaneId};
 use hume_editing::selection::SelectionsSnapshot;
 use hume_engine::pane::{WrapMode, WrapOverride};
 use hume_engine::pipeline::{Direction, EngineView, LayoutTree, SplitShare};
-use hume_ops::register::{MACRO_REGISTERS, RegisterContent, Shape};
+use hume_ops::register::{MACRO_REGISTERS, Shape};
 use serde::{Deserialize, Serialize};
 use slotmap::SecondaryMap;
 
-use super::keys::SavedKey;
 use crate::editor::EditorState;
 use crate::editor::jump_list::kept_with_cursor;
 use crate::editor::minibuf::history::HistoryKind;
@@ -30,7 +29,8 @@ pub(super) struct SessionSnapshot {
     /// The tabs in display order.
     pub(super) tabs: Vec<TabSnapshot>,
     pub(super) current_tab: usize,
-    pub(super) registers: Vec<(char, RegisterSnapshot)>,
+    /// Each kept register's pieces: each one's text and shape.
+    pub(super) registers: Vec<(char, Vec<(String, ShapeSnapshot)>)>,
     pub(super) search: Option<String>,
     /// Each prompt's history, oldest entry first.
     pub(super) history: Vec<(HistoryKind, Vec<String>)>,
@@ -111,13 +111,6 @@ pub(super) enum WrapModeSnapshot {
     Indent(u16),
 }
 
-#[derive(Debug, Serialize, Deserialize)]
-pub(super) enum RegisterSnapshot {
-    /// Each piece's text and shape.
-    Text(Vec<(String, ShapeSnapshot)>),
-    Macro(Vec<SavedKey>),
-}
-
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub(super) enum ShapeSnapshot {
     Charwise,
@@ -183,18 +176,14 @@ impl SessionSnapshot {
         let registers = MACRO_REGISTERS
             .into_iter()
             .filter_map(|name| {
-                let content = match state.registers.read(name)?.content() {
-                    RegisterContent::Text(pieces) => RegisterSnapshot::Text(
-                        pieces
-                            .iter()
-                            .map(|p| (p.text().to_owned(), p.shape().into()))
-                            .collect(),
-                    ),
-                    RegisterContent::Macro(keys) => {
-                        RegisterSnapshot::Macro(keys.iter().copied().map(SavedKey::from).collect())
-                    }
-                };
-                Some((name, content))
+                let pieces = state.registers.read(name)?;
+                Some((
+                    name,
+                    pieces
+                        .iter()
+                        .map(|p| (p.text().to_owned(), p.shape().into()))
+                        .collect(),
+                ))
             })
             .collect();
         Self {

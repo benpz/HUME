@@ -339,6 +339,20 @@ fn stream_modified_gt() {
         vec![alt(KeyCode::Char('>')), key(KeyCode::Char('x'))]
     );
     assert!(stream("<ctrl->").is_err());
+    assert!(stream("<>>").is_err());
+}
+
+/// An error names the character it is at, counted from 1, not its byte.
+#[test]
+fn stream_errors_count_characters() {
+    assert_eq!(
+        stream("iéé\u{7}"),
+        Err("control character U+0007 at character 4".to_owned())
+    );
+    assert_eq!(
+        stream("éé<esc"),
+        Err("unclosed '<' at character 3".to_owned())
+    );
 }
 
 #[test]
@@ -485,4 +499,33 @@ fn key_name_spells_aliases_one_way() {
 fn key_name_keeps_the_shift_of_a_non_ascii_uppercase_letter() {
     let parsed = parse_single_key("shift-É").unwrap();
     assert_eq!(parse_single_key(&key_name(&parsed)).unwrap(), parsed);
+}
+
+/// A character with no modifier is itself, `<` aside; every other key is its
+/// name in brackets, with the modifiers a binding reads.
+#[test]
+fn a_key_stream_spells_characters_as_themselves_and_other_keys_by_name() {
+    let keys = [
+        key(KeyCode::Char('i')),
+        key(KeyCode::Char(' ')),
+        key(KeyCode::Escape),
+        ctrl(KeyCode::Char('a')),
+        key(KeyCode::Char('<')),
+        key(KeyCode::Char('>')),
+        key(KeyCode::Enter),
+        key(KeyCode::Tab),
+        shift(KeyCode::Char('A')),
+        shift(KeyCode::Char('É')),
+        ctrl(KeyCode::Char('>')),
+        alt(KeyCode::Char('<')),
+        shift(KeyCode::BackTab),
+        key(KeyCode::Function(13)),
+        key(KeyCode::Char('é')),
+        KeyEvent::new(KeyCode::Char('x'), Modifiers::CAPS_LOCK),
+        KeyEvent::new(KeyCode::Char('x'), Modifiers::META),
+    ];
+    insta::assert_snapshot!(
+        key_stream_text(&keys),
+        @"i <esc><ctrl-a><lt>><ret><tab>A<shift-É><ctrl->><alt-<><shift-tab><f13>éx<meta-x>"
+    );
 }

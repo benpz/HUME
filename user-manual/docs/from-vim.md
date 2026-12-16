@@ -256,7 +256,7 @@ Vim records with `q` and plays with `@`; HUME starts and stops recording with `Q
 | `@a` | `q` + register |
 | `@@` | *(none)*: use `q` + register again |
 
-Valid macro registers are `q` and `0`–`9`. The default is `q`: record with `Q Q`, play with `q q`. See [Macros](editing.md#macros).
+Valid macro registers are `q` and `0`–`9`. The default is `q`: record with `Q Q`, play with `q q`. As in Vim, a macro is text in its register, so `"qp` pastes it and `"qy` stores edited text back, but special keys are written by name in angle brackets (`<esc>`, `<ctrl-x>`) rather than as control characters. See [Macros](copy-and-paste.md#macros).
 
 ### Dot-repeat
 

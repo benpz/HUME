@@ -203,9 +203,7 @@ fn dot_after_macro_leaves_insert_open_repeats_the_macros_own_session() {
     ed.feed_key(key('d')); // stamps "delete", must not survive the macro below
     assert_eq!(ed.doc().text().to_string(), "yz\nabc\n");
 
-    ed.state
-        .registers
-        .write_macro('q', vec![key('i'), key('f'), key('o'), key('o'), key_esc()]);
+    ed.state.registers.write_text('q', ps(&["ifoo<esc>"]));
     ed.feed_key(key('q'));
     ed.feed_key(key('q'));
     ed.settle();

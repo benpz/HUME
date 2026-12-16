@@ -1,9 +1,12 @@
 //! Keyboard macros: the recording in progress, and the replay queue drained
-//! through the normal event path.
+//! through the normal event path. A register holds a macro as the
+//! key-stream text of its keys (`hume_scripting::key_stream_text`), so a
+//! recording, a yank and a script's write all replay the same way.
 
 use std::collections::VecDeque;
 
-use hume_core::Count;
+use hume_core::{Count, Severity};
+use hume_ops::register::{Piece, Pieces, Shape};
 
 use termina::event::{Event as TerminalEvent, KeyEvent};
 
@@ -92,11 +95,32 @@ impl MacroState {
 }
 
 impl EditorState {
-    /// Queue the keys of the macro in `reg` for replay, `count` times over.
-    /// No-op when the register is empty or holds text rather than a macro.
+    /// End the recording in progress, if there is one, and store its keys in
+    /// its register as one inline piece of key-stream text; a recording of
+    /// no keys empties the register. `false` when nothing was recording.
+    pub(in crate::editor) fn stop_macro_recording(&mut self) -> bool {
+        let Some((reg, keys)) = self.macros.stop_recording() else {
+            return false;
+        };
+        let text = hume_scripting::key_stream_text(&keys);
+        self.write_register(reg, Pieces::new([Piece::new(text, Shape::Charwise)]));
+        true
+    }
+
+    /// Queue the keys `reg`'s text spells for replay, `count` times over:
+    /// its pieces joined as a paste into one cursor joins them, read as a
+    /// key stream once. Text that does not read as keys is reported and
+    /// queues nothing. No-op when the register is empty.
     pub(in crate::editor) fn enqueue_macro_replay(&mut self, reg: char, count: Count) {
-        if let Some(keys) = self.registers.read(reg).and_then(|r| r.as_macro()) {
-            self.macros.enqueue(keys, count);
+        let Some(pieces) = self.registers.read(reg) else {
+            return;
+        };
+        match hume_scripting::parse_key_stream(pieces.joined().text()) {
+            Ok(keys) => self.macros.enqueue(&keys, count),
+            Err(e) => self.report(
+                Severity::Error,
+                format!("cannot replay register '{reg}': {e}"),
+            ),
         }
     }
 }

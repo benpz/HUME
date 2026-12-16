@@ -411,7 +411,7 @@ For example, a key that inserts the working directory, in Insert mode and on the
 
 Both use the same list shape. A string a script writes pastes as whole lines when it ends in a newline, inline otherwise. So `(write-register! "3" (read-register "3"))` keeps the text but loses the shape of an entry that was yanked inline and happens to end in a newline.
 
-Valid names are `0`–`9`, `q` (the default macro register), `k` (kill-ring head), `c` (system clipboard), and `b` (black hole), the set the [`"` register prefix](copy-and-paste.md#register-prefix) accepts. Writing `k` acts like a yank to the kill ring, so values with no text add nothing to it. Writing `b` discards the values, with no message. Reading an unwritten register, `b`, a register holding a recorded macro, or `c` while the system clipboard holds no text answers `#f`.
+Valid names are `0`–`9`, `q` (the default macro register), `k` (kill-ring head), `c` (system clipboard), and `b` (black hole), the set the [`"` register prefix](copy-and-paste.md#register-prefix) accepts. Writing `k` acts like a yank to the kill ring, so values with no text add nothing to it. Writing `b` discards the values, with no message. Reading an unwritten register, `b`, or `c` while the system clipboard holds no text answers `#f`. A recorded macro reads as a list of one string, its keys in the notation [Macros](copy-and-paste.md#macros) describes, and text written to `q` or `0`–`9` replays as the keys it spells.
 
 ## Language & syntax
 

@@ -2,7 +2,6 @@ use std::collections::VecDeque;
 use std::ops::Deref;
 
 use rustc_hash::FxHashMap;
-use termina::event::KeyEvent;
 
 use hume_editing::text::normalize_line_endings_owned;
 
@@ -72,17 +71,34 @@ pub fn is_valid_macro_register(ch: char) -> bool {
     MACRO_REGISTERS.contains(&ch)
 }
 
-/// Returns `true` if `ch` is a valid register name for the `"<reg>` prefix.
-///
-/// Accepts the numbered storage registers (`0`–`9`), the macro register
-/// (`q`), kill-ring head (`k`), black hole (`b`), and clipboard (`c`). The
+/// The registers the `"<reg>` prefix names besides [`MACRO_REGISTERS`]:
+/// kill-ring head (`k`), clipboard (`c`) and black hole (`b`).
+const OTHER_PREFIX_REGISTERS: [char; 3] =
+    [KILL_RING_REGISTER, CLIPBOARD_REGISTER, BLACK_HOLE_REGISTER];
+
+/// Returns `true` if `ch` is a valid register name for the `"<reg>` prefix:
+/// one of [`MACRO_REGISTERS`], so a macro can be pasted, edited and yanked
+/// back, or kill-ring head (`k`), clipboard (`c`) or black hole (`b`). The
 /// search register (`s`) is read and written by search alone.
 pub fn is_valid_register_name(ch: char) -> bool {
-    ch.is_ascii_digit()
-        || ch == MACRO_REGISTER
-        || ch == KILL_RING_REGISTER
-        || ch == CLIPBOARD_REGISTER
-        || ch == BLACK_HOLE_REGISTER
+    is_valid_macro_register(ch) || OTHER_PREFIX_REGISTERS.contains(&ch)
+}
+
+/// The names [`is_valid_register_name`] accepts, as a message lists them:
+/// the digits as one range, then each other name (`0-9, q, k, c, b`).
+pub fn register_names() -> String {
+    let names = MACRO_REGISTERS.iter().chain(&OTHER_PREFIX_REGISTERS);
+    let digits = || names.clone().filter(|c| c.is_ascii_digit());
+    let (first, last) = digits()
+        .min()
+        .zip(digits().max())
+        .expect("MACRO_REGISTERS holds the digit registers");
+    let mut text = format!("{first}-{last}");
+    for name in names.filter(|c| !c.is_ascii_digit()) {
+        text.push_str(", ");
+        text.push(*name);
+    }
+    text
 }
 
 /// How a piece of register text pastes: as whole lines, or inline.
@@ -171,6 +187,16 @@ impl Pieces {
     pub fn new<P: Into<Piece>>(values: impl IntoIterator<Item = P>) -> Option<Self> {
         let pieces: Vec<Piece> = values.into_iter().map(Into::into).collect();
         pieces.iter().any(|p| !p.is_empty()).then_some(Self(pieces))
+    }
+
+    /// The pieces as one, as a paste places them when the selections don't
+    /// match the pieces one for one: their texts concatenated, in the shape
+    /// of the last.
+    pub fn joined(&self) -> Piece {
+        Piece::new(
+            self.0.iter().map(Piece::text).collect::<String>(),
+            self.last().shape(),
+        )
     }
 
     /// The pieces of `values` for a test fixture. Panics when no value has
@@ -287,57 +313,10 @@ impl From<&str> for Piece {
     }
 }
 
-/// The content of a register: either yanked text or a recorded macro.
-///
-/// Registers are single-slot: the last write wins. Writing a macro to a register
-/// that previously held text replaces it (and vice-versa).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RegisterContent {
-    /// Yanked text: one [`Piece`] per selection that was active at yank time,
-    /// in document order. A single-cursor yank produces one piece.
-    Text(Pieces),
-    /// A recorded macro: the raw sequence of key events captured during recording.
-    Macro(Vec<KeyEvent>),
-}
-
-/// One named register.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Register {
-    content: RegisterContent,
-}
-
-impl Register {
-    fn new(content: RegisterContent) -> Self {
-        Self { content }
-    }
-
-    /// This register's text or macro.
-    pub fn content(&self) -> &RegisterContent {
-        &self.content
-    }
-
-    /// If this register holds text, borrow its pieces. Returns `None` for macro registers.
-    ///
-    /// Callers that try to paste a macro register get `None` and treat it as a no-op.
-    pub fn as_pieces(&self) -> Option<&Pieces> {
-        match &self.content {
-            RegisterContent::Text(v) => Some(v),
-            RegisterContent::Macro(_) => None,
-        }
-    }
-
-    /// If this register holds a recorded macro, borrow the key slice. Returns `None` for text registers.
-    pub fn as_macro(&self) -> Option<&[KeyEvent]> {
-        match &self.content {
-            RegisterContent::Macro(keys) => Some(keys),
-            RegisterContent::Text(_) => None,
-        }
-    }
-}
-
 /// The full collection of named registers.
 ///
-/// Each register holds a [`RegisterContent`]: either yanked text or a recorded macro.
+/// Each register holds [`Pieces`] of text, a recorded macro's included: its
+/// keys as the key-stream text replay parses.
 ///
 /// Special registers (enforced here):
 /// - `BLACK_HOLE_REGISTER` (`'b'`): writes discarded silently; reads return `None`.
@@ -347,7 +326,7 @@ impl Register {
 /// above; their behaviour is wired in the editor layer.
 #[derive(Debug, Clone, Default)]
 pub struct RegisterSet {
-    registers: FxHashMap<char, Register>,
+    registers: FxHashMap<char, Pieces>,
     /// The OS clipboard's text as HUME last wrote it or took it in, raw.
     /// Compared on read to detect external modifications: when the clipboard
     /// content matches this blob the in-memory `'c'` register is in sync and
@@ -370,7 +349,7 @@ impl RegisterSet {
     ///
     /// Returns `None` for the black-hole register and for any register that has
     /// not been written yet.
-    pub fn read(&self, name: char) -> Option<&Register> {
+    pub fn read(&self, name: char) -> Option<&Pieces> {
         if name == BLACK_HOLE_REGISTER {
             return None;
         }
@@ -381,7 +360,10 @@ impl RegisterSet {
     ///
     /// Writes to the black-hole register (`'b'`) are silently discarded.
     pub fn write_text(&mut self, name: char, pieces: Pieces) {
-        self.write(name, RegisterContent::Text(pieces));
+        if name == BLACK_HOLE_REGISTER {
+            return;
+        }
+        self.registers.insert(name, pieces);
     }
 
     /// Write `pieces` to a register as [`Self::write_text`] does, or empty
@@ -442,20 +424,6 @@ impl RegisterSet {
         Some(pieces)
     }
 
-    /// Write a recorded macro to a register, replacing its previous contents.
-    ///
-    /// Writes to the black-hole register (`'b'`) are silently discarded.
-    pub fn write_macro(&mut self, name: char, keys: Vec<KeyEvent>) {
-        self.write(name, RegisterContent::Macro(keys));
-    }
-
-    fn write(&mut self, name: char, content: RegisterContent) {
-        if name == BLACK_HOLE_REGISTER {
-            return;
-        }
-        self.registers.insert(name, Register::new(content));
-    }
-
     /// Whether `raw`, the OS clipboard's text as read, is the text HUME last
     /// wrote or took in, or the text a failed write left there. Reading the
     /// written text shows it replaced what the failed write left, which is
@@ -474,13 +442,10 @@ impl RegisterSet {
         self.clipboard_blob.as_deref()
     }
 
-    /// The last search pattern, or `None` when unset (or when the slot was
-    /// overwritten with a macro). Single-source for the `'s'` register's
-    /// one-piece encoding; callers deal in `&str`.
+    /// The last search pattern, or `None` when unset. Single-source for the
+    /// `'s'` register's one-piece encoding; callers deal in `&str`.
     pub fn search_register(&self) -> Option<&str> {
-        self.read(SEARCH_REGISTER)
-            .and_then(Register::as_pieces)
-            .map(|v| v.first().text())
+        self.read(SEARCH_REGISTER).map(|v| v.first().text())
     }
 
     /// Record `pattern` as the last search pattern; an empty one leaves

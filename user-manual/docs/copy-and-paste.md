@@ -108,8 +108,8 @@ These registers are addressable via `"`:
 | `c` | System clipboard |
 | `b` | Black hole: writes are discarded, reads return nothing |
 
-::: warning Numbered registers are shared with macros
-`"3y` and `Q 3` write to the same slot, and the last write wins: recording a macro into `3` overwrites text you stored there, and yanking into `3` destroys the macro. Keep the two uses on separate numbers.
+::: warning Macros share their registers with text
+`"3y` and `Q 3` write to the same slot, and the last write wins: recording a macro into `3` overwrites text you stored there, and yanking into `3` replaces the macro. Keep the two uses on separate registers.
 :::
 
 One further register exists but can't be named through the `"` prefix: `s`, the search register. It holds the last search pattern, written by `/`, `?`, `*` and `Ctrl-/`, and reused when you repeat the search.
@@ -117,6 +117,8 @@ One further register exists but can't be named through the `"` prefix: `s`, the 
 ## Macros
 
 A macro records a sequence of keys into a register and replays it: `Q` starts and stops recording, `q` replays. The keys are listed under [Macros](editing.md#macros) in Editing. Register `q` is the default; `0`–`9` work too and are shared with yanked text, as the warning above explains.
+
+A recorded macro is text in its register, one line of the keys you pressed: a character you type is itself, and any other key is its name in angle brackets, as in `wbc<esc>` or `<ctrl-x>`, with `<lt>` for `<`. The names are those of the [key-string grammar](configuration.md#key-string-grammar). So `"qp` pastes the macro in `q` as text, and after you edit it, `"qy` puts it back for `q q` to replay. Any text in `q` or `0`–`9` replays as the keys it spells, a line break as Enter and a tab as Tab. Text yanked from several selections replays as one, the pieces joined as a paste into one cursor joins them. Text that doesn't spell keys, such as an unknown name in angle brackets, replays nothing, and the status line says why.
 
 Recording and replay are ignored while a macro is already replaying, and replay while one is recording, so a macro can't record itself or nest. In a read-only buffer a macro still moves the selections, and each edit it makes is refused.
 

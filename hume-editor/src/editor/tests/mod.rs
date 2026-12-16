@@ -1375,7 +1375,6 @@ fn reg(ed: &Editor, name: char) -> Vec<String> {
     ed.state
         .registers
         .read(name)
-        .and_then(|r| r.as_pieces())
         .map(|pieces| pieces.iter().map(|piece| piece.text().to_owned()).collect())
         .unwrap_or_default()
 }

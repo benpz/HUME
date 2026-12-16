@@ -1,6 +1,6 @@
 //! The register procedures.
 
-use hume_ops::register::is_valid_register_name;
+use hume_ops::register::{is_valid_register_name, register_names};
 
 use crate::run_state::RunState;
 
@@ -23,7 +23,10 @@ fn register_arg(name: &str) -> Result<char, String> {
         ));
     };
     if !is_valid_register_name(reg) {
-        return Err(format!("invalid register '{reg}'; valid: 0-9, q, k, c, b"));
+        return Err(format!(
+            "invalid register '{reg}'; valid: {}",
+            register_names()
+        ));
     }
     Ok(reg)
 }
@@ -35,7 +38,7 @@ pub(crate) fn register_name(name: &str) -> bool {
 }
 
 /// The contents of `name` as one string per selection, `None` when it is
-/// empty, is the black hole, or holds a recorded macro.
+/// empty or is the black hole.
 pub(crate) fn read_register(
     run: &mut RunState<'_>,
     name: &str,

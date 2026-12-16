@@ -7,8 +7,7 @@ use hume_ops::register::Pieces;
 use hume_scripting::host::{RegisterReads, RegisterWrites};
 
 impl<'a> RegisterReads for EditorHostImpl<'a> {
-    /// The black-hole register and a register holding a macro read as `#f`,
-    /// the same as an empty one.
+    /// The black-hole register reads as `#f`, the same as an empty one.
     fn read_register(&mut self, name: char) -> Option<Vec<String>> {
         let (pieces, warn) = self.state.read_register(name);
         if let Some(w) = warn {

@@ -1,5 +1,7 @@
 use super::*;
-use termina::event::{KeyCode, KeyEvent, KeyEventKind, KeyEventState, Modifiers};
+use termina::event::{
+    KeyCode, KeyEvent, KeyEventKind, KeyEventState, MediaKeyCode, ModifierKeyCode, Modifiers,
+};
 
 // ── canonical() ────────────────────────────────────────────────────────────
 
@@ -242,4 +244,217 @@ fn key_names_tell_binding_identities_apart() {
             );
         }
     }
+}
+
+/// Which `KeyCode` variant `code` is. A variant termina adds fails to
+/// compile here, so [`every_key_reads_back_from_its_stream_text`] cannot
+/// skip it.
+fn key_code_variant(code: KeyCode) -> usize {
+    match code {
+        KeyCode::Char(_) => 0,
+        KeyCode::Enter => 1,
+        KeyCode::Backspace => 2,
+        KeyCode::Tab => 3,
+        KeyCode::Escape => 4,
+        KeyCode::Left => 5,
+        KeyCode::Right => 6,
+        KeyCode::Up => 7,
+        KeyCode::Down => 8,
+        KeyCode::Home => 9,
+        KeyCode::End => 10,
+        KeyCode::BackTab => 11,
+        KeyCode::PageUp => 12,
+        KeyCode::PageDown => 13,
+        KeyCode::Insert => 14,
+        KeyCode::Delete => 15,
+        KeyCode::KeypadBegin => 16,
+        KeyCode::CapsLock => 17,
+        KeyCode::ScrollLock => 18,
+        KeyCode::NumLock => 19,
+        KeyCode::PrintScreen => 20,
+        KeyCode::Pause => 21,
+        KeyCode::Menu => 22,
+        KeyCode::Null => 23,
+        KeyCode::Function(_) => 24,
+        KeyCode::Modifier(m) => 25 + modifier_key_variant(m),
+        KeyCode::Media(m) => 25 + MODIFIER_KEYS + media_key_variant(m),
+    }
+}
+
+const MODIFIER_KEYS: usize = 14;
+const MEDIA_KEYS: usize = 13;
+
+fn modifier_key_variant(m: ModifierKeyCode) -> usize {
+    use ModifierKeyCode as M;
+    match m {
+        M::LeftShift => 0,
+        M::LeftControl => 1,
+        M::LeftAlt => 2,
+        M::LeftSuper => 3,
+        M::LeftHyper => 4,
+        M::LeftMeta => 5,
+        M::RightShift => 6,
+        M::RightControl => 7,
+        M::RightAlt => 8,
+        M::RightSuper => 9,
+        M::RightHyper => 10,
+        M::RightMeta => 11,
+        M::IsoLevel3Shift => 12,
+        M::IsoLevel5Shift => 13,
+    }
+}
+
+fn media_key_variant(m: MediaKeyCode) -> usize {
+    use MediaKeyCode as M;
+    match m {
+        M::Play => 0,
+        M::Pause => 1,
+        M::PlayPause => 2,
+        M::Reverse => 3,
+        M::Stop => 4,
+        M::FastForward => 5,
+        M::Rewind => 6,
+        M::TrackNext => 7,
+        M::TrackPrevious => 8,
+        M::Record => 9,
+        M::LowerVolume => 10,
+        M::RaiseVolume => 11,
+        M::MuteVolume => 12,
+    }
+}
+
+/// One code of every variant, every modifier and media key, and the
+/// characters whose spelling needs care.
+fn every_key_code() -> Vec<KeyCode> {
+    use MediaKeyCode as Media;
+    use ModifierKeyCode as Modifier;
+    let chars = [
+        'a', 'z', 'A', 'G', '<', '>', ' ', '-', ':', '|', '1', 'é', 'É', 'ß', '中', '🦀',
+    ];
+    let named = [
+        KeyCode::Enter,
+        KeyCode::Backspace,
+        KeyCode::Tab,
+        KeyCode::Escape,
+        KeyCode::Left,
+        KeyCode::Right,
+        KeyCode::Up,
+        KeyCode::Down,
+        KeyCode::Home,
+        KeyCode::End,
+        KeyCode::BackTab,
+        KeyCode::PageUp,
+        KeyCode::PageDown,
+        KeyCode::Insert,
+        KeyCode::Delete,
+        KeyCode::KeypadBegin,
+        KeyCode::CapsLock,
+        KeyCode::ScrollLock,
+        KeyCode::NumLock,
+        KeyCode::PrintScreen,
+        KeyCode::Pause,
+        KeyCode::Menu,
+        KeyCode::Null,
+    ];
+    let modifiers = [
+        Modifier::LeftShift,
+        Modifier::LeftControl,
+        Modifier::LeftAlt,
+        Modifier::LeftSuper,
+        Modifier::LeftHyper,
+        Modifier::LeftMeta,
+        Modifier::RightShift,
+        Modifier::RightControl,
+        Modifier::RightAlt,
+        Modifier::RightSuper,
+        Modifier::RightHyper,
+        Modifier::RightMeta,
+        Modifier::IsoLevel3Shift,
+        Modifier::IsoLevel5Shift,
+    ];
+    let media = [
+        Media::Play,
+        Media::Pause,
+        Media::PlayPause,
+        Media::Reverse,
+        Media::Stop,
+        Media::FastForward,
+        Media::Rewind,
+        Media::TrackNext,
+        Media::TrackPrevious,
+        Media::Record,
+        Media::LowerVolume,
+        Media::RaiseVolume,
+        Media::MuteVolume,
+    ];
+    chars
+        .map(KeyCode::Char)
+        .into_iter()
+        .chain(named)
+        .chain([0, 1, 12, 13, 35, u8::MAX].map(KeyCode::Function))
+        .chain(modifiers.map(KeyCode::Modifier))
+        .chain(media.map(KeyCode::Media))
+        .collect()
+}
+
+/// Every key a terminal can deliver, with any modifiers, kind and state,
+/// reads back from its stream text as a key a binding lookup takes for the
+/// same key, and the text holds no control character.
+#[test]
+fn every_key_reads_back_from_its_stream_text() {
+    let codes = every_key_code();
+    let covered: std::collections::HashSet<usize> =
+        codes.iter().copied().map(key_code_variant).collect();
+    assert_eq!(covered.len(), 25 + MODIFIER_KEYS + MEDIA_KEYS);
+
+    let states = [
+        KeyEventState::NONE,
+        KeyEventState::KEYPAD,
+        KeyEventState::CAPS_LOCK | KeyEventState::NUM_LOCK,
+    ];
+    let mut every = Vec::new();
+    for &code in &codes {
+        for bits in 0..=u8::MAX {
+            for kind in [
+                KeyEventKind::Press,
+                KeyEventKind::Release,
+                KeyEventKind::Repeat,
+            ] {
+                for state in states {
+                    let key = KeyEvent {
+                        code,
+                        kind,
+                        modifiers: Modifiers::from_bits_retain(bits),
+                        state,
+                    };
+                    let text = hume_scripting::key_stream_text(&[key]);
+                    assert!(!text.chars().any(char::is_control), "{key:?}: {text:?}");
+                    let read = hume_scripting::parse_key_stream(&text)
+                        .unwrap_or_else(|e| panic!("{key:?}: {text:?}: {e}"));
+                    assert_eq!(
+                        read.iter()
+                            .copied()
+                            .map(CanonicalKey::from)
+                            .collect::<Vec<_>>(),
+                        [CanonicalKey::from(key)],
+                        "{key:?}: {text:?}"
+                    );
+                    every.push(key);
+                }
+            }
+        }
+    }
+    for n in 0..=u8::MAX {
+        let key = KeyEvent::from(KeyCode::Function(n));
+        let read = hume_scripting::parse_key_stream(&hume_scripting::key_stream_text(&[key]));
+        assert_eq!(read, Ok(vec![key]));
+    }
+
+    let text = hume_scripting::key_stream_text(&every);
+    let read = hume_scripting::parse_key_stream(&text).expect("the whole sequence reads back");
+    assert!(
+        read.into_iter()
+            .map(CanonicalKey::from)
+            .eq(every.into_iter().map(CanonicalKey::from))
+    );
 }

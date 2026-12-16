@@ -232,7 +232,6 @@ fn register_prefix_consumed_by_paste() {
         .state
         .registers
         .read('5')
-        .and_then(|r| r.as_pieces())
         .map(|v| v.iter().map(|p| p.text().to_owned()).collect::<Vec<_>>());
     assert_eq!(
         reg5,

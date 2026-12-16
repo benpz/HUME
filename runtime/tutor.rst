@@ -1597,6 +1597,9 @@ Macros
 
 HUME uses uppercase to record and lowercase to replay.
 
+A macro is text in its register, such as ``wbc<esc>``: ``"qp`` pastes
+the macro in ``q``, and ``"qy`` yanks edited keys back for ``qq``.
+
 Soft Wrap
 ---------
 

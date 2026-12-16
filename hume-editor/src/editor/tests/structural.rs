@@ -542,15 +542,15 @@ fn dot_repeat_of_around_function_deletes_the_function_under_the_new_cursor() {
 #[test]
 fn macro_replay_reparses_before_each_structural_step() {
     const SRC: &str = "fn macro_fn() {\n    -[l]>et a = 1;\n    let b = 2;\n}\n";
-    let macro_keys: Vec<_> = "xdmifd".chars().map(key).collect();
+    const MACRO: &str = "xdmifd";
 
     let mut direct = rust_editor(SRC);
-    for k in macro_keys.clone() {
+    for k in MACRO.chars().map(key) {
         direct.feed_event(k);
     }
 
     let mut recorded = rust_editor(SRC);
-    recorded.state.registers.write_macro('q', macro_keys);
+    recorded.state.registers.write_text('q', ps(&[MACRO]));
     recorded.handle_key(key('q'));
     recorded.handle_key(key('q'));
     recorded.drain_replay_queue();
@@ -567,15 +567,15 @@ fn macro_replay_reparses_before_each_structural_step() {
 #[test]
 fn macro_replay_reparses_before_matching_pair() {
     const SRC: &str = "-[z]>zz\n<DIV>a</div>\n";
-    let macro_keys: Vec<_> = "xd#".chars().map(key).collect();
+    const MACRO: &str = "xd#";
 
     let mut direct = html_editor(SRC);
-    for k in macro_keys.clone() {
+    for k in MACRO.chars().map(key) {
         direct.feed_event(k);
     }
 
     let mut recorded = html_editor(SRC);
-    recorded.state.registers.write_macro('q', macro_keys);
+    recorded.state.registers.write_text('q', ps(&[MACRO]));
     recorded.handle_key(key('q'));
     recorded.handle_key(key('q'));
     recorded.drain_replay_queue();
