@@ -15,9 +15,9 @@
 //! mistaken for `<`, `>`, `/`, or a quote. Tag names are Unicode letters,
 //! digits and combining marks, plus `_ : . -`.
 //!
-//! Tag names are compared case-sensitively (XML/JSX semantics). HUME has no
-//! per-buffer markup-language config to decide HTML's case-insensitive
-//! convention from.
+//! The lexical scan compares tag names case-sensitively (XML/JSX semantics):
+//! it runs only where no grammar defines elements, so it has no source for
+//! HTML's case-insensitive convention.
 
 use hume_editing::text::BufferText;
 use hume_rope::cluster::{ClusterRange, ClusterStart};
@@ -281,12 +281,15 @@ fn tag_at(text: &BufferText, pos: CharOffset) -> Option<Tag> {
     None
 }
 
-/// [`parse_tag`] for a one-off call, building its own cursor from `lt_pos`.
-/// [`tag_at`]'s single backward-search call per `#` press is the only
-/// caller. Sharing a cursor across calls buys nothing there, unlike
-/// [`next_tag`]'s forward multi-tag scans.
+/// [`parse_tag`] for a one-off call at `lt_pos`, building its own cursor:
+/// `None` when `lt_pos` holds no `<`. Its callers each parse one tag at a
+/// position they found, so sharing a cursor across calls buys nothing,
+/// unlike [`next_tag`]'s forward multi-tag scans.
 fn parse_tag_at(text: &BufferText, lt_pos: CharOffset) -> Option<Tag> {
-    let mut cursor = text.chars_at(lt_pos.shift(1));
+    let mut cursor = text.chars_at(lt_pos);
+    if cursor.next()?.1 != '<' {
+        return None;
+    }
     let first = cursor.next()?;
     parse_tag(&mut cursor, lt_pos, first)
 }
@@ -437,7 +440,7 @@ pub(crate) fn matching_parsed_tag(
     elements: &dyn ParsedElements,
 ) -> Option<ClusterStart> {
     let element = elements.enclosing(pos)?;
-    let open = tag_starting_at(text, element.start().offset()).filter(|tag| !tag.closing)?;
+    let open = parse_tag_at(text, element.start().offset()).filter(|tag| !tag.closing)?;
     // `prev_tag` stops at the start tag at the latest, which parsed.
     let close = prev_tag(text, element.end().offset())
         .filter(|tag| tag.closing && tag.gt_pos == element.last().offset())
@@ -451,17 +454,6 @@ pub(crate) fn matching_parsed_tag(
         return None;
     };
     Some(text.snap(partner.lt_pos))
-}
-
-/// The tag construct whose `<` is at `pos`, or `None` when `pos` holds no
-/// `<` or what starts there does not parse as a tag.
-fn tag_starting_at(text: &BufferText, pos: CharOffset) -> Option<Tag> {
-    let mut cursor = text.chars_at(pos);
-    if cursor.next()?.1 != '<' {
-        return None;
-    }
-    let first = cursor.next()?;
-    parse_tag(&mut cursor, pos, first)
 }
 
 /// An opening tag and the tag that closes it. `close` is `None` for a

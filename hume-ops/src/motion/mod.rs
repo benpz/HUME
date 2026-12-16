@@ -183,8 +183,7 @@ motion_cmd!(
 /// Takes no count: the motion is an involution (applying it twice returns
 /// to the start), so folding it `count` times the way every other motion
 /// does would make an even count a no-op and an odd count identical to a
-/// bare `#`. Vim's `count%` means "go to N% of the file", a different
-/// operation this motion doesn't implement.
+/// bare `#`.
 pub fn cmd_goto_matching_pair(
     state: EditState,
     mode: MotionMode,
