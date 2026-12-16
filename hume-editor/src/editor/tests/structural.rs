@@ -559,6 +559,31 @@ fn macro_replay_reparses_before_each_structural_step() {
     assert_eq!(direct.doc().text().to_string(), "fn macro_fn() \n");
 }
 
+/// A macro that deletes a line (`x d`) and then presses `#` on the tag that
+/// moved up, replayed in one `drain_replay_queue()` batch, pairs it from the
+/// post-edit tree. The html grammar pairs `<DIV>` with `</div>` where the
+/// lexical scan finds nothing, so pairing from a stale tree (no current
+/// layers, so no elements) would leave the cursor where `x d` put it.
+#[test]
+fn macro_replay_reparses_before_matching_pair() {
+    const SRC: &str = "-[z]>zz\n<DIV>a</div>\n";
+    let macro_keys: Vec<_> = "xd#".chars().map(key).collect();
+
+    let mut direct = html_editor(SRC);
+    for k in macro_keys.clone() {
+        direct.feed_event(k);
+    }
+
+    let mut recorded = html_editor(SRC);
+    recorded.state.registers.write_macro('q', macro_keys);
+    recorded.handle_key(key('q'));
+    recorded.handle_key(key('q'));
+    recorded.drain_replay_queue();
+
+    assert_eq!(state(&recorded), state(&direct));
+    assert_eq!(state(&direct), "<DIV>a-[<]>/div>\n");
+}
+
 // ── Unified argument (`m i a` / `m a a`) ─────────────────────────────────────
 
 /// A sibling argument's `,` inside a string literal must not fool the
