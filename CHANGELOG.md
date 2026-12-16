@@ -11,6 +11,7 @@
 - `p` and `P` take a count: `3p` pastes the text three times.
 - `_` drops the selections that hold only whitespace.
 - `s` can split selections on a regex, and keep or drop the selections that match one.
+- `#` pairs tags as the language's grammar parses them, where the grammar supports tags.
 - `indent-style` defaults to `soft`, so HUME indents with spaces. To keep tabs, add `(set-option! "indent-style" "hard")` to `init.scm`; [Indentation](user-manual/docs/editing.md#indentation) shows how to keep them in Makefiles only.
 
 ### Panes & interface

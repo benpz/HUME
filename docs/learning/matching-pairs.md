@@ -87,10 +87,24 @@ skipped whole.
 
 A syntax tree already knows which characters sit inside an attribute
 string, so a grammar-backed match has none of the gap above. The tag text
-objects and the next/previous-tag motions already use it: they ask the
-grammar for the element when it defines one, and fall back to the lexical
-scan otherwise. `#` uses the lexical scan in every buffer. Whether it should
-also prefer the grammar is an open design question.
+objects, the next/previous-tag motions and `#` use it: they ask the grammar
+for the element when it defines one, and fall back to the lexical scan
+otherwise.
+
+`#` makes that choice once per buffer, as the motions do, not once per
+cursor position. Where the grammar defines elements, a tag pairs with the
+end tag of the smallest element holding the cursor, and tag-shaped text the
+grammar reads as something else (a script's body, a string) pairs with
+nothing. Falling back per position would let that text pair again wherever
+no element happens to cover it. The grammar also decides which names pair,
+so an HTML grammar pairs `<DIV>` with `</div>` while the lexical scan
+compares names as written.
+
+An element's span runs from its start tag to its end, but its end tag is
+not always its own: an HTML element closed implicitly can end where its
+last child's end tag ends. So the end tag counts only when no smaller
+element holds it; otherwise the element has no end tag of its own and `#`
+finds nothing.
 
 ## The motion is its own inverse
 
