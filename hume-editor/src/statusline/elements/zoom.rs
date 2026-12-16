@@ -15,7 +15,7 @@ impl StatuslineElement for ZoomElement {
     }
 
     fn format<'a>(zoomed: Self::Data<'a>, colors: &EditorColors) -> (Cow<'a, str>, ResolvedStyle) {
-        let label = if zoomed { "[zoom]" } else { "" };
+        let label = if zoomed { "⤢" } else { "" };
         (Cow::Borrowed(label), colors.statusline)
     }
 }

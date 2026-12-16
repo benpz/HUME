@@ -66,7 +66,7 @@ With `pane-dividers` on, you can also drag the divider between two panes.
 
 Once a row or column has been resized, a split there halves the focused pane and leaves the other panes as they are, and closing a pane gives its space to the pane beside it. `Ctrl-p =` makes every row and column of the tab even again.
 
-`Ctrl-p z` zooms: the focused pane fills the tab and the other panes are hidden. `Ctrl-p z` again brings the split back as it was. Moving focus to another pane, splitting, closing, rotating, resizing or evening out the panes shows the split first. Each tab keeps its own zoom, the statusline shows `[zoom]` while the tab is zoomed, and a saved session reopens with its panes unzoomed.
+`Ctrl-p z` zooms: the focused pane fills the tab and the other panes are hidden. `Ctrl-p z` again brings the split back as it was. Moving focus to another pane, splitting, closing, rotating, resizing or evening out the panes shows the split first. Each tab keeps its own zoom, the statusline shows `⤢` while the tab is zoomed, and a saved session reopens with its panes unzoomed.
 
 A divider is drawn between panes (the `pane-dividers` option, on by default), and panes without focus are dimmed.
 

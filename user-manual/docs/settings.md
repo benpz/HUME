@@ -190,7 +190,7 @@ Available elements:
 | `"LineEnding"` | Line ending type (LF/CRLF) |
 | `"SearchMatches"` | Current search match count, hidden once you type in Insert mode until you leave it |
 | `"MacroRecording"` | Macro recording indicator |
-| `"Zoom"` | `[zoom]` while the focused pane fills its tab (`Ctrl-p z`) |
+| `"Zoom"` | `⤢` while the focused pane fills its tab (`Ctrl-p z`) |
 | `"Pipe"` | The shell command running after `\|`, and how many of its processes have finished |
 | `"Language"` | Buffer language |
 | `"ReadOnly"` | `[RO]` indicator |
@@ -202,7 +202,7 @@ The default is equivalent to:
 (configure-statusline!
   '("Position" "FilePath" "Language" "ReadOnly" "DirtyIndicator")
   '()
-  '("Pipe" "MacroRecording" "Zoom" "SearchMatches" "Diagnostics" "KittyProtocol" "Separator" "Mode"))
+  '("Pipe" "MacroRecording" "SearchMatches" "Diagnostics" "Zoom" "KittyProtocol" "Separator" "Mode"))
 ```
 
 ### Custom elements

@@ -172,20 +172,21 @@ fn pipe_element_is_named_and_in_the_default_right_section() {
 }
 
 #[test]
-fn zoom_element_is_named_and_in_the_default_right_section() {
+fn zoom_element_is_named_and_left_of_the_kitty_indicator_by_default() {
     assert_eq!("Zoom".parse::<StatusElement>(), Ok(StatusElement::Zoom));
-    assert!(
-        StatusLineConfig::default()
-            .right
-            .contains(&StatusElement::Zoom)
-    );
+    let right = StatusLineConfig::default().right;
+    let zoom = right.iter().position(|e| *e == StatusElement::Zoom);
+    let kitty = right
+        .iter()
+        .position(|e| *e == StatusElement::KittyProtocol);
+    assert_eq!(zoom.map(|i| i + 1), kitty, "right section: {right:?}");
 }
 
 #[test]
 fn zoom_element_marks_a_zoomed_tab() {
     let colors = crate::statusline::colors::EditorColors::default();
     let (zoomed, _) = ZoomElement::format(true, &colors);
-    insta::assert_snapshot!(zoomed, @"[zoom]");
+    insta::assert_snapshot!(zoomed, @"⤢");
     let (tiled, _) = ZoomElement::format(false, &colors);
     assert!(tiled.is_empty(), "got {tiled:?}");
 }

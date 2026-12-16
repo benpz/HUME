@@ -98,7 +98,7 @@ pub enum StatusElement {
     /// Macro recording indicator: `"[recording @q]"` while a macro is being
     /// recorded, empty otherwise.
     MacroRecording,
-    /// Zoom indicator: `"[zoom]"` while the focused pane fills its tab,
+    /// Zoom indicator: `"⤢"` while the focused pane fills its tab,
     /// empty otherwise.
     Zoom,
     /// Shell command indicator: ``"running `sort`"`` while `pipe` waits for
@@ -257,9 +257,9 @@ impl Default for StatusLineConfig {
             right: vec![
                 StatusElement::Pipe,
                 StatusElement::MacroRecording,
-                StatusElement::Zoom,
                 StatusElement::SearchMatches,
                 StatusElement::Diagnostics,
+                StatusElement::Zoom,
                 StatusElement::KittyProtocol,
                 StatusElement::Separator,
                 StatusElement::Mode,
