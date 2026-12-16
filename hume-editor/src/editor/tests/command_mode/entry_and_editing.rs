@@ -217,6 +217,20 @@ fn define_command_with_an_uppercase_name_errors() {
     );
 }
 
+/// A script function's name is lowercase, as an editor command's is.
+#[test]
+fn define_function_with_an_uppercase_name_errors() {
+    let mut ed = editor_from("-[a]>bc\n");
+    let err = eval_err(
+        &mut ed,
+        r#"(define-function! "My/Probe" "" (lambda () #t))"#,
+    );
+    assert!(
+        err.contains("'My/Probe' is not a valid script function name: it must be lowercase"),
+        "got: {err}"
+    );
+}
+
 #[test]
 fn esc_cancels_command_mode() {
     let mut ed = editor_from("-[h]>ello\n");

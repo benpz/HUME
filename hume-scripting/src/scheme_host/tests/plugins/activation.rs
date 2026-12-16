@@ -461,7 +461,13 @@ fn committed_activation_effects_survive_failed_outer_command() {
     let mut editor_host = CommandStoreHost::default();
     editor_host
         .commands()
-        .register_lazy_commands(&id_b, &["b-cmd".into()], &[])
+        .register_lazy_commands(
+            &id_b,
+            &crate::host::DeclaredNames {
+                commands: vec!["b-cmd".into()],
+                ..Default::default()
+            },
+        )
         .expect("stub claim must succeed on a fresh host");
 
     host.eval_source(
@@ -548,7 +554,13 @@ fn nested_activation_commit_survives_enclosing_plugin_failure() {
     let mut editor_host = CommandStoreHost::default();
     editor_host
         .commands()
-        .register_lazy_commands(&id_c, &["c-cmd".into()], &[])
+        .register_lazy_commands(
+            &id_c,
+            &crate::host::DeclaredNames {
+                commands: vec!["c-cmd".into()],
+                ..Default::default()
+            },
+        )
         .expect("stub claim must succeed on a fresh host");
 
     let result = host.activate_plugin_inline(&id_b, 10_000, &mut editor_host);
@@ -677,7 +689,13 @@ fn nested_activation_hook_survives_enclosing_plugin_failure() {
     let mut editor_host = CommandStoreHost::default();
     editor_host
         .commands()
-        .register_lazy_commands(&id_c, &["hc-cmd".into()], &[])
+        .register_lazy_commands(
+            &id_c,
+            &crate::host::DeclaredNames {
+                commands: vec!["hc-cmd".into()],
+                ..Default::default()
+            },
+        )
         .expect("stub claim must succeed on a fresh host");
 
     let result = host.activate_plugin_inline(&id_b, 10_000, &mut editor_host);
@@ -796,7 +814,13 @@ fn a_called_command_may_define_the_running_bodys_activation_command() {
     let mut editor_host = CommandStoreHost::default();
     editor_host
         .commands()
-        .register_lazy_commands(&id_b, &["b-act".into()], &[])
+        .register_lazy_commands(
+            &id_b,
+            &crate::host::DeclaredNames {
+                commands: vec!["b-act".into()],
+                ..Default::default()
+            },
+        )
         .expect("stub claim must succeed on a fresh host");
     host.activate_plugin_inline(&id_a, 10_000, &mut editor_host)
         .unwrap();
@@ -853,7 +877,13 @@ fn lazy_plugin_can_define_its_own_activation_command() {
     let mut editor_host = CommandStoreHost::default();
     editor_host
         .commands()
-        .register_lazy_commands(&id, &["self-act-cmd".into()], &[])
+        .register_lazy_commands(
+            &id,
+            &crate::host::DeclaredNames {
+                commands: vec!["self-act-cmd".into()],
+                ..Default::default()
+            },
+        )
         .expect("stub claim must succeed on a fresh host");
 
     let result = host.activate_plugin_inline(&id, 10_000, &mut editor_host);
@@ -959,7 +989,13 @@ fn call_of_command_owned_by_newly_failed_plugin_errors() {
     let mut editor_host = CommandStoreHost::default();
     editor_host
         .commands()
-        .register_lazy_commands(&id, &["broken-cmd".into()], &[])
+        .register_lazy_commands(
+            &id,
+            &crate::host::DeclaredNames {
+                commands: vec!["broken-cmd".into()],
+                ..Default::default()
+            },
+        )
         .expect("stub claim must succeed on a fresh host");
 
     let err = host
@@ -1143,7 +1179,13 @@ fn begin_lazy_activation_depth_cap_fails_the_entry_and_drops_its_stub() {
     let mut editor_host = CommandStoreHost::default();
     editor_host
         .commands()
-        .register_lazy_commands(&id, &["deep-cmd".into()], &[])
+        .register_lazy_commands(
+            &id,
+            &crate::host::DeclaredNames {
+                commands: vec!["deep-cmd".into()],
+                ..Default::default()
+            },
+        )
         .expect("stub claim must succeed on a fresh host");
 
     let result = host.eval_source(

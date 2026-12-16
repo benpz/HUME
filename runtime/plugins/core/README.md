@@ -60,8 +60,8 @@ place before anything could trigger it:
   command.
 
 A config can activate a plugin on a narrower trigger than its manifest's by calling
-`declare-plugin!` with an explicit `#:commands`/`#:events`/`#:languages`/`#:typed-commands`
-list before the plugin's `load-plugin!` line. `load-plugin!` then keeps that declaration,
+`declare-plugin!` with an explicit `#:commands`/`#:functions`/`#:events`/`#:languages`/
+`#:typed-commands` list before the plugin's `load-plugin!` line. `load-plugin!` then keeps that declaration,
 skips the manifest, and does not force the plugin eager. A narrower `#:languages` also
 narrows the buffers the plugin works in. The pitfall under
 [Depending on `core:stdlib`](#depending-on-corestdlib) applies when other code depends on
@@ -70,21 +70,22 @@ that plugin.
 ## Depending on `core:stdlib`
 
 A plugin cannot read another plugin's definitions: each plugin's code runs in its own
-environment. All cross-plugin calls go through `call!` by command name.
+environment. All cross-plugin calls go through `call!` by the name of a command or a
+script function.
 
 `call!`'s lazy-miss retry means `(load-plugin! "core:stdlib")` is enough to
 satisfy a dependency, even for a call made at the dependent plugin's own load time:
 `call!` notices the target is only declared, not yet loaded, activates it inline, and
-retries. A core plugin that depends on `stdlib` relies on `call!` raising for a command
+retries. A core plugin that depends on `stdlib` relies on `call!` raising for a name
 nothing provides: with `core:stdlib` missing, the first stdlib call fails the plugin's
-load, or the command that makes it, naming the stdlib command. See the manual's
+load, or the command that makes it, naming the stdlib function. See the manual's
 [Depending on another plugin](https://cvlmtg.github.io/HUME/writing-plugins/packaging.html#depending-on-another-plugin)
 for the full mechanism.
 
 **Pitfall:** if `core:stdlib` (or any dependency) is declared with an explicit
-`#:commands`/`#:events`/`#:languages`/`#:typed-commands` list that omits a command a
-dependent needs, there is no activation stub for that command, and the dependent's
-`call!` raises even though the dependency is declared.
+`#:functions`/`#:commands`/`#:events`/`#:languages`/`#:typed-commands` list that omits a
+function or command a dependent needs, there is no activation stub for it, and the
+dependent's `call!` raises even though the dependency is declared.
 
 ## Patterns shared across core plugins
 

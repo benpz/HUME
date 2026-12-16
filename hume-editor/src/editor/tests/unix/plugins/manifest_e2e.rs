@@ -1,7 +1,7 @@
 //! End-to-end: real manifest.scm.
 
 use super::*;
-use crate::editor::registry::{MappableCommand, TypedBody};
+use crate::editor::registry::{ScriptFunction, TypedBody};
 use hume_scripting::PluginStatus;
 
 // ── End-to-end: real manifest.scm ─────────────────────────────────────────
@@ -188,10 +188,10 @@ fn core_stdlib_real_manifest_scm_resolves_via_load_plugin() {
             ed.state
                 .config
                 .registry
-                .get_mappable("stdlib/all-single-char?"),
-            Some(MappableCommand::Lazy { .. })
+                .get_function("stdlib/all-single-char?"),
+            Some(ScriptFunction::Lazy { .. })
         ),
-        "manifest.scm's #:commands entries must be registered as Lazy stubs, \
+        "manifest.scm's #:functions entries must be registered as Lazy stubs, \
          including \"stdlib/all-single-char?\""
     );
 }

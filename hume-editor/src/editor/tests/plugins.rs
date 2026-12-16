@@ -26,8 +26,10 @@ fn lazy_stub_collision_rejected_and_stub_not_registered() {
         let mut host = init_host!(ed);
         host.commands().register_lazy_commands(
             &hume_scripting::attribution::EntryId::main(plugin.clone()),
-            &["move-right".into()],
-            &[],
+            &hume_scripting::host::DeclaredNames {
+                commands: vec!["move-right".into()],
+                ..Default::default()
+            },
         )
     };
 

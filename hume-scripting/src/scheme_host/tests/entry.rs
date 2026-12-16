@@ -1021,16 +1021,16 @@ fn a_text_format_decodes_the_lists_the_decoration_setters_take() {
     let mut store = CommandStoreHost::default();
     host.eval_source(
         r#"(define (entry . fields) (apply hashmap (make-default-comparator) fields))
-           (define-command! "format-text/test" "doc"
+           (define-function! "format-text/test" "doc"
              (lambda (text parsed)
                (entry 'conceals (list (entry 'start-char 0 'end-char 2 'text "*"))
                       'overlaps 'drop
                       'line-backgrounds (list (entry 'line 1 'scope "markup.raw"))
                       'highlights (list (entry 'start-char 0 'end-char (string-length text)
                                                'scope "markup.bold")))))
-           (define-command! "format-text/empty" "doc"
+           (define-function! "format-text/empty" "doc"
              (lambda (text parsed) (entry)))
-           (define-command! "format-text/bad" "doc"
+           (define-function! "format-text/bad" "doc"
              (lambda (text parsed) (entry 'conceals 5)))"#,
         &mut store,
     )

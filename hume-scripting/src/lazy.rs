@@ -14,6 +14,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use super::attribution::{EntryId, Owner, PluginId};
+use super::host::CommandKind;
 use super::visibility::BufferVisibility;
 
 /// The activations column of a row with nothing waiting to trigger it.
@@ -216,15 +217,15 @@ impl LazyRegistry {
     /// declared with any; a `Failed` row shows nothing.
     ///
     /// `lazy_cmds` is the editor's current `Lazy`-stub list (`name`, owning
-    /// entry, `is_typed`), the sole source of pending command activations;
-    /// this registry does not track them itself.
+    /// entry, kind), the sole source of pending name activations; this
+    /// registry does not track them itself.
     ///
     /// Returns `""` if there is nothing to list; the caller reports "No plugins
     /// declared" rather than opening an empty scratch view.
     pub(crate) fn format_status<'a>(
         &self,
         plugin_rows: impl IntoIterator<Item = (&'a PluginId, &'static str)>,
-        lazy_cmds: &[(String, EntryId, bool)],
+        lazy_cmds: &[(String, EntryId, CommandKind)],
     ) -> String {
         use std::fmt::Write;
 
@@ -293,16 +294,25 @@ impl LazyRegistry {
     /// its declared languages and the caller-supplied `Lazy`-stub list.
     /// Called for a `Declared` entry only: once an entry loads or fails,
     /// nothing is pending.
-    fn pending_activations(&self, id: &EntryId, lazy_cmds: &[(String, EntryId, bool)]) -> String {
+    fn pending_activations(
+        &self,
+        id: &EntryId,
+        lazy_cmds: &[(String, EntryId, CommandKind)],
+    ) -> String {
         let mut parts = Vec::new();
 
         // Split by kind: `cmd:` names are reachable once bound to a key,
-        // `:cmd:` names only from `:`; a flat list couldn't tell the user
-        // which a still-`Declared` plugin's pending name would turn out to be.
-        for (typed, prefix) in [(false, "cmd:"), (true, ":cmd:")] {
+        // `:cmd:` names only from `:`, `fn:` names only from `call!`; a flat
+        // list couldn't tell the user which a still-`Declared` plugin's
+        // pending name would turn out to be.
+        for (kind, prefix) in [
+            (CommandKind::Mappable, "cmd:"),
+            (CommandKind::Typed, ":cmd:"),
+            (CommandKind::Function, "fn:"),
+        ] {
             let mut names: Vec<&str> = lazy_cmds
                 .iter()
-                .filter(|(_, p, is_typed)| p == id && *is_typed == typed)
+                .filter(|(_, p, stub)| p == id && *stub == kind)
                 .map(|(c, ..)| c.as_str())
                 .collect();
             names.sort_unstable();

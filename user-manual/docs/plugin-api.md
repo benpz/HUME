@@ -4,7 +4,7 @@ Reference for the editor functions a plugin or `init.scm` can call, the procedur
 
 - **Editor functions**: always available, called by name as plain Scheme: `(buffer-text pane)`, `(get-option "indent-width")`.
 - **[Language Server API](lsp-api.md)**: the editor functions for registering, configuring, and sending requests to language servers.
-- **[Standard Library](standard-library.md)**: `core:stdlib`, an optional core plugin. Reach its commands through `call!`, like any plugin's: `(call! "stdlib/git-toplevel")`.
+- **[Standard Library](standard-library.md)**: `core:stdlib`, an optional core plugin. Reach its script functions through `call!`, like any plugin's: `(call! "stdlib/git-toplevel")`.
 
 The language they are called from, R7RS-small with its SRFIs, is described on [Scripting Language](scripting.md).
 
@@ -12,17 +12,20 @@ For walkthroughs and worked examples, see [Writing Plugins](writing-plugins.md),
 
 ## Commands and functions
 
-A script can run three kinds of things:
+A script can run four kinds of things:
 
 | Kind | Examples | Run from | Bound to a key | `call!` | Listed in |
 |------|----------|----------|----------------|---------|-----------|
 | **Editor command** | `move-left`, `completion-trigger`, one a plugin defines with `define-command!` | A key, or a script | Yes | Yes | [Editor Commands](editor-commands.md) for the built-in ones, a plugin's own docs for its commands |
 | **Typed command** | `:write`, one defined with `define-typed-command!` | The `:` prompt | No | No | [Command mode](command-mode.md), a plugin's own docs |
+| **Script function** | `stdlib/git-toplevel`, one a plugin defines with `define-function!` | A script | No | Yes | [Standard Library](standard-library.md), a plugin's own docs |
 | **Editor function** | `buffer-text`, `edit-text!`, `bind-key!` | A script | No | No | This page and the [Language Server API](lsp-api.md) |
 
 An editor command takes what a key press supplies: the pane, then an optional count and extend flag. A script runs one, built in or defined by a plugin, with `call!`: `(call! "move-left" pane)`.
 
 A few built-in commands also act with a character or pattern that the key press asks for. A script passes it as an argument: `(call! "search-forward" pane "foo")` searches as if you had typed `foo` at the `/` prompt. [Calling other commands](writing-plugins/commands.md#calling-other-commands) lists them. To search without moving anything, use [`buffer-search`](#buffers-panes-selections).
+
+A script function is how a plugin, or `init.scm`, shares a procedure with other code: it takes the arguments its definition gives it, and other code reaches it by name with `call!`: `(call! "stdlib/git-toplevel")`. No key runs it.
 
 An editor function takes the arguments its entry lists. Something is an editor function rather than a command when it needs arguments a key press can't supply, or only makes sense as a step inside your own command.
 
@@ -53,12 +56,12 @@ The standard procedures, the SRFIs' and your own `define`s are plain Scheme proc
   - An opener returns `#f` when the open was dropped before it could happen, and `#f` is a stale token too.
 - Where a call may run depends on what it touches:
   - Calls that read or change a live buffer, pane, selection, or widget raise at the top level of `init.scm` and in a plugin body loaded at startup, since nothing is on screen yet. So do calls that start background work that calls you back later (`after!`, `spawn-async!`, `path-programs`) and the calls that stop it (`cancel-timer!`, `cancel-async!`). Call them from a command, hook, timer, or callback.
-  - Registrations raise inside a command, hook, timer, or callback. Call them at the top level of `init.scm` or in a plugin body. They are `bind-key!` and its variants without `#:keymap`, `define-command!`, `define-typed-command!`, `register-hook!`, `register-lsp-notification-hook!`, `register-completion-source!`, `define-language!` and `configure-language!`.
+  - Registrations raise inside a command, hook, timer, or callback. Call them at the top level of `init.scm` or in a plugin body. They are `bind-key!` and its variants without `#:keymap`, `define-command!`, `define-function!`, `define-typed-command!`, `register-hook!`, `register-lsp-notification-hook!`, `register-completion-source!`, `define-language!` and `configure-language!`.
   - `load-plugin!` works only at the top level of `init.scm`. `declare-plugin!` works there and in a plugin's own `manifest.scm`.
 - A procedure you hand over to be called later (a hook handler, a callback, a `#:render`) must take the arguments its call's entry lists, and the call that takes it raises at once when it can't.
   - A lambda with a fitting rest or optional parameter is accepted, as is an editor function.
   - An `on-before-buffer-save` handler is the exception: it must take one argument or two, not both.
-  - `define-command!` and `define-typed-command!` check only that their `proc` is a procedure. Whether it takes a command's arguments is checked when the command runs.
+  - `define-command!`, `define-function!` and `define-typed-command!` check only that their `proc` is a procedure. Whether it takes a command's arguments is checked when the command runs.
 - Settings, key bindings, language definitions and grammars rank by whose behalf they are made: the user's beat a plugin's, and a plugin's beat HUME's own. The entries below say which of two values from the same rank wins.
   - Code acts for the user in `init.scm`, at `:set`, and in any command run from a key or the `:` prompt, including one a plugin defined, along with the hooks, timers and callbacks that code sets up.
   - A plugin's body acts for the plugin, as do the hooks, timers and callbacks the body sets up.
@@ -105,22 +108,23 @@ See [Key bindings](configuration.md#key-bindings) for the key-string grammar and
 | Call | Pane | Effect |
 |------|------|--------|
 | `define-command!` |  | `(define-command! name doc proc [#:repeatable bool] [#:inline-output bool])`{.sig} Register `name` as an editor command. Both keywords default to `#f`. The key-hint box shows the first 50 columns of `doc` beside a key bound to the command, so start it with a short summary |
+| `define-function!` |  | `(define-function! name doc proc [#:inline-output bool])`{.sig} Register `name` as a script function, which `call!` runs with the arguments it is given. `#:inline-output` defaults to `#f` and works as `define-command!`'s. Start `doc` with a short summary |
 | `define-typed-command!` |  | `(define-typed-command! name doc proc [#:inline-output bool] [#:complete source] [#:usage text])`{.sig} Register `name` as a typed command, reachable as `:name`. `#:complete` names a completion source for its argument, and `#:usage` how its argument is written |
-| `call!` |  | `(call! name args ...)`{.sig} Run an editor command (built-in or Scheme-defined), activating its plugin on demand. A built-in command takes `pane`, an optional count and extend flag, then the character or pattern for the few that need one; see [Calling other commands](writing-plugins/commands.md#calling-other-commands). Raises for a command that runs only from a key, such as `pipe` |
+| `call!` |  | `(call! name args ...)`{.sig} Run an editor command (built-in or Scheme-defined) or a script function, activating its plugin on demand. A script function takes `args` as they are. A built-in command takes `pane`, an optional count and extend flag, then the character or pattern for the few that need one; see [Calling other commands](writing-plugins/commands.md#calling-other-commands). Raises for a command that runs only from a key, such as `pipe` |
 | `run-command-as-key!` | focused | `(run-command-as-key! pane name)`{.sig} Run editor command `name` on `pane` as pressing a key bound to it would, once your code has returned: a command that takes a character or a pattern asks for it, a command that runs only from a key such as `pipe` runs, it extends the selection in Extend mode, and `.` repeats it. It runs with no count or register. Raises for a name that is no editor command. When `pane` has closed or lost focus by then, the command does not run and an error says why |
 | `on-next-char!` |  | `(on-next-char! callback)`{.sig} Call `callback` with the next key typed as a character, or with `#f` when that key isn't one |
-| `command-plugin` |  | `(command-plugin name)`{.sig} The id string of the plugin that registered command `name`: `"user"` for a top-level `init.scm` definition, `"hume"` for a built-in, one HUME's runtime files define, or a name that isn't a command |
+| `command-plugin` |  | `(command-plugin name)`{.sig} The id string of the plugin that registered command or script function `name`: `"user"` for a top-level `init.scm` definition, `"hume"` for a built-in, one HUME's runtime files define, or a name that is neither |
 | `command-exists?` |  | `(command-exists? name)`{.sig} `#t` if your code can use `name`, `#f` otherwise. See below |
 | `key-commands` |  | `(key-commands pane)`{.sig} The editor commands a key can run in `pane`'s buffer, in the current mode, as a list of hashmaps. `'name` is the command, `'keys` a list of the key sequences that run it, each written as `bind-key!` takes it, and `'doc` the first line of its doc. The commands keys run come first, ordered by their first key; then each built-in command no key runs, with no keys, by name. Insert-mode keys are left out, and so is a built-in command that works only in Insert mode, unless a key runs it |
 
 `command-exists?` is `#t` for:
 
-- a command `call!` reaches: built-in, Scheme-defined, or a not-yet-loaded plugin's, but not a key-only command such as `pipe`;
+- a command or script function `call!` reaches: built-in, Scheme-defined, or a not-yet-loaded plugin's, but not a key-only command such as `pipe`;
 - a name one of HUME's libraries exports: an editor function, `call!` included, or a form such as `bind-keys!`.
 
 It is `#f` otherwise, including for a standard or SRFI procedure and for your own `define`s. Nothing is evaluated to answer.
 
-[Defining commands](writing-plugins/commands.md#defining-commands), [Calling other commands](writing-plugins/commands.md#calling-other-commands), and [Reading characters](writing-plugins/input.md#reading-characters) show `define-command!`, `define-typed-command!`, `call!`, and `on-next-char!` with examples.
+[Defining commands](writing-plugins/commands.md#defining-commands), [Sharing functions](writing-plugins/commands.md#sharing-functions), [Calling other commands](writing-plugins/commands.md#calling-other-commands), and [Reading characters](writing-plugins/input.md#reading-characters) show `define-command!`, `define-typed-command!`, `define-function!`, `call!`, and `on-next-char!` with examples.
 
 ## Supporting several HUME versions
 
@@ -159,7 +163,7 @@ Don't compare `'commit` values: hashes have no order.
 
 | Call | Effect |
 |------|--------|
-| `declare-plugin!` | `(declare-plugin! name [#:entry file] [#:commands names] [#:typed-commands names] [#:events events] [#:languages languages])`{.sig} Declare the triggers that load a plugin lazily: in its own `manifest.scm`, or in `init.scm` for a local `./file.scm` or to give an installed plugin custom triggers. Keywords and raise cases are listed below the table |
+| `declare-plugin!` | `(declare-plugin! name [#:entry file] [#:commands names] [#:typed-commands names] [#:functions names] [#:events events] [#:languages languages])`{.sig} Declare the triggers that load a plugin lazily: in its own `manifest.scm`, or in `init.scm` for a local `./file.scm` or to give an installed plugin custom triggers. Keywords and raise cases are listed below the table |
 | `load-plugin!` | `(load-plugin! name [#:config hashmap] [#:ref ref])`{.sig} Bring in an installed or core plugin: lazily when it ships a `manifest.scm`, at startup otherwise. `#:config`, a hashmap with symbol keys, is the only way to pass configuration. `#:ref` pins an installed plugin to a tag, branch or commit (see [Pinning a version](plugins.md#pinning-a-version)). Raise cases are listed below the table |
 | `loaded-plugins` | `(loaded-plugins)`{.sig} A list of the names of the plugins whose `plugin.scm` has finished loading, local files included; a plugin with only another `#:entry` file loaded is not listed |
 | `declared-plugins` | `(declared-plugins)`{.sig} A list of the names of the plugins `load-plugin!` or `declare-plugin!` named, `core:*` included, installed or not; local `./file.scm` entries are not listed |
@@ -174,10 +178,10 @@ Don't compare `'commit` values: hashes have no order.
 
 `declare-plugin!` raises and records nothing for:
 
-- a declaration with no trigger at all (no commands, typed commands, events or languages);
+- a declaration with no trigger at all (no commands, typed commands, functions, events or languages);
 - `#:entry` on a local `./file.scm`, or `#:config` (configuration comes only from `load-plugin!`);
 - an entry declared twice, or a declaration after the plugin's `load-plugin!`;
-- a command name already taken, or listed twice;
+- a command or function name already taken, or listed twice;
 - an event about a buffer in `#:events` together with a `#:languages` list that does not include `"*"`;
 - an installed plugin that has no file for the entry;
 - in a `manifest.scm`, a declaration of any plugin but the manifest's own.
@@ -681,9 +685,9 @@ A new drawer replaces the one already open. The outgoing drawer's `callback` fir
 
 ### Formatting popup text
 
-A popup shown with `#:lang language` is drawn through the editor command `format-text/<language>` when one is defined and `language` has a grammar installed: `format-text/markdown` for a Markdown popup. The completion menu's documentation box calls `format-text/markdown` for Markdown documentation, under the same condition. A plugin whose manifest lists the command is loaded the first time such a popup opens.
+A popup shown with `#:lang language` is drawn through the script function `format-text/<language>` when one is defined and `language` has a grammar installed: `format-text/markdown` for a Markdown popup. The completion menu's documentation box calls `format-text/markdown` for Markdown documentation, under the same condition. A plugin whose manifest lists the function in `#:functions` is loaded the first time such a popup opens.
 
-The command runs once per text, as `(format-text/<language> text parsed)`. `text` is the popup's text, ending with a line break, and `parsed` names its syntax tree for `parsed-text-captures`.
+The function runs once per text, as `(format-text/<language> text parsed)`. `text` is the popup's text, ending with a line break, and `parsed` names its syntax tree for `parsed-text-captures`.
 
 Like a drawer's `#:render`, it can read the editor but not change it. It returns a hashmap, every key optional:
 

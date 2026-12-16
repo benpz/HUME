@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use hume_rope::spanned::SpannedText;
 
-use crate::command_procs::{MappableProc, TypedProc};
+use crate::command_procs::{CallableProc, TypedProc};
 use crate::host::MarkedLines;
 
 mod lsp;
@@ -44,7 +44,29 @@ pub struct ScriptCmdBody {
     pub repeatable: bool,
     /// The lambda and the owner it was defined under, stored on the
     /// registry entry so dispatch runs the proc of the entry it resolved.
-    pub proc: MappableProc,
+    pub proc: CallableProc,
+}
+
+/// A script function definition built by `define-function!` during init or
+/// plugin load, passed straight to
+/// [`crate::host::CommandWrites::register_function`].
+#[derive(Debug)]
+pub struct ScriptFnDef {
+    pub name: String,
+    pub doc: String,
+    /// What the editor stores on the registry entry and `call!` runs.
+    pub body: ScriptFnBody,
+}
+
+/// The part of a `define-function!` definition the registry stores. It has
+/// no leading params: `call!` passes a function its arguments as given.
+#[derive(Clone, Debug)]
+pub struct ScriptFnBody {
+    /// `true` if a `call!` of it brackets the call with an alt-screen exit,
+    /// so subprocess output streams live to the terminal.
+    pub inline_output: bool,
+    /// The lambda and the owner it was defined under.
+    pub proc: CallableProc,
 }
 
 /// A script typed-command definition built by `define-typed-command!` during
@@ -170,7 +192,7 @@ pub struct ConcealSpecText {
     pub scope: Option<String>,
 }
 
-/// What a `format-text/<lang>` command returns for its text: the entries
+/// What a `format-text/<lang>` function returns for its text: the entries
 /// `set-conceals!`, `set-line-backgrounds!` and `set-extra-highlights!` take,
 /// in char offsets and content lines of that text rather than of a buffer.
 #[derive(Debug, Clone, PartialEq, Eq)]

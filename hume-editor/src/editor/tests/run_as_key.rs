@@ -192,6 +192,30 @@ fn a_pane_that_lost_focus_or_closed_runs_nothing_and_says_why() {
 }
 
 #[test]
+fn a_script_function_runs_nothing_and_says_why() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ed = editor_from("-[a]>bc\n");
+    run(
+        &mut ed,
+        tmp.path(),
+        r#"(define-function! "test/moves" "" (lambda (pane) (call! "move-right" pane)))
+           (define-command! "test/run-as-key" ""
+             (lambda (pane) (run-command-as-key! pane "test/moves")))
+           (bind-key! 'normal "M q" "test/run-as-key")"#,
+    );
+    run_as_key(&mut ed);
+    assert_eq!(state(&ed), "-[a]>bc\n");
+    assert!(
+        has_error(
+            &ed,
+            "'test/moves' is a script function: call it with call!; keys and `:` can't run it"
+        ),
+        "{:?}",
+        error_log(&ed)
+    );
+}
+
+#[test]
 fn an_unknown_name_raises_at_the_call() {
     let mut ed = editor_running_as_key("-[a]>bc\n", "no-such-command");
     run_as_key(&mut ed);

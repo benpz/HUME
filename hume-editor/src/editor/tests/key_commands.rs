@@ -207,7 +207,13 @@ fn a_bound_lazy_command_is_listed_with_its_plugin_in_place_of_a_doc() {
     {
         let mut host = init_host!(ed);
         host.commands()
-            .register_lazy_commands(&EntryId::main(plugin), &["tp/lazy".into()], &[])
+            .register_lazy_commands(
+                &EntryId::main(plugin),
+                &hume_scripting::host::DeclaredNames {
+                    commands: vec!["tp/lazy".into()],
+                    ..Default::default()
+                },
+            )
             .expect("a free name");
     }
     bind_global(&mut ed, BindMode::Normal, &[key('M'), key('q')], "tp/lazy");

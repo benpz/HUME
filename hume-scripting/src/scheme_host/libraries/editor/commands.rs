@@ -1,6 +1,7 @@
 //! The commands group of `(hume editor)`: `define-command!`,
-//! `define-typed-command!`, `command-plugin`, `key-commands` and
-//! `run-command-as-key!`, and the private natives `call!` is written over.
+//! `define-function!`, `define-typed-command!`, `command-plugin`,
+//! `key-commands` and `run-command-as-key!`, and the private natives `call!`
+//! is written over.
 
 use hume_scheme::{Arity, Error, Heap, NamedParameter, Value};
 
@@ -25,6 +26,11 @@ const DEFINE_COMMAND: Keyed<3, 2> = Keyed {
     function: config!(define_command),
 };
 
+const DEFINE_FUNCTION: Keyed<3, 1> = Keyed {
+    named: &[INLINE_OUTPUT],
+    function: config!(define_function),
+};
+
 const DEFINE_TYPED_COMMAND: Keyed<3, 3> = Keyed {
     named: &[INLINE_OUTPUT, COMPLETE, USAGE],
     function: config!(define_typed_command),
@@ -32,6 +38,7 @@ const DEFINE_TYPED_COMMAND: Keyed<3, 3> = Keyed {
 
 pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[
     HostNative::with_parameters("define-command!", &DEFINE_COMMAND),
+    HostNative::with_parameters("define-function!", &DEFINE_FUNCTION),
     HostNative::with_parameters("define-typed-command!", &DEFINE_TYPED_COMMAND),
     HostNative::new("command-plugin", Arity::Exactly(1), command_plugin),
     HostNative::new("key-commands", Arity::Exactly(1), key_commands),
@@ -77,6 +84,25 @@ fn define_command(
     let proc = keep(heap, proc);
     commands::define_command(ctx, name, doc, proc, shape, repeatable, inline_output)
         .map_err(raise)?;
+    Ok(Value::Unspecified)
+}
+
+/// `(define-function! name doc proc #:inline-output #f)`: see
+/// [`commands::define_function`]. A keyword left out is `#f`, its default.
+fn define_function(
+    ctx: &mut ScriptCtx<'_>,
+    heap: &mut Heap,
+    Arguments {
+        required: [name, doc, proc],
+        named: [inline_output],
+        ..
+    }: Arguments<3, 0, 1>,
+) -> Result<Value, Error> {
+    let name = command_name(heap, name)?;
+    let doc = decode::string(heap, doc, "doc")?.into_owned();
+    let proc = decode::procedure(heap, proc, "proc")?;
+    let inline_output = decode::boolean(or_false(inline_output), "#:inline-output")?;
+    commands::define_function(ctx, name, doc, keep(heap, proc), inline_output).map_err(raise)?;
     Ok(Value::Unspecified)
 }
 

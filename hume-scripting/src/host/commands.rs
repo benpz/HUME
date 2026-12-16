@@ -3,9 +3,9 @@
 //! command registration.
 
 use crate::attribution::EntryId;
-use crate::command_procs::{CommandProc, MappableProc};
+use crate::command_procs::{CallableProc, CommandProc};
 use crate::procedures::panes::FocusedHandle;
-use crate::types::{ScriptCmdDef, ScriptTypedCmdDef};
+use crate::types::{ScriptCmdDef, ScriptFnDef, ScriptTypedCmdDef};
 use hume_core::{BufferId, CommandArg, Count, PaneHandle};
 
 /// How a script invokes a native command: everything
@@ -30,13 +30,15 @@ pub struct NativeCall {
     pub arg: Option<CommandArg>,
 }
 
-/// The two kinds of command, which share one namespace: an editor command
-/// (`define-command!`, `#:commands`) and a typed command
-/// (`define-typed-command!`, `#:typed-commands`).
+/// The three kinds of name a script defines, which share one namespace: an
+/// editor command (`define-command!`, `#:commands`), a typed command
+/// (`define-typed-command!`, `#:typed-commands`) and a script function
+/// (`define-function!`, `#:functions`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CommandKind {
     Mappable,
     Typed,
+    Function,
 }
 
 impl CommandKind {
@@ -45,7 +47,51 @@ impl CommandKind {
         match self {
             CommandKind::Mappable => "#:commands",
             CommandKind::Typed => "#:typed-commands",
+            CommandKind::Function => "#:functions",
         }
+    }
+
+    /// What a message calls a name of this kind.
+    fn noun(self) -> &'static str {
+        match self {
+            CommandKind::Mappable | CommandKind::Typed => "command",
+            CommandKind::Function => "script function",
+        }
+    }
+
+    /// `Ok` when a name of this kind may be registered under `name`;
+    /// otherwise the reason it can't, naming `name`.
+    pub fn check_name(self, name: &str) -> Result<(), String> {
+        match self {
+            CommandKind::Mappable => crate::command_name::check_mappable(name),
+            CommandKind::Typed => crate::command_name::check_typed(name),
+            CommandKind::Function => crate::command_name::check_function(name),
+        }
+    }
+}
+
+/// The names one `declare-plugin!` entry claims, by kind: each name's first
+/// use activates the entry.
+#[derive(Debug, Default)]
+pub struct DeclaredNames {
+    pub commands: Vec<String>,
+    pub typed_commands: Vec<String>,
+    pub functions: Vec<String>,
+}
+
+impl DeclaredNames {
+    /// Every name with its kind.
+    pub fn iter(&self) -> impl Iterator<Item = (&str, CommandKind)> {
+        fn of(names: &[String], kind: CommandKind) -> impl Iterator<Item = (&str, CommandKind)> {
+            names.iter().map(move |name| (name.as_str(), kind))
+        }
+        of(&self.commands, CommandKind::Mappable)
+            .chain(of(&self.typed_commands, CommandKind::Typed))
+            .chain(of(&self.functions, CommandKind::Function))
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.iter().next().is_none()
     }
 }
 
@@ -76,7 +122,8 @@ pub(crate) fn check_name_free(
             "'{name}' conflicts with a built-in command and cannot be redefined"
         )),
         Some(CommandHolder::Defined(proc)) => Err(format!(
-            "command '{name}' is already defined by '{}'",
+            "{} '{name}' is already defined by '{}'",
+            proc.kind().noun(),
             proc.owner()
         )),
         Some(CommandHolder::Lazy { entry, kind: stub }) if activation == Some(&entry) => {
@@ -84,22 +131,29 @@ pub(crate) fn check_name_free(
                 Ok(())
             } else {
                 Err(format!(
-                    "command '{name}' is declared by lazy plugin '{entry}' in {}",
+                    "{} '{name}' is declared by lazy plugin '{entry}' in {}",
+                    stub.noun(),
                     stub.keyword()
                 ))
             }
         }
-        Some(CommandHolder::Lazy { entry, .. }) => Err(format!(
-            "command '{name}' is already claimed as an activation command by lazy plugin '{entry}'"
+        Some(CommandHolder::Lazy { entry, kind: stub }) => Err(format!(
+            "{} '{name}' is already claimed by lazy plugin '{entry}' in {}",
+            stub.noun(),
+            stub.keyword()
         )),
     }
 }
 
 /// Whether `declare-plugin!` may claim `name`, which `holder` holds, as an
-/// activation command. No plugin body runs at the top level it is called
-/// from, so any holder refuses it.
-pub fn check_lazy_claim(name: &str, holder: Option<CommandHolder>) -> Result<(), String> {
-    check_name_free(name, holder, CommandKind::Mappable, None)
+/// activation name of `kind`. No plugin body runs at the top level it is
+/// called from, so any holder refuses it.
+pub fn check_lazy_claim(
+    name: &str,
+    holder: Option<CommandHolder>,
+    kind: CommandKind,
+) -> Result<(), String> {
+    check_name_free(name, holder, kind, None)
 }
 
 /// What `call!` reaches by a name.
@@ -108,10 +162,10 @@ pub enum CallTarget {
     /// A native command, whose only `call!` args are `count`, `extend` and
     /// an optional trailing [`CommandArg`].
     Native,
-    /// A mappable script command, applied to any positional args.
-    Script(MappableProc),
-    /// The mappable `Lazy` stub of this entry: `call!` activates it, then
-    /// calls what its body defined.
+    /// A script command or script function, applied to any positional args.
+    Script(CallableProc),
+    /// The `Lazy` stub of this entry, for a command or a function: `call!`
+    /// activates it, then calls what its body defined.
     Lazy(EntryId),
 }
 
@@ -143,18 +197,18 @@ pub trait KeyCommandReads {
 pub trait CommandReads {
     /// What `call!` reaches by `name`. `Err` with the message `call!` raises
     /// for a name it cannot reach: unknown, a typed command, or a key-only
-    /// command. Never runs the command.
+    /// command. Never runs it.
     fn call_target(&self, name: &str) -> Result<CallTarget, String>;
 
     /// What holds `name` (in any case), or `None` for a free name.
     fn command_holder(&self, name: &str) -> Option<CommandHolder>;
 
-    /// The proc of the script command (mappable or typed) registered under
-    /// `name` (in any case), or `None` for a native command, a `Lazy`
-    /// stub, or an unknown name.
+    /// The proc of the script command (mappable or typed) or script function
+    /// registered under `name` (in any case), or `None` for a native
+    /// command, a `Lazy` stub, or an unknown name.
     fn defined_command(&self, name: &str) -> Option<CommandProc>;
 
-    /// The plugin that owns `name`'s `Lazy` stub (mappable or typed alike),
+    /// The plugin that owns `name`'s `Lazy` stub (of any kind),
     /// or `None` if `name` is not a pending lazy activation entry (already
     /// activated, never declared, or a non-lazy command).
     fn lazy_command_owner(&self, name: &str) -> Option<EntryId>;
@@ -171,24 +225,25 @@ pub trait CommandWrites {
     /// [`Self::register_command`]'s naming rule.
     fn register_typed_command(&mut self, def: ScriptTypedCmdDef) -> Result<(), String>;
 
-    /// Remove every script command (mappable or typed) defined while
-    /// `activation`'s body ran. The rollback of a failed activation. Native
-    /// commands and `Lazy` stubs are never removed.
+    /// Registers a script function from `define-function!`, under
+    /// [`Self::register_command`]'s naming rule.
+    fn register_function(&mut self, def: ScriptFnDef) -> Result<(), String>;
+
+    /// Remove every script command (mappable or typed) and script function
+    /// defined while `activation`'s body ran. The rollback of a failed
+    /// activation. Native commands and `Lazy` stubs are never removed.
     fn unregister_commands_registered_in(&mut self, activation: &EntryId);
 
     /// Registers `plugin`'s `Lazy` activation stubs for `declare-plugin!`,
-    /// one per name in `commands` and in `typed_commands`, all distinct. All
-    /// or nothing: `Err` for the first name [`check_lazy_claim`] refuses,
-    /// with no stub registered.
+    /// one per name in `names`, all distinct. All or nothing: `Err` for the
+    /// first name [`check_lazy_claim`] refuses, with no stub registered.
     fn register_lazy_commands(
         &mut self,
         plugin: &EntryId,
-        commands: &[String],
-        typed_commands: &[String],
+        names: &DeclaredNames,
     ) -> Result<(), String>;
 
-    /// Removes every remaining `Lazy` stub `plugin` owns, mappable and typed
-    /// alike, after its activation either way. On success an unreplaced stub
+    /// Removes every remaining `Lazy` stub `plugin` owns, of any kind, after its activation either way. On success an unreplaced stub
     /// is dead, since the body never runs again; on failure every claimed
     /// name must be freed for a later plugin. Resolved script commands stay.
     fn unregister_lazy_stubs_of(&mut self, plugin: &EntryId);

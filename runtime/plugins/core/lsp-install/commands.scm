@@ -21,7 +21,7 @@
       (log! 'warning (string-append "LSP: kept the installed " name)))))
 
 ;;; See docs/install.md's "Installing a server".
-(define-command! "lsp-install/install-server"
+(define-function! "lsp-install/install-server"
   "Reinstall a server once its client has stopped."
   lsp-install/install!
   #:inline-output #t)

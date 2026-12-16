@@ -145,7 +145,7 @@ covers the buffer), else `'()`:
 
 A painted target is kept only for that comparison: only a refresh paints hunks, so nothing
 else can paint hunks for text that has since changed. `hide-renderings!`, which the
-toggle-off and the `render-diff` command's cover call, takes no hunks and only clears the
+toggle-off and the `render-diff` function's cover call, takes no hunks and only clears the
 renderings that are hidden.
 
 Signs on with inline off, or the reverse, is a valid state, and a refresh for one must not

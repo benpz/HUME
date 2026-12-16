@@ -228,6 +228,6 @@
     (error "markdown: format-text/markdown takes a text and its parsed tree"))
   (md-preview/format-text text parsed md-preview/rule-width))
 
-(define-command! "format-text/markdown"
+(define-function! "format-text/markdown"
   "Format a Markdown text to draw it without syntax."
   md-preview/format-text!)

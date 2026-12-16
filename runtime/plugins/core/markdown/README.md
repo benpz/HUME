@@ -16,8 +16,8 @@ select cells and columns and move rows and columns.
 ```
 
 - **Depends on:** `core:stdlib`, for config validation and its selection queries.
-- **Activates on:** the first `markdown` buffer, or any command in `manifest.scm`, a
-  Markdown popup's `format-text/markdown` call included. A `#:languages` manifest may list
+- **Activates on:** the first `markdown` buffer, any command in `manifest.scm`, or a
+  Markdown popup's `format-text/markdown` call. A `#:languages` manifest may list
   no buffer event, so it lists none.
 - **Grammars:** `markdown` and `markdown.inline`. A missing one logs a warning once a
   session, naming `:plum-install-grammar`.
@@ -40,7 +40,6 @@ Enter, `o` and `O` are bound only with `'continue-lists` on.
 | Mode | Key | Command | Effect |
 |---|---|---|---|
 | | | `:toggle-markdown-preview`, `markdown/toggle-preview` | Turn the current buffer's preview off, clearing what it drew, or back on |
-| | | `format-text/markdown` | `(format-text/markdown text parsed)`: a popup's conceals, line backgrounds and highlights |
 | Insert | Enter | `markdown/enter` | Continue the list or quote, or end it on an empty item |
 | Normal | `o`, `O` | `markdown/open-below`, `markdown/open-above` | Open a line continuing the list or quote |
 | Normal | `g d` | `markdown/follow-link` | Follow the link under the primary cursor; a wiki or reference link runs `lsp/goto-definition` |
@@ -52,6 +51,12 @@ Enter, `o` and `O` are bound only with `'continue-lists` on.
 | Normal | `m \|` | `markdown/select-column` | Select the primary selection's column |
 | Normal | `G T k`, `G T j` (or ↑, ↓) | `markdown/move-row-up`, `markdown/move-row-down` | Move table rows |
 | Normal | `G T h`, `G T l` (or ←, →) | `markdown/move-column-left`, `markdown/move-column-right` | Move table columns |
+
+## Script functions
+
+| Call | Effect |
+|---|---|
+| `(format-text/markdown text parsed)` | A popup's conceals, line backgrounds and highlights; the editor calls it |
 
 ## Documentation
 

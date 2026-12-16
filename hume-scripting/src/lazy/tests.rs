@@ -221,13 +221,16 @@ fn format_status_waiting_with_triggers() {
         vec!["on-focus-gained".to_string()],
         vec!["rust".to_string()],
     );
-    let lazy_cmds = vec![("my-cmd".to_string(), id, false)];
+    let lazy_cmds = vec![
+        ("my-cmd".to_string(), id.clone(), CommandKind::Mappable),
+        ("my/fn".to_string(), id, CommandKind::Function),
+    ];
     let out = reg.format_status([], &lazy_cmds);
     assert!(out.contains("alice/lazy"), "plugin id must appear");
     assert!(out.contains("declared"), "state must be 'declared'");
     assert!(
-        out.contains("cmd:my-cmd"),
-        "command activation entry must appear"
+        out.contains("cmd:my-cmd  fn:my/fn"),
+        "command and function activation entries must appear: {out}"
     );
     assert!(
         out.contains("event:on-focus-gained"),

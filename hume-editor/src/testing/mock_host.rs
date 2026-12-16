@@ -42,6 +42,8 @@ pub struct MockHost {
     pub registered_cmds: Vec<hume_scripting::ScriptCmdDef>,
     /// Typed commands registered via `(define-typed-command! …)` during evals.
     pub registered_typed_cmds: Vec<hume_scripting::ScriptTypedCmdDef>,
+    /// Script functions registered via `register_function`.
+    pub registered_functions: Vec<hume_scripting::ScriptFnDef>,
     /// Names `call_target` answers as native commands. Empty by default;
     /// tests populate it to exercise the `run_command_sync` path.
     pub native_names: hume_scripting::command_name::CommandNameSet,
@@ -78,6 +80,7 @@ impl MockHost {
             grammars: rustc_hash::FxHashSet::default(),
             registered_cmds: Vec::new(),
             registered_typed_cmds: Vec::new(),
+            registered_functions: Vec::new(),
             native_names: hume_scripting::command_name::CommandNameSet::default(),
             dispatched_native: Vec::new(),
             lazy_cmds: rustc_hash::FxHashMap::default(),
@@ -370,12 +373,13 @@ impl CommandReads for MockHost {
         use hume_scripting::host::{CallTarget, CommandKind};
         match self.command_holder(name) {
             Some(CommandHolder::Native) => Ok(CallTarget::Native),
-            Some(CommandHolder::Defined(hume_scripting::CommandProc::Mappable(proc))) => {
-                Ok(CallTarget::Script(proc))
-            }
+            Some(CommandHolder::Defined(
+                hume_scripting::CommandProc::Mappable(proc)
+                | hume_scripting::CommandProc::Function(proc),
+            )) => Ok(CallTarget::Script(proc)),
             Some(CommandHolder::Lazy {
                 entry,
-                kind: CommandKind::Mappable,
+                kind: CommandKind::Mappable | CommandKind::Function,
             }) => Ok(CallTarget::Lazy(entry)),
             Some(_) => Err(format!("'{name}' is a typed command")),
             None => Err(format!("unknown command '{name}'")),
@@ -404,9 +408,16 @@ impl CommandReads for MockHost {
             .registered_typed_cmds
             .iter()
             .find(|d| same_name(&d.name, name));
+        let function = self
+            .registered_functions
+            .iter()
+            .find(|d| same_name(&d.name, name));
         mappable
             .map(|d| hume_scripting::CommandProc::Mappable(d.body.proc.clone()))
             .or_else(|| typed.map(|d| hume_scripting::CommandProc::Typed(d.body.proc.clone())))
+            .or_else(|| {
+                function.map(|d| hume_scripting::CommandProc::Function(d.body.proc.clone()))
+            })
     }
     fn lazy_command_owner(&self, name: &str) -> Option<hume_scripting::attribution::EntryId> {
         self.lazy_cmds
@@ -433,6 +444,13 @@ impl CommandWrites for MockHost {
         self.registered_typed_cmds.push(def);
         Ok(())
     }
+    fn register_function(&mut self, def: hume_scripting::ScriptFnDef) -> Result<(), String> {
+        hume_scripting::CommandProc::Function(def.body.proc.clone())
+            .check_define(&def.name, self.command_holder(&def.name))?;
+        self.lazy_cmds.remove(fold(&def.name).as_ref());
+        self.registered_functions.push(def);
+        Ok(())
+    }
     fn unregister_commands_registered_in(
         &mut self,
         activation: &hume_scripting::attribution::EntryId,
@@ -442,22 +460,19 @@ impl CommandWrites for MockHost {
             .retain(|d| !CommandProc::Mappable(d.body.proc.clone()).registered_in(activation));
         self.registered_typed_cmds
             .retain(|d| !CommandProc::Typed(d.body.proc.clone()).registered_in(activation));
+        self.registered_functions
+            .retain(|d| !CommandProc::Function(d.body.proc.clone()).registered_in(activation));
     }
     fn register_lazy_commands(
         &mut self,
         plugin: &hume_scripting::attribution::EntryId,
-        commands: &[String],
-        typed_commands: &[String],
+        names: &hume_scripting::host::DeclaredNames,
     ) -> Result<(), String> {
-        use hume_scripting::host::{CommandKind, check_lazy_claim};
-        let names = commands
-            .iter()
-            .map(|name| (name, CommandKind::Mappable))
-            .chain(typed_commands.iter().map(|name| (name, CommandKind::Typed)));
-        for (name, _) in names.clone() {
-            check_lazy_claim(name, self.command_holder(name))?;
+        use hume_scripting::host::check_lazy_claim;
+        for (name, kind) in names.iter() {
+            check_lazy_claim(name, self.command_holder(name), kind)?;
         }
-        for (name, kind) in names {
+        for (name, kind) in names.iter() {
             self.lazy_cmds
                 .insert(fold(name).into_owned(), (plugin.clone(), kind));
         }

@@ -68,6 +68,27 @@ Inside such a command, what the command writes to the current output port, with 
 
 An editor command that `.` should repeat takes `#:repeatable #t`; see [Dot-repeat](#dot-repeat).
 
+## Sharing functions
+
+A plugin can't load another plugin's Scheme files. A procedure it offers to other plugins and to `init.scm` is a script function, defined with `define-function!`:
+
+```scheme
+(define-function! "my-plugin/greeting"
+  "Build a greeting for a name."
+  (lambda (name)
+    (string-append "Hello, " name)))
+```
+
+Other code runs it with `call!`, which passes it the arguments as given and returns what it returns: `(call! "my-plugin/greeting" "Ada")`.
+
+- Its procedure takes any arguments: a function has no pane, count or extend flag unless it asks for them.
+- No key runs it: a key bound to one reports an error, and the command palette doesn't list it.
+- Its name follows the editor command rules above: lowercase, with the plugin's prefix.
+- `#:inline-output #t` works as it does for `define-command!`.
+- List it in the plugin's `manifest.scm` under `#:functions`, so the first `call!` of it loads the plugin. See [Packaging](packaging.md).
+
+Define a function rather than a command when it takes arguments a key press can't supply, or returns a value for its caller.
+
 ## Calling other commands
 
 Use `(call! ...)` to run other commands from a plugin:
@@ -80,7 +101,7 @@ Use `(call! ...)` to run other commands from a plugin:
     (call! "collapse-selection" pane)))
 ```
 
-`call!` runs any editor command, built in or defined by a script, except `repeat-last-action` and `pipe`, which run only from a key. It activates the target command's plugin on demand.
+`call!` runs any editor command, built in or defined by a script, except `repeat-last-action` and `pipe`, which run only from a key, and any [script function](#sharing-functions). It activates the target's plugin on demand.
 
 To run a command the way pressing its key does, use [`run-command-as-key!`](../plugin-api.md#commands) instead. It runs `repeat-last-action` and `pipe` too, and a command that takes a character or a pattern asks the user for it. The command runs once your code has returned, not during the call.
 
@@ -94,11 +115,11 @@ The first argument after the name is the pane the command acts through: `(call! 
 What `call!` returns:
 
 - For a built-in command, `#f` when the command refused (a too-small split, the last pane, a find or text object that found nothing, …) and `#t` otherwise. `#t` means nothing was refused, not that anything changed.
-- For a command defined by a script, whatever its body returns.
+- For a command or function defined by a script, whatever its body returns.
 
 `call!` raises for a name it can't reach, and for a `pane` that doesn't resolve for that command.
 
-Every editor command, built in or defined by a plugin, is reached through `call!`: no command is also a Scheme procedure. [Editor Commands](../editor-commands.md) lists the built-in ones.
+Every editor command and script function, built in or defined by a plugin, is reached through `call!`: none is also a Scheme procedure. [Editor Commands](../editor-commands.md) lists the built-in ones.
 
 ::: warning `call!` can't run typed commands
 Typed commands like `write`, `quit`, or `edit` are not reachable through `call!`. Calling one raises, naming the `:` command to type instead, so `(call! "write")` will not save.

@@ -295,7 +295,7 @@ fn is_extendable_script_backed_always_true() {
             is_variadic: false,
             inline_output: false,
             repeatable: false,
-            proc: hume_scripting::MappableProc::for_test(),
+            proc: hume_scripting::CallableProc::for_test(),
         },
     });
     assert!(cmd.is_extendable());
@@ -518,7 +518,7 @@ fn script_backed_names_filters_by_variant() {
             is_variadic: false,
             inline_output: false,
             repeatable: false,
-            proc: hume_scripting::MappableProc::for_test(),
+            proc: hume_scripting::CallableProc::for_test(),
         },
     }))
     .expect("a lowercase editor command name");
@@ -530,7 +530,7 @@ fn script_backed_names_filters_by_variant() {
             is_variadic: false,
             inline_output: false,
             repeatable: false,
-            proc: hume_scripting::MappableProc::for_test(),
+            proc: hume_scripting::CallableProc::for_test(),
         },
     }))
     .expect("a lowercase editor command name");
@@ -579,9 +579,9 @@ fn script_backed_names_filters_by_variant() {
 #[test]
 fn unregister_registered_in_removes_only_the_entrys_script_commands() {
     use hume_scripting::attribution::{EntryFile, EntryId, PluginId};
-    use hume_scripting::{MappableProc, ScriptCmdBody, ScriptTypedCmdBody, TypedProc};
+    use hume_scripting::{CallableProc, ScriptCmdBody, ScriptTypedCmdBody, TypedProc};
 
-    fn mappable(name: &str, proc: MappableProc) -> MappableCommand {
+    fn mappable(name: &str, proc: CallableProc) -> MappableCommand {
         MappableCommand::ScriptBacked(ScriptCommand {
             name: name.into(),
             doc: "".into(),
@@ -622,7 +622,7 @@ fn unregister_registered_in_removes_only_the_entrys_script_commands() {
     let mut reg = CommandRegistry::with_defaults();
     reg.register(mappable(
         "failed-map",
-        MappableProc::for_test_registered_in(failed.clone()),
+        CallableProc::for_test_registered_in(failed.clone()),
     ))
     .expect("a lowercase editor command name");
     reg.register_typed(typed(
@@ -637,7 +637,7 @@ fn unregister_registered_in_removes_only_the_entrys_script_commands() {
     .expect("a lowercase editor command name");
     reg.register(mappable(
         "sibling-map",
-        MappableProc::for_test_registered_in(sibling),
+        CallableProc::for_test_registered_in(sibling),
     ))
     .expect("a lowercase editor command name");
     reg.register_typed(typed(
@@ -645,7 +645,7 @@ fn unregister_registered_in_removes_only_the_entrys_script_commands() {
         TypedProc::for_test_registered_in(other),
     ))
     .expect("a valid typed command name");
-    reg.register(mappable("user-map", MappableProc::for_test()))
+    reg.register(mappable("user-map", CallableProc::for_test()))
         .expect("a lowercase editor command name");
     let before = reg.len();
 

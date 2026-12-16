@@ -9,11 +9,13 @@ use hume_core::{BufferId, CommandArg, Count, PaneHandle};
 use crate::Rooted;
 use crate::ScriptValue;
 use crate::attribution::{EntryId, Owner};
-use crate::command_procs::{CommandProc, MappableProc, TypedProc};
+use crate::command_procs::{CallableProc, CommandProc, TypedProc};
 use crate::host::{CallTarget, CommandReads, FocusedHandle, NativeCall};
 use crate::procedures::plugins::{self, Failures};
 use crate::run_state::RunState;
-use crate::types::{ScriptCmdBody, ScriptCmdDef, ScriptTypedCmdBody, ScriptTypedCmdDef};
+use crate::types::{
+    ScriptCmdBody, ScriptCmdDef, ScriptFnBody, ScriptFnDef, ScriptTypedCmdBody, ScriptTypedCmdDef,
+};
 
 /// The failure of a plugin body still running when the `call!` that started
 /// it ended.
@@ -98,7 +100,7 @@ pub(crate) fn define_command(
         );
     }
     let (arity, is_variadic) = shape;
-    let proc = MappableProc::new(proc, Rc::clone(run.owner()), run.activation());
+    let proc = CallableProc::new(proc, Rc::clone(run.owner()), run.activation());
     run.host.write()?.commands().register_command(ScriptCmdDef {
         name,
         doc,
@@ -107,6 +109,29 @@ pub(crate) fn define_command(
             is_variadic,
             inline_output,
             repeatable,
+            proc,
+        },
+    })
+}
+
+/// Registers `proc` as the script function `name`, run as the code that
+/// defines it: [`define_command`]'s counterpart for a procedure only
+/// scripts call, so its arguments are not checked. Errors when the host
+/// refuses `name`, as for [`define_command`]. Only valid while `init.scm`
+/// or a plugin loads.
+pub(crate) fn define_function(
+    run: &mut RunState<'_>,
+    name: String,
+    doc: String,
+    proc: Rooted,
+    inline_output: bool,
+) -> Result<(), String> {
+    let proc = CallableProc::new(proc, Rc::clone(run.owner()), run.activation());
+    run.host.write()?.commands().register_function(ScriptFnDef {
+        name,
+        doc,
+        body: ScriptFnBody {
+            inline_output,
             proc,
         },
     })
@@ -311,17 +336,17 @@ pub(crate) fn enter_call_target(run: &mut RunState<'_>, name: &str) -> Result<Ca
     })
 }
 
-/// Enters the `call!` frame that runs the mappable script command `name` as
-/// the code that defined it, and answers its procedure and the depth the
-/// matching [`leave_command`] restores. `None` when no mappable script
-/// command is defined as `name`.
+/// Enters the `call!` frame that runs the script command or script function
+/// `name` as the code that defined it, and answers its procedure and the
+/// depth the matching [`leave_command`] restores. `None` when neither is
+/// defined as `name`.
 ///
 /// Works in both init and command mode: during init, `define-command!`
 /// records the proc inline, so a `(call! "cmd")` that follows a
 /// `(load-plugin! …)` in the same init.scm body finds it immediately.
 pub(crate) fn enter_command(run: &mut RunState<'_>, name: &str) -> Option<(Rooted, usize)> {
     let command = run.host.read().commands().defined_command(name)?;
-    let CommandProc::Mappable(proc) = &command else {
+    let (CommandProc::Mappable(proc) | CommandProc::Function(proc)) = &command else {
         return None;
     };
     let depth = run.host.enter_call(Rc::clone(command.owner()));

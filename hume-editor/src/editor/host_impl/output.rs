@@ -2,7 +2,7 @@
 //! commands.
 
 use crate::editor::inline_output::Entered;
-use crate::editor::registry::{MappableCommand, ScriptCommand};
+use crate::editor::registry::{MappableCommand, ScriptCommand, ScriptFunction};
 use crate::editor::tui::ActiveTui;
 
 use super::EditorHostImpl;
@@ -54,11 +54,12 @@ impl<'a> InlineOutput for EditorHostImpl<'a> {
         // `self.tui` alive) so the `self.state`/`self.kitty_enabled` reads
         // below aren't fighting it for `self`.
         let active_tui = self.tui.as_ref()?.as_active();
-        // Mappable only: `call!` reaches mappable procs/`get_mappable`,
-        // never a typed proc: a typed command is not `call!`-reachable, so
-        // matching one here would arm for a path that can't actually happen.
+        // What `call!` reaches: a script command or a script function. A
+        // typed command is not `call!`-reachable, so matching one here would
+        // arm for a path that can't happen.
+        let registry = &self.state.config.registry;
         let declared = matches!(
-            self.state.config.registry.get_mappable(name),
+            registry.get_mappable(name),
             Some(MappableCommand::ScriptBacked(ScriptCommand {
                 body: hume_scripting::ScriptCmdBody {
                     inline_output: true,
@@ -66,6 +67,15 @@ impl<'a> InlineOutput for EditorHostImpl<'a> {
                 },
                 ..
             }))
+        ) || matches!(
+            registry.get_function(name),
+            Some(ScriptFunction::Defined {
+                body: hume_scripting::ScriptFnBody {
+                    inline_output: true,
+                    ..
+                },
+                ..
+            })
         );
         if !declared {
             return None;

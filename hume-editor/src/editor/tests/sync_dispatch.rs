@@ -904,6 +904,31 @@ fn script_arity_2_lambda_receives_bid_and_count() {
     );
 }
 
+/// A key bound to a script function runs nothing: a key passes the pane,
+/// count and extend, which a function does not take.
+#[test]
+fn a_key_bound_to_a_script_function_runs_nothing_and_says_why() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ed = editor_from("-[a]>bc\n");
+    run(
+        &mut ed,
+        tmp.path(),
+        r#"(define-function! "test/moves" "" (lambda (pane) (call! "move-right" pane)))
+           (bind-key! 'normal "M q" "test/moves")"#,
+    );
+    ed.feed_events([key('M'), key('q')]);
+    assert_eq!(state(&ed), "-[a]>bc\n");
+    let hint = "'test/moves' is a script function: call it with call!; keys and `:` can't run it";
+    assert!(
+        ed.state
+            .message_log
+            .entries()
+            .any(|e| e.text.contains(hint)),
+        "{:?}",
+        ed.state.message_log.entries().collect::<Vec<_>>()
+    );
+}
+
 /// **Extend-exit via inner native dispatch**: a script command that calls native
 /// `(delete)` while Extend mode is active must exit Extend, even though
 /// `ScriptBacked.clears_extend` is always `false`.

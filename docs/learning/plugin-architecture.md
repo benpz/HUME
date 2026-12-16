@@ -69,12 +69,13 @@ by the plugin's author, who chooses the default entry points. A plugin can
 have several entries, each naming a different file with its own entry points,
 so a heavy part loads only when the feature that needs it is used.
 
-Each entry has up to four optional lists:
+Each entry has up to five optional lists:
 
 | Keyword | Meaning |
 |---------|---------|
 | `#:commands` | Command names the plugin will register |
 | `#:typed-commands` | Command-line (`:`) command names the plugin will register |
+| `#:functions` | Script function names the plugin will register |
 | `#:events` | Lifecycle hooks that should trigger loading, as quoted symbols |
 | `#:languages` | Buffer languages that should trigger loading, and the only ones the plugin then works in |
 
@@ -210,10 +211,12 @@ plain `define` inside it is private: another plugin cannot reach it by
 name.
 
 The only surface a plugin exposes is what it registers through HUME: commands
-(`define-command!`), hooks (`register-hook!`) and key bindings (`bind-key!`).
-So there are no library plugins: a plugin cannot export helper functions for
-others to import. Shared logic is exposed as a command that other plugins
-invoke by name.
+(`define-command!`), script functions (`define-function!`), hooks
+(`register-hook!`) and key bindings (`bind-key!`). So there are no library
+plugins: a plugin cannot export helper procedures for others to import.
+Shared logic is exposed as a script function that other plugins call by
+name. Unlike a command, a script function is never run by a key, so it can
+take whatever arguments it needs.
 
 A plugin can split its own body across several files with `include`. The
 main file pulls in the others, which run in the plugin's environment, so
@@ -224,20 +227,20 @@ one common file.
 
 ## Cross-plugin reuse
 
-One plugin invokes another's command by name:
+One plugin calls another's script function by name:
 
 ```scheme
-; alice/linter/plugin.scm registers a command
-(define-command! "lint-buffer" "Lint current buffer" (lambda (pane) ...))
+; alice/linter/plugin.scm registers a script function
+(define-function! "lint/buffer" "Lint a buffer" (lambda (pane strict) ...))
 
 ; bob/on-save-lint/plugin.scm calls it
 (register-hook! 'on-buffer-save
   (lambda (pane)
-    (call! "lint-buffer" pane)))
+    (call! "lint/buffer" pane #t)))
 ```
 
-If the command belongs to a lazy plugin that hasn't loaded yet, `call!` loads
-it first and then makes the call.
+If the function belongs to a lazy plugin that hasn't loaded yet, `call!` loads
+it first and then makes the call. A command is reached the same way.
 
 A key binding has no activation entry of its own: a plugin's `bind-key!`
 calls take effect only once its body has run. Until then, a lazy plugin's

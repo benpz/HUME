@@ -84,7 +84,7 @@ no priority argument; this plugin is the only producer of these scopes.
 ## Rendering another plugin's hunks
 
 `render-diff!` is `render-inline!` followed by `render-line-bgs!`, both under a `source`
-argument. The `git-diff/render-diff` command wraps it as the one entry point a plugin
+argument. The `git-diff/render-diff` script function wraps it as the one entry point a plugin
 outside this one reaches through `call!`, since a plugin cannot read another's
 definitions:
 

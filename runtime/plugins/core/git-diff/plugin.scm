@@ -87,11 +87,11 @@
   (git-diff/remove-cover! pane source)
   (git-diff/refresh! pane git-diff/ref 'trace))
 
-(define-command! "git-diff/render-diff"
+(define-function! "git-diff/render-diff"
   "Draw diff hunks inline in a buffer."
   git-diff/draw-for-source!)
 
-(define-command! "git-diff/release-diff"
+(define-function! "git-diff/release-diff"
   "Clear a source's diff and show the buffer's own."
   git-diff/release-source!)
 
@@ -145,14 +145,14 @@
   git-diff/toggle-inline-doc
   (lambda (pane) (git-diff/run-toggle! pane git-diff/entry-inline? set-git-diff/entry-inline! "inline diff" #f)))
 
-(define-command! "git-diff/show-inline-diff"
+(define-function! "git-diff/show-inline-diff"
   "Turn a buffer's inline git diff on against a ref."
   (lambda (pane ref)
     (unless (string? ref)
       (error "core:git-diff: git-diff/show-inline-diff: ref must be a string"))
     (git-diff/run-toggle! pane git-diff/entry-inline? set-git-diff/entry-inline! "inline diff" ref)))
 
-(define-command! "git-diff/inline-diff?"
+(define-function! "git-diff/inline-diff?"
   "Tell whether a buffer's inline git diff is on."
   (lambda (pane)
     (git-diff/track! pane)

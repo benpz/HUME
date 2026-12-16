@@ -62,6 +62,14 @@ fn arguments_phrase(count: usize) -> String {
     )
 }
 
+/// The procedure `value`, whatever arguments it accepts.
+pub(super) fn procedure(heap: &Heap, value: Value, parameter: &str) -> Result<Value, Error> {
+    match heap.accepts(value, 0) {
+        Some(_) => Ok(value),
+        None => Err(refuse(parameter, "a procedure", value)),
+    }
+}
+
 /// A procedure for a native to call later with `arguments` arguments,
 /// rooted and credited to the code `ctx` is running.
 pub(super) fn callback(

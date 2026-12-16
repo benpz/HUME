@@ -51,6 +51,7 @@ const EDITOR_GROUPS: &[(&str, &[&str])] = &[
         "Commands",
         &[
             "define-command!",
+            "define-function!",
             "define-typed-command!",
             "call!",
             "command-plugin",

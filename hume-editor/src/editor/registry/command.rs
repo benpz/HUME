@@ -572,6 +572,31 @@ impl ScriptCommand {
     }
 }
 
+/// A script function (`define-function!`): a procedure scripts reach by
+/// name through `call!`. Keys resolve names through
+/// `CommandRegistry::get_mappable`, which never answers one, so no key, no
+/// `run-command-as-key!` and no list of what a key can run reaches it.
+pub(in crate::editor) enum ScriptFunction {
+    Defined {
+        name: Rc<str>,
+        body: hume_scripting::ScriptFnBody,
+    },
+    /// A lazy plugin's function whose plugin has not loaded, like
+    /// [`MappableCommand::Lazy`].
+    Lazy {
+        name: Rc<str>,
+        plugin: hume_scripting::attribution::EntryId,
+    },
+}
+
+impl ScriptFunction {
+    /// The function's registered name.
+    pub(in crate::editor) fn name(&self) -> &Rc<str> {
+        let (Self::Defined { name, .. } | Self::Lazy { name, .. }) = self;
+        name
+    }
+}
+
 /// The metadata of a native edit, a script command or a `Lazy` stub: only
 /// `repeatable` varies.
 fn plain_meta(repeatable: bool) -> CmdMeta {

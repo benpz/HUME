@@ -40,6 +40,94 @@ fn a_defined_command_takes_the_arguments_and_gives_the_value_of_the_call() {
 }
 
 #[test]
+fn a_script_function_takes_any_arguments_and_gives_the_value_of_the_call() {
+    let (mut host, _dir) = plugin_host(&[]);
+    let mut store = CommandStoreHost::default();
+    host.eval(
+        "test",
+        r#"(define-function! "my/sum" "doc" (lambda (a b c d . more) (apply + a b c d more)))"#,
+        1000,
+        &mut store,
+    )
+    .outcome
+    .expect("the function defines");
+    holds_on(
+        &mut host,
+        &mut store,
+        r#"(and (= (call! "my/sum" 1 2 3 4) 10) (= (call! "my/sum" 1 2 3 4 5) 15))"#,
+    );
+}
+
+#[test]
+fn a_lazy_function_activates_its_entry_and_runs() {
+    let (mut host, _dir) = plugin_host(&[
+        (
+            "acme/lib/manifest.scm",
+            r#"(declare-plugin! "acme/lib" #:functions '("lib/scale"))"#,
+        ),
+        (
+            "acme/lib/plugin.scm",
+            r#"(define-function! "lib/scale" "doc" (lambda (a b c d) (* a b c d)))"#,
+        ),
+        (
+            "acme/mixed/manifest.scm",
+            r#"(declare-plugin! "acme/mixed" #:functions '("mixed/f"))"#,
+        ),
+        (
+            "acme/mixed/plugin.scm",
+            r#"(define-command! "mixed/f" "doc" (lambda () 1))"#,
+        ),
+    ]);
+    let mut store = CommandStoreHost::default();
+    host.eval(
+        "test",
+        r#"(load-plugin! "acme/lib") (load-plugin! "acme/mixed")"#,
+        1000,
+        &mut store,
+    )
+    .outcome
+    .expect("the manifests load");
+    holds_on(&mut host, &mut store, r#"(null? (loaded-plugins))"#);
+    holds_on(
+        &mut host,
+        &mut store,
+        r#"(= (call! "lib/scale" 1 2 3 4) 24)"#,
+    );
+    holds_on(
+        &mut host,
+        &mut store,
+        r#"(equal? (loaded-plugins) '("acme/lib"))"#,
+    );
+    assert_eq!(
+        refusal_on(&mut host, &mut store, r#"(call! "mixed/f")"#),
+        "'mixed/f' unavailable: plugin 'acme/mixed' failed to load"
+    );
+    let messages = host.take_pending_messages();
+    assert!(
+        messages.iter().any(|(_, text)| text.contains(
+            "script function 'mixed/f' is declared by lazy plugin 'acme/mixed' in #:functions"
+        )),
+        "{messages:?}"
+    );
+}
+
+#[test]
+fn an_inline_output_function_arms_the_bracket() {
+    let (mut host, _dir) = plugin_host(&[]);
+    let mut store = CommandStoreHost::default();
+    host.eval(
+        "test",
+        r#"(define-function! "my/install" "doc" (lambda (name) 7) #:inline-output #t)"#,
+        1000,
+        &mut store,
+    )
+    .outcome
+    .expect("the function defines");
+    holds_on(&mut host, &mut store, r#"(= (call! "my/install" "x") 7)"#);
+    assert_eq!(store.armed, ["my/install"]);
+}
+
+#[test]
 fn a_command_defined_while_the_config_loads_is_called_while_it_loads() {
     let (mut host, _dir) = plugin_host(&[]);
     let mut store = CommandStoreHost::default();

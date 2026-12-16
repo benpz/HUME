@@ -1,6 +1,6 @@
 # Standard Library
 
-`core:stdlib` gives plugin authors small helpers that many plugins need: selections, directories, downloads and archives, git, command arguments, reports, word splitting, config validation, a picker keymap and batches of language server requests. Each one is an editor command reached through `call!`, never a plain Scheme function.
+`core:stdlib` gives plugin authors small helpers that many plugins need: selections, directories, downloads and archives, git, command arguments, reports, word splitting, config validation, a picker keymap and batches of language server requests. Each one is a [script function](writing-plugins/commands.md#sharing-functions) reached through `call!`, never a plain Scheme procedure.
 
 For lists, strings and files, use the procedures every script already has: [SRFI 1](https://srfi.schemers.org/srfi-1/srfi-1.html)'s `find` and `concatenate`, [SRFI 152](https://srfi.schemers.org/srfi-152/srfi-152.html)'s string procedures, and the [filesystem calls](plugin-api.md#filesystem-directories) `write-file!`, `remove-dir!`, `remove-file!`, `dir-entries` and `path-absolute?`.
 
@@ -40,7 +40,7 @@ For lists, strings and files, use the procedures every script already has: [SRFI
 | `stdlib/find-extractor` | `(call! "stdlib/find-extractor" format)`{.sig} The program `stdlib/extract-archive!` runs for `format`, `"tar"` or `"zip"`, or `#f` when none is installed. Raises for any other format |
 | `stdlib/extract-archive!` | `(call! "stdlib/extract-archive!" format archive dir)`{.sig} Extract `archive`, a `"tar"` or `"zip"` archive, into `dir` (created if missing), and return the extracted regular files. Raises if the archive holds a symlink pointing outside `dir` |
 
-`stdlib/download!` and `stdlib/extract-archive!` run their program in the terminal, so call them only from a command defined with `#:inline-output #t` (see [Commands](plugin-api.md#commands)). Anywhere else they raise. `verify-sha256!` and `find-extractor` work anywhere.
+`stdlib/download!` and `stdlib/extract-archive!` run their program in the terminal, so call them only from a command or function defined with `#:inline-output #t` (see [Commands](plugin-api.md#commands)). Anywhere else they raise. `verify-sha256!` and `find-extractor` work anywhere.
 
 The digest and the archives use the platform's own tools: `shasum` on macOS, `sha256sum` on Linux and `certutil` on Windows, and `tar` or `unzip`. `tar` reads gzip-compressed archives too. On Windows, both kinds of archive are extracted with Windows' own `tar`.
 

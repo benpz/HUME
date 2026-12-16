@@ -37,6 +37,11 @@ that element.
 | `:toggle-inline-diff [ref]` | Toggle inline rendering (virtual deleted lines, word highlights, background tint) for the current buffer. Completes refs |
 | `git-diff/toggle-git-signs` | Bindable twin of `:toggle-git-signs`, with no ref |
 | `git-diff/toggle-inline-diff` | Bindable twin of `:toggle-inline-diff`, with no ref |
+
+## Script functions
+
+| Call | Effect |
+|---|---|
 | `(call! "git-diff/show-inline-diff" pane ref)` | Turn inline rendering on against `ref` (never off). Same as `:toggle-inline-diff <ref>` |
 | `(call! "git-diff/inline-diff?" pane)` | `#t` when inline rendering is on for the buffer |
 | `(call! "git-diff/render-diff" pane source hunks)` | Draw another plugin's `hunks` inline under the decoration source `source`, hiding the buffer's own inline diff until the source is released. See [Rendering another plugin's hunks](docs/rendering.md#rendering-another-plugins-hunks) |

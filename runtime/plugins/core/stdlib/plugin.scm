@@ -247,86 +247,86 @@
 
 ;; ── call!-able commands (public API) ────────────────────────────────────────
 
-(define-command! "stdlib/primary-selection"
+(define-function! "stdlib/primary-selection"
   "The primary selection in the given list, or #f."
   stdlib/primary-selection)
 
-(define-command! "stdlib/all-single-char?"
+(define-function! "stdlib/all-single-char?"
   "Test whether every selection covers one character."
   stdlib/all-single-char?)
 
-(define-command! "stdlib/single-selection?"
+(define-function! "stdlib/single-selection?"
   "Test whether a selection list holds one selection."
   stdlib/single-selection?)
 
-(define-command! "stdlib/cursor-char-offset"
+(define-function! "stdlib/cursor-char-offset"
   "Return the char offset of the primary cursor."
   stdlib/cursor-char-offset)
 
-(define-command! "stdlib/git-repo?"
+(define-function! "stdlib/git-repo?"
   "#t iff the editor's cwd is inside a git work tree."
   stdlib/git-repo?)
 
-(define-command! "stdlib/git-toplevel"
+(define-function! "stdlib/git-toplevel"
   "Return the git root of the working directory."
   stdlib/git-toplevel)
 
-(define-command! "stdlib/resolve-lang-arg"
+(define-function! "stdlib/resolve-lang-arg"
   "Resolve a typed command's language argument."
   stdlib/resolve-lang-arg)
 
-(define-command! "stdlib/report-section"
+(define-function! "stdlib/report-section"
   "Format one section of a report as text."
   stdlib/report-section)
 
-(define-command! "stdlib/show-report!"
+(define-function! "stdlib/show-report!"
   "Show report sections in a read-only buffer."
   stdlib/show-report!)
 
-(define-command! "stdlib/config-boolean"
+(define-function! "stdlib/config-boolean"
   "Read a boolean setting from a plugin's config."
   stdlib/config-boolean)
 
-(define-command! "stdlib/config-string"
+(define-function! "stdlib/config-string"
   "Read a string setting from a plugin's config."
   stdlib/config-string)
 
-(define-command! "stdlib/config-enum"
+(define-function! "stdlib/config-enum"
   "Read a symbol setting from a plugin's config."
   stdlib/config-enum)
 
-(define-command! "stdlib/config-integer"
+(define-function! "stdlib/config-integer"
   "Read an integer setting from a plugin's config."
   stdlib/config-integer)
 
-(define-command! "stdlib/config-list"
+(define-function! "stdlib/config-list"
   "Read a string list setting from a plugin's config."
   stdlib/config-list)
 
-(define-command! "stdlib/with-tab"
+(define-function! "stdlib/with-tab"
   "Wrap a picker handler to open items in a new tab."
   stdlib/with-tab)
 
-(define-command! "stdlib/with-vsplit"
+(define-function! "stdlib/with-vsplit"
   "Wrap a picker handler to open items side by side."
   stdlib/with-vsplit)
 
-(define-command! "stdlib/with-split"
+(define-function! "stdlib/with-split"
   "Wrap a picker handler to open items stacked."
   stdlib/with-split)
 
-(define-command! "stdlib/picker-keymap"
+(define-function! "stdlib/picker-keymap"
   "Return the default keymap for a picker."
   stdlib/picker-keymap)
 
-(define-command! "stdlib/lsp-batch-key"
+(define-function! "stdlib/lsp-batch-key"
   "Make a key that lets an LSP batch replace another."
   stdlib/lsp-batch-key)
 
-(define-command! "stdlib/lsp-batch"
+(define-function! "stdlib/lsp-batch"
   "Send LSP requests as one batch with one callback."
   stdlib/lsp-batch)
 
-(define-command! "stdlib/split-words"
+(define-function! "stdlib/split-words"
   "Split a string into words by a buffer's settings."
   stdlib/split-words)

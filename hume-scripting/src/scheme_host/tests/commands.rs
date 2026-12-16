@@ -328,6 +328,56 @@ fn the_host_refuses_a_name_that_is_taken() {
 }
 
 #[test]
+fn a_script_function_registers_its_doc_and_inline_output_whatever_its_shape() {
+    let mut host = editor_host();
+    let mut store = CommandStoreHost::default();
+    define(
+        &mut host,
+        &mut store,
+        r#"(define-function! "my/plain" "the doc" (lambda (a b c d) 1))
+           (define-function! "my/inline" "d" (lambda args 1) #:inline-output #t)"#,
+    );
+    let defined: Vec<(&str, &str, bool)> = store
+        .registered_functions
+        .iter()
+        .map(|def| (def.name.as_str(), def.doc.as_str(), def.body.inline_output))
+        .collect();
+    assert_eq!(
+        defined,
+        [("my/plain", "the doc", false), ("my/inline", "d", true)]
+    );
+    assert!(store.registered.is_empty());
+}
+
+#[test]
+fn a_script_function_and_a_command_share_one_namespace() {
+    let mut host = editor_host();
+    let mut store = CommandStoreHost::default();
+    define(
+        &mut host,
+        &mut store,
+        r#"(define-command! "a-command" "d" (lambda () 1))
+           (define-function! "a-function" "d" (lambda () 1))"#,
+    );
+    for (call, text) in [
+        (
+            r#"(define-function! "a-command" "d" (lambda () 1))"#,
+            "command 'a-command' is already defined by 'user'",
+        ),
+        (
+            r#"(define-command! "a-function" "d" (lambda () 1))"#,
+            "script function 'a-function' is already defined by 'user'",
+        ),
+        (
+            r#"(define-function! "my/f" "d" 5)"#,
+            "proc: expected a procedure 5",
+        ),
+    ] {
+        assert_eq!(refused(&mut host, &mut store, call), text, "{call}");
+    }
+}
+
+#[test]
 fn a_command_is_owned_by_the_code_that_defines_it() {
     let mut host = editor_host();
     let mut store = CommandStoreHost::default();

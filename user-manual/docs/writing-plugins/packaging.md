@@ -10,6 +10,8 @@ A plugin that ships a `manifest.scm` next to its main file is lazy. The manifest
   #:commands '("my-plugin/command" "my-plugin/other-command"))
 ```
 
+List the [script functions](commands.md#sharing-functions) your plugin shares under `#:functions`, so the first `call!` of one loads the plugin.
+
 A plugin with no `manifest.scm` loads eagerly. A user who wants different triggers declares them before their `load-plugin!` line (see [Choosing your own triggers](../plugins.md#choosing-your-own-triggers)), and their list replaces the manifest's instead of merging with it.
 
 `#:languages` also decides where the plugin works once loaded:

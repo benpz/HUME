@@ -1,4 +1,4 @@
-// `format-text/<lang>` commands applied to popups: what a formatter's
+// `format-text/<lang>` functions applied to popups: what a formatter's
 // conceals, highlights and line backgrounds draw in a `show-popup! #:lang`
 // popup, and when the editor calls one.
 
@@ -81,7 +81,7 @@ fn define(ed: &mut Editor, tmp: &std::path::Path, text: &str, body: &str) {
         ed,
         tmp,
         &format!(
-            r#"(define-command! "format-text/markdown" "" (lambda (text parsed) {body}))
+            r#"(define-function! "format-text/markdown" "" (lambda (text parsed) {body}))
                (define-typed-command! "go" "" (lambda (pane) (show-popup! pane {} #:lang "markdown")))"#,
             scheme_str(text)
         ),
@@ -305,9 +305,9 @@ fn each_language_calls_its_own_formatter() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-command! "format-text/markdown" "" (lambda (text parsed)
+        r#"(define-function! "format-text/markdown" "" (lambda (text parsed)
              (hashmap (make-default-comparator) 'conceals (list (hashmap (make-default-comparator) 'start-char 0 'end-char 1 'text "M")))))
-           (define-command! "format-text/rust" "" (lambda (text parsed)
+           (define-function! "format-text/rust" "" (lambda (text parsed)
              (hashmap (make-default-comparator) 'conceals (list (hashmap (make-default-comparator) 'start-char 0 'end-char 1 'text "R")))))
            (define-typed-command! "go" "" (lambda (pane) (show-popup! pane "ab" #:lang "rust")))"#,
     );
@@ -322,7 +322,7 @@ fn a_plain_popup_calls_no_formatter() {
         &mut ed,
         tmp.path(),
         r#"(define calls 0)
-           (define-command! "format-text/markdown" "" (lambda (text parsed)
+           (define-function! "format-text/markdown" "" (lambda (text parsed)
              (set! calls (+ calls 1))
              (hashmap (make-default-comparator))))
            (define-typed-command! "go" "" (lambda (pane) (show-popup! pane "ab")))
@@ -342,7 +342,7 @@ fn a_popup_activates_the_lazy_plugin_that_declares_its_formatter() {
     std::fs::create_dir_all(&plugin_dir).unwrap();
     std::fs::write(
         plugin_dir.join("plugin.scm"),
-        r#"(define-command! "format-text/markdown" "" (lambda (text parsed)
+        r#"(define-function! "format-text/markdown" "" (lambda (text parsed)
              (hashmap (make-default-comparator) 'conceals (list (hashmap (make-default-comparator) 'start-char 0 'end-char 1)))))"#,
     )
     .unwrap();
@@ -353,7 +353,7 @@ fn a_popup_activates_the_lazy_plugin_that_declares_its_formatter() {
     install_source(
         &mut ed,
         host,
-        r#"(declare-plugin! "user/fmt" #:commands '("format-text/markdown"))
+        r#"(declare-plugin! "user/fmt" #:functions '("format-text/markdown"))
            (define-typed-command! "go" "" (lambda (pane) (show-popup! pane "ab" #:lang "markdown")))"#,
         tmp.path(),
     );
@@ -433,7 +433,7 @@ fn a_theme_change_keeps_the_format_without_calling_the_formatter_again() {
         &mut ed,
         tmp.path(),
         r#"(define calls 0)
-           (define-command! "format-text/markdown" "" (lambda (text parsed)
+           (define-function! "format-text/markdown" "" (lambda (text parsed)
              (set! calls (+ calls 1))
              (hashmap (make-default-comparator) 'conceals (list (hashmap (make-default-comparator) 'start-char 0 'end-char 1)))))
            (define-typed-command! "go" "" (lambda (pane) (show-popup! pane "ab" #:lang "markdown")))
@@ -475,7 +475,7 @@ fn a_theme_change_keeps_the_documentation_boxs_format_without_calling_the_format
         tmp.path(),
         &format!(
             r#"(define calls 0)
-               (define-command! "format-text/markdown" "" (lambda (text parsed)
+               (define-function! "format-text/markdown" "" (lambda (text parsed)
                  (set! calls (+ calls 1))
                  (hashmap (make-default-comparator) 'conceals (list (hashmap (make-default-comparator) 'start-char 0 'end-char 1)))))
                (define-typed-command! "calls" "" (lambda (pane) (log! 'info (number->string calls))))

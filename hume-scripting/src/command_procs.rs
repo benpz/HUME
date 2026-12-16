@@ -1,6 +1,6 @@
-//! The procedures behind `define-command!` and `define-typed-command!`,
-//! each carrying the owner it was defined under and the plugin body it was
-//! defined in.
+//! The procedures behind `define-command!`, `define-function!` and
+//! `define-typed-command!`, each carrying the owner it was defined under and
+//! the plugin body it was defined in.
 //!
 //! The editor's `CommandRegistry` stores them on the entry that names the
 //! command, so a command's name, kind, proc and owner live in one place.
@@ -44,11 +44,12 @@ impl Defined {
     }
 }
 
-/// A `define-command!` proc. `call!` hands it to the VM as a value.
+/// A `define-command!` or `define-function!` proc. `call!` hands it to the
+/// VM as a value.
 #[derive(Clone, Debug)]
-pub struct MappableProc(Defined);
+pub struct CallableProc(Defined);
 
-impl MappableProc {
+impl CallableProc {
     pub(crate) fn new(proc: Rooted, owner: Rc<Owner>, activation: Option<Rc<EntryId>>) -> Self {
         Self(Defined::new(proc, owner, activation))
     }
@@ -113,14 +114,26 @@ impl TypedProc {
 
 #[derive(Clone, Debug)]
 pub enum CommandProc {
-    Mappable(MappableProc),
+    Mappable(CallableProc),
     Typed(TypedProc),
+    Function(CallableProc),
 }
 
 impl CommandProc {
     fn defined(&self) -> &Defined {
-        let (Self::Mappable(MappableProc(defined)) | Self::Typed(TypedProc(defined))) = self;
+        let (Self::Mappable(CallableProc(defined))
+        | Self::Typed(TypedProc(defined))
+        | Self::Function(CallableProc(defined))) = self;
         defined
+    }
+
+    /// The kind of the definition this proc came from.
+    pub(crate) fn kind(&self) -> CommandKind {
+        match self {
+            Self::Mappable(_) => CommandKind::Mappable,
+            Self::Typed(_) => CommandKind::Typed,
+            Self::Function(_) => CommandKind::Function,
+        }
     }
 
     /// The proc, for the host that runs it.
@@ -136,11 +149,12 @@ impl CommandProc {
     /// only the stub of the entry whose body defined it, and of its own
     /// kind, may be replaced.
     pub fn check_define(&self, name: &str, holder: Option<CommandHolder>) -> Result<(), String> {
-        let kind = match self {
-            Self::Mappable(_) => CommandKind::Mappable,
-            Self::Typed(_) => CommandKind::Typed,
-        };
-        check_name_free(name, holder, kind, self.defined().activation.as_deref())
+        check_name_free(
+            name,
+            holder,
+            self.kind(),
+            self.defined().activation.as_deref(),
+        )
     }
 
     /// Whether this command was defined while `activation`'s body ran, the

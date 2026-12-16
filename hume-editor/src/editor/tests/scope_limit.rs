@@ -400,7 +400,7 @@ fn a_popup_format_with_a_new_scope_logs_and_shows_plain_text() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-command! "format-text/rust" "" (lambda (text parsed)
+        r#"(define-function! "format-text/rust" "" (lambda (text parsed)
              (hashmap (make-default-comparator) 'highlights (list (hashmap (make-default-comparator) 'start-char 0 'end-char 1 'scope "brand.new.popup")))))
            (define-typed-command! "go" "" (lambda (pane) (show-popup! pane "ab" #:lang "rust")))"#,
     );

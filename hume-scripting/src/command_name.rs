@@ -54,12 +54,24 @@ pub fn check_typed(name: &str) -> Result<(), String> {
 /// `Ok` when an editor command may be registered under `name`; otherwise
 /// the reason it can't, naming `name`.
 pub fn check_mappable(name: &str) -> Result<(), String> {
+    check_lowercase(name, "editor command")
+}
+
+/// `Ok` when a script function may be registered under `name`; otherwise
+/// the reason it can't, naming `name`.
+pub fn check_function(name: &str) -> Result<(), String> {
+    check_lowercase(name, "script function")
+}
+
+/// The rule [`check_mappable`] and [`check_function`] share: a quotable,
+/// lowercase name. `noun` names the kind in the refusal.
+fn check_lowercase(name: &str, noun: &str) -> Result<(), String> {
     check_quotable(name)?;
     if is_folded(name) {
         Ok(())
     } else {
         Err(format!(
-            "'{name}' is not a valid editor command name: it must be lowercase"
+            "'{name}' is not a valid {noun} name: it must be lowercase"
         ))
     }
 }

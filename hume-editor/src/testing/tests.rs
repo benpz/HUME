@@ -15,7 +15,7 @@ mod mock_host {
                 is_variadic: false,
                 inline_output: false,
                 repeatable: false,
-                proc: hume_scripting::MappableProc::for_test(),
+                proc: hume_scripting::CallableProc::for_test(),
             },
         }
     }
@@ -45,12 +45,18 @@ mod mock_host {
         let mut mock = MockHost::new();
         let plugin = hume_scripting::attribution::PluginId::parse("core:test").unwrap();
         let entry = hume_scripting::attribution::EntryId::main(plugin);
-        mock.register_lazy_commands(&entry, &["bar".into()], &[])
-            .unwrap();
+        mock.register_lazy_commands(
+            &entry,
+            &hume_scripting::host::DeclaredNames {
+                commands: vec!["bar".into()],
+                ..Default::default()
+            },
+        )
+        .unwrap();
         assert!(mock.lazy_command_owner("bar").is_some());
 
         let mut def = cmd_def("bar");
-        def.body.proc = hume_scripting::MappableProc::for_test_registered_in(entry);
+        def.body.proc = hume_scripting::CallableProc::for_test_registered_in(entry);
         mock.register_command(def)
             .expect("the stub's own plugin body defines over it");
 

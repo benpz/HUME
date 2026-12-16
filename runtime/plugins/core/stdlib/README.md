@@ -3,11 +3,11 @@
 General-purpose standard library for plugin authors: helpers any plugin might need,
 exposed through `call!` so cross-plugin code never has to re-derive them.
 
-Its public API is a set of `define-command!` commands, since plugins reach each other only
-through `call!` (see the index's
-[Depending on `core:stdlib`](../README.md#depending-on-corestdlib)). A command name and a
-Scheme binding live in separate namespaces, so the command `"stdlib/git-toplevel"` does not
-collide with the function it wraps. The prelude (convenience macros for `init.scm`) is a
+Its public API is a set of `define-function!` script functions, since plugins reach each
+other only through `call!` (see the index's
+[Depending on `core:stdlib`](../README.md#depending-on-corestdlib)). A script function's
+name and a Scheme binding live in separate namespaces, so the script function
+`"stdlib/git-toplevel"` does not collide with the procedure it wraps. The prelude (convenience macros for `init.scm`) is a
 separate layer, not part of this plugin.
 
 ## Usage
@@ -17,21 +17,21 @@ separate layer, not part of this plugin.
 ```
 
 - **Depends on:** nothing.
-- **Activates on:** the first call to one of its commands. `manifest.scm` declares two
-  entries, `files.scm` (filesystem, download and archive commands) and `plugin.scm` (the
-  rest), each with its own `#:commands`, so a plugin that never touches files does not
+- **Activates on:** the first call to one of its functions. `manifest.scm` declares two
+  entries, `files.scm` (filesystem, download and archive functions) and `plugin.scm` (the
+  rest), each with its own `#:functions`, so a plugin that never touches files does not
   load `files.scm`.
 - **User docs:** [Standard Library](https://cvlmtg.github.io/HUME/standard-library.html)
   for signatures, [core:stdlib](https://cvlmtg.github.io/HUME/core-plugins/stdlib.html)
   for load order.
 
-## Commands
+## Functions
 
-The manual page above has the signatures. This table groups the commands and names the
+The manual page above has the signatures. This table groups the functions and names the
 entry that defines each group; the sections under [How it works](#how-it-works) cover what
 a contributor needs beyond that.
 
-| Group | Entry | Commands |
+| Group | Entry | Functions |
 |---|---|---|
 | [Selections](#selections) | `plugin.scm` | `stdlib/primary-selection`, `stdlib/all-single-char?`, `stdlib/single-selection?`, `stdlib/cursor-char-offset` |
 | [Filesystem](#filesystem) | `files.scm` | `stdlib/list-subdirs` |
@@ -69,7 +69,7 @@ checks `dir?` first.
 
 `download!` runs `curl -fsSL`:
 
-- an HTTP error fails the command instead of saving the error page;
+- an HTTP error fails the function instead of saving the error page;
 - a redirect, as GitHub's release downloads use, is followed;
 - a `--` before the URL keeps it from being read as an option.
 

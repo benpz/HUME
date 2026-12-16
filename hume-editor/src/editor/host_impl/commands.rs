@@ -1,13 +1,15 @@
 //! `EditorHostImpl`'s command registry queries, synchronous native
 //! dispatch, and script command registration.
 
-use crate::editor::registry::{MappableCommand, ScriptCommand, Takes, TypedBody, TypedCommand};
+use crate::editor::registry::{
+    MappableCommand, ScriptCommand, ScriptFunction, Takes, TypedBody, TypedCommand,
+};
 
 use super::EditorHostImpl;
 use hume_scripting::CommandProc;
 use hume_scripting::host::{
-    CallTarget, CommandDispatch, CommandHolder, CommandReads, CommandWrites, DispatchGroup,
-    KeyCommand, KeyCommandReads, check_lazy_claim,
+    CallTarget, CommandDispatch, CommandHolder, CommandKind, CommandReads, CommandWrites,
+    DeclaredNames, DispatchGroup, KeyCommand, KeyCommandReads, check_lazy_claim,
 };
 
 impl<'a> CommandReads for EditorHostImpl<'a> {
@@ -26,7 +28,14 @@ impl<'a> CommandReads for EditorHostImpl<'a> {
     }
 
     fn call_target(&self, name: &str) -> Result<CallTarget, String> {
-        Ok(match self.state.config.registry.callable_by_script(name)? {
+        let registry = &self.state.config.registry;
+        if let Some(function) = registry.get_function(name) {
+            return Ok(match function {
+                ScriptFunction::Defined { body, .. } => CallTarget::Script(body.proc.clone()),
+                ScriptFunction::Lazy { plugin, .. } => CallTarget::Lazy(plugin.clone()),
+            });
+        }
+        Ok(match registry.callable_by_script(name)? {
             MappableCommand::Native(_) => CallTarget::Native,
             MappableCommand::ScriptBacked(cmd) => CallTarget::Script(cmd.body.proc.clone()),
             MappableCommand::Lazy { plugin, .. } => CallTarget::Lazy(plugin.clone()),
@@ -98,6 +107,18 @@ impl<'a> CommandWrites for EditorHostImpl<'a> {
             .map_err(|reason| reason.to_string())
     }
 
+    fn register_function(&mut self, def: hume_scripting::ScriptFnDef) -> Result<(), String> {
+        CommandProc::Function(def.body.proc.clone())
+            .check_define(&def.name, self.state.config.registry.holder(&def.name))?;
+        self.state
+            .config
+            .registry
+            .register_function(ScriptFunction::Defined {
+                name: def.name.into(),
+                body: def.body,
+            })
+    }
+
     fn unregister_commands_registered_in(
         &mut self,
         activation: &hume_scripting::attribution::EntryId,
@@ -111,37 +132,34 @@ impl<'a> CommandWrites for EditorHostImpl<'a> {
     fn register_lazy_commands(
         &mut self,
         plugin: &hume_scripting::attribution::EntryId,
-        commands: &[String],
-        typed_commands: &[String],
+        names: &DeclaredNames,
     ) -> Result<(), String> {
-        use hume_scripting::command_name::{check_mappable, check_typed};
         let registry = &mut self.state.config.registry;
         // Every name is checked before any is registered, so a refused
         // declaration claims nothing.
-        for name in commands {
-            check_mappable(name)?;
-            check_lazy_claim(name, registry.holder(name))?;
+        for (name, kind) in names.iter() {
+            kind.check_name(name)?;
+            check_lazy_claim(name, registry.holder(name), kind)?;
         }
-        for name in typed_commands {
-            check_typed(name)?;
-            check_lazy_claim(name, registry.holder(name))?;
-        }
-        for name in commands {
-            registry.register(MappableCommand::Lazy {
-                name: name.as_str().into(),
-                plugin: plugin.clone(),
-            })?;
-        }
-        for name in typed_commands {
-            registry.register_typed(TypedCommand {
-                name: name.clone().into(),
-                // No doc for a not-yet-loaded stub, mirroring `MappableCommand::Lazy`,
-                // which carries no doc field at all (`MappableCommand::doc()`
-                // answers `""` for it too).
-                doc: std::borrow::Cow::Borrowed(""),
-                aliases: &[],
-                body: TypedBody::Lazy(plugin.clone()),
-            })?;
+        for (name, kind) in names.iter() {
+            match kind {
+                CommandKind::Mappable => registry.register(MappableCommand::Lazy {
+                    name: name.into(),
+                    plugin: plugin.clone(),
+                })?,
+                CommandKind::Typed => registry.register_typed(TypedCommand {
+                    name: name.to_owned().into(),
+                    // No doc for a not-yet-loaded stub, mirroring
+                    // `MappableCommand::Lazy`, which carries no doc field at all.
+                    doc: std::borrow::Cow::Borrowed(""),
+                    aliases: &[],
+                    body: TypedBody::Lazy(plugin.clone()),
+                })?,
+                CommandKind::Function => registry.register_function(ScriptFunction::Lazy {
+                    name: name.into(),
+                    plugin: plugin.clone(),
+                })?,
+            }
         }
         Ok(())
     }

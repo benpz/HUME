@@ -49,7 +49,7 @@ pub use visibility::{Audience, BufferVisibility};
 pub(crate) mod watchdog;
 
 // Types the editor and editor tests use directly.
-pub use command_procs::{CommandProc, MappableProc, TypedProc};
+pub use command_procs::{CallableProc, CommandProc, TypedProc};
 pub use host::{PendingCompletionSource, PendingTarget};
 pub use ids::{DocPos, DocRange, DocUri, ServerRef};
 pub use keys::{key_name, key_sequence_name, parse_key_stream};
@@ -61,8 +61,8 @@ pub use types::{
     Effect, EvalError, GrammarReg, LspErrKind, LspRoute, LspServerStatusEntry, LspServerTarget,
     Params, PendingLanguageReg, PendingLspNotify, PendingLspRequest, PendingLspServerOp,
     PendingLspServerReg, RequestMode, RequestParams, RouteSpec, ScopedSpans, ScriptCmdBody,
-    ScriptCmdDef, ScriptTypedCmdBody, ScriptTypedCmdDef, TextFormatSpec, TriggerScope,
-    VirtualLineSpec, WhenUnavailable,
+    ScriptCmdDef, ScriptFnBody, ScriptFnDef, ScriptTypedCmdBody, ScriptTypedCmdDef, TextFormatSpec,
+    TriggerScope, VirtualLineSpec, WhenUnavailable,
 };
 pub use value::ScriptValue;
 

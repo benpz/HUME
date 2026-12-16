@@ -465,7 +465,7 @@ fn popup_captures(ed: &mut Editor, tmp: &std::path::Path, text: &str, call: &str
         tmp,
         &format!(
             r#"{CAPTURES_TEXT}
-               (define-command! "format-text/markdown" "" (lambda (text parsed)
+               (define-function! "format-text/markdown" "" (lambda (text parsed)
                  (log! 'info (captures-text {call}))
                  (hashmap (make-default-comparator))))
                (define-typed-command! "go" "" (lambda (pane) (show-popup! pane {text:?} #:lang "markdown")))"#
@@ -483,7 +483,7 @@ fn popup_capture_errors(ed: &mut Editor, tmp: &std::path::Path, call: &str) -> V
         ed,
         tmp,
         &format!(
-            r##"(define-command! "format-text/markdown" "" (lambda (text parsed) {call} (hashmap (make-default-comparator))))
+            r##"(define-function! "format-text/markdown" "" (lambda (text parsed) {call} (hashmap (make-default-comparator))))
                (define-typed-command! "go" "" (lambda (pane) (show-popup! pane "# A" #:lang "markdown")))"##
         ),
     );
@@ -546,7 +546,7 @@ fn a_parsed_text_kept_past_its_call_names_nothing() {
         &mut ed,
         tmp.path(),
         r##"(define kept #f)
-            (define-command! "format-text/markdown" "" (lambda (text parsed) (set! kept parsed) (hashmap (make-default-comparator))))
+            (define-function! "format-text/markdown" "" (lambda (text parsed) (set! kept parsed) (hashmap (make-default-comparator))))
             (define-typed-command! "show" "" (lambda (pane) (show-popup! pane "# A" #:lang "markdown")))"##,
     );
     type_cmd(&mut ed, ":show");

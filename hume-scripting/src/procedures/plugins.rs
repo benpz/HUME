@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use hume_core::Severity;
 
 use crate::attribution::{EntryFile, EntryId, Opened, Owner, PluginId};
-use crate::host::{CommandWrites, EventShape, EventSubject, check_lazy_claim};
+use crate::host::{CommandWrites, DeclaredNames, EventShape, EventSubject, check_lazy_claim};
 use crate::lazy::PluginState;
 use crate::plugin_record::{GitRef, LoadCall, Resolution};
 use crate::procedures::hooks;
@@ -155,21 +155,17 @@ fn check_not_declared(run: &RunState<'_>, entry: &EntryId, name: &str) -> Result
     })
 }
 
-/// `Err` for a command name already taken ([`check_lazy_claim`]), and for a
-/// name the declaration lists twice. Typed names fold their case, so both
-/// lists are compared folded.
-fn check_names_free(
-    run: &mut RunState<'_>,
-    commands: &[String],
-    typed_commands: &[String],
-) -> Result<(), String> {
+/// `Err` for a name already taken ([`check_lazy_claim`]), and for a name the
+/// declaration lists twice. Typed names fold their case, so every list is
+/// compared folded.
+fn check_names_free(run: &mut RunState<'_>, names: &DeclaredNames) -> Result<(), String> {
     let mut seen = std::collections::HashSet::new();
-    for cmd in commands.iter().chain(typed_commands) {
-        if !seen.insert(crate::command_name::fold(cmd)) {
-            return Err(format!("command '{cmd}' is listed twice"));
+    for (name, kind) in names.iter() {
+        if !seen.insert(crate::command_name::fold(name)) {
+            return Err(format!("'{name}' is listed twice"));
         }
-        let holder = run.host.read().commands().command_holder(cmd);
-        check_lazy_claim(cmd, holder)?;
+        let holder = run.host.read().commands().command_holder(name);
+        check_lazy_claim(name, holder, kind)?;
     }
     Ok(())
 }
@@ -189,8 +185,7 @@ pub(crate) fn declare_plugin(
     run: &mut RunState<'_>,
     name: &str,
     entry: Option<String>,
-    commands: Vec<String>,
-    typed_commands: Vec<String>,
+    names: DeclaredNames,
     events: Vec<String>,
     languages: Vec<String>,
 ) -> Result<(), String> {
@@ -255,29 +250,20 @@ pub(crate) fn declare_plugin(
         }
     }
 
-    // Malformed name (not a collision) → hard error, same rules as
-    // define-command!/define-typed-command!.  A name that can't survive
-    // quoting is a typo, an editor command's name is lowercase, and a typed
-    // name the `:` line can't read back whole could never run. This check is
-    // independent of the plugin's on-disk path, so it runs regardless of
-    // whether the plugin turns out to be absent.
-    commands
+    // Malformed name (not a collision) → hard error, by the rules the
+    // define verbs use. This check is independent of the plugin's on-disk
+    // path, so it runs regardless of whether the plugin turns out to be
+    // absent.
+    names
         .iter()
-        .map(|cmd| crate::command_name::check_mappable(cmd))
-        .chain(
-            typed_commands
-                .iter()
-                .map(|cmd| crate::command_name::check_typed(cmd)),
-        )
-        .collect::<Result<(), _>>()?;
-    check_names_free(run, &commands, &typed_commands)?;
+        .try_for_each(|(name, kind)| kind.check_name(name))?;
+    check_names_free(run, &names)?;
 
     // Hard error: nothing declared at all.
-    if commands.is_empty() && typed_commands.is_empty() && events.is_empty() && languages.is_empty()
-    {
+    if names.is_empty() && events.is_empty() && languages.is_empty() {
         return Err(format!(
             "'{name}' declares no activation entries; it could never be activated. \
-             Add #:commands/#:typed-commands/#:events/#:languages."
+             Add #:commands/#:typed-commands/#:functions/#:events/#:languages."
         ));
     }
 
@@ -315,7 +301,7 @@ pub(crate) fn declare_plugin(
     run.host
         .write()?
         .commands()
-        .register_lazy_commands(&entry_id, &commands, &typed_commands)?;
+        .register_lazy_commands(&entry_id, &names)?;
 
     run.registries.plugin_records.note_declared(&entry_id);
     run.registries

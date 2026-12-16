@@ -110,6 +110,12 @@ A directory with neither `manifest.scm` nor `plugin.scm` is an error. A missing 
   (load-plugin! "cvlmtg/grep.hume")
   ; typing :grep the first time loads cvlmtg/grep.hume, then runs grep
   ```
+- **`#:functions`**: script-function names the plugin provides (defined with `define-function!`). They work like `#:commands` for `call!`, but no key runs them:
+
+  ```scheme
+  (declare-plugin! "core:stdlib" #:functions '("stdlib/git-toplevel"))
+  ; the first (call! "stdlib/git-toplevel") loads core:stdlib, then runs it
+  ```
 - **`#:events`**: lifecycle hooks that trigger loading, as a list of symbols (e.g., `'(on-buffer-open)`). Next to `#:languages` it takes only hooks that are about no buffer, such as `on-focus-gained`, unless the languages include `"*"`. A hook about a buffer raises an error there, since setting the buffer's language loads the plugin first.
 - **`#:languages`**: buffer language names that trigger loading when a buffer's language is set to one of them.
   - Once loaded, the plugin works only in buffers of those languages. In any other buffer its hooks and completions stay silent, as if the buffer were not open. Its commands still run anywhere.
@@ -126,11 +132,12 @@ For example, to use `core:lsp` only in Rust buffers, and load it when you use on
   #:commands '("lsp/hover" "lsp/goto-definition" "lsp/goto-declaration"
                "lsp/goto-type-definition" "lsp/goto-implementation" "lsp/references"
                "lsp/goto-next-diagnostic" "lsp/goto-prev-diagnostic"
-               "lsp/rename" "lsp/format-source" "lsp/format-document" "lsp/code-actions"
+               "lsp/rename" "lsp/format-source" "lsp/code-actions"
                "lsp/document-symbols" "lsp/workspace-symbols")
   #:typed-commands '("diagnostics" "format-source"
                       "lsp-status" "lsp-stop" "lsp-restart"
-                      "toggle-inlay-hints"))
+                      "toggle-inlay-hints")
+  #:functions '("lsp/format-document"))
 (load-plugin! "core:lsp")
 ```
 

@@ -95,6 +95,10 @@ pub(in crate::scheme_host::tests) const CALLS: &[(&str, &str)] = &[
         "(define-command! \"gate\" \"doc\" (lambda () 1))",
     ),
     (
+        "define-function!",
+        "(define-function! \"gate\" \"doc\" (lambda () 1))",
+    ),
+    (
         "define-typed-command!",
         "(define-typed-command! \"gate\" \"doc\" (lambda () 1))",
     ),

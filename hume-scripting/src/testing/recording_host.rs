@@ -1228,17 +1228,18 @@ impl CommandWrites for RecordingHost {
     ) -> Result<(), String> {
         self.commands.register_typed_command(def)
     }
+    fn register_function(&mut self, def: crate::types::ScriptFnDef) -> Result<(), String> {
+        self.commands.register_function(def)
+    }
     fn unregister_commands_registered_in(&mut self, activation: &EntryId) {
         self.commands.unregister_commands_registered_in(activation);
     }
     fn register_lazy_commands(
         &mut self,
         plugin: &EntryId,
-        commands: &[String],
-        typed_commands: &[String],
+        names: &crate::host::DeclaredNames,
     ) -> Result<(), String> {
-        self.commands
-            .register_lazy_commands(plugin, commands, typed_commands)
+        self.commands.register_lazy_commands(plugin, names)
     }
     fn unregister_lazy_stubs_of(&mut self, plugin: &EntryId) {
         self.commands.unregister_lazy_stubs_of(plugin);

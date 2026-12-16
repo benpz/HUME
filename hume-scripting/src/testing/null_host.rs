@@ -36,7 +36,7 @@ use crate::host::{
     WorkspaceReads, WorkspaceWrites, check_lazy_claim,
 };
 use crate::procedures::lsp::LSP_NOTIFICATION_EVENT;
-use crate::types::{GrammarReg, ScriptCmdDef, ScriptTypedCmdDef};
+use crate::types::{GrammarReg, ScriptCmdDef, ScriptFnDef, ScriptTypedCmdDef};
 
 /// Event names `NullHost` reports as known: the names scripting-crate unit
 /// tests actually register (`on-buffer-open`, `on-buffer-save`,
@@ -323,12 +323,17 @@ impl CommandWrites for NullHost {
             def.name
         ))
     }
+    fn register_function(&mut self, def: ScriptFnDef) -> Result<(), String> {
+        Err(format!(
+            "NullHost: '{}' rejected, no command registry",
+            def.name
+        ))
+    }
     fn unregister_commands_registered_in(&mut self, _activation: &EntryId) {}
     fn register_lazy_commands(
         &mut self,
         _plugin: &EntryId,
-        _commands: &[String],
-        _typed_commands: &[String],
+        _names: &crate::host::DeclaredNames,
     ) -> Result<(), String> {
         Ok(())
     }
@@ -484,6 +489,8 @@ pub(crate) struct CommandStoreHost {
     pub(crate) registered: Vec<ScriptCmdDef>,
     /// Every typed command registered, in order, as it was handed over.
     pub(crate) registered_typed: Vec<ScriptTypedCmdDef>,
+    /// Every script function registered, in order, as it was handed over.
+    pub(crate) registered_functions: Vec<ScriptFnDef>,
     /// Every native command run, in order: its name, its pane and the call.
     pub(crate) native_calls: Vec<(String, PaneHandle, crate::host::NativeCall)>,
     /// The inline-output frames open now.
@@ -540,9 +547,17 @@ impl InlineOutput for CommandStoreHost {
     /// frame it opens is the depth the truncate restores.
     fn arm_inline_output(&mut self, name: &str) -> Option<usize> {
         let name = fold(name);
-        self.registered
+        let commands = self
+            .registered
             .iter()
-            .any(|def| fold(&def.name) == name && def.body.inline_output)
+            .map(|def| (&def.name, def.body.inline_output));
+        let functions = self
+            .registered_functions
+            .iter()
+            .map(|def| (&def.name, def.body.inline_output));
+        commands
+            .chain(functions)
+            .any(|(defined, inline_output)| fold(defined) == name && inline_output)
             .then(|| {
                 self.armed.push(name.into_owned());
                 self.frames += 1;
@@ -580,7 +595,8 @@ impl CommandStoreHost {
             .unwrap_or_else(|| panic!("CommandStoreHost: no command named '{name}'"))
     }
 
-    /// Shared body behind `register_command`/`register_typed_command`.
+    /// Shared body behind `register_command`, `register_typed_command` and
+    /// `register_function`.
     fn register_defined(&mut self, name: &str, proc: CommandProc) -> Result<(), String> {
         proc.check_define(name, self.command_holder(name))?;
         let key = fold(name);
@@ -594,12 +610,12 @@ impl CommandReads for CommandStoreHost {
     fn call_target(&self, name: &str) -> Result<CallTarget, String> {
         match self.command_holder(name) {
             Some(CommandHolder::Native) => Ok(CallTarget::Native),
-            Some(CommandHolder::Defined(CommandProc::Mappable(proc))) => {
-                Ok(CallTarget::Script(proc))
-            }
+            Some(CommandHolder::Defined(
+                CommandProc::Mappable(proc) | CommandProc::Function(proc),
+            )) => Ok(CallTarget::Script(proc)),
             Some(CommandHolder::Lazy {
                 entry,
-                kind: CommandKind::Mappable,
+                kind: CommandKind::Mappable | CommandKind::Function,
             }) => Ok(CallTarget::Lazy(entry)),
             Some(_) => Err(format!("'{name}' is a typed command")),
             None => Err(format!("unknown command '{name}'")),
@@ -641,6 +657,11 @@ impl CommandWrites for CommandStoreHost {
         self.registered_typed.push(def);
         Ok(())
     }
+    fn register_function(&mut self, def: ScriptFnDef) -> Result<(), String> {
+        self.register_defined(&def.name, CommandProc::Function(def.body.proc.clone()))?;
+        self.registered_functions.push(def);
+        Ok(())
+    }
     fn unregister_commands_registered_in(&mut self, activation: &EntryId) {
         self.defined
             .retain(|_, proc| !proc.registered_in(activation));
@@ -648,17 +669,12 @@ impl CommandWrites for CommandStoreHost {
     fn register_lazy_commands(
         &mut self,
         plugin: &EntryId,
-        commands: &[String],
-        typed_commands: &[String],
+        names: &crate::host::DeclaredNames,
     ) -> Result<(), String> {
-        let names = commands
-            .iter()
-            .map(|name| (name, CommandKind::Mappable))
-            .chain(typed_commands.iter().map(|name| (name, CommandKind::Typed)));
-        for (name, _) in names.clone() {
-            check_lazy_claim(name, self.command_holder(name))?;
+        for (name, kind) in names.iter() {
+            check_lazy_claim(name, self.command_holder(name), kind)?;
         }
-        for (name, kind) in names {
+        for (name, kind) in names.iter() {
             self.lazy
                 .insert(fold(name).into_owned(), (plugin.clone(), kind));
         }

@@ -267,7 +267,13 @@ fn define_command_rejects_name_claimed_by_lazy_plugin() {
     let mut editor_host = CommandStoreHost::default();
     editor_host
         .commands()
-        .register_lazy_commands(&id, &["my-lazy-cmd".into()], &[])
+        .register_lazy_commands(
+            &id,
+            &crate::host::DeclaredNames {
+                commands: vec!["my-lazy-cmd".into()],
+                ..Default::default()
+            },
+        )
         .expect("stub claim must succeed on a fresh host");
 
     let result = host.eval_source(
@@ -281,7 +287,7 @@ fn define_command_rejects_name_claimed_by_lazy_plugin() {
     );
     let err = result.unwrap_err();
     assert!(
-        err.contains("claimed as an activation command"),
+        err.contains("is already claimed by lazy plugin 'core:my-plugin'"),
         "error must name the collision; got: {err}"
     );
     // The stub must survive: only unregister_lazy_stubs_of removes it (on load/fail).
@@ -308,7 +314,13 @@ fn define_typed_command_rejects_name_claimed_by_lazy_plugin() {
     let mut editor_host = CommandStoreHost::default();
     editor_host
         .commands()
-        .register_lazy_commands(&id, &[], &["my-lazy-cmd".into()])
+        .register_lazy_commands(
+            &id,
+            &crate::host::DeclaredNames {
+                typed_commands: vec!["my-lazy-cmd".into()],
+                ..Default::default()
+            },
+        )
         .expect("stub claim must succeed on a fresh host");
 
     let result = host.eval_source(
@@ -322,7 +334,7 @@ fn define_typed_command_rejects_name_claimed_by_lazy_plugin() {
     );
     let err = result.unwrap_err();
     assert!(
-        err.contains("claimed as an activation command"),
+        err.contains("is already claimed by lazy plugin 'core:my-plugin'"),
         "error must name the collision; got: {err}"
     );
     // The stub must survive: only unregister_lazy_stubs_of removes it (on load/fail).

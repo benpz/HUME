@@ -424,7 +424,10 @@ impl SchemeHost {
     /// `lazy_cmds` is the editor's current `Lazy`-stub list (`name`, owning
     /// plugin, `is_typed`). This crate doesn't track pending command
     /// activations itself, so the caller supplies its live registry snapshot.
-    pub fn lazy_status_string(&self, lazy_cmds: &[(String, EntryId, bool)]) -> String {
+    pub fn lazy_status_string(
+        &self,
+        lazy_cmds: &[(String, EntryId, crate::host::CommandKind)],
+    ) -> String {
         self.registries
             .lazy_registry
             .format_status(self.registries.plugin_records.entryless_rows(), lazy_cmds)
@@ -832,7 +835,7 @@ impl SchemeHost {
             .collect()
     }
 
-    /// Calls `proc`, a `format-text/<lang>` command, as `(proc text parsed)`
+    /// Calls `proc`, a `format-text/<lang>` function, as `(proc text parsed)`
     /// under `read_only_call`'s read-only rules, run on its owner's behalf,
     /// and decodes what it returns into a [`TextFormatSpec`], an error for a
     /// malformed result as the decoration setters raise for a malformed

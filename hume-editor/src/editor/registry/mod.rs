@@ -1,9 +1,12 @@
-//! Command registry: the single namespace for all user-facing commands.
+//! Command registry: the single namespace for all user-facing commands and
+//! the script functions plugins share.
 //!
 //! - [`MappableCommand`]: bindable to keys. The keymap trie stores names,
 //!   resolved here at dispatch time by `run_keymap_command`.
 //! - [`TypedCommand`]: invoked from the `:` command line via
 //!   [`CommandRegistry::get_typed`], which accepts aliases.
+//! - [`ScriptFunction`]: reached only by a script's `call!`, via
+//!   [`CommandRegistry::get_function`].
 //!
 //! Each kind is looked up by its own accessor with no cross-kind fallback, so
 //! a mappable name is unreachable from `:` and vice versa. Sharing one
@@ -40,8 +43,8 @@ pub(in crate::editor) use command::{
 // `commands::pipeline::run_body` can call it; see `MappableCommand`'s
 // own doc.
 pub(in crate::editor) use command::{
-    Dispatchable, EditorCmdBody, MappableCommand, NativeCommand, ScriptCommand, SelectionBody,
-    StructuralBody,
+    Dispatchable, EditorCmdBody, MappableCommand, NativeCommand, ScriptCommand, ScriptFunction,
+    SelectionBody, StructuralBody,
 };
 pub(in crate::editor) use defaults::structural::STRUCTURAL_OBJECTS;
 
@@ -80,6 +83,7 @@ pub(in crate::editor) struct CommandRegistry {
 pub(in crate::editor) enum Command {
     Mappable(MappableCommand),
     Typed(TypedCommand),
+    Function(ScriptFunction),
 }
 
 impl CommandRegistry {
@@ -157,6 +161,9 @@ impl CommandRegistry {
                     "'{name}' is a typed command: run it as `:{name}`; keys and call! can't reach it"
                 )
             }
+            Command::Function(_) => format!(
+                "'{name}' is a script function: call it with call!; keys and `:` can't run it"
+            ),
         })
     }
 
@@ -215,13 +222,34 @@ impl CommandRegistry {
         Ok(())
     }
 
+    /// Register a script function, under an editor command's naming rule
+    /// ([`hume_scripting::command_name::check_function`]).
+    pub(in crate::editor) fn register_function(
+        &mut self,
+        function: ScriptFunction,
+    ) -> Result<(), String> {
+        hume_scripting::command_name::check_function(function.name())?;
+        let key = Cow::Owned(function.name().to_string());
+        self.commands.insert(key, Command::Function(function));
+        Ok(())
+    }
+
     /// Look up a mappable command by name, in any case.
     ///
-    /// Returns `None` if the name is unknown or resolves to a typed command.
+    /// Returns `None` if the name is unknown or resolves to a typed command
+    /// or a script function.
     pub(in crate::editor) fn get_mappable(&self, name: &str) -> Option<&MappableCommand> {
         match self.entry(name)? {
             Command::Mappable(cmd) => Some(cmd),
-            Command::Typed(_) => None,
+            Command::Typed(_) | Command::Function(_) => None,
+        }
+    }
+
+    /// Look up a script function by name, in any case.
+    pub(in crate::editor) fn get_function(&self, name: &str) -> Option<&ScriptFunction> {
+        match self.entry(name)? {
+            Command::Function(function) => Some(function),
+            Command::Mappable(_) | Command::Typed(_) => None,
         }
     }
 
@@ -233,7 +261,7 @@ impl CommandRegistry {
     pub(in crate::editor) fn get_typed(&self, name: &str) -> Option<&TypedCommand> {
         match self.resolve(name)? {
             Command::Typed(cmd) => Some(cmd),
-            Command::Mappable(_) => None,
+            Command::Mappable(_) | Command::Function(_) => None,
         }
     }
 
@@ -260,55 +288,55 @@ impl CommandRegistry {
         self.commands.len()
     }
 
-    /// The plugin owning `name`'s `Lazy` stub (mappable or typed alike), or
-    /// `None` if `name` is not a pending lazy activation entry.
+    /// The plugin owning `name`'s `Lazy` stub (of any kind), or `None` if
+    /// `name` is not a pending lazy activation entry.
     ///
-    /// Since the two kinds share one namespace, `command-plugin` and `:`
-    /// Tab's activation of a lazy command's plugin read this rather than
-    /// matching on `Command::Mappable`/`Command::Typed` themselves.
+    /// Since the kinds share one namespace, `command-plugin` and `:` Tab's
+    /// activation of a lazy command's plugin read this rather than matching
+    /// on the `Command` variants themselves.
     pub(in crate::editor) fn lazy_owner(
         &self,
         name: &str,
     ) -> Option<&hume_scripting::attribution::EntryId> {
-        lazy_owner_of(self.entry(name)?)
+        lazy_stub_of(self.entry(name)?).map(|(plugin, _)| plugin)
     }
 
-    /// Every current `Lazy` stub as `(name, owning plugin, is_typed)`,
-    /// mappable and typed alike.
+    /// Every current `Lazy` stub as `(name, owning plugin, kind)`.
     ///
     /// Used by `:plugin-status` (via `lazy_status_string`) to report which
-    /// commands a `Declared` plugin is still waiting on. The registry is the
+    /// names a `Declared` plugin is still waiting on. The registry is the
     /// sole owner of `Lazy` stubs, so this is the only source for that list.
-    /// The `is_typed` tag lets the display tell the user whether a pending
-    /// name will need a key binding or `:` once its plugin loads.
+    /// The kind lets the display tell the user whether a pending name will
+    /// need a key binding, `:` or `call!` once its plugin loads.
     pub(in crate::editor) fn lazy_stubs(
         &self,
-    ) -> Vec<(String, hume_scripting::attribution::EntryId, bool)> {
+    ) -> Vec<(
+        String,
+        hume_scripting::attribution::EntryId,
+        hume_scripting::host::CommandKind,
+    )> {
         self.commands
             .values()
             .filter_map(|cmd| {
-                lazy_owner_of(cmd)
-                    .map(|plugin| (name_of(cmd).to_string(), plugin.clone(), is_typed_lazy(cmd)))
+                lazy_stub_of(cmd)
+                    .map(|(plugin, kind)| (name_of(cmd).to_string(), plugin.clone(), kind))
             })
             .collect()
     }
 
     /// What holds `name` (in any case): a native command (a native typed
-    /// command's alias included), a script command, or a lazy stub.
+    /// command's alias included), a script command or function, or a lazy
+    /// stub.
     pub(in crate::editor) fn holder(
         &self,
         name: &str,
     ) -> Option<hume_scripting::host::CommandHolder> {
-        use hume_scripting::host::{CommandHolder, CommandKind};
+        use hume_scripting::host::CommandHolder;
         let cmd = self.resolve(name)?;
-        Some(if let Some(entry) = lazy_owner_of(cmd) {
+        Some(if let Some((entry, kind)) = lazy_stub_of(cmd) {
             CommandHolder::Lazy {
                 entry: entry.clone(),
-                kind: if is_typed_lazy(cmd) {
-                    CommandKind::Typed
-                } else {
-                    CommandKind::Mappable
-                },
+                kind,
             }
         } else if let Some(proc) = script_proc_of(cmd) {
             CommandHolder::Defined(proc)
@@ -317,16 +345,16 @@ impl CommandRegistry {
         })
     }
 
-    /// The proc of the script command registered under `name`
-    /// (in any case), mappable or typed. `None` for a native command, a
+    /// The proc of the script command (mappable or typed) or script function
+    /// registered under `name` (in any case). `None` for a native command, a
     /// `Lazy` stub, or an unknown name.
     pub(in crate::editor) fn script_proc(&self, name: &str) -> Option<hume_scripting::CommandProc> {
         script_proc_of(self.entry(name)?)
     }
 
-    /// Remove every script command (mappable or typed) defined while
-    /// `activation`'s body ran. Native commands and `Lazy` stubs are never
-    /// matched.
+    /// Remove every script command (mappable or typed) and script function
+    /// defined while `activation`'s body ran. Native commands and `Lazy`
+    /// stubs are never matched.
     pub(in crate::editor) fn unregister_registered_in(
         &mut self,
         activation: &hume_scripting::attribution::EntryId,
@@ -336,35 +364,48 @@ impl CommandRegistry {
         });
     }
 
-    /// Remove every remaining `Lazy` stub owned by `plugin`, mappable and
-    /// typed alike.
+    /// Remove every remaining `Lazy` stub owned by `plugin`, of any kind.
     ///
-    /// Never touches a resolved `ScriptBacked`/`Script` command, even one that
+    /// Never touches a resolved script command or function, even one that
     /// just replaced a stub of the same name for this plugin.
     pub(in crate::editor) fn unregister_lazy_stubs_of(
         &mut self,
         plugin: &hume_scripting::attribution::EntryId,
     ) {
         self.commands
-            .retain(|_, cmd| lazy_owner_of(cmd) != Some(plugin));
+            .retain(|_, cmd| lazy_stub_of(cmd).is_none_or(|(owner, _)| owner != plugin));
     }
 }
 
-/// A free function (not a `&self` method) so it can be called from inside
-/// `self.commands`'s own iterator/`retain` closures without a borrow conflict.
-fn lazy_owner_of(cmd: &Command) -> Option<&hume_scripting::attribution::EntryId> {
+/// The plugin owning `cmd` and its kind, when `cmd` is a `Lazy` stub. A
+/// free function (not a `&self` method) so it can be called from inside
+/// `self.commands`'s own iterator/`retain` closures without a borrow
+/// conflict.
+fn lazy_stub_of(
+    cmd: &Command,
+) -> Option<(
+    &hume_scripting::attribution::EntryId,
+    hume_scripting::host::CommandKind,
+)> {
+    use hume_scripting::host::CommandKind;
     match cmd {
-        Command::Mappable(MappableCommand::Lazy { plugin, .. }) => Some(plugin),
+        Command::Mappable(MappableCommand::Lazy { plugin, .. }) => {
+            Some((plugin, CommandKind::Mappable))
+        }
         Command::Typed(TypedCommand {
             body: TypedBody::Lazy(plugin),
             ..
-        }) => Some(plugin),
+        }) => Some((plugin, CommandKind::Typed)),
+        Command::Function(ScriptFunction::Lazy { plugin, .. }) => {
+            Some((plugin, CommandKind::Function))
+        }
         _ => None,
     }
 }
 
-/// The proc of `cmd` if it is a script command, mappable or typed. A free
-/// function for the same reason as [`lazy_owner_of`].
+/// The proc of `cmd` if it is a script command (mappable or typed) or a
+/// script function. A free function for the same reason as
+/// [`lazy_stub_of`].
 fn script_proc_of(cmd: &Command) -> Option<hume_scripting::CommandProc> {
     match cmd {
         Command::Mappable(MappableCommand::ScriptBacked(cmd)) => {
@@ -374,6 +415,9 @@ fn script_proc_of(cmd: &Command) -> Option<hume_scripting::CommandProc> {
             body: TypedBody::Script(body),
             ..
         }) => Some(hume_scripting::CommandProc::Typed(body.proc.clone())),
+        Command::Function(ScriptFunction::Defined { body, .. }) => {
+            Some(hume_scripting::CommandProc::Function(body.proc.clone()))
+        }
         _ => None,
     }
 }
@@ -383,18 +427,8 @@ fn name_of(cmd: &Command) -> &str {
     match cmd {
         Command::Mappable(cmd) => cmd.name(),
         Command::Typed(cmd) => &cmd.name,
+        Command::Function(function) => function.name(),
     }
-}
-
-/// `true` if `cmd` is a *typed* `Lazy` stub.
-fn is_typed_lazy(cmd: &Command) -> bool {
-    matches!(
-        cmd,
-        Command::Typed(TypedCommand {
-            body: TypedBody::Lazy(_),
-            ..
-        })
-    )
 }
 
 #[cfg(test)]

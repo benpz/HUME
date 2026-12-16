@@ -49,13 +49,18 @@ plugin that calls `register-lsp-server!` works with `core:lsp` the same way.
 | `z S` | `lsp/workspace-symbols` | Search the symbols of the workspace as you type and jump to one |
 | `g n`, `g p` | `lsp/goto-next-diagnostic`, `lsp/goto-prev-diagnostic` | Jump to the next or previous diagnostic and show its message |
 | | `lsp/format-source` | Format the buffer or the linewise selections |
-| | `lsp/format-document` | Format the whole buffer, or the ranges it is given, and call `done`; for `on-before-buffer-save` handlers |
 | | `:format-source` | `lsp/format-source` from the command line |
 | | `:diagnostics` | List this buffer's diagnostics in a drawer |
 | | `:toggle-inlay-hints` | Show or hide inlay hints in the current buffer |
 | | `:lsp-status` | Show every running server and its state, plus each attached buffer's servers and diagnostic counts, and the servers a stop left stopped |
 | | `:lsp-stop [name]` | Stop a running server (default: every server on the focused buffer); it stays stopped until restarted, its name is registered again or the config reloads |
 | | `:lsp-restart [name]` | Stop and respawn a server, or start a stopped one (default: every server on the focused buffer) |
+
+## Script functions
+
+| Call | Effect |
+|---|---|
+| `(call! "lsp/format-document" pane done [ranges])` | Format the whole buffer, or the ranges it is given, and call `done`; for `on-before-buffer-save` handlers |
 
 All keys are Normal-mode bindings;
 [`docs/architecture.md`](docs/architecture.md#default-keys) says why each sits where it does.

@@ -130,26 +130,26 @@
 
 ;; ── call!-able commands (public API) ────────────────────────────────────────
 
-(define-command! "stdlib/list-subdirs"
+(define-function! "stdlib/list-subdirs"
   "List a directory's subdirectories, sorted."
   stdlib/list-subdirs)
 
-(define-command! "stdlib/whitespace-words"
+(define-function! "stdlib/whitespace-words"
   "Split a string into words at whitespace."
   stdlib/whitespace-words)
 
-(define-command! "stdlib/download!"
+(define-function! "stdlib/download!"
   "Download a URL to a file with curl."
   stdlib/download!)
 
-(define-command! "stdlib/verify-sha256!"
+(define-function! "stdlib/verify-sha256!"
   "Raise unless a file has the given SHA-256 digest."
   stdlib/verify-sha256!)
 
-(define-command! "stdlib/find-extractor"
+(define-function! "stdlib/find-extractor"
   "Find the program that extracts an archive format."
   stdlib/find-extractor)
 
-(define-command! "stdlib/extract-archive!"
+(define-function! "stdlib/extract-archive!"
   "Extract an archive into a directory."
   stdlib/extract-archive!)

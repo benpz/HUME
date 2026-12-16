@@ -95,7 +95,7 @@
   "Format the buffer or its whole-line selections."
   (lambda (pane) (lsp/format-source! pane)))
 
-(define-command! "lsp/format-document"
+(define-function! "lsp/format-document"
   "Format a buffer via LSP, then call `done`."
   (lambda (pane done . ranges)
     (when (> (length ranges) 1)

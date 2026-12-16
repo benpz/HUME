@@ -275,7 +275,7 @@
                 (plum/write-line (plum/msg "installed grammar for " name)))))))))
   #:inline-output #t #:complete "plum:grammars" #:usage "[<language>]")
 
-(define-command! "plum/ensure-grammars"
+(define-function! "plum/ensure-grammars"
   "Install the missing grammars of listed languages."
   (lambda (grammars)
     (unless (and (list? grammars) (not (null? grammars)))

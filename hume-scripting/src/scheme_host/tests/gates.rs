@@ -151,6 +151,7 @@ const PRIVATE_CMD: &[&str] = &[
 const CONFIG: &[&str] = &[
     "configure-language!",
     "define-command!",
+    "define-function!",
     "define-language!",
     "define-typed-command!",
     "register-completion-source!",

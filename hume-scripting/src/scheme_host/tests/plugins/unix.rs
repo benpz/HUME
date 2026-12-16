@@ -97,7 +97,7 @@ fn declare_plugin_with_a_taken_command_name_records_nothing() {
 #[test]
 fn declare_plugin_raises_for_a_command_an_eager_plugin_defined() {
     use crate::attribution::Owner;
-    use crate::command_procs::{CommandProc, MappableProc};
+    use crate::command_procs::{CallableProc, CommandProc};
     use crate::host::EditorHost;
     use crate::testing::null_host::CommandStoreHost;
 
@@ -107,7 +107,7 @@ fn declare_plugin_raises_for_a_command_an_eager_plugin_defined() {
     let mut editor_host = CommandStoreHost::default();
     editor_host.define(
         "my-eager-cmd",
-        CommandProc::Mappable(MappableProc::new(
+        CommandProc::Mappable(CallableProc::new(
             crate::Rooted::for_test(ScriptValue::Bool(false)),
             std::rc::Rc::new(Owner::User),
             None,

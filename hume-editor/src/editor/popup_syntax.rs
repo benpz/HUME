@@ -28,6 +28,7 @@ use crate::editor::host_impl::{
     EditorHostImpl, conceal_entries, line_background_entries, scoped_highlight_entries,
 };
 use crate::editor::input_stack::{BufferCompletionLayer, InputStack, PopupLayer};
+use crate::editor::registry::ScriptFunction;
 use crate::editor::syntax::GrammarLoads;
 
 /// Synchronously parses `text` through the grammar named `lang`, loading it
@@ -219,7 +220,7 @@ fn popup_content(
     ))
 }
 
-/// What a `format-text/<lang>` command returned for a text, checked against
+/// What a `format-text/<lang>` function returned for a text, checked against
 /// that text's parse as the decoration setters check theirs, scopes
 /// interned, and held by the providers a pane draws its own decorations
 /// with.
@@ -295,9 +296,9 @@ impl Editor {
     }
 
     /// Formats the text at `site` with its grammar's `format-text/<lang>`
-    /// command, activating the lazy plugin that declares it first. The
-    /// command runs read-only, lent the text's parse, and its result is
-    /// checked against the text. With no such command, or a failed one,
+    /// script function, activating the lazy plugin that declares it first.
+    /// The function runs read-only, lent the text's parse, and its result is
+    /// checked against the text. With no such function, or a failed one,
     /// the text keeps its highlighted source; a failure is reported.
     fn format_markup(&mut self, site: MarkupSite) {
         let Some(name) = site
@@ -310,7 +311,12 @@ impl Editor {
         if let Some(plugin) = self.state.config.registry.lazy_owner(&name).cloned() {
             self.activate_lazy_plugin(&plugin, &name);
         }
-        let proc = self.state.config.registry.script_proc(&name);
+        let proc = match self.state.config.registry.get_function(&name) {
+            Some(ScriptFunction::Defined { body, .. }) => {
+                Some(hume_scripting::CommandProc::Function(body.proc.clone()))
+            }
+            Some(ScriptFunction::Lazy { .. }) | None => None,
+        };
         let Some(syntax) = site
             .markup(&mut self.state.input)
             .and_then(Markup::begin_format)

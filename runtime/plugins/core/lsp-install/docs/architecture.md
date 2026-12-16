@@ -16,7 +16,7 @@ and the registration scan reads.
 | `lib/blocker.scm` | This platform's requirements row for a server, and the check for what blocks installing it |
 | `lib/install.scm` | The installers, and the per-kind choice between them |
 | `lib/discovery.scm` | The discovery hint |
-| `commands.scm` | `:lsp-install`, `:lsp-uninstall`, `:lsp-catalog`, the `lsp-install/install-server` command a reinstall defers to, and the completion sources `lsp:install-targets` and `lsp:servers` |
+| `commands.scm` | `:lsp-install`, `:lsp-uninstall`, `:lsp-catalog`, the `lsp-install/install-server` script function a reinstall defers to, and the completion sources `lsp:install-targets` and `lsp:servers` |
 | `lib/lock.scm` | Cross-process install lock |
 | `lib/unpack.scm` | Gzip decoding and chmod; the digest check and archive extraction are `core:stdlib`'s `stdlib/verify-sha256!` and `stdlib/extract-archive!` |
 | `lib/platform.scm` | This platform's Mason target name, and whether it is Windows |

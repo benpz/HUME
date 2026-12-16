@@ -31,7 +31,12 @@ concerned. Fork this directory to keep its pipeline, receipts and catalogs; neit
 | `:lsp-install [name\|lang]` | Install a seeded server by name, or a language's first server. No argument means the buffer's language. A server already at the seeded version is only registered |
 | `:lsp-uninstall <name>` | Unregister a server and delete its install directory. Completes every server on disk, orphans included |
 | `:lsp-catalog` | Show every seeded server with its languages and its install status or blocker |
-| `lsp-install/install-server` | Install `name` over its existing install. `:lsp-install` defers a reinstall to it so the running client has stopped first |
+
+## Script functions
+
+| Call | Effect |
+|---|---|
+| `(call! "lsp-install/install-server" name)` | Install `name` over its existing install. `:lsp-install` defers a reinstall to it so the running client has stopped first |
 
 ## Documentation
 

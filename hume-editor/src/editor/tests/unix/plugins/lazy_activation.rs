@@ -813,9 +813,8 @@ fn lazy_stub_collision_lazy_vs_lazy_raises_for_the_second() {
     }
     .expect_err("the second claim of 'bar' raises");
     assert!(
-        err.message.contains(
-            "command 'bar' is already claimed as an activation command by lazy plugin 'user/pa'"
-        ),
+        err.message
+            .contains("command 'bar' is already claimed by lazy plugin 'user/pa' in #:commands"),
         "got: {err:?}"
     );
     ed.scripting = Some(host);
@@ -859,6 +858,25 @@ fn an_activation_cannot_define_its_command_as_the_other_kind() {
     assert!(
         errors.iter().any(|e| e
             .contains("command 'bar' is declared by lazy plugin 'user/tp' in #:typed-commands")),
+        "got: {errors:?}"
+    );
+}
+
+/// A plugin body defines a name its manifest lists in `#:commands` as an
+/// editor command, never as a script function.
+#[test]
+fn an_activation_cannot_define_its_command_as_a_function() {
+    let (mut ed, _dir) = setup_lazy_editor(
+        r#"(declare-plugin! "user/tp" #:commands '("bar"))"#,
+        r#"(define-function! "bar" "doc" (lambda () #t))"#,
+    );
+
+    ed.execute_keymap_command("bar", Count::typed(1), false);
+    let errors = error_log(&ed);
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.contains("command 'bar' is declared by lazy plugin 'user/tp' in #:commands")),
         "got: {errors:?}"
     );
 }

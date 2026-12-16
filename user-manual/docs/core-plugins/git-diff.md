@@ -54,9 +54,9 @@ The plugin also keeps a `"custom:git-branch"` statusline element fresh for the f
 
 ## Drawing a diff from a script
 
-A command of your own can check and turn on the inline diff, or draw diffs of its own the way `core:git-diff` draws them:
+A command of your own can check and turn on the inline diff, or draw diffs of its own the way `core:git-diff` draws them, through its script functions:
 
-| Command | Effect |
+| Call | Effect |
 |---------|--------|
 | `(call! "git-diff/inline-diff?" pane)` | `#t` when inline rendering is on for the buffer, `#f` otherwise |
 | `(call! "git-diff/show-inline-diff" pane ref)` | Turn inline rendering on against `ref`; it never turns it off |
