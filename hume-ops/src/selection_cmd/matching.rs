@@ -91,10 +91,10 @@ pub fn sift_matches_within(state: EditState, regex: &Regex) -> Option<EditState>
 /// Replace each selection with the text between the regex matches within it.
 ///
 /// Matches are found as [`sift_matches_within`] finds them. A selection with
-/// no match stays whole; empty pieces (between adjacent matches, or between
-/// a match and an edge) are left out, as is a line break the selection ends
-/// on. Each piece becomes a forward `Selection`, and the primary follows
-/// [`EditState::flat_map`]'s rule.
+/// no match is left as it was. A selection with matches is split into
+/// forward pieces: empty pieces (between adjacent matches, or between a
+/// match and an edge) are left out, as is a line break the selection ends
+/// on. The primary follows [`EditState::flat_map`]'s rule.
 ///
 /// Returns `None` when matches cover every selection; the caller should keep
 /// the original selections unchanged.
@@ -102,12 +102,16 @@ pub fn sift_between_matches(state: EditState, regex: &Regex) -> Option<EditState
     state
         .try_flat_map(|sel| {
             let text = sel.text();
-            let Some(content) = sel.content() else {
-                return Vec::new();
+            let Some((content, matches)) = sel
+                .content()
+                .map(|content| (content, find_matches_in_range(text, regex, content)))
+                .filter(|(_, matches)| !matches.is_empty())
+            else {
+                return vec![sel.selection()];
             };
             let mut from = content.chars().start;
             let mut pieces = Vec::new();
-            for found in find_matches_in_range(text, regex, content) {
+            for found in matches {
                 let found = found.chars();
                 pieces.extend(text.covering(ExclusiveRange::new(from, found.start)));
                 from = found.end;

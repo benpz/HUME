@@ -574,6 +574,21 @@ fn between_leaves_a_selection_without_a_match_whole() {
 }
 
 #[test]
+fn between_leaves_a_selection_without_a_match_with_its_line_break() {
+    assert_state!("-[a,b\n]>-{cd\n}>", between(","), "-[a]>,-[b]>\n-{cd\n}>");
+}
+
+#[test]
+fn between_leaves_a_selection_without_a_match_facing_as_it_was() {
+    assert_state!("-[a,b]> <{cd}-\n", between(","), "-[a]>,-[b]> <{cd}-\n");
+}
+
+#[test]
+fn between_leaves_a_cursor_on_a_line_break() {
+    assert_state!("-{a,b}>-[\n]>x\n", between(","), "-{a}>,-[b]>-[\n]>x\n");
+}
+
+#[test]
 fn between_drops_a_selection_its_matches_cover_and_moves_the_primary_on() {
     assert_state!("-{aa}> -[bac]>\n", between("a+"), "aa -{b}>a-[c]>\n");
 }
