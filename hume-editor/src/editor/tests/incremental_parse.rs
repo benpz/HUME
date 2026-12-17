@@ -505,3 +505,23 @@ fn a_command_parses_inline_when_the_in_flight_parse_never_arrives() {
     let syn = ed.state.buffers.get(bid).syntax.as_ref().unwrap();
     assert!(syn.is_current(generation));
 }
+
+/// Replacing a buffer's whole text, as a view refresh does, records that
+/// edit: the frame before the reparse lands bakes the tree through it
+/// rather than dropping it.
+#[test]
+fn a_whole_text_replacement_bakes_the_tree_through_it() {
+    require_grammars(&["json"]);
+    let (mut ed, bid) = json_editor("{\"a\": [1, 2, 3]}\n");
+    ed.state.parse_worker = Box::new(AlwaysPendingBackend);
+    let (buffers, mut stores) = ed.state.edit_parts();
+    buffers
+        .get_mut(bid)
+        .set_view_content(bid, &mut stores, "{}\n");
+    let generation = ed.state.buffers.get(bid).text().generation();
+
+    ed.reparse_stale_buffers();
+
+    let syn = ed.state.buffers.get(bid).syntax.as_ref().unwrap();
+    assert_eq!(syn.tree_gen(), Some(generation));
+}

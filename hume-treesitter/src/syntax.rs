@@ -12,7 +12,7 @@ use hume_rope::line::ContentLine;
 use hume_rope::offset::{ExclusiveRange, InclusiveRange};
 use tree_sitter::QueryCursor;
 
-use crate::edits::{ChangeEdits, input_edits_from_changeset};
+use crate::edits::{ChangeEdits, input_edits_from_changeset, whole_text_edit};
 use crate::parse_worker::{ParseDone, ParseOutcome, ParseRequest};
 use crate::registry::{GrammarBundle, GrammarSnapshot, LanguageId};
 
@@ -67,15 +67,15 @@ impl<L: InjectionLoader + ?Sized> InjectionLoader for &mut L {
 
 /// Diagnostic info for a broken pending-edit chain: the recorded edits do not
 /// lead from the tree's text to the current one, so a text mutation went
-/// unrecorded. `first` is the first pending edit's starting generation and
-/// `last` the last one's ending generation. The editor logs this at
-/// `Severity::Trace`; the state machine itself has no message-log access.
+/// unrecorded. `recorded` is the first pending edit's starting generation
+/// and the last one's ending generation, `None` when no edit was recorded.
+/// The editor logs this at `Severity::Trace`; the state machine itself has
+/// no message-log access.
 #[derive(Debug)]
 pub struct ChainBreak {
     pub tree_gen: u64,
     pub generation: u64,
-    pub first: u64,
-    pub last: u64,
+    pub recorded: Option<(u64, u64)>,
 }
 
 /// The `InputEdit`s of one text mutation and the two text generations it
@@ -261,6 +261,16 @@ impl Syntax {
         });
     }
 
+    /// Record that `after` replaced `before` wholesale, as one edit over the
+    /// whole text, so a tree baked through it names no line `after` lacks.
+    pub fn record_replace(&mut self, before: &BufferText, after: &BufferText) {
+        self.pending_edits.push(PendingEdit {
+            from: before.generation(),
+            to: after.generation(),
+            edits: whole_text_edit(before.rope(), after.rope()),
+        });
+    }
+
     /// Per-frame driver. In order: gen-gate (a parse of this generation was
     /// already attempted → no request), bake pending edits into the
     /// committed layers, in-flight dedup (a request for this exact
@@ -418,20 +428,18 @@ impl Syntax {
     /// untouched, returning the break info for the caller to log.
     fn bake(&mut self, generation: u64) -> Option<ChainBreak> {
         let committed = self.committed.as_mut()?;
-        if self.pending_edits.is_empty() {
+        let tree_gen = committed.at.generation();
+        let recorded = self
+            .pending_edits
+            .first()
+            .zip(self.pending_edits.last())
+            .map(|(first, last)| (first.from, last.to));
+        if recorded.is_none() && tree_gen == generation {
             return None;
         }
 
-        let tree_gen = committed.at.generation();
-        let chain_ok = self.pending_edits[0].from == tree_gen
-            && self
-                .pending_edits
-                .last()
-                .expect("checked non-empty above")
-                .to
-                == generation
+        let chain_ok = recorded == Some((tree_gen, generation))
             && self.pending_edits.windows(2).all(|w| w[1].from == w[0].to);
-
         if chain_ok {
             committed
                 .layers
@@ -440,18 +448,15 @@ impl Syntax {
             self.pending_edits.clear();
             None
         } else {
-            let break_info = ChainBreak {
+            // The tree's positions name a text no recorded edit leads from,
+            // so no reader may see it until the full reparse lands.
+            self.committed = None;
+            self.pending_edits.clear();
+            Some(ChainBreak {
                 tree_gen,
                 generation,
-                first: self.pending_edits[0].from,
-                last: self
-                    .pending_edits
-                    .last()
-                    .expect("checked non-empty above")
-                    .to,
-            };
-            self.pending_edits.clear();
-            Some(break_info)
+                recorded,
+            })
         }
     }
 

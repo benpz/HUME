@@ -29,6 +29,16 @@ pub(crate) fn input_edits_from_changeset(cs: &ChangeSet, rope: &ropey::Rope) -> 
     )
 }
 
+/// The one `InputEdit` that replaces all of `before` with all of `after`.
+pub(crate) fn whole_text_edit(before: &ropey::Rope, after: &ropey::Rope) -> ChangeEdits {
+    ChangeEdits(vec![make_input_edit(
+        0,
+        before.len_chars(),
+        &after.to_string(),
+        before,
+    )])
+}
+
 /// The `InputEdit`s of one change, in the order `Tree::edit` takes them:
 /// over disjoint regions of the text before it, each ending before the
 /// next one starts, by descending start, each in that text's coordinates.

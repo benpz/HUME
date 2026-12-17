@@ -561,6 +561,9 @@ impl Buffer {
             }
             Change::Replace => {
                 self.change_log.record_replace(&before);
+                if let Some(syn) = self.syntax.as_mut() {
+                    syn.record_replace(&before, &self.text);
+                }
                 stores.reset(target.buffer(), || {
                     crate::editor::pane_state::fresh_from_buf(self)
                 });

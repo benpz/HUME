@@ -345,8 +345,8 @@ fn bake_mid_chain_gap_rejected() {
     );
     assert_eq!(
         syn.tree_gen(),
-        Some(generation(&t0)),
-        "gapped chain must NOT advance tree_gen"
+        None,
+        "a broken chain drops the tree, whose positions name an older text"
     );
     assert!(
         syn.pending_edits().is_empty(),
@@ -996,6 +996,34 @@ fn ensure_current_up_to_date_does_not_reparse() {
         "{}\n".len(),
         "the committed tree must still be the original, unreparsed one"
     );
+}
+
+#[test]
+fn frame_tick_drops_a_tree_no_recorded_edit_leads_from() {
+    require_grammars(&["json"]);
+    let bundle = make_bundle("json", "tree_sitter_json");
+    let [bid] = hume_core::fresh_ids();
+    let t0 = BufferText::from("{\"a\": [1, 2, 3]}\n");
+    let (mut syn, _req) = Syntax::attach(Arc::clone(&bundle), bid, &t0, &empty_langs());
+    syn.install(
+        parse_done_for(&bundle, bid, generation(&t0), "{\"a\": [1, 2, 3]}\n"),
+        generation(&t0),
+        &empty_langs(),
+    );
+    let unrecorded = t0.replaced_with("{}\n");
+
+    let outcome = syn.frame_tick(bid, &unrecorded, &empty_langs());
+
+    let brk = outcome
+        .chain_break
+        .expect("an unrecorded change is a broken chain");
+    assert_eq!(brk.tree_gen, generation(&t0));
+    assert_eq!(brk.recorded, None);
+    assert!(
+        syn.layers().is_none(),
+        "no reader is handed the older text's tree"
+    );
+    assert!(outcome.request.unwrap().prior.is_none());
 }
 
 #[test]

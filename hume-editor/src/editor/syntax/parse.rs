@@ -67,9 +67,9 @@ fn report_chain_break(state: &mut EditorState, bid: BufferId, brk: &ChainBreak) 
         Severity::Trace,
         format!(
             "syntax: pending-edit chain broken for {bid:?}: \
-             tree_gen={}, generation={}, first={}, last={}; \
+             tree_gen={}, generation={}, recorded edits={:?}; \
              full reparse triggered",
-            brk.tree_gen, brk.generation, brk.first, brk.last,
+            brk.tree_gen, brk.generation, brk.recorded,
         ),
     );
 }

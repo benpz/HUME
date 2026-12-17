@@ -347,3 +347,32 @@ fn a_long_line_starts_the_region_that_runs_past_its_end() {
     assert_eq!(starts(&syn, &text, 3, 3), [3]);
     assert_eq!(starts(&syn, &text, 4, 5), Vec::<usize>::new());
 }
+
+/// A text replaced wholesale, before its reparse lands: the tree, baked
+/// through the replacement, names no line the new text lacks, so a pattern
+/// that trims reads only the new text's lines.
+#[test]
+fn fold_starts_after_a_replacement_read_only_the_new_text() {
+    let long = format!("fn f() {{\n{}}}\n", "    a();\n".repeat(40));
+    let (mut syn, text) = syntax_with(
+        with_folds("rust", "tree_sitter_rust", "((block) @fold (#trim! @fold))"),
+        &long,
+    );
+    assert_eq!(
+        starts(&syn, &text, 0, 0),
+        [0],
+        "setup: line 0 starts a fold"
+    );
+    let short = text.replaced_with("fn g() {\n    b();\n}\n");
+
+    syn.record_replace(&text, &short);
+    let _ = syn.frame_tick(
+        hume_core::BufferId::default(),
+        &short,
+        &crate::test_support::empty_langs(),
+    );
+
+    let last = short.last_content_line().index();
+    let found = starts(&syn, &short, 0, last);
+    assert!(found.iter().all(|&line| line <= last), "{found:?}");
+}
