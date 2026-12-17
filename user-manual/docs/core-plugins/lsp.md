@@ -11,12 +11,12 @@ Language server support (hover, go-to-definition, references, symbol pickers, di
 
 Requires `core:stdlib` loaded first.
 
-See [Language Servers](../lsp.md) for setup, how the commands below behave, and settings.
+See [Language Servers](../lsp.md) for setup and how the commands below behave.
 
 ## Commands
 
-| Command | Key | Effect |
-|---------|-----|--------|
+| Command | Default key | Effect |
+|---------|-------------|--------|
 | `lsp/hover` | `K` | Show docs for the symbol under the cursor |
 | `lsp/goto-definition` | `g d` | Jump to the symbol's definition |
 | `lsp/goto-declaration` | `g D` | Jump to the symbol's declaration |
@@ -36,3 +36,24 @@ See [Language Servers](../lsp.md) for setup, how the commands below behave, and 
 | `:lsp-status` | | Show every running server and its state, each buffer's servers, and the servers you stopped |
 | `:lsp-stop [name]` | | Stop a server (default: every server on the focused buffer). With a name, every running copy of that server |
 | `:lsp-restart [name]` | | Stop and restart a server, or start one that was stopped (default: every server on the focused buffer) |
+
+## Script functions
+
+| Call | Effect |
+|------|--------|
+| `lsp/format-document` | `(call! "lsp/format-document" pane done [ranges])`{.sig} Format the buffer, or only `ranges`, a list of LSP ranges, then call `done`, which may be `#f`. Made for an `on-before-buffer-save` hook; see [Format on save](../lsp.md#format-on-save) |
+
+## Configuration
+
+Configure with `#:config`:
+
+```scheme
+(load-plugin! "core:lsp" #:config (hash 'inlay-hints #t 'format-max-ranges 32))
+```
+
+| Option | Type | Default | Effect |
+|---|---|---|---|
+| `'inlay-hints` | boolean | `#f` | Show inferred types and parameter names inline, next to the code they describe, in every buffer. `:toggle-inlay-hints` turns them on or off for the current buffer |
+| `'format-max-ranges` | integer (≥ 1) | `16` | Above this many separate ranges, `:format-source` formats nothing and says so |
+
+The `lsp-*` options that every language-server plugin shares are global options; see [Settings](../reference/settings.md#global-options).

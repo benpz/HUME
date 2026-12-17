@@ -13,6 +13,8 @@ When both plugins are loaded, its candidates rank alongside `core:lsp`'s in the 
 
 A word written capitalized (`Apply`) is also offered lowercase (`apply`), and the reverse, following the case you type. A word capitalized only because it started a sentence is still found when you type it lowercase mid-sentence. A word with an inner capital (`HashMap`) or in all caps (`MAX_LEN`) is offered only as written.
 
+## Configuration
+
 Configure with `#:config`:
 
 ```scheme
@@ -20,7 +22,7 @@ Configure with `#:config`:
   #:config (hash 'match 'string 'chars 8000))
 ```
 
-| Key | Type | Default | Effect |
+| Option | Type | Default | Effect |
 |---|---|---|---|
 | `'match` | `'string` \| `'fuzzy` | `'string` | `'string` narrows by prefix as you type; `'fuzzy` scores subsequence matches like `core:lsp`'s own candidates |
 | `'chars` | integer (≥ 1) | `8000` | How much of a large buffer each indexing step reads around the cursor. Lower it to shorten the pauses on a huge buffer; raise it to index a large buffer in fewer, longer steps |

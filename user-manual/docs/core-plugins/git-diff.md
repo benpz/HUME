@@ -16,6 +16,8 @@ Live inline git diff. As you type, it compares the buffer against a git ref (def
 
 Requires `core:stdlib` loaded first.
 
+## Commands
+
 | Command | Effect |
 |---------|--------|
 | `:toggle-git-signs [ref]` | Toggle gutter signs for the current buffer |
@@ -35,6 +37,8 @@ The plugin ships no key. Bind the editor commands in your `init.scm`:
 (bind-key! 'normal "space s" "git-diff/toggle-git-signs")
 ```
 
+## Configuration
+
 Configure with `#:config`:
 
 ```scheme
@@ -43,27 +47,33 @@ Configure with `#:config`:
   #:config (hash 'signs #t 'inline #f 'ref "HEAD" 'branch-style 'parens))
 ```
 
-| Key | Type | Default | Effect |
+| Option | Type | Default | Effect |
 |---|---|---|---|
-| `'signs` | bool | `#t` | Whether gutter signs start on for each buffer |
-| `'inline` | bool | `#f` | Whether inline rendering starts on for each buffer |
+| `'signs` | boolean | `#t` | Whether gutter signs start on for each buffer |
+| `'inline` | boolean | `#f` | Whether inline rendering starts on for each buffer |
 | `'ref` | string | `"HEAD"` | The default git ref a buffer diffs against, until overridden per-buffer via the toggle commands |
 | `'branch-style` | `'parens` or `'icon` | `'parens` | How the `"custom:git-branch"` statusline element writes the branch: `(main)` or `⎇ main` |
 
 Inline rendering's background tint and word highlights need your theme to define colors for them; HUME's bundled themes do.
 
-The plugin also keeps a `"custom:git-branch"` statusline element fresh for the focused buffer. Add it to your own `configure-statusline!` call (see [Statusline → Custom elements](../reference/settings.md#custom-elements)). It updates when you switch to a buffer, when you save it and when HUME regains focus, and is empty for a buffer outside any repo.
+## Statusline element
 
-## Drawing a diff from a script
+| Element | Description |
+|---------|-------------|
+| `"custom:git-branch"` | The focused buffer's git branch, written as `'branch-style` says. It updates when you switch to a buffer, when you save it and when HUME regains focus, and is empty for a buffer outside any repo |
 
-A command of your own can check and turn on the inline diff, or draw diffs of its own the way `core:git-diff` draws them, through its script functions:
+Add it to your own `configure-statusline!` call (see [Statusline → Custom elements](../reference/settings.md#custom-elements)).
+
+## For plugin authors
+
+These script functions are for writing a plugin of your own, not for everyday use. A plugin can check and turn on the inline diff, or draw diffs of its own the way `core:git-diff` draws them:
 
 | Call | Effect |
-|---------|--------|
-| `(call! "git-diff/inline-diff?" pane)` | `#t` when inline rendering is on for the buffer, `#f` otherwise |
-| `(call! "git-diff/show-inline-diff" pane ref)` | Turn inline rendering on against `ref`; it never turns it off |
-| `(call! "git-diff/render-diff" pane source hunks)` | Draw `hunks` in the buffer as an inline diff |
-| `(call! "git-diff/release-diff" pane source)` | Clear what `source` drew and bring the buffer's own inline diff back |
+|------|--------|
+| `git-diff/inline-diff?` | `(call! "git-diff/inline-diff?" pane)`{.sig} `#t` when inline rendering is on for the buffer, `#f` otherwise |
+| `git-diff/show-inline-diff` | `(call! "git-diff/show-inline-diff" pane ref)`{.sig} Turn inline rendering on against `ref`; it never turns it off |
+| `git-diff/render-diff` | `(call! "git-diff/render-diff" pane source hunks)`{.sig} Draw `hunks` in the buffer as an inline diff |
+| `git-diff/release-diff` | `(call! "git-diff/release-diff" pane source)`{.sig} Clear what `source` drew and bring the buffer's own inline diff back |
 
 - `hunks` is the `'hunks` list that `diff-buffer-lines` or `buffer-revision-diff` returns (see [Diffing](../reference/plugin-api.md#diffing)).
 - `source` is a name of your plugin's own, so its drawing never mixes with `core:git-diff`'s.

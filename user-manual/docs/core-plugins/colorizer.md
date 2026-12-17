@@ -23,10 +23,14 @@ To keep painting from slowing the editor down, one render reads at most `'max-re
 
 A session can style about 65,000 distinct colors, a budget it shares with themes, grammars and other plugins. Once it runs out, a color not painted before in the session stays unpainted, and a warning says so once.
 
+## Commands
+
 | Command | Effect |
 |---------|--------|
 | `:toggle-colorizer` | Turn painting off for the current buffer, or back on |
 | `colorizer/toggle` | The same, as an editor command you can bind to a key |
+
+## Configuration
 
 Configure with `#:config`:
 
@@ -35,7 +39,7 @@ Configure with `#:config`:
   #:config (hash 'mode 'foreground 'named-languages '("css" "scss" "less" "html")))
 ```
 
-| Key | Type | Default | Effect |
+| Option | Type | Default | Effect |
 |---|---|---|---|
 | `'enabled` | boolean | `#t` | Whether painting starts on in each buffer |
 | `'mode` | `'background` or `'foreground` | `'background` | `'background` paints the literal's background with its color; `'foreground` paints its text |

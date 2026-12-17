@@ -9,6 +9,10 @@
 
 PLUM installs nothing on its own; the commands below do the work when you run them.
 
+Leaving PLUM out only removes these commands. Installed plugins, grammars and themes keep working without it; PLUM is only needed to install new ones. See [Syntax Highlighting](../syntax-highlighting.md) for the grammar workflow and [Themes](../themes.md#installing-themes) for the theme workflow.
+
+## Commands
+
 | Command | Effect |
 |---------|--------|
 | `:plum-install-plugins` | Install every plugin named in `init.scm` that is not on disk |
@@ -25,12 +29,27 @@ PLUM installs nothing on its own; the commands below do the work when you run th
 
 After `:plum-install-plugins` or `:plum-update-plugins`, run `:reload-config` to load what changed.
 
-`plum/ensure-grammars` installs the grammars in a list that are not installed. It takes a list argument, so it is for `init.scm`, not the `:` prompt:
+## Script functions
+
+| Call | Effect |
+|------|--------|
+| `plum/ensure-grammars` | `(call! "plum/ensure-grammars" languages)`{.sig} Install the grammars of the languages in the list `languages` that are not installed yet |
+
+It takes a list, so it is for `init.scm`, not the `:` prompt:
 
 ```scheme
 (call! "plum/ensure-grammars" '("rust" "toml"))
 ```
 
-`#:config (hash 'grammar-source "/path/to/folder")` makes PLUM install grammars from a folder you built them into, and download only the ones the folder lacks; see [Install from a local folder](../syntax-highlighting.md#install-from-a-local-folder).
+## Configuration
 
-Leaving PLUM out only removes these commands. Installed plugins, grammars and themes keep working without it; PLUM is only needed to install new ones. See [Syntax Highlighting](../syntax-highlighting.md) for the grammar workflow and [Themes](../themes.md#installing-themes) for the theme workflow.
+Configure with `#:config`:
+
+```scheme
+(load-plugin! "core:plum" #:config (hash 'grammar-source "/path/to/folder"))
+```
+
+| Option | Type | Default | Effect |
+|---|---|---|---|
+| `'grammar-source` | string (an absolute path) | none | A folder you built grammars into: PLUM installs grammars from it, and downloads only the ones it lacks. See [Install from a local folder](../syntax-highlighting.md#install-from-a-local-folder) |
+

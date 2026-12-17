@@ -10,6 +10,8 @@ A graph of the buffer's undo history in the bottom drawer, with a jump to any re
 
 It needs no other plugin, but shows what each revision changed only when [`core:git-diff`](git-diff.md) is loaded too (see [Showing what a revision changed](#showing-what-a-revision-changed)).
 
+## Commands
+
 | Command | Effect |
 |---------|--------|
 | `:undotree` | Open the focused buffer's undo tree in the drawer, or close it if it is open |

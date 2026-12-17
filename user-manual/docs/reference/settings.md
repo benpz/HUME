@@ -16,9 +16,9 @@ Set with `:set global <option>=<value>` or `(set-option! "option" value)`. All o
 
 For a `bool` option, `:set` accepts `true`/`false`, `on`/`off`, `yes`/`no`, or `1`/`0`; from Scheme, pass `#t`/`#f`. The tables write defaults as `true`/`false`.
 
-The `lsp-` options apply to every language server. `core:lsp` takes its own options when you load it. See [Language Servers](../lsp.md#settings) for those, and for setup and commands.
+The `lsp-` options apply to every language server. `core:lsp` takes its own options when you load it; see [`core:lsp`](../core-plugins/lsp.md#configuration). See [Language Servers](../lsp.md) for setup.
 
-| Option | Type | Default | Description |
+| Option | Type | Default | Effect |
 |--------|------|---------|-------------|
 | `clipboard-joins-ring` | `always` \| `paste` \| `never` | `always` | When text copied in another application joins the kill ring. Values are listed under this table. See [Smart paste](../copy-and-paste.md#smart-paste) |
 | `command-completion` | `common-prefix` \| `first-candidate` | `common-prefix` | What the first `Tab` at the `:` or `\|` prompt does when several candidates match. `common-prefix` completes their longest shared text without picking one, so the next `Tab` picks the first. `first-candidate` fills in the first candidate at once. On a `:` command name, where the prompt already lists the matching commands as you type, the first `Tab` always fills in the first one |
@@ -84,7 +84,7 @@ Each of these options has a global default and a per-buffer override, which wins
 
 A buffer option you set, with `:set buffer` or from a hook in your `init.scm`, beats a value a plugin sets for the same buffer, whichever comes first. `language`, `line-ending` and `read-only` rank the same way.
 
-| Option | Type | Default | Description |
+| Option | Type | Default | Effect |
 |--------|------|---------|-------------|
 | `comment-prefer-line` | bool | `false` | `G G` comments a selection spanning several lines with a line comment on each line, even when the language also has block comments |
 | `context-enabled` | bool | `true` | Show the first line of each scope the top of the pane is inside (a function, a class, a Markdown section) over the pane's top rows, up to three, and fewer than half the pane's rows |

@@ -10,8 +10,8 @@ It also sets [`clipboard-joins-ring`](../reference/settings.md) to `never`, so c
 
 ## Commands
 
-| Command | Key | Effect |
-|---------|-----|--------|
+| Command | Default key | Effect |
+|---------|-------------|--------|
 | `classic-paste/ring-after` | `p` | Paste the kill ring after the selection |
 | `classic-paste/ring-before` | `P` | Paste the kill ring before the selection |
 | `classic-paste/clipboard-after` | `Ctrl-v` | Paste the system clipboard after the selection |
