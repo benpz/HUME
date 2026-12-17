@@ -70,6 +70,7 @@ const ENTRIES: &[(&str, &[Argument])] = &[
             ("#:vertical #f", Some("#:vertical 102")),
         ],
     ),
+    ("focus-pane!", &[PANE]),
     ("lsp-stop!", &[PANE]),
     ("lsp-restart!", &[PANE]),
     ("lsp-show-status!", &[PANE]),

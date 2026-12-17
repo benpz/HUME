@@ -116,6 +116,7 @@ const PANE_PROBES: &[(PaneNeed, &str)] = &[
     (PaneNeed::Shown, "(viewport-range p)"),
     (PaneNeed::Buffer, "(buffer-viewport-ranges p)"),
     (PaneNeed::Shown, "(switch-to-buffer! p p)"),
+    (PaneNeed::Shown, "(focus-pane! p)"),
     (
         PaneNeed::Shown,
         "(goto-location! p (hashmap (make-default-comparator) 'target p 'char-offset 0))",

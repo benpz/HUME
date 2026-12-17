@@ -522,6 +522,18 @@ fn open_tab_gives_the_host_the_target() {
     assert_eq!(editor.calls, [Call::OpenTab { target: lib }]);
 }
 
+#[test]
+fn focus_pane_gives_the_host_the_pane() {
+    let (mut host, mut editor) = host_reading("ab\n");
+    run_on(&mut host, &mut editor, "(focus-pane! (open-pane))");
+    assert_eq!(
+        editor.calls,
+        [Call::FocusPane {
+            pane: editor.pane()
+        }]
+    );
+}
+
 /// Whether `hunks`, a list of hunks, is the one that replaces the line `b`
 /// of the old text with `c`.
 const ONE_HUNK: &str = r#"(lambda (hunks)

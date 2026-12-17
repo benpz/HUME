@@ -126,17 +126,7 @@
        (error (string-append "markdown: g d opens only http, https and mailto links, not " scheme ":"))]
       [(not (or scheme (md-links/matches? target md-links/image-pattern)))
        (error (string-append "markdown: g d opens only an image's file in the system's app, not " target))]))
-  (let ([command (case (platform-os)
-                   [(macos) (list "open" target)]
-                   [(windows) (list "rundll32" "url.dll,FileProtocolHandler" target)]
-                   [else (list "xdg-open" target)])])
-    (spawn-async!
-      (car command)
-      (cdr command)
-      (lambda (result)
-        (unless (equal? (hashmap-ref result 'exit) 0)
-          (log! 'warning (string-append "markdown: could not open " target ": "
-                                        (string-trim-both (hashmap-ref result 'stderr))))))))
+  (call! "stdlib/open-externally!" target)
   #t)
 
 (define (md-links/slug text)

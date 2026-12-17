@@ -31,6 +31,22 @@
   (and (find-program "git")
        (stdlib/run-stdout "git" '("rev-parse" "--show-toplevel"))))
 
+;; ── System apps ───────────────────────────────────────────────────────────────
+
+;;; See README.md's "System apps".
+(define (stdlib/open-externally! target)
+  (let ([command (case (platform-os)
+                   [(macos) (list "open" target)]
+                   [(windows) (list "rundll32" "url.dll,FileProtocolHandler" target)]
+                   [else (list "xdg-open" target)])])
+    (spawn-async!
+      (car command)
+      (cdr command)
+      (lambda (result)
+        (unless (equal? (hashmap-ref result 'exit) 0)
+          (log! 'warning (string-append "stdlib/open-externally!: could not open " target ": "
+                                        (string-trim-both (hashmap-ref result 'stderr)))))))))
+
 ;; ── Picker keymap ─────────────────────────────────────────────────────────────
 
 ;;; The placements a picker handler is given: see README.md's "Picker keymap".
@@ -270,6 +286,10 @@
 (define-function! "stdlib/git-toplevel"
   "Return the git root of the working directory."
   stdlib/git-toplevel)
+
+(define-function! "stdlib/open-externally!"
+  "Open a URL or a file in the system's app for it."
+  stdlib/open-externally!)
 
 (define-function! "stdlib/resolve-lang-arg"
   "Resolve a typed command's language argument."

@@ -117,6 +117,7 @@ export default defineConfig({
             collapsed: false,
             items: [
               { text: 'core:plum', link: '/core-plugins/plum' },
+              { text: 'core:help', link: '/core-plugins/help' },
               { text: 'core:markdown', link: '/core-plugins/markdown' },
               { text: 'core:lsp', link: '/core-plugins/lsp' },
               { text: 'core:lsp-install', link: '/core-plugins/lsp-install' },

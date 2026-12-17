@@ -10,6 +10,7 @@ const CORE_PLUGINS: &[&str] = &[
     "lsp",
     "lsp-install",
     "plum",
+    "help",
     "git-diff",
     "markdown",
     "colorizer",

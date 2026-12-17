@@ -50,7 +50,7 @@ fn stub_server(p: &mut Preview) {
     );
 }
 
-const OPEN_FAILED: &str = "markdown: could not open ";
+const OPEN_FAILED: &str = "stdlib/open-externally!: could not open ";
 
 /// What `markdown/follow-link` handed the system's opener in `p`. The
 /// editor's search path holds only `open` and `xdg-open`, each a script that

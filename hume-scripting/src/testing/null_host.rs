@@ -142,7 +142,7 @@ impl BufferReads for NullHost {
     fn focused_pane(&self) -> PaneHandle {
         PaneHandle::buffer_only(BufferId::default())
     }
-    fn buffer_panes(&self, id: BufferId) -> Vec<PaneHandle> {
+    fn buffer_panes(&self, id: BufferId, _tabs: crate::host::TabScope) -> Vec<PaneHandle> {
         vec![PaneHandle::buffer_only(id)]
     }
     fn pane_live(&self, _pane: PaneHandle) -> bool {
@@ -223,6 +223,9 @@ impl BufferWrites for NullHost {
     }
     fn open_tab(&mut self, _target: BufferId) -> Result<PaneHandle, String> {
         Err("NullHost: open_tab not available".into())
+    }
+    fn focus_pane(&mut self, _pane: ShownHandle) -> Result<(), String> {
+        Err("NullHost: focus_pane not available".into())
     }
 }
 

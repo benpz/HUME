@@ -2309,6 +2309,7 @@ mod on_paste;
 mod page_scroll;
 mod painted_highlights;
 mod pane_focus;
+mod pane_script;
 mod pane_sync;
 mod paste;
 mod paste_text;

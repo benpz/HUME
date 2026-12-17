@@ -14,6 +14,7 @@ use regex_cursor::engines::meta::Regex;
 use crate::ScriptValue;
 use crate::host::{
     BufferReads, BufferWrites, CursorHost, FocusedHandle, PaneSplit, SelectionInfo, ShownHandle,
+    TabScope,
 };
 use crate::ids::BufferGeneration;
 use crate::procedures::panes::not_live;
@@ -62,10 +63,20 @@ pub(crate) fn panes(run: &mut RunState<'_>) -> Result<Vec<PaneHandle>, String> {
         .collect())
 }
 
-/// Every pane showing `bid`: the focused one first, then the rest of the
-/// active tab, then the other tabs in order, each tab's focused pane first.
-pub(crate) fn buffer_panes(buffers: &mut dyn BufferReads, bid: BufferId) -> Vec<PaneHandle> {
-    buffers.buffer_panes(bid)
+/// Every pane showing `bid` in the tabs `tabs` names: the focused one first,
+/// then the rest of the active tab, then the other tabs in order, each tab's
+/// focused pane first.
+pub(crate) fn buffer_panes(
+    buffers: &mut dyn BufferReads,
+    bid: BufferId,
+    tabs: TabScope,
+) -> Vec<PaneHandle> {
+    buffers.buffer_panes(bid, tabs)
+}
+
+/// Focus `pane`'s pane, switching to its tab when it is in another one.
+pub(crate) fn focus_pane(buffers: &mut dyn BufferWrites, pane: ShownHandle) -> Result<(), String> {
+    buffers.focus_pane(pane)
 }
 
 /// `bid`'s absolute path, `None` for an unsaved buffer.

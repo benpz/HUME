@@ -24,12 +24,14 @@
 - The `:` prompt lists the matching commands as you type, then shows the help of the command you named.
 - `core:pickers` adds `H`, a picker over the editor commands with their keys and descriptions. `Enter` runs the selected one as its key would.
 - `:q` closes a split or tab a picker opened on a read-only buffer, rather than showing the file the picker was opened over.
+- New `core:help` plugin: `:help write`, or `:help` on selected text, shows the user manual's entry for a command, function or setting inside HUME, and its links can be followed. See [core:help](user-manual/docs/core-plugins/help.md).
 
 ### Plugins & scripting
 - `define-typed-command!` takes `#:usage`, shown in the command's help at the `:` prompt.
 - `show-read-only-buffer!` is replaced by `read-only-buffer!` and the new `split-pane!`. Write `(switch-to-buffer! pane (read-only-buffer! name text))` instead.
 - New `open-tab!` opens a tab on a buffer.
 - A `stdlib/picker-keymap` handler takes a second argument, the procedure that shows the picked buffer: call it in place of `switch-to-buffer!`. `stdlib/with-tab`, `stdlib/with-vsplit` and `stdlib/with-split` take that buffer instead of a handler.
+- New `focus-pane!` focuses a pane, and `buffer-panes` takes `#:active-tab` to list only the current tab's panes. `core:stdlib`'s new `stdlib/open-externally!` opens a URL or a file in the system's app for it.
 - New `key-commands` lists the editor commands a key can run, and `run-command-as-key!` runs one as its key would.
 - New `define-function!` defines a script function: a procedure other plugins and `init.scm` reach by name with `call!`, which no key runs. `declare-plugin!` lists them under `#:functions`. `core:stdlib`'s helpers, `git-diff/render-diff` and the other procedures the core plugins share are script functions now: in your own plugin, define such a procedure with `define-function!` and list it under `#:functions` instead of `#:commands`.
 - The editor commands `insert-before`, `insert-after`, `delete-selection` and `surround-paren`/`-bracket`/`-brace`/`-angle` are removed. Use `insert-at-selection-start`, `insert-at-selection-end`, `delete-char-forward` and `surround-select` with the character, as in `(call! "surround-select" pane #\()`.

@@ -13,6 +13,7 @@
 
 (load-plugin! "core:stdlib")           ; helper toolkit other plugins depend on
 (load-plugin! "core:pickers")          ; fuzzy file/buffer finders, command picker
+(load-plugin! "core:help")             ; :help, the user manual inside HUME
 (load-plugin! "core:lsp")              ; language server features
 (load-plugin! "core:lsp-install")      ; :lsp-install / :lsp-uninstall for language servers
 (load-plugin! "core:plum")             ; plugin/grammar manager

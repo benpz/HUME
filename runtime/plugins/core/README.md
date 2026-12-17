@@ -16,6 +16,7 @@ plugin-authoring API (not core-specific), see
 |---|---|---|---|
 | [`stdlib`](stdlib/README.md) | Shared helpers for plugin authors | lazy | none |
 | [`plum`](plum/README.md) | Plugin/theme/grammar installer | lazy | `stdlib` |
+| [`help`](help/README.md) | The user manual inside the editor, through `:help` | lazy | `stdlib` |
 | [`lsp`](lsp/README.md) | Language server client | lazy | `stdlib` |
 | [`lsp-install`](lsp-install/README.md) | Language server installer | lazy | `stdlib` |
 | [`pickers`](pickers/README.md) | Fuzzy file/buffer/git pickers | eager | `stdlib` |

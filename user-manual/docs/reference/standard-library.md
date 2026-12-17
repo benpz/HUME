@@ -53,6 +53,14 @@ The digest and the archives use the platform's own tools: `shasum` on macOS, `sh
 
 Both answer for HUME's own working directory (`:pwd`), not necessarily the current buffer's. `git-repo?` is `#f` inside a bare repository.
 
+## System apps
+
+| Call | Effect |
+|------|--------|
+| `stdlib/open-externally!` | `(call! "stdlib/open-externally!" target)`{.sig} Open `target`, a URL or a file's path, in the app your system uses for it, such as your browser for a web address. It returns at once, and a failure shows as a warning |
+
+The system's opener runs whatever it is handed, a program file included, so open only targets you trust, such as `http`, `https` and `mailto` addresses.
+
 ## Command arguments
 
 | Call | Effect |

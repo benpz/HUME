@@ -6,7 +6,7 @@
 use hume_core::PaneHandle;
 use hume_scheme::{Arity, Error, Heap, NamedParameter, Value};
 
-use crate::host::{PaneSplit, SelectionInfo};
+use crate::host::{PaneSplit, SelectionInfo, TabScope};
 use crate::ids::{BufferGeneration, ScriptBufferKey, ScriptPane};
 use crate::procedures::text::ScriptRegex;
 use crate::procedures::{buffers, diff};
@@ -22,6 +22,8 @@ const RELATIVE: NamedParameter = keyword("relative");
 const RANGE: NamedParameter = keyword("range");
 
 const DISCARD_UNSAVED: NamedParameter = keyword("discard-unsaved");
+
+const ACTIVE_TAB: NamedParameter = keyword("active-tab");
 
 const VERTICAL: NamedParameter = keyword("vertical");
 
@@ -43,6 +45,11 @@ const BUFFER_TEXT: Keyed<1, 1> = Keyed {
 const BUFFER_LINES: Keyed<1, 1> = Keyed {
     named: &[RANGE],
     function: buffer_lines,
+};
+
+const BUFFER_PANES: Keyed<1, 1> = Keyed {
+    named: &[ACTIVE_TAB],
+    function: buffer_panes,
 };
 
 const CLOSE_BUFFER: Keyed<1, 1> = Keyed {
@@ -80,7 +87,8 @@ pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[
     HostNative::with_parameters("focused-pane", &FOCUSED_PANE),
     HostNative::new("buffers", Arity::Exactly(0), open_buffers),
     HostNative::new("panes", Arity::Exactly(0), open_panes),
-    HostNative::new("buffer-panes", Arity::Exactly(1), buffer_panes),
+    HostNative::with_parameters("buffer-panes", &BUFFER_PANES),
+    HostNative::new("focus-pane!", Arity::Exactly(1), focus_pane),
     HostNative::new("buffer-key", Arity::Exactly(1), buffer_key),
     HostNative::new("buffer-path", Arity::Exactly(1), buffer_path),
     HostNative::with_parameters("buffer-display-path", &BUFFER_DISPLAY_PATH),
@@ -277,17 +285,37 @@ fn open_panes(ctx: &mut ScriptCtx<'_>, heap: &mut Heap, _: &[Value]) -> Result<V
     Ok(pane_list(heap, buffers::panes(ctx).map_err(raise)?))
 }
 
-/// `(buffer-panes pane)`: see [`buffers::buffer_panes`].
+/// `(buffer-panes pane #:active-tab bool)`: see [`buffers::buffer_panes`].
 fn buffer_panes(
+    ctx: &mut ScriptCtx<'_>,
+    heap: &mut Heap,
+    Arguments {
+        required: [pane],
+        named: [active_tab],
+        ..
+    }: Arguments<1, 0, 1>,
+) -> Result<Value, Error> {
+    let buffer = decode::live_pane_buffer(heap, ctx, pane, "pane")?;
+    let tabs = if decode::boolean(or_false(active_tab), "#:active-tab")? {
+        TabScope::Active
+    } else {
+        TabScope::All
+    };
+    Ok(pane_list(
+        heap,
+        buffers::buffer_panes(ctx.host.live().map_err(raise)?.buffers(), buffer, tabs),
+    ))
+}
+
+/// `(focus-pane! pane)`: see [`buffers::focus_pane`].
+fn focus_pane(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     arguments: &[Value],
 ) -> Result<Value, Error> {
-    let buffer = decode::live_pane_buffer(heap, ctx, arguments[0], "pane")?;
-    Ok(pane_list(
-        heap,
-        buffers::buffer_panes(ctx.host.live().map_err(raise)?.buffers(), buffer),
-    ))
+    let pane = decode::shown_pane(heap, ctx, arguments[0], "pane")?;
+    buffers::focus_pane(ctx.host.live_write().map_err(raise)?.buffers(), pane).map_err(raise)?;
+    Ok(Value::Unspecified)
 }
 
 /// `(buffer-key pane)`: a value naming the pane's buffer alone, which two

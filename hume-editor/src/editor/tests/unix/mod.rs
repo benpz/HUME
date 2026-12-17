@@ -132,6 +132,27 @@ fn write_core_plugin(dirs: &RuntimeDirs, name: &str, source: &str) {
     std::fs::write(plugin_dir.join("plugin.scm"), source).unwrap();
 }
 
+/// Copies every `.scm` file of the shipped core plugin `name` into the
+/// guard's runtime.
+fn copy_core_plugin_files(guard: &RuntimeDirs, name: &str) {
+    let from = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../runtime/plugins/core")
+        .join(name);
+    let to = guard.runtime.path().join("plugins/core").join(name);
+    for sub in ["", "lib", "data"] {
+        let Ok(entries) = std::fs::read_dir(from.join(sub)) else {
+            continue;
+        };
+        std::fs::create_dir_all(to.join(sub)).unwrap();
+        for entry in entries {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|ext| ext == "scm") {
+                std::fs::copy(&path, to.join(sub).join(path.file_name().unwrap())).unwrap();
+            }
+        }
+    }
+}
+
 /// Opens `text` as `<dir>/<name>` in the focused pane.
 fn open_in(ed: &mut Editor, dir: &Path, name: &str, text: &str) -> BufferId {
     let path = dir.join(name);
@@ -807,6 +828,7 @@ mod editor_cwd;
 mod file_io;
 mod git_branch_element;
 mod git_diff_plugin;
+mod help_plugin;
 mod injections_editor;
 mod language_config;
 mod lsp;

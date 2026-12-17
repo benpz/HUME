@@ -39,6 +39,15 @@ pub struct UndoNode {
     pub saved: bool,
 }
 
+/// Which tabs a pane listing reaches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TabScope {
+    /// Every tab, the active one first.
+    All,
+    /// Only the active tab.
+    Active,
+}
+
 /// Where `split-pane!` puts the new pane, beside the pane it splits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PaneSplit {
@@ -73,12 +82,12 @@ pub trait BufferReads {
     /// for capturing the buffer a request or edit is about.
     fn focused_pane(&self) -> PaneHandle;
 
-    /// Every pane showing buffer `id`: the focused pane first if it shows
-    /// it, then the rest of the active tab, then the other tabs in tab
-    /// order, each tab's focused pane first. Backs
+    /// Every pane showing buffer `id` in the tabs `tabs` names: the focused
+    /// pane first if it shows it, then the rest of the active tab, then the
+    /// other tabs in tab order, each tab's focused pane first. Backs
     /// `(buffer-panes pane)`, so the caller, not a builtin, picks a pane on
     /// the buffer.
-    fn buffer_panes(&self, id: BufferId) -> Vec<PaneHandle>;
+    fn buffer_panes(&self, id: BufferId, tabs: TabScope) -> Vec<PaneHandle>;
 
     /// Whether `pane` names a pane that still exists and still shows
     /// `pane`'s buffer; `false` when `pane` carries no pane. Never raises.
@@ -140,7 +149,8 @@ pub trait BufferReads {
     fn buffer_viewport_ranges(&mut self, id: BufferId) -> ViewportLines;
 }
 
-/// The changes to which buffers are open and which buffer a pane shows.
+/// The changes to which buffers are open, which buffer a pane shows, and
+/// which pane has focus.
 pub trait BufferWrites {
     /// Open a file at `path`, deduplicating if already open.
     /// Returns the `BufferId` (new or existing).
@@ -174,6 +184,9 @@ pub trait BufferWrites {
     /// Open a tab after the current one whose one pane shows `target`,
     /// switch to it, and return the handle naming that pane.
     fn open_tab(&mut self, target: BufferId) -> Result<PaneHandle, String>;
+    /// Focus `pane`'s pane, switching to its tab when it is in another one.
+    /// Backs `(focus-pane! pane)`.
+    fn focus_pane(&mut self, pane: ShownHandle) -> Result<(), String>;
 }
 
 /// Buffer/pane enumeration, reads, lifecycle, and viewport geometry,

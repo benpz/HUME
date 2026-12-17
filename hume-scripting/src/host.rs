@@ -36,7 +36,8 @@ pub use crate::procedures::panes::{FocusedHandle, ShownHandle};
 pub(crate) use async_process::process_value;
 pub use async_process::{AsyncProcessHost, JobHandle, async_callback_args, names_callback_args};
 pub use buffers::{
-    BufferHost, BufferReads, BufferWrites, PaneSplit, StoredLanguage, UndoNode, ViewportLines,
+    BufferHost, BufferReads, BufferWrites, PaneSplit, StoredLanguage, TabScope, UndoNode,
+    ViewportLines,
 };
 pub(crate) use commands::check_name_free;
 pub use commands::{

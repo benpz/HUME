@@ -17,7 +17,8 @@ use crate::editor::commands::{
 };
 use crate::editor::jump_list::{JumpRule, with_jump};
 use hume_scripting::host::{
-    BufferReads, BufferWrites, FocusedHandle, PaneSplit, ShownHandle, StoredLanguage, ViewportLines,
+    BufferReads, BufferWrites, FocusedHandle, PaneSplit, ShownHandle, StoredLanguage, TabScope,
+    ViewportLines,
 };
 
 impl<'a> BufferReads for EditorHostImpl<'a> {
@@ -37,9 +38,11 @@ impl<'a> BufferReads for EditorHostImpl<'a> {
         FocusedPane::current(self.view).handle(self.view)
     }
 
-    fn buffer_panes(&self, id: BufferId) -> Vec<PaneHandle> {
+    fn buffer_panes(&self, id: BufferId, tabs: TabScope) -> Vec<PaneHandle> {
+        let current = self.state.tabs.current();
         self.state
             .buffer_panes(self.view, id)
+            .filter(|&(tab, _)| tabs == TabScope::All || tab == current)
             .map(|(_, pid)| PaneHandle::with_pane(id, pid))
             .collect()
     }
@@ -246,5 +249,20 @@ impl<'a> BufferWrites for EditorHostImpl<'a> {
     fn open_tab(&mut self, target: BufferId) -> Result<PaneHandle, String> {
         let pid = open_pane_as_new_tab(self.state, self.view, target);
         Ok(PaneHandle::with_pane(target, pid))
+    }
+    fn focus_pane(&mut self, pane: ShownHandle) -> Result<(), String> {
+        let t = self.shown(pane)?;
+        let pid = t.pid();
+        if pid == self.view.focused_pane() {
+            return Ok(());
+        }
+        let tab = self
+            .state
+            .buffer_panes(self.view, t.bid(self.view))
+            .find_map(|(tab, shown)| (shown == pid).then_some(tab))
+            .expect("a shown pane is a leaf of one tab's layout");
+        crate::editor::tab::switch_to_tab(self.state, self.view, tab);
+        crate::editor::focus::focus_pane(self.state, self.view, pid);
+        Ok(())
     }
 }

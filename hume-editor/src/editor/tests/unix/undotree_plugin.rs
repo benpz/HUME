@@ -723,27 +723,6 @@ fn undotree_esc_clears_the_diff() {
     assert_eq!(diff_line_bgs(&ed, bid), 0);
 }
 
-/// Copies every `.scm` file of the shipped core plugin `name` into the
-/// guard's runtime.
-fn copy_core_plugin_files(guard: &RuntimeDirs, name: &str) {
-    let from = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../runtime/plugins/core")
-        .join(name);
-    let to = guard.runtime.path().join("plugins/core").join(name);
-    for sub in ["", "lib", "data"] {
-        let Ok(entries) = std::fs::read_dir(from.join(sub)) else {
-            continue;
-        };
-        std::fs::create_dir_all(to.join(sub)).unwrap();
-        for entry in entries {
-            let path = entry.unwrap().path();
-            if path.extension().is_some_and(|ext| ext == "scm") {
-                std::fs::copy(&path, to.join(sub).join(path.file_name().unwrap())).unwrap();
-            }
-        }
-    }
-}
-
 /// A renderer that raises while clearing still ends the session, so the next
 /// toggle opens the drawer again.
 #[test]

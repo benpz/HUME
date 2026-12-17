@@ -37,6 +37,7 @@ a contributor needs beyond that.
 | [Filesystem](#filesystem) | `files.scm` | `stdlib/list-subdirs` |
 | [Downloads, digests and archives](#downloads-digests-and-archives) | `files.scm` | `stdlib/download!`, `stdlib/verify-sha256!`, `stdlib/find-extractor`, `stdlib/extract-archive!` |
 | [Git](#git) | `plugin.scm` | `stdlib/git-repo?`, `stdlib/git-toplevel` |
+| [System apps](#system-apps) | `plugin.scm` | `stdlib/open-externally!` |
 | [Command arguments](#command-arguments) | `plugin.scm` | `stdlib/resolve-lang-arg` |
 | [Reports](#reports) | `plugin.scm` | `stdlib/report-section`, `stdlib/show-report!` |
 | [Picker keymap](#picker-keymap) | `plugin.scm` | `stdlib/picker-keymap`, `stdlib/with-tab`, `stdlib/with-vsplit`, `stdlib/with-split` |
@@ -97,6 +98,15 @@ program the extraction runs:
 the command exits non-zero. `git-repo?` compares stdout with `true` rather than checking
 only the exit code: inside a bare repo, `rev-parse --is-inside-work-tree` exits 0 and
 prints `false`.
+
+### System apps
+
+`stdlib/open-externally!` hands its target to `open` on macOS, `xdg-open` elsewhere on
+Unix, and `rundll32 url.dll,FileProtocolHandler` on Windows. None of them reads the target
+as shell syntax, which `cmd /c start` does, running a URL's `&` as a command separator. It
+returns at once; a non-zero exit logs a warning with the opener's stderr. Each opener runs
+a program it is handed, a `file:` URL, an `.exe` or a `.command` file alike, so the caller
+decides which targets are safe to open.
 
 ### Command arguments
 

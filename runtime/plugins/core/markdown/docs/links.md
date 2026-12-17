@@ -101,11 +101,9 @@ URL pattern is narrower: it also needs `://`. The path and the fragment are perc
 apart, after the split at the first `#`, so `%20` names a space. A `%` without two hex
 digits stays as written, and an escape that decodes to malformed UTF-8 raises.
 
-A URL, and an image's path, open through `open`, `xdg-open` or
-`rundll32 url.dll,FileProtocolHandler`. None of them reads the target as shell syntax,
-which `cmd /c start` does, running a URL's `&` as a command separator. Each does run a
-program it is handed, a `file:` URL, an `.exe` or a `.command` file alike, so only the
-`http`, `https` and `mailto` schemes reach them and any other raises, and only an image's
+A URL, and an image's path, open through `stdlib/open-externally!`, whose system opener
+runs a program it is handed, a `file:` URL, an `.exe` or a `.command` file alike. So only
+the `http`, `https` and `mailto` schemes reach it and any other raises, and only an image's
 path ending in a raster or SVG image extension does. A path must name an existing file,
 which opens through `open-buffer!` and `goto-location!`, an image's other paths included.
 

@@ -132,6 +132,8 @@ Every piece of writing in this repository targets exactly one audience — do no
 
 Source comments target contributors only, and user-facing docs never mention Rust types, module paths, or internal function names.
 
+A reference page (`user-manual/docs/reference/`) or core plugin page (`user-manual/docs/core-plugins/`) lays out its tables so `:help` finds each name: the rules are in [`core:help`'s README](runtime/plugins/core/help/README.md#lookup).
+
 To preview the manual:
 
 ```sh

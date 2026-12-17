@@ -105,6 +105,9 @@ pub(crate) enum Call {
     OpenTab {
         target: BufferId,
     },
+    FocusPane {
+        pane: PaneHandle,
+    },
     CompletionEmit {
         id: HostToken,
         parts: Vec<serde_json::Value>,
@@ -1064,7 +1067,7 @@ impl BufferReads for RecordingHost {
     fn focused_pane(&self) -> PaneHandle {
         self.pane()
     }
-    fn buffer_panes(&self, id: BufferId) -> Vec<PaneHandle> {
+    fn buffer_panes(&self, id: BufferId, _tabs: crate::host::TabScope) -> Vec<PaneHandle> {
         self.panes
             .iter()
             .copied()
@@ -1191,6 +1194,11 @@ impl BufferWrites for RecordingHost {
     fn open_tab(&mut self, target: BufferId) -> Result<PaneHandle, String> {
         self.calls.push(Call::OpenTab { target });
         Ok(PaneHandle::buffer_only(target))
+    }
+    fn focus_pane(&mut self, pane: ShownHandle) -> Result<(), String> {
+        let pane = self.shown(pane)?;
+        self.calls.push(Call::FocusPane { pane });
+        Ok(())
     }
 }
 
