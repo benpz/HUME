@@ -223,7 +223,8 @@ Prefix a motion with digits to repeat it:
 
 Counts apply to motions and to a few commands: ``3>`` indents three
 levels, ``5u`` undoes five changes, ``3.`` repeats the last edit with a
-count of 3, and ``3C`` copies a cursor onto the next three lines.
+count of 3, ``3p`` pastes three copies, and ``3C`` copies a cursor onto
+the next three lines.
 
 Exercise
 ~~~~~~~~
@@ -732,6 +733,9 @@ When the cursor covers a single character, ``p`` inserts after it.
 When the yanked text was a whole line (selected with ``x``),
 ``p`` inserts a new line below.
 
+A count pastes that many copies: ``3p`` puts three copies after the
+selection, and copies of a whole line stay whole lines.
+
 5.2 The Kill Ring
 -----------------
 
@@ -1233,15 +1237,38 @@ Press ``%`` and observe the selection covers every character. Then
 press ``;`` to collapse back to a single-character selection. Press
 ``Ctrl-o`` to jump back to where you were before ``%``.
 
-9.3 Select Within
+9.3 Split into Lines
+--------------------
+
++---+-------------------------------------------------------+
+| S | split a multi-line selection into one cursor per line |
++---+-------------------------------------------------------+
+
+Each line in the selection becomes its own cursor, whatever the line
+holds. Single-line selections are unchanged.
+
+Exercise
+~~~~~~~~
+
+Navigate onto the first line below, press ``Ctrl-x`` three times to
+select all three lines, then press ``S`` to get one cursor per line.
+Press ``c``, type replacement text and ``Esc``. The edit applies
+independently on each line:
+
+lint: skipped
+test: skipped
+build: skipped
+
+9.4 Select Within
 -----------------
 
 +---+-------------------------------------------------------+
 | s | select regex matches within the current selection(s)  |
 +---+-------------------------------------------------------+
 
-Each match within the selection becomes its own selection. Works
-on any selection, not just the whole buffer. You already used ``s``
+Each match within the selection becomes its own selection: where
+``S`` splits by line, ``s`` selects by content. Works on any
+selection, not just the whole buffer. You already used ``s``
 in Lesson 7.2 to scope a replace to one region; this is the same
 key, shown here as the general entry point into multi-cursor work.
 
@@ -1258,28 +1285,38 @@ and a third FIXME in the tests.
 The canonical multi-cursor entry: ``%`` (select all) → ``s<pattern>``
 (select matches) → edit (applies to all cursors simultaneously).
 
-9.4 Split into Lines
---------------------
+Start the pattern with one of these flags to do something else with the
+matches:
 
-+---+-------------------------------------------------------+
-| S | split a multi-line selection into one cursor per line |
-+---+-------------------------------------------------------+
-
-Each line in the selection becomes its own cursor. Single-line selections
-are unchanged. Where ``s`` selects by content (a pattern), ``S`` splits by
-structure: one piece per line.
++-----+-----------------------------------------------------------------+
+| !/  | split each selection at the matches, leaving the matches out    |
++-----+-----------------------------------------------------------------+
+| k/  | keep the selections that contain a match, and drop the others   |
++-----+-----------------------------------------------------------------+
+| k!/ | keep the selections that contain no match, and drop the others  |
++-----+-----------------------------------------------------------------+
 
 Exercise
 ~~~~~~~~
 
-Navigate onto the first line below, press ``Ctrl-x`` three times to
-select all three lines, then press ``S`` to get one cursor per line.
-Press ``c``, type replacement text and ``Esc``. The edit applies
-independently on each line:
+Select the line below with ``x``, then press ``s``, type ``!/,\s*``
+and press ``Enter``. Each item of the list becomes its own selection,
+without the commas and spaces between them. Press ``,`` when done:
 
-lint: skipped
-test: skipped
-build: skipped
+apples, pears, plums, cherries
+
+Exercise
+~~~~~~~~
+
+Navigate onto the first line below, press ``Ctrl-x`` four times to
+select all four lines, then press ``S`` to get one selection per
+line. Press ``s``, type ``k/TODO`` and press ``Enter``: only
+the two lines that mention TODO stay selected. Press ``,`` when done:
+
+fix the login TODO
+update the changelog
+TODO write the tests
+release the build
 
 9.5 Trim Selections
 -------------------
@@ -1288,16 +1325,22 @@ build: skipped
 | _ | trim whitespace from the start and end of each selection |
 +---+----------------------------------------------------------+
 
+A selection that holds only whitespace is dropped, unless every
+selection does: then each one becomes a single cursor.
+
 Exercise
 ~~~~~~~~
 
-Select the three lines below with ``Ctrl-x`` three times, press ``S``
-to split into one cursor per line, then press ``_`` to trim the
-whitespace at the edges of each selection. The selections shrink to
-the visible text of their lines; the text itself is unchanged:
+Navigate onto the first line below, press ``Ctrl-x`` four times to
+select all four lines, press ``S`` to split into one cursor per line,
+then press ``_`` to trim the whitespace at the edges of each
+selection. The selections shrink to the visible text of their lines,
+and the one on the line of blanks is dropped; the text itself is
+unchanged:
 
 title = "My Application"   
 version = "1.0.0"  
+    
 license = "MIT"   
 
 9.6 Cycling the Primary Selection
@@ -1418,6 +1461,21 @@ Lesson 10 — Files and Commands
 
 Typed commands begin with ``:`` followed by a name (and optionally an
 argument), then ``Enter``. Many have short aliases.
+
+As you type the name, a menu above the prompt lists the commands it
+could be, each with its aliases and a one-line description. ``Tab``
+fills in the first of them, and each further ``Tab`` the next. Once
+you type a space or a ``!`` after the name, the menu gives way to that
+command's help: how to type it, what it does, and its aliases. In the
+help, square brackets mark what you can leave out, as in
+``:write[!] [<path>]``.
+
+Exercise
+~~~~~~~~
+
+Type ``:w`` and look at the commands the menu lists, then type a
+space: the menu now shows the help of ``:write``. Press ``Esc`` to
+dismiss the prompt without running anything.
 
 10.1 Saving and Quitting
 ------------------------
@@ -1551,8 +1609,8 @@ This appendix sketches features not covered in the main lessons.
 Registers
 ---------
 
-Prefixing a yank, delete, or paste with ``"<char>`` stores into or
-reads from a specific register. Valid register names:
+Prefixing a yank, delete, change, or paste with ``"<char>`` stores
+into or reads from a specific register. Valid register names:
 
 +-----+--------------------------------------------+
 | "cy | yank into the system clipboard register  c |
@@ -1567,8 +1625,16 @@ reads from a specific register. Valid register names:
 +-----+---------------------------------+
 
 (registers 0–9 are symmetric named storage: ``"Ny/"Np`` round-trip)
-Note: digit registers are shared with macros: recording ``Q5`` overwrites
-any text stored in register 5, and ``"5y`` overwrites any macro there.
+
++-----+------------------------------------------------+
+| "qy | yank into register  q , the default macro one  |
++-----+------------------------------------------------+
+| "qp | paste from register  q                         |
++-----+------------------------------------------------+
+
+Note: ``q`` and the digit registers hold macros too, as text (see
+Macros below), and the last write wins: recording ``Q5`` overwrites any
+text stored in register 5, and ``"5y`` replaces any macro there.
 
 +-----+--------------------------------------------------------+
 | "kp | paste from the kill-ring head (most recent kill)       |
@@ -1599,6 +1665,13 @@ HUME uses uppercase to record and lowercase to replay.
 
 A macro is text in its register, such as ``wbc<esc>``: ``"qp`` pastes
 the macro in ``q``, and ``"qy`` yanks edited keys back for ``qq``.
+
+Command Picker
+--------------
+
+With the ``core:pickers`` plugin loaded, ``H`` opens a picker over the
+editor commands with their keys and descriptions, and ``Enter`` runs
+the selected one as its key would.
 
 Soft Wrap
 ---------
