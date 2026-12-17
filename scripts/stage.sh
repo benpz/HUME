@@ -39,6 +39,8 @@ else
     runtime="$stage/runtime"
 fi
 
+# A build from this checkout compiles its own runtime/manual; the archive gets a fresh one.
+rm -rf "$runtime/manual"
 python3 "$root/scripts/compile-manual.py" "$root/user-manual/docs" "$runtime/manual"
 
 cp "$root/README.md" "$root/LICENSE" "$stage/"

@@ -63,8 +63,9 @@ bump) to re-hash everything and catch a re-pushed tag.
 
 `compile-manual.py <docs-dir> <dest-dir>` turns the user manual's pages into plain Markdown
 for `:help`. `stage.sh` runs it on `user-manual/docs`, writing into the staged runtime's
-`manual/`, so every release archive carries the manual of its own version; the repository
-holds no compiled copy. Each page keeps its relative path, so the links between pages still
+`manual/`, so every release archive carries the manual of its own version.
+`hume-editor/build.rs` runs it too, into the checkout's git-ignored `runtime/manual/`,
+whenever a page or the script changes, so a build from a checkout has the manual as well. Each page keeps its relative path, so the links between pages still
 resolve.
 
 It rewrites the VitePress-only markup the manual uses:

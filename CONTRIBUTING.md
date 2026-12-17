@@ -22,6 +22,7 @@ Prerequisites:
 | Rust, current stable | The workspace is edition 2024 and uses let chains, so it needs 1.88 or newer. Install via [rustup](https://rustup.rs). |
 | A C compiler | The tree-sitter library HUME links is C. On Windows, MSVC build tools. |
 | Node + npm | Builds the manual and runs the theme editor's own tests. |
+| Python 3 | Compiles the manual for `:help` during the build, and runs the scripts in `scripts/` and their tests. |
 | Bash | The scripts in `scripts/` are bash. On Windows, use Git Bash or WSL. |
 
 Build and run:
@@ -33,6 +34,9 @@ cargo run -- README.md
 
 Run from the workspace root — HUME finds its bundled `runtime/` relative to the current
 directory in a dev build. From anywhere else, point `HUME_RUNTIME` at `runtime/`.
+
+The build compiles `user-manual/docs` into `runtime/manual/` for `:help`, and again
+whenever a page changes.
 
 Orientation: `docs/CRATES.md` maps the workspace crates, what each owns, and the dependency edges between them. `docs/ROADMAP.md` tracks open questions. `docs/LEARNING.md` explains the concepts behind the editor.
 

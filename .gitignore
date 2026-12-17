@@ -25,6 +25,8 @@ Thumbs.db
 /user-manual/.vitepress/cache/
 /user-manual/release/
 /user-manual/site/
+/runtime/manual/
+/runtime/.manual-*/
 
 # Tree-sitter grammar test fixtures (fetched by scripts/fetch-test-grammars.sh)
 /tests/fixtures/grammars/
