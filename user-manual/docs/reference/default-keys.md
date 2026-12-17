@@ -274,6 +274,8 @@ Under the kitty protocol, two keys also move focus without the prefix:
 
 Typing an opening bracket or quote can also insert its closing character; see [Auto-pairs](../editing.md#auto-pairs).
 
+### Completion menu
+
 While a completion menu is open, typing narrows it and these keys drive it; any other key closes it:
 
 | Key | Action |

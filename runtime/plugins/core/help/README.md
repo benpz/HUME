@@ -1,7 +1,7 @@
 # core:help
 
-`:help` shows the user manual's entry for a name in a read-only `[help]` buffer, with the
-cursor on the row that defines it. The manual is the only reference: this plugin reads the
+`:help` shows the user manual's entry for a name or a key in a read-only `[help]` buffer,
+with the cursor on the row that defines it. The manual is the only reference: this plugin reads the
 pages HUME ships, compiled to plain Markdown, and holds no documentation of its own.
 
 ## Usage
@@ -20,7 +20,7 @@ pages HUME ships, compiled to plain Markdown, and holds no documentation of its 
 
 | Key | Command | Effect |
 |---|---|---|
-| | `:help [<name>]`, `:h` | Show `name`'s entry, the selected text's, or a picker of every name |
+| | `:help [<name or key>]`, `:h` | Show the entry for `name` or `key`, the selected text's, or a picker of every name |
 | `Enter` | `help/follow-link` | Follow the link under the cursor in a help page |
 | `Ctrl-o` | `help/back` | Show the help page shown before this one |
 | `Ctrl-i` | `help/forward` | Show again the page `help/back` left |
@@ -36,7 +36,8 @@ The keys are bound in the `help` keymap, which only the help buffer attaches.
 |---|---|
 | `manifest.scm` | Lazy activation on the six commands |
 | `plugin.scm` | `:help`, the help buffer, where it opens, its history and keys |
-| `lib/index.scm` | Reading the manual: the names its pages define and where |
+| `lib/index.scm` | Reading the manual: its table rows, the names they define and where |
+| `lib/keys.scm` | Reading a key, the keys the manual names, and the commands a key runs now |
 | `lib/links.scm` | A link under the cursor, its target page, and the heading an anchor names |
 
 ### The manual
@@ -58,8 +59,7 @@ tables and stay out. These are the rules a manual page follows for its names to 
    with arguments (`` `:w <path>` ``) or with `!` (`` `:w!` ``), its cell starting with
    the same name. It does not repeat the aliases.
 3. **Only a table whose first header is `Command`, `Call`, `Option` or `Element` defines
-   names.** A key table (`Key`), a plugin's styling table and the like are skipped, so a
-   key such as `w` never shadows the command `:w`.
+   names.** A key table (`Key`), a plugin's styling table and the like define no names.
 
 A code span's name, and a query, read the same way: a leading `:` dropped, the first word
 kept, a typed command's trailing `!` dropped, then a leading `'` and surrounding `"`
@@ -67,8 +67,38 @@ dropped. So `` `:w <path>` `` and `` `:w!` `` define `w`, `` `'mode` `` defines 
 `` `"Mode"` `` defines `Mode`. Names are case-sensitive.
 
 A name defined twice in one row, or by rows next to each other, is one place, its first
-row, so `:help w` lands on `:w` with its variants below it. A name with several places opens a picker of
-them; a name with none raises.
+row, so `:help write` lands on `:w` with its variants below it.
+
+A query is looked up both as a name and as a key. One place opens; several, from either,
+open a picker; none raises.
+
+### Keys
+
+A key is read as `bind-key!` reads one: tokens separated by spaces, each its modifiers
+(`ctrl-`/`c-`, `alt-`/`a-`, `shift-`/`s-`, `super-`, `hyper-`, `meta-`, any case) and then
+a named key or one character, whose case counts. A query that is no such sequence and has
+no space reads each character as a key, so `gd` is `g d`. The manual's arrows (`←`, `→`,
+`↑`, `↓`) name the arrow keys. Each key is spelled one way, so `Ctrl-a`, `c-a` and the
+`ctrl-a` `key-commands` writes compare equal. The parser knows the named keys the manual
+uses; a binding to any other named key is not found.
+
+The manual names keys in two places, both read from the same pages as the names:
+
+1. **A `Command` table's `Default key` column:** each code span in it that reads as a key
+   is a key of the row's command. A code span that is not a key is skipped, so a cell must
+   not hold one that reads as a key, such as `:` for the command prompt.
+2. **A table whose first header is `Key` or `Sequence`,** in the rows that name no
+   command: rows of a table with no `Command` column, and rows whose `Command` cell holds
+   no code span. Each code span of the first cell that reads as a key is one. A row naming
+   a command is left to that command's own row. Such a row is titled by its page and the
+   heading above it, which names the screen the key works in.
+
+Rows next to each other naming one key are one place, as for names. The commands a key
+runs now come from `key-commands` for the buffer `:help` runs in, in its mode, which is
+Normal or Extend: the `:` prompt has closed by then. Each adds its own entry unless the
+manual gives it as one of the key's defaults. When one does, the key's default commands
+are marked "default" and the added one "current". A key that only runs a command the
+manual has no entry for raises.
 
 ### Where help opens
 

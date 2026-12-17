@@ -2,6 +2,7 @@
 
 (include "lib/index.scm")
 (include "lib/links.scm")
+(include "lib/keys.scm")
 
 ;; ── The help buffer ───────────────────────────────────────────────────────────
 
@@ -62,15 +63,31 @@
 
 ;; ── :help ─────────────────────────────────────────────────────────────────────
 
-;;; The name to look up: the argument, else the selected text, else `#f`.
+;;; The text to look up: the argument, else the selected text, else `#f`.
 (define (help/query pane arg)
-  (if (and (string? arg) (not (string-null? (string-trim-both arg))))
-      (help/name arg)
-      (let ([sel (call! "stdlib/primary-selection" (buffer-selections pane))])
-        (and sel
-             (not (= (selection-anchor sel) (selection-head sel)))
-             (help/name (buffer-text pane #:range (hash 'start-char (selection-start-char sel)
-                                                         'end-char (selection-end-char sel))))))))
+  (let ([text (if (and (string? arg) (not (string-null? (string-trim-both arg))))
+                  arg
+                  (let ([sel (call! "stdlib/primary-selection" (buffer-selections pane))])
+                    (and sel
+                         (not (= (selection-anchor sel) (selection-head sel)))
+                         (buffer-text pane #:range (hash 'start-char (selection-start-char sel)
+                                                         'end-char (selection-end-char sel))))))])
+    (and text (string-trim-both text))))
+
+;;; Show the places `text` names as a name and as a key: one opens, several
+;;; open a picker.
+(define (help/look-up! pane text)
+  (let* ([name (help/name text)]
+         [keys (help/query-keys text)]
+         [named (map (lambda (place) (cons name place)) (help/places name))])
+    (let-values ([(keyed undocumented) (if keys (help/key-entries pane keys) (values '() '()))])
+      (let ([entries (append named keyed)])
+        (cond
+          [(and (pair? entries) (pair? (cdr entries))) (help/pick! pane entries)]
+          [(pair? entries) (help/open-place! pane (cdar entries))]
+          [(pair? undocumented)
+           (error (string-append "help: " keys " runs " (car undocumented) ", which has no manual entry"))]
+          [else (error (string-append "help: no manual entry for " text))])))))
 
 (define (help/open-place! pane place)
   (help/visit! pane (cons (help/place-page place) (help/place-line place))))
@@ -97,24 +114,20 @@
            #:prompt "help: " #:render help/render-rows))
 
 (define (help/run pane arg)
-  (let ([name (help/query pane arg)])
-    (if name
-        (let ([places (help/places name)])
-          (cond
-            [(null? places) (error (string-append "help: no manual entry for " name))]
-            [(null? (cdr places)) (help/open-place! pane (car places))]
-            [else (help/pick! pane (map (lambda (place) (cons name place)) places))]))
+  (let ([text (help/query pane arg)])
+    (if text
+        (help/look-up! pane text)
         (help/pick! pane (help/entries)))))
 
 (define-typed-command! "help"
-  "Show the manual's entry for a name, or pick one."
+  "Show the manual's entry for a name or a key, or pick one."
   help/run
-  #:complete "help:names" #:usage "[<name>]")
+  #:complete "help:names" #:usage "[<name or key>]")
 
 (define-typed-command! "h"
-  "Show the manual's entry for a name, or pick one."
+  "Show the manual's entry for a name or a key, or pick one."
   help/run
-  #:complete "help:names" #:usage "[<name>]")
+  #:complete "help:names" #:usage "[<name or key>]")
 
 (register-completion-source! "help:names"
   (lambda (id input cursor) (completion-emit! id (help/names)))

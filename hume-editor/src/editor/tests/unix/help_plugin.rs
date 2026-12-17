@@ -38,6 +38,25 @@ const DEFAULT_KEYS: &str = "# Default Keys
 | Key | Command | Effect |
 |---|---|---|
 | `w` | `select-next-word` | Select a word |
+
+## Pickers
+
+| Key | Action |
+|---|---|
+| `↓` / `Ctrl-n` | Select the next item |
+| `Enter` (empty input) | Close the prompt |
+| `Enter` (non-empty) | Run the command |
+";
+
+const EDITOR_COMMANDS: &str = "# Editor Commands
+
+| Command | Default key | Effect |
+|---|---|---|
+| `increment` | `Ctrl-a` | Add one |
+| `fold-open` | `z o` | Open a fold |
+| `fold-close` | `z c` | Close a fold |
+| `select-next-word` | `w` | Select a word |
+| `around-backtick` | `` m a ` `` | Select around backticks |
 ";
 
 const DEMO: &str = "# core:demo
@@ -47,10 +66,16 @@ const DEMO: &str = "# core:demo
 | Option | Type | Default | Effect |
 |---|---|---|---|
 | `'mode` | symbol | `'a` | The mode |
+
+## Commands
+
+| Command | Default key | Effect |
+|---|---|---|
+| `demo/goto` | `g d` | Go somewhere |
 ";
 
 /// Every name the fixture defines, each place counted once.
-const NAMES: usize = 10;
+const NAMES: usize = 16;
 
 struct Help {
     ed: Editor,
@@ -81,6 +106,7 @@ fn help_editor_on(mut ed: Editor, cols: u16, rows: u16, manual: bool) -> Help {
             ("reference/command-mode.md", COMMAND_MODE),
             ("reference/settings.md", SETTINGS),
             ("reference/default-keys.md", DEFAULT_KEYS),
+            ("reference/editor-commands.md", EDITOR_COMMANDS),
             ("core-plugins/demo.md", DEMO),
         ] {
             let path = root.join(page);
@@ -152,10 +178,10 @@ fn a_name_and_its_alias_land_on_the_same_row() {
     assert_eq!(shown(&h.ed), COMMAND_MODE);
     assert_eq!(cursor_line(&h.ed), row);
 
-    help(&mut h.ed, ":help w");
+    help(&mut h.ed, ":help :w");
     assert!(
         h.ed.state.input.picker().is_none(),
-        "the variant rows below `:w` and the key table are no second place"
+        "the variant rows below `:w` are no second place"
     );
     assert_eq!(shown(&h.ed), COMMAND_MODE);
     assert_eq!(cursor_line(&h.ed), row);
@@ -472,6 +498,130 @@ fn help_opens_again_after_its_pane_is_closed() {
 
     assert_eq!(shown(&h.ed), COMMAND_MODE, "{:?}", error_log(&h.ed));
     assert_eq!(cursor_line(&h.ed), line_of(COMMAND_MODE, "| `:wa`"));
+}
+
+#[test]
+fn every_spelling_of_a_key_finds_the_command_it_runs_by_default() {
+    let mut h = help_editor("-[a]>bc\n", 200, 61, true);
+    let increment = line_of(EDITOR_COMMANDS, "| `increment`");
+
+    for key in ["ctrl-a", "c-a", "Ctrl-a", "C-a"] {
+        help(&mut h.ed, &format!(":help {key}"));
+        assert_eq!(
+            shown(&h.ed),
+            EDITOR_COMMANDS,
+            "{key}: {:?}",
+            error_log(&h.ed)
+        );
+        assert_eq!(cursor_line(&h.ed), increment, "{key}");
+    }
+    for key in ["g d", "gd"] {
+        help(&mut h.ed, &format!(":help {key}"));
+        assert_eq!(shown(&h.ed), DEMO, "{key}: {:?}", error_log(&h.ed));
+        assert_eq!(cursor_line(&h.ed), line_of(DEMO, "| `demo/goto`"), "{key}");
+    }
+    help(&mut h.ed, ":help m a `");
+    assert_eq!(shown(&h.ed), EDITOR_COMMANDS, "{:?}", error_log(&h.ed));
+    assert_eq!(
+        cursor_line(&h.ed),
+        line_of(EDITOR_COMMANDS, "| `around-backtick`")
+    );
+}
+
+#[test]
+fn a_rebound_key_offers_its_default_and_its_current_command() {
+    let mut h = help_editor("-[a]>bc\n", 200, 61, true);
+    run(
+        &mut h.ed,
+        h._tmp.path(),
+        "(bind-key! 'normal \"z o\" \"fold-close\")",
+    );
+
+    help(&mut h.ed, ":help zo");
+
+    let rows = picker_rows(&h.ed);
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    assert!(
+        rows.iter()
+            .any(|row| row.contains("fold-open") && row.contains("default")),
+        "{rows:?}"
+    );
+    assert!(
+        rows.iter()
+            .any(|row| row.contains("fold-close") && row.contains("current")),
+        "{rows:?}"
+    );
+}
+
+#[test]
+fn a_key_bound_by_the_config_finds_the_command_it_runs() {
+    let mut h = help_editor("-[a]>bc\n", 200, 61, true);
+    run(
+        &mut h.ed,
+        h._tmp.path(),
+        "(bind-key! 'normal \"ctrl-y\" \"fold-open\")",
+    );
+
+    help(&mut h.ed, ":help c-y");
+
+    assert_eq!(shown(&h.ed), EDITOR_COMMANDS, "{:?}", error_log(&h.ed));
+    assert_eq!(
+        cursor_line(&h.ed),
+        line_of(EDITOR_COMMANDS, "| `fold-open`")
+    );
+}
+
+#[test]
+fn a_key_running_a_command_the_manual_lacks_is_an_error() {
+    let mut h = help_editor("-[a]>bc\n", 200, 61, true);
+    run(
+        &mut h.ed,
+        h._tmp.path(),
+        "(bind-key! 'normal \"ctrl-y\" \"move-left\")",
+    );
+
+    help(&mut h.ed, ":help ctrl-y");
+
+    assert!(
+        has_error(&h.ed, "ctrl-y runs move-left, which has no manual entry"),
+        "{:?}",
+        error_log(&h.ed)
+    );
+}
+
+#[test]
+fn a_key_table_row_naming_no_command_defines_its_keys() {
+    let mut h = help_editor("-[a]>bc\n", 200, 61, true);
+
+    help(&mut h.ed, ":help down");
+    assert_eq!(shown(&h.ed), DEFAULT_KEYS, "{:?}", error_log(&h.ed));
+    assert_eq!(cursor_line(&h.ed), line_of(DEFAULT_KEYS, "| `↓`"));
+
+    help(&mut h.ed, ":help enter");
+    assert!(
+        h.ed.state.input.picker().is_none(),
+        "rows next to each other naming one key are one place"
+    );
+    assert_eq!(cursor_line(&h.ed), line_of(DEFAULT_KEYS, "| `Enter`"));
+}
+
+#[test]
+fn a_name_that_is_also_a_key_offers_both() {
+    let mut h = help_editor("-[a]>bc\n", 200, 61, true);
+
+    help(&mut h.ed, ":help w");
+
+    let rows = picker_rows(&h.ed);
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    assert!(
+        rows.iter().any(|row| row.contains("Command mode")),
+        "{rows:?}"
+    );
+    assert!(
+        rows.iter()
+            .any(|row| row.contains("select-next-word") && row.contains("Editor Commands")),
+        "{rows:?}"
+    );
 }
 
 #[test]

@@ -1,6 +1,6 @@
 # core:help
 
-`:help` shows this manual inside HUME: the entry for a command, an editor function, a setting or a statusline element, in a read-only `[help]` buffer with the cursor on its row.
+`:help` shows this manual inside HUME: the entry for a command, an editor function, a setting, a statusline element or a key, in a read-only `[help]` buffer with the cursor on its row.
 
 ```scheme
 (load-plugin! "core:stdlib")
@@ -17,7 +17,15 @@ The manual `:help` shows is the one of the HUME you run. It covers HUME and its 
 - With text selected, a bare `:help` looks up the selected text, so you can select a name in any buffer, a help page included, and run `:help`.
 - With nothing selected, `:help` opens a picker of every name.
 
-A name in more than one place, such as `theme`, which is both a typed command and a setting, opens a picker of its places. A command's short and long names find the same entry, and so do its forms with arguments or `!`: `:help w` shows `:w`, with `:w <path>` and `:w!` below it.
+A name in more than one place, such as `theme`, which is both a typed command and a setting, opens a picker of its places. A command's short and long names find the same entry, and so do its forms with arguments or `!`: `:help write` shows `:w`, with `:w <path>` and `:w!` below it.
+
+## Looking up a key
+
+`:help` also takes a key, written the way `bind-key!` takes it or as the keys you type: `:help g d`, `:help gd`, `:help ctrl-a` and `:help c-a` all work. It shows the entry for the command the key runs, with the key in its Default key column. A key that runs no command, such as `Esc` in a picker, shows its row in [Default Keys](../reference/default-keys.md).
+
+- A key with several uses, such as `Enter`, opens a picker of them, each with the screen or the command it belongs to.
+- A key your configuration binds is found too. When it runs a command other than its default one, the picker offers both, marked "default" and "current".
+- A text that is both a name and a key, such as `w` (the `:w` command and the `w` key), opens a picker of both.
 
 ## Where it opens
 
@@ -25,14 +33,7 @@ The help buffer opens in a new pane below the one you are in, so the pages' tabl
 
 ## Inside a help page
 
-| Key | Effect |
-|-----|--------|
-| `Enter` | Follow the link under the cursor. A web address opens in your browser |
-| `Ctrl-o` | Go back to the page shown before |
-| `Ctrl-i` | Go forward again. In a terminal without the kitty keyboard protocol, `Ctrl-i` is `Tab` and keeps its own binding |
-| `z c`, `z o`, `z t`, `z C`, `z O` | Nothing: a help page doesn't fold |
-
-Going back and forward also covers pages you opened with `:help`. The history starts afresh once you close the help buffer.
+In a help page, `Enter` follows the link under the cursor, and `Ctrl-o` and `Ctrl-i` go back and forward: see [Commands](#commands). The fold keys do nothing there. A web address opens in your browser. Going back and forward also covers pages you opened with `:help`. The history starts afresh once you close the help buffer.
 
 The page is Markdown: install the `markdown` grammar for its highlighting. With [`core:markdown`](markdown.md) loaded, it is drawn without its syntax.
 
@@ -40,8 +41,8 @@ The page is Markdown: install the `markdown` grammar for its highlighting. With 
 
 | Command | Default key | Effect |
 |---------|-------------|--------|
-| `:help [name]`, `:h` | | Show `name`'s entry; with no name, the selected text's, or a picker of every name |
+| `:help [name or key]`, `:h` | | Show the entry for `name` or `key`; with neither, the selected text's, or a picker of every name |
 | `help/follow-link` | `Enter` in a help page | Follow the link under the cursor |
 | `help/back` | `Ctrl-o` in a help page | Show the help page shown before this one |
-| `help/forward` | `Ctrl-i` in a help page | Show again the page `help/back` left |
+| `help/forward` | `Ctrl-i` in a help page | Show again the page `help/back` left. In a terminal without the kitty keyboard protocol, `Ctrl-i` is `Tab` and keeps its own binding |
 | `help/keep-folds-open` | `z c`, `z o`, `z t`, `z C`, `z O` in a help page | Leave the page's folds open: a help page doesn't fold |

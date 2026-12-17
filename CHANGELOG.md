@@ -24,7 +24,7 @@
 - The `:` prompt lists the matching commands as you type, then shows the help of the command you named.
 - `core:pickers` adds `H`, a picker over the editor commands with their keys and descriptions. `Enter` runs the selected one as its key would.
 - `:q` closes a split or tab a picker opened on a read-only buffer, rather than showing the file the picker was opened over.
-- New `core:help` plugin: `:help write`, or `:help` on selected text, shows the user manual's entry for a command, function or setting inside HUME, and its links can be followed. See [core:help](user-manual/docs/core-plugins/help.md).
+- New `core:help` plugin: `:help write`, `:help g d`, or `:help` on selected text, shows the user manual's entry for a command, function, setting or key inside HUME, and its links can be followed. See [core:help](user-manual/docs/core-plugins/help.md).
 
 ### Plugins & scripting
 - `define-typed-command!` takes `#:usage`, shown in the command's help at the `:` prompt.
