@@ -117,7 +117,7 @@ If the user keeps typing or closes the menu before `git` answers, the request is
   - `#f` inserts nothing, and the first `Tab` only opens the menu.
   - Name the text, or send `#f`, when the insert texts have a syntax of their own, like quoted shell words, whose shared start is not something to put on the line.
 
-The `items` list can also hold a server's whole `textDocument/completion` response, as [`lsp-request!` or `lsp-request-all!`](../lsp-api.md#language-servers) delivered it; its items join the others. Any entry that is not a string, a hashmap with a `'label`, or such a response is an error.
+The `items` list can also hold a server's whole `textDocument/completion` response, as [`lsp-request!` or `lsp-request-all!`](../reference/lsp-api.md#language-servers) delivered it; its items join the others. Any entry that is not a string, a hashmap with a `'label`, or such a response is an error.
 
 ## Shell dialects
 

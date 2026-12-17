@@ -16,11 +16,11 @@ Motions move the cursor and replace the current selection. In Extend mode they g
 | `b`/`B` | Select previous word/WORD |
 | `x`/`X` | Select the current line, then the next/previous one on each press (see [Whole lines](selections.md#whole-lines)) |
 
-A word breaks at punctuation, so `don't` is three words. A WORD breaks only at whitespace, so `don't` is one WORD. Set `word-chars` (see [Buffer options](settings.md#buffer-options)) to widen what counts as a word: adding `-` makes `foo-bar` one word instead of three.
+A word breaks at punctuation, so `don't` is three words. A WORD breaks only at whitespace, so `don't` is one WORD. Set `word-chars` (see [Buffer options](reference/settings.md#buffer-options)) to widen what counts as a word: adding `-` makes `foo-bar` one word instead of three.
 
 By default, `w`/`W`/`b`/`B` also cover the whitespace *before* the destination word. When none precedes it (the first word of a line, where a leading run would be indentation, or a word right after punctuation), they cover its *trailing* whitespace instead. So deleting a word never leaves a double space behind.
 
-Use `:set global word-selects-whitespace=after` (or per buffer) to prefer the whitespace *after* the word, or `=off` to select only the bare word. See [Buffer options](settings.md#buffer-options).
+Use `:set global word-selects-whitespace=after` (or per buffer) to prefer the whitespace *after* the word, or `=off` to select only the bare word. See [Buffer options](reference/settings.md#buffer-options).
 
 <div class="key-demo">
 <strong>Cursor on the first character, press <code>w</code></strong><br>

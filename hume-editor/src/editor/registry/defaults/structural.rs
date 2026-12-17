@@ -20,7 +20,7 @@ use hume_treesitter::textobjects::{Direction, ObjectKind, ObjectSpan};
 /// (`keymap/defaults::build_text_object_trie`), so a kind added here needs
 /// only the arm the compiler asks for in `commands/structural.rs`'s
 /// exhaustive `lexical_object` match. Each doc summarizes the command's row
-/// in `user-manual/docs/editor-commands.md`; update both together.
+/// in `user-manual/docs/reference/editor-commands.md`; update both together.
 pub(in crate::editor) struct StructuralObject {
     pub(in crate::editor) kind: ObjectKind,
     pub(in crate::editor) key: char,

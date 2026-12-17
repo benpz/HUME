@@ -98,6 +98,7 @@ export default defineConfig({
           { text: 'Installation', link: '/installation' },
           { text: 'Getting Started', link: '/getting-started' },
           { text: 'Modes', link: '/modes' },
+          { text: 'Command-line Flags', link: '/cli' },
         ],
       },
       {
@@ -154,16 +155,6 @@ export default defineConfig({
         ],
       },
       {
-        text: 'Reference',
-        items: [
-          { text: 'Command-line Flags', link: '/cli' },
-          { text: 'Command mode', link: '/command-mode' },
-          { text: 'Settings', link: '/settings' },
-          { text: 'Default Keys', link: '/default-keys' },
-          { text: 'Editor Commands', link: '/editor-commands' },
-        ],
-      },
-      {
         text: 'Extending HUME',
         items: [
           {
@@ -189,9 +180,18 @@ export default defineConfig({
               { text: 'Packaging a Plugin', link: '/writing-plugins/packaging' },
             ],
           },
-          { text: 'Plugin API', link: '/plugin-api' },
-          { text: 'Language Server API', link: '/lsp-api' },
-          { text: 'Standard Library', link: '/standard-library' },
+        ],
+      },
+      {
+        text: 'Reference',
+        items: [
+          { text: 'Command mode', link: '/reference/command-mode' },
+          { text: 'Settings', link: '/reference/settings' },
+          { text: 'Default Keys', link: '/reference/default-keys' },
+          { text: 'Editor Commands', link: '/reference/editor-commands' },
+          { text: 'Plugin API', link: '/reference/plugin-api' },
+          { text: 'Language Server API', link: '/reference/lsp-api' },
+          { text: 'Standard Library', link: '/reference/standard-library' },
         ],
       },
     ]),

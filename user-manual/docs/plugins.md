@@ -157,7 +157,7 @@ A script beside your `init.scm` can load lazily too. Name it with a path that st
 (declare-plugin! "./my-lazy.scm" #:commands '("my-cmd"))
 ```
 
-The name must end in `.scm` and must not contain `..`, and the file must exist, or `init.scm` fails with an error. `#:entry` is not accepted. See [Plugin lifecycle](plugin-api.md#plugin-lifecycle) for how the plugin functions treat a local file.
+The name must end in `.scm` and must not contain `..`, and the file must exist, or `init.scm` fails with an error. `#:entry` is not accepted. See [Plugin lifecycle](reference/plugin-api.md#plugin-lifecycle) for how the plugin functions treat a local file.
 
 ## Core plugins
 

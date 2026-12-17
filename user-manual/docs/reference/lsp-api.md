@@ -1,6 +1,6 @@
 # Language Server API
 
-The editor functions a plugin uses to register, configure and talk to language servers, rather than writing its own protocol client. Conventions (0-based positions, `!` suffix, pane values, symbols, [JSON handles](#json-handles)) follow the [Plugin API](plugin-api.md#conventions). To set up and use language servers, see [Language Servers](lsp.md).
+The editor functions a plugin uses to register, configure and talk to language servers, rather than writing its own protocol client. Conventions (0-based positions, `!` suffix, pane values, symbols, [JSON handles](#json-handles)) follow the [Plugin API](plugin-api.md#conventions). To set up and use language servers, see [Language Servers](../lsp.md).
 
 ## Language servers
 
@@ -50,7 +50,7 @@ A registration only says how to start a server: a language uses it once that lan
 - The later registration of a name wins, with one exception: a plugin's own code (its body and hooks) never replaces or removes one made in `init.scm` or by a command you run, whatever the order.
 - Registering a name again after unregistering it in the same run of your code starts a fresh server.
 
-A server list's `entries` are server names, or hashmaps of `'name` and either `'only-features` or `'except-features`, a list of the feature names [Language Servers](lsp.md#choosing-which-server-a-language-uses) lists. Both calls raise on an unknown feature, on both filters in one entry, or on a name listed twice.
+A server list's `entries` are server names, or hashmaps of `'name` and either `'only-features` or `'except-features`, a list of the feature names [Language Servers](../lsp.md#choosing-which-server-a-language-uses) lists. Both calls raise on an unknown feature, on both filters in one entry, or on a name listed twice.
 
 When several lists are set for a language:
 

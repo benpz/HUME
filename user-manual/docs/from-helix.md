@@ -32,7 +32,7 @@ What each step shows:
 - **A second `x` moves on.** Each `x` selects the next line on its own, dropping the previous one. `Ctrl-x` extends instead. See [Line selection](#line-selection-x-vs-extend-mode-e).
 - **`Esc` keeps what you typed selected.** After the change, `play` is still selected instead of a plain cursor, ready to act on again: delete it, surround it, search for it.
   - `i` re-enters *before* that selection, so use `a` to keep typing after it.
-  - Disable this with the `insert-select-on-exit` option (see [Buffer options](settings.md#buffer-options)).
+  - Disable this with the `insert-select-on-exit` option (see [Buffer options](reference/settings.md#buffer-options)).
 - **`y` reaches the system clipboard.** It copies to the clipboard as well as HUME's own kill ring. `p` pastes your last yank or delete, or text you have since copied in another application. See [Copy & Paste](copy-and-paste.md).
 
 ### Saving and quitting
@@ -78,7 +78,7 @@ Indentation (Helix's per-language `indent.tab-width`/`indent.unit` in `languages
       (set-buffer-option! pane "indent-style" "hard"))))
 ```
 
-`bind-key!` takes a command *name* (listed in [Editor Commands](editor-commands.md)), not a key sequence: there's no key-to-key remapping.
+`bind-key!` takes a command *name* (listed in [Editor Commands](reference/editor-commands.md)), not a key sequence: there's no key-to-key remapping.
 
 ### Themes
 
@@ -138,7 +138,7 @@ To take the whitespace after the word instead, as Helix does, set `word-selects-
 (set-option! "word-selects-whitespace" "after")
 ```
 
-`w` still selects a whole word: with the cursor inside `foo`, Helix's `w` selects the rest of `foo`, while HUME's selects the next word. `off` selects the bare word with no whitespace. See [Buffer options](settings.md#buffer-options).
+`w` still selects a whole word: with the cursor inside `foo`, Helix's `w` selects the rest of `foo`, while HUME's selects the next word. `off` selects the bare word with no whitespace. See [Buffer options](reference/settings.md#buffer-options).
 
 [helix.hume](https://github.com/cvlmtg/helix.hume) sets the option to `after` and makes `w`, `e` and `b` select from the cursor as Helix's do.
 
@@ -174,7 +174,7 @@ Both editors share the same foundations (multiple cursors, `;` to collapse), but
 | Align selections | `&` | `&` |
 | Trim whitespace at edges | `_` | `_` |
 | Sort | `:sort` | `:sort` (different semantics; see below) |
-| Hard-wrap text to a width | `:reflow`, width from `text-width` | [`:reflow`](command-mode.md#editing), width from `reflow-width` |
+| Hard-wrap text to a width | `:reflow`, width from `text-width` | [`:reflow`](reference/command-mode.md#editing), width from `reflow-width` |
 | Narrow each selection to regex matches | `s` | `s` |
 | Select all search matches | no dedicated key; `%` (select whole buffer) then `s` | `m /` |
 | Search the selection, adding word-boundary anchors | `*` | *(none)* |
@@ -207,7 +207,7 @@ Helix configures its statusline in TOML (`[editor.statusline]`); HUME configures
 (configure-statusline! '("Mode" "FileName") '("SearchMatches") '("Position"))
 ```
 
-You can also add custom elements written in Scheme; see [Statusline](settings.md#custom-elements).
+You can also add custom elements written in Scheme; see [Statusline](reference/settings.md#custom-elements).
 
 ### Bufferline vs tab bar
 
@@ -250,5 +250,5 @@ Helix's bracket mode (`]` or `[` plus an object letter) jumps to the next or pre
 - [One-shot extends](#growing-selections) that extend a single motion without switching to a select/extend mode
 - Backward line-selection shrinking (`X` in Extend mode, or `Ctrl-Shift-x` with kitty; see [Line selection](#line-selection-x-vs-extend-mode-e))
 - Argument and tag pair objects that also work in a buffer with no grammar ([`m i a`/`m i x`](selections.md#text-objects)), and tag navigation that does too ([`g x`](moving-around.md#structural-navigation))
-- [Custom statusline elements](settings.md#custom-elements) written in Scheme
+- [Custom statusline elements](reference/settings.md#custom-elements) written in Scheme
 - Configuration in a programming language ([`init.scm`](configuration.md)): conditionals, loops, and custom commands, not static TOML

@@ -6,7 +6,7 @@ These are the editor commands built into HUME. A key runs them and a plugin reac
 - editor functions such as `insert-key!`, which only a script can call: [Plugin API](plugin-api.md#commands-and-functions)
 - a plugin's own commands: that plugin's documentation
 
-For the keys that run these commands, see the [key reference](default-keys.md) and the per-topic pages. A key marked *(kitty)* needs the kitty keyboard protocol; see [Terminal compatibility](installation.md#terminal-compatibility).
+For the keys that run these commands, see the [key reference](default-keys.md) and the per-topic pages. A key marked *(kitty)* needs the kitty keyboard protocol; see [Terminal compatibility](../installation.md#terminal-compatibility).
 
 ## Calling from Scheme
 
@@ -28,7 +28,7 @@ Every command needs a `pane` that names a pane; a value with only a buffer (from
 - switching or opening tabs
 - every pane focus, split, close, rotate, resize and zoom command
 
-A `pane` the command can't act on raises an error; the command never falls back to whatever is focused. See [Calling other commands](writing-plugins/commands.md#calling-other-commands) for how a plugin uses these.
+A `pane` the command can't act on raises an error; the command never falls back to whatever is focused. See [Calling other commands](../writing-plugins/commands.md#calling-other-commands) for how a plugin uses these.
 
 Some commands also take a value that a key press asks for. From a script, that value is an argument, as each entry says:
 
@@ -108,7 +108,7 @@ Create, refine, or manipulate the selection set.
 
 ## Text objects
 
-Select a delimited region around the cursor. An object that needs grammar support works only in a language whose grammar provides it; see [Syntax Highlighting](syntax-highlighting.md).
+Select a delimited region around the cursor. An object that needs grammar support works only in a language whose grammar provides it; see [Syntax Highlighting](../syntax-highlighting.md).
 
 | Command | Default key | Effect |
 |---------|-------------|--------|
@@ -200,10 +200,10 @@ Move text between the buffer, the kill ring, and the system clipboard.
 | `paste-before` | — | Paste register contents before the selection. With no register prefix, reads the kill-ring head, with no clipboard fallback. |
 | `paste-ring-newer` | `]` | Cycle kill ring one step newer and re-paste. |
 | `paste-ring-older` | `[` | Cycle kill ring one step older and re-paste. |
-| `smart-paste-after` | `p` | Smart paste after the selection: the kill-ring head, after adding any text newly copied in another application. The [`clipboard-joins-ring`](settings.md) option sets when that text is added; see [Smart paste](copy-and-paste.md#smart-paste). |
+| `smart-paste-after` | `p` | Smart paste after the selection: the kill-ring head, after adding any text newly copied in another application. The [`clipboard-joins-ring`](settings.md) option sets when that text is added; see [Smart paste](../copy-and-paste.md#smart-paste). |
 | `smart-paste-before` | `P` | Smart paste before the selection, adding copied text to the kill ring as `p` does. |
 | `yank` | `y` | Copy selections to the clipboard and kill ring without deleting. |
-| `insert-register` | `Ctrl-r` (Insert mode, `:` prompt) | Insert the register named by the next key, or the file's path (`f`) or its directory (`p`), relative to the working directory. See [Inserting a register while typing](copy-and-paste.md#inserting-a-register-while-typing). |
+| `insert-register` | `Ctrl-r` (Insert mode, `:` prompt) | Insert the register named by the next key, or the file's path (`f`) or its directory (`p`), relative to the working directory. See [Inserting a register while typing](../copy-and-paste.md#inserting-a-register-while-typing). |
 
 ## Undo and repeat
 
@@ -261,7 +261,7 @@ Move the viewport without moving the cursor.
 
 ## Folding
 
-Hide a region of the buffer behind its first line. See [Folding](syntax-highlighting.md#folding).
+Hide a region of the buffer behind its first line. See [Folding](../syntax-highlighting.md#folding).
 
 | Command | Default key | Effect |
 |---------|-------------|--------|

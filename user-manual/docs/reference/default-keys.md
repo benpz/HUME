@@ -5,7 +5,7 @@ Every default key, by mode. Keys inside pickers, drawers, popups and menus are u
 After a key that starts a sequence, such as `g`, `m` or `Ctrl-p`, a box in the bottom-right corner lists the keys that can follow, with a description of each. A key that starts a further sequence shows `+…`. Set the `key-hints` option to `false` to hide the box.
 
 ::: info
-Keys with a ✓ in the **Kitty** column need the kitty keyboard protocol, which HUME detects at startup on terminals that support it. Legacy terminal encodings can't send those key combinations, so those bindings don't work there. See [Terminal compatibility](installation.md#terminal-compatibility).
+Keys with a ✓ in the **Kitty** column need the kitty keyboard protocol, which HUME detects at startup on terminals that support it. Legacy terminal encodings can't send those key combinations, so those bindings don't work there. See [Terminal compatibility](../installation.md#terminal-compatibility).
 :::
 
 ## Normal mode
@@ -107,7 +107,7 @@ Text objects (use the `m` prefix):
 | `d` | `delete` |  | Delete selection (to kill ring) |
 | `c` | `change` |  | Change (delete + Insert mode) |
 | `y` | `yank` |  | Yank (clipboard + kill ring) |
-| `p` | `smart-paste-after` |  | Paste after (smart paste). See [Copy & Paste](copy-and-paste.md) |
+| `p` | `smart-paste-after` |  | Paste after (smart paste). See [Copy & Paste](../copy-and-paste.md) |
 | `P` | `smart-paste-before` |  | Paste before (smart paste) |
 | `[` / `]` | `paste-ring-older` / `paste-ring-newer` |  | Cycle kill ring older / newer and re-paste (only after a `p`/`P`) |
 | `r` + char | `replace` |  | Replace every selected character except line endings. `Enter`/`Tab` replace with a newline/tab |
@@ -115,12 +115,12 @@ Text objects (use the `m` prefix):
 | `&` | `align-selections` |  | Align selections into a column |
 | `>` | `indent` |  | Indent lines touched by a selection |
 | `<` | `unindent` |  | Unindent lines touched by a selection |
-| `Ctrl-a` | `increment` |  | Add the count to the number or date at each selection. See [Numbers and dates](editing.md#numbers-and-dates) |
+| `Ctrl-a` | `increment` |  | Add the count to the number or date at each selection. See [Numbers and dates](../editing.md#numbers-and-dates) |
 | `Ctrl-s` | `decrement` |  | Subtract the count from the number or date at each selection |
 | `u` | `undo` |  | Undo |
 | `U` / `Ctrl-r` | `redo` |  | Redo |
 | `.` | `repeat-last-action` |  | Repeat last editing action |
-| `\|` | `pipe` |  | Run a shell command on each selection and replace it with the output. See [Shell commands](editing.md#shell-commands) |
+| `\|` | `pipe` |  | Run a shell command on each selection and replace it with the output. See [Shell commands](../editing.md#shell-commands) |
 | `Ctrl-c` | `cancel-pipe` |  | Stop the shell command running in this buffer and change nothing |
 
 ### Entering other modes
@@ -157,7 +157,7 @@ Text objects (use the `m` prefix):
 | `q <0-9>` | — |  | Replay a numbered register |
 | `<count> q q` | — |  | Replay `q` `<count>` times |
 
-Macros are stored in registers; see [Macros](copy-and-paste.md#macros) and [Register prefix](copy-and-paste.md#register-prefix).
+Macros are stored in registers; see [Macros](../copy-and-paste.md#macros) and [Register prefix](../copy-and-paste.md#register-prefix).
 
 ### Other
 
@@ -186,7 +186,7 @@ Press `g` then a second key. Each names a destination: a place in the buffer or,
 | `g v` / `g V` | `goto-next-value` / `goto-prev-value` |  | Next/previous array/tuple/struct value |
 | `g x` / `g X` | `goto-next-tag` / `goto-prev-tag` |  | Next/previous tag pair |
 
-The structural pairs need a grammar that supports them, except `g x`/`g X`, which fall back to a plain-text scan. See [Moving Around](moving-around.md#structural-navigation). `core:lsp` adds more keys under `g`; see [Keys added by core plugins](#keys-added-by-core-plugins).
+The structural pairs need a grammar that supports them, except `g x`/`g X`, which fall back to a plain-text scan. See [Moving Around](../moving-around.md#structural-navigation). `core:lsp` adds more keys under `g`; see [Keys added by core plugins](#keys-added-by-core-plugins).
 
 ## Edit prefix (`G`)
 
@@ -265,14 +265,14 @@ Under the kitty protocol, two keys also move focus without the prefix:
 | `Tab` | — |  | Insert spaces to the next tab stop, or a literal tab when `indent-style` is `hard` |
 | `Backspace` | — |  | Delete character before cursor; snaps to previous tab stop when in leading whitespace (auto-pairs aware) |
 | `Delete` | — |  | Delete character under cursor |
-| `Enter` | — |  | Insert newline, indented as described in [Indentation](editing.md#indentation) |
+| `Enter` | — |  | Insert newline, indented as described in [Indentation](../editing.md#indentation) |
 | `Ctrl-w` | `delete-word-backward` |  | Delete word before cursor |
-| `Ctrl-Space` | `completion-trigger` |  | Show completions at the cursor from every registered completion source, such as a language server (see [Language servers](lsp.md)) |
-| `Ctrl-r` | `insert-register` |  | Insert the register named by the next key, or the file's path (`f`) or directory (`p`); see [Inserting a register while typing](copy-and-paste.md#inserting-a-register-while-typing) |
-| `Ctrl-\|` | `pipe` | ✓ | Run a shell command and insert its output at each cursor; see [Shell commands](editing.md#shell-commands) |
+| `Ctrl-Space` | `completion-trigger` |  | Show completions at the cursor from every registered completion source, such as a language server (see [Language servers](../lsp.md)) |
+| `Ctrl-r` | `insert-register` |  | Insert the register named by the next key, or the file's path (`f`) or directory (`p`); see [Inserting a register while typing](../copy-and-paste.md#inserting-a-register-while-typing) |
+| `Ctrl-\|` | `pipe` | ✓ | Run a shell command and insert its output at each cursor; see [Shell commands](../editing.md#shell-commands) |
 | Any other character | — |  | Insert character (auto-pairs aware) |
 
-Typing an opening bracket or quote can also insert its closing character; see [Auto-pairs](editing.md#auto-pairs).
+Typing an opening bracket or quote can also insert its closing character; see [Auto-pairs](../editing.md#auto-pairs).
 
 While a completion menu is open, typing narrows it and these keys drive it; any other key closes it:
 
@@ -314,7 +314,7 @@ Open the `:` prompt with `:` from Normal mode.
 | `Ctrl-w` | Delete word before cursor |
 | `Ctrl-r` | Insert a register, or the file's path (`f`) or directory (`p`), as in Insert mode |
 
-A key you bind in `'command` mode replaces these; see [Keys in the `:` prompt](configuration.md#keys-in-the-command-line).
+A key you bind in `'command` mode replaces these; see [Keys in the `:` prompt](../configuration.md#keys-in-the-command-line).
 
 ## Search mode
 
@@ -355,7 +355,7 @@ Open it with `s` from Normal mode. As you type, the selections the pattern would
 
 ### Pickers
 
-The default keys of every picker that uses `core:stdlib`'s picker keymap, the file and buffer pickers of [`core:pickers`](pickers.md) included. Typing filters the list. The command picker on `H` has no `Ctrl-t`, `Ctrl-v` or `Ctrl-s`.
+The default keys of every picker that uses `core:stdlib`'s picker keymap, the file and buffer pickers of [`core:pickers`](../pickers.md) included. Typing filters the list. The command picker on `H` has no `Ctrl-t`, `Ctrl-v` or `Ctrl-s`.
 
 | Key | Action |
 |-----|--------|
@@ -404,15 +404,15 @@ Any other key closes the menu and then works as usual.
 
 ### Questions in the statusline
 
-When a file you have open changes on disk, `r` reloads it and `k` keeps your version. `Esc` dismisses the question, which comes back the next time you enter the buffer. See [External changes](files-and-buffers.md#external-changes).
+When a file you have open changes on disk, `r` reloads it and `k` keeps your version. `Esc` dismisses the question, which comes back the next time you enter the buffer. See [External changes](../files-and-buffers.md#external-changes).
 
-When a file you open has a crash dump, `r` restores the dump, `d` discards it and `k` keeps it for later. `Esc` keeps it. See [Crash recovery](files-and-buffers.md#crash-recovery).
+When a file you open has a crash dump, `r` restores the dump, `d` discards it and `k` keeps it for later. `Esc` keeps it. See [Crash recovery](../files-and-buffers.md#crash-recovery).
 
 Any other key dismisses the question and then works as usual.
 
 ## Keys added by core plugins
 
-These keys exist once the plugin has loaded: `core:lsp`'s the first time a buffer gets a language, every other plugin's at startup. No core plugin loads unless your `init.scm` loads it. See [Core Plugins](core-plugins.md).
+These keys exist once the plugin has loaded: `core:lsp`'s the first time a buffer gets a language, every other plugin's at startup. No core plugin loads unless your `init.scm` loads it. See [Core Plugins](../core-plugins.md).
 
 | Plugin | Key | Action |
 |--------|-----|--------|
@@ -429,4 +429,4 @@ These keys exist once the plugin has loaded: `core:lsp`'s the first time a buffe
 | `core:pickers` | `z m` | Pick a modified file in the git repository |
 | `core:pickers` | `H` | Pick an editor command and run it |
 
-[`core:vim-keybind`](core-plugins/vim-keybind.md) and [`core:classic-paste`](core-plugins/classic-paste.md) change existing keys instead; each one's page lists them.
+[`core:vim-keybind`](../core-plugins/vim-keybind.md) and [`core:classic-paste`](../core-plugins/classic-paste.md) change existing keys instead; each one's page lists them.

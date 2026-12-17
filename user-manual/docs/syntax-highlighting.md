@@ -84,18 +84,18 @@ While the top of a pane is inside a function, class, or Markdown section whose f
 - Scrolling keeps the cursor below the headers.
 - Clicking a header row puts the cursor on its line, at the column you clicked. With `mouse-select` on, dragging over one extends the selection to that line the same way.
 - The headers come from the grammar's `context.scm` query. A grammar without one falls back to its function and class text objects. A buffer with no grammar shows none.
-- `:set buffer context-enabled=false` turns the headers off. `context-outer-level` (off by default) keeps the outermost scope's line when a line is inside more scopes than there are rows. Otherwise the innermost ones stay. See [Buffer options](settings.md#buffer-options).
+- `:set buffer context-enabled=false` turns the headers off. `context-outer-level` (off by default) keeps the outermost scope's line when a line is inside more scopes than there are rows. Otherwise the innermost ones stay. See [Buffer options](reference/settings.md#buffer-options).
 
 ## Folding
 
 A column in the gutter, beside the text, marks each line a foldable region starts on, such as a function, a block or a Markdown section: `▾` while it is open, `▸` while it is closed. A closed fold hides the region behind its first line. A last line holding only the region's closing bracket or keyword stays shown.
 
-- `z c` closes the innermost region around each cursor, `z o` opens the fold on the cursor's line, and `z t` does whichever applies. `z C` closes every region and `z O` opens every fold. Clicking a caret opens or closes its fold. See [Folding](editor-commands.md#folding).
+- `z c` closes the innermost region around each cursor, `z o` opens the fold on the cursor's line, and `z t` does whichever applies. `z C` closes every region and `z O` opens every fold. Clicking a caret opens or closes its fold. See [Folding](reference/editor-commands.md#folding).
 - A cursor that lands inside a closed fold, after a search, a jump, `:goto` or an undo, opens it. A selection covering every hidden line of a fold leaves it closed. `j` and `k` step over a closed fold.
 - Each pane has its own folds. A split starts with the folds of the pane it splits.
 - Folds follow your edits. Deleting a fold's first or last line opens it.
 - The regions come from the grammar's `folds.scm` query. A grammar without one folds the scopes [scope headers](#scope-headers) come from. A buffer with no grammar has nothing to fold.
-- `:set buffer gutter-folds=false` hides the caret column; the fold keys still work. See [Buffer options](settings.md#buffer-options).
+- `:set buffer gutter-folds=false` hides the caret column; the fold keys still work. See [Buffer options](reference/settings.md#buffer-options).
 
 ## When detection gets it wrong
 
@@ -254,7 +254,7 @@ Buffers above a size threshold skip highlighting to stay responsive. The default
 (set-option! "syntax-highlight-max-bytes" 5242880)   ; raise to 5 MiB
 ```
 
-See [Settings](settings.md) for the full settings reference.
+See [Settings](reference/settings.md) for the full settings reference.
 
 ## Troubleshooting
 

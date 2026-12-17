@@ -2,7 +2,7 @@
 
 ## Defining commands
 
-Two verbs, matching the two kinds of command described in [Command mode](../command-mode.md):
+Two verbs, matching the two kinds of command described in [Command mode](../reference/command-mode.md):
 
 ```scheme
 (define-command! "command-name"
@@ -116,13 +116,13 @@ Use `(call! ...)` to run other commands from a plugin:
 
 `call!` runs any editor command, built in or defined by a script, except `repeat-last-action` and `pipe`, which run only from a key, and any [script function](#sharing-functions). It activates the target's plugin on demand.
 
-To run a command the way pressing its key does, use [`run-command-as-key!`](../plugin-api.md#commands) instead. It runs `repeat-last-action` and `pipe` too, and a command that takes a character or a pattern asks the user for it. The command runs once your code has returned, not during the call.
+To run a command the way pressing its key does, use [`run-command-as-key!`](../reference/plugin-api.md#commands) instead. It runs `repeat-last-action` and `pipe` too, and a command that takes a character or a pattern asks the user for it. The command runs once your code has returned, not during the call.
 
 A built-in command needs a pane to run on, so `call!` of one raises while `init.scm` and the plugins loaded at startup run. Call it from a key binding, a hook or a command.
 
 The first argument after the name is the pane the command acts through: `(call! "delete-char-forward" pane)`, `(call! "move-right" pane 5)`.
 
-- Most built-in commands act through whatever pane the value names, focused or not, as long as that pane still exists and still shows the buffer the value names. A few need the focused pane; [Editor Commands](../editor-commands.md) lists them.
+- Most built-in commands act through whatever pane the value names, focused or not, as long as that pane still exists and still shows the buffer the value names. A few need the focused pane; [Editor Commands](../reference/editor-commands.md) lists them.
 - A command defined by a script receives the arguments it declares, so pass on the `pane` your command was given.
 
 What `call!` returns:
@@ -132,7 +132,7 @@ What `call!` returns:
 
 `call!` raises for a name it can't reach, and for a `pane` that doesn't resolve for that command.
 
-Every editor command and script function, built in or defined by a plugin, is reached through `call!`: none is also a Scheme procedure. [Editor Commands](../editor-commands.md) lists the built-in ones.
+Every editor command and script function, built in or defined by a plugin, is reached through `call!`: none is also a Scheme procedure. [Editor Commands](../reference/editor-commands.md) lists the built-in ones.
 
 ::: warning `call!` can't run typed commands
 Typed commands like `write`, `quit`, or `edit` are not reachable through `call!`. Calling one raises, naming the `:` command to type instead, so `(call! "write")` will not save.

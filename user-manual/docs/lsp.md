@@ -255,7 +255,7 @@ A server that reports diagnostics only when asked is asked when the file opens, 
 
 ## Settings
 
-The `lsp-*` options configure HUME's language-server support, shared by every plugin that talks to a language server. They are global options, described in [Global options](settings.md#global-options), and you set them like any other:
+The `lsp-*` options configure HUME's language-server support, shared by every plugin that talks to a language server. They are global options, described in [Global options](reference/settings.md#global-options), and you set them like any other:
 
 ```scheme
 (set-option! "lsp-diagnostics-min-severity" "warning")
@@ -283,9 +283,9 @@ Off by default. To format the whole buffer every time you save, before the file 
 
 The save waits for the language server's answer, and `:wa` also formats buffers that no pane is showing.
 
-If there is no server, or it fails or doesn't answer within `hook-before-save-timeout-ms` (see [Global options](settings.md#global-options)), the buffer is saved as it is. An answer that arrives later still formats the buffer, leaving it modified.
+If there is no server, or it fails or doesn't answer within `hook-before-save-timeout-ms` (see [Global options](reference/settings.md#global-options)), the buffer is saved as it is. An answer that arrives later still formats the buffer, leaving it modified.
 
-`lsp/format-document` also takes an optional third argument: a list of LSP ranges to format instead of the whole buffer, such as the `"ranges"` list [`lsp-linewise-ranges-params`](lsp-api.md#language-servers) returns.
+`lsp/format-document` also takes an optional third argument: a list of LSP ranges to format instead of the whole buffer, such as the `"ranges"` list [`lsp-linewise-ranges-params`](reference/lsp-api.md#language-servers) returns.
 
 ## Managing servers
 
@@ -303,4 +303,4 @@ A server stops by itself once no open buffer uses it: after you close its last b
 
 A server's errors and warnings show in `:messages`. The rest of its output is logged at trace level, which `:messages` shows when `messages-min-severity` is `trace`.
 
-A plugin can also send a server requests of its own, such as a server extension `core:lsp` doesn't use. See [Sending a custom request](lsp-api.md#sending-a-custom-request).
+A plugin can also send a server requests of its own, such as a server extension `core:lsp` doesn't use. See [Sending a custom request](reference/lsp-api.md#sending-a-custom-request).

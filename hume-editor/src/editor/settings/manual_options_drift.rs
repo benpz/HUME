@@ -1,6 +1,6 @@
 //! # User-manual option-table drift
 //!
-//! `user-manual/docs/settings.md`'s "Global options"/"Buffer options"
+//! `user-manual/docs/reference/settings.md`'s "Global options"/"Buffer options"
 //! tables are a hand-maintained mirror of `SettingKey::all()`. Nothing else
 //! keeps the two in sync; `user_manual_option_tables_match_every_setting`
 //! scans both tables for every backtick-quoted first-column key and diffs
@@ -46,14 +46,15 @@ fn first_cell_keys(section: &str) -> std::collections::BTreeSet<String> {
 }
 
 /// Every key in `define_settings!` (any section) must appear in
-/// `user-manual/docs/settings.md`'s option tables, and every table key
+/// `user-manual/docs/reference/settings.md`'s option tables, and every table key
 /// must be a real setting. A failure names the key and the side it is
 /// missing from.
 #[test]
 fn user_manual_option_tables_match_every_setting() {
     let manifest = std::env::var("CARGO_MANIFEST_DIR")
         .expect("CARGO_MANIFEST_DIR not set: run via `cargo test`");
-    let manual_path = std::path::Path::new(&manifest).join("../user-manual/docs/settings.md");
+    let manual_path =
+        std::path::Path::new(&manifest).join("../user-manual/docs/reference/settings.md");
     let text = std::fs::read_to_string(&manual_path)
         .unwrap_or_else(|e| panic!("cannot read {}: {e}", manual_path.display()));
 
@@ -88,7 +89,7 @@ fn user_manual_option_tables_match_every_setting() {
 
     assert!(
         missing_from_docs.is_empty() && stale_in_docs.is_empty() && misplaced.is_empty(),
-        "\nuser-manual/docs/settings.md option tables drifted from \
+        "\nuser-manual/docs/reference/settings.md option tables drifted from \
          SettingKey::all().\n\
          In code but missing from the docs tables: {missing_from_docs:?}\n\
          In the docs tables but not a real setting key: {stale_in_docs:?}\n\

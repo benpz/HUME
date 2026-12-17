@@ -50,7 +50,7 @@ What each step shows:
 - **`x` selects a line.** It replaces Vim's `dd`/`yy`/`cc` doubling: `x d` deletes a line, `x c` rewrites its content and keeps the line. `Ctrl-x` adds the line below to the selection.
 - **`Esc` keeps what you typed selected.** After the change, `play` is still highlighted, rather than the cursor parking on its last character.
   - Pressing `i` now inserts *before* it; use `a` to carry on after it.
-  - Turn this off with the `insert-select-on-exit` option (see [Buffer options](settings.md#buffer-options)).
+  - Turn this off with the `insert-select-on-exit` option (see [Buffer options](reference/settings.md#buffer-options)).
 - **`y` reaches the system clipboard.** It copies to the clipboard as well as HUME's own kill ring, with no `"+` prefix. `p` pastes your last yank or delete, or text you have since copied in another application. See [Copy & Paste](copy-and-paste.md).
 
 A few more keys you'll want early:
@@ -95,7 +95,7 @@ HUME has no `vimrc`. Every setting and keybinding is a call to a Scheme function
 | Word characters | `set iskeyword+=-` | `(set-option! "word-chars" "-")` |
 | Keybinding | `nnoremap <C-j> ...` | `(bind-key! 'normal "ctrl-j" "move-down")` |
 
-`word-chars` is a buffer option listing extra characters that count as part of a word (see [Buffer options](settings.md#buffer-options)). `iskeyword`'s range syntax (`48-57`, `@`, `192-255`) doesn't carry over: list the characters directly.
+`word-chars` is a buffer option listing extra characters that count as part of a word (see [Buffer options](reference/settings.md#buffer-options)). `iskeyword`'s range syntax (`48-57`, `@`, `192-255`) doesn't carry over: list the characters directly.
 
 Vim's per-filetype `autocmd FileType go set …` becomes an `on-language-set` hook:
 
@@ -107,7 +107,7 @@ Vim's per-filetype `autocmd FileType go set …` becomes an `on-language-set` ho
       (set-buffer-option! pane "indent-style" "hard"))))
 ```
 
-`bind-key!` takes a command *name* (listed in [Editor Commands](editor-commands.md)), not a key sequence: there's no key-to-key remapping.
+`bind-key!` takes a command *name* (listed in [Editor Commands](reference/editor-commands.md)), not a key sequence: there's no key-to-key remapping.
 
 ## What's the same
 

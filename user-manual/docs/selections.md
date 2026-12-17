@@ -101,7 +101,7 @@ Two shortcuts select the word under the cursor directly:
 | `m m` | Word under the cursor, same as `m a w` by default (see below) |
 | `M M` | WORD under the cursor, same as `m a W` |
 
-By default `m m` takes one adjacent whitespace run, by the same rule as `w`/`b`. Set `word-selects-whitespace` to `off` to get `m i w` instead (see [Buffer options](settings.md#buffer-options)).
+By default `m m` takes one adjacent whitespace run, by the same rule as `w`/`b`. Set `word-selects-whitespace` to `off` to get `m i w` instead (see [Buffer options](reference/settings.md#buffer-options)).
 
 How `m i` and `m a` differ on a word and on brackets:
 

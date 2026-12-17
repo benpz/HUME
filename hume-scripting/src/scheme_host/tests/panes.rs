@@ -60,8 +60,8 @@ fn the_manual_marks_every_procedure_that_needs_a_shown_or_focused_pane() {
     use crate::testing::pane_probes::PaneNeed;
 
     let pages = [
-        include_str!("../../../../user-manual/docs/plugin-api.md"),
-        include_str!("../../../../user-manual/docs/lsp-api.md"),
+        include_str!("../../../../user-manual/docs/reference/plugin-api.md"),
+        include_str!("../../../../user-manual/docs/reference/lsp-api.md"),
     ];
     let mut marked = BTreeMap::new();
     for page in pages {

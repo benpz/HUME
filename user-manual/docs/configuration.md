@@ -69,7 +69,7 @@ A file named with `--config` must exist. If it is missing at startup or when you
 
 ## Setting options
 
-Set an option with the `:set` command for runtime changes, or with `set-option!` in `init.scm` for persistent defaults. [Settings](settings.md) lists every option.
+Set an option with the `:set` command for runtime changes, or with `set-option!` in `init.scm` for persistent defaults. [Settings](reference/settings.md) lists every option.
 
 ### `:set` command
 
@@ -81,7 +81,7 @@ Set an option with the `:set` command for runtime changes, or with `set-option!`
 :set pane <option>=<value>       override for the current pane only (`wrap-mode` only)
 ```
 
-For a buffer option (see [Buffer options](settings.md#buffer-options)), `:set global` takes effect at once in every buffer without its own override, not only newly opened ones. `wrap-mode` also accepts `:set pane`, which pins one pane's wrap style above both the buffer and global setting (see [Text wrap](settings.md#text-wrap)).
+For a buffer option (see [Buffer options](reference/settings.md#buffer-options)), `:set global` takes effect at once in every buffer without its own override, not only newly opened ones. `wrap-mode` also accepts `:set pane`, which pins one pane's wrap style above both the buffer and global setting (see [Text wrap](reference/settings.md#text-wrap)).
 
 `:set` changes last for the current session only.
 
@@ -138,7 +138,7 @@ The same hook can give a file type keys of its own; see [Keys for one buffer](#k
 (unbind-key! 'normal "ctrl-j")
 ```
 
-`bind-key!` takes an editor command's name (as listed in [Editor Commands](editor-commands.md)), never a typed command. There's no way to bind a typed command to a key.
+`bind-key!` takes an editor command's name (as listed in [Editor Commands](reference/editor-commands.md)), never a typed command. There's no way to bind a typed command to a key.
 
 - `bind-key!` binds a key in the given mode (`'normal`, `'insert`, `'extend`, `'command`). An `'insert` or `'command` binding is a single key.
 - `unbind-key!` unbinds a key.
@@ -204,7 +204,7 @@ Other rules:
 
 ### Falling back to a key's normal Insert-mode behaviour
 
-Binding an Insert-mode key replaces its behaviour outright. `insert-key!` (see [Plugin API](plugin-api.md#editing-navigation), which also has a worked example) lets a command decide, per keypress, whether to override the key or fall back to what it would otherwise do.
+Binding an Insert-mode key replaces its behaviour outright. `insert-key!` (see [Plugin API](reference/plugin-api.md#editing-navigation), which also has a worked example) lets a command decide, per keypress, whether to override the key or fall back to what it would otherwise do.
 
 `.` runs an Insert-mode key's binding again at the new cursor. See [Dot-repeat](writing-plugins/commands.md#dot-repeat) for how it treats a binding that asks you for something.
 

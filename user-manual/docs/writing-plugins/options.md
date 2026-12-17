@@ -3,7 +3,7 @@
 ## Setting options
 
 - `(set-option! "option" value)` sets an option's global value, from a plugin body, a hook or a command.
-- `(set-buffer-option! pane "option" value)` sets it on `pane`'s buffer only ([Buffer options](../settings.md#buffer-options) lists the options a buffer can override). Pass the pane a hook hands you: a hook can fire for a buffer that isn't focused.
+- `(set-buffer-option! pane "option" value)` sets it on `pane`'s buffer only ([Buffer options](../reference/settings.md#buffer-options) lists the options a buffer can override). Pass the pane a hook hands you: a hook can fire for a buffer that isn't focused.
 
 Setting `language` changes the buffer's language; `""` clears it.
 

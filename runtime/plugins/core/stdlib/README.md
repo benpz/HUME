@@ -21,7 +21,7 @@ name and a Scheme binding live in separate namespaces, so the script function
   entries, `files.scm` (filesystem, download and archive functions) and `plugin.scm` (the
   rest), each with its own `#:functions`, so a plugin that never touches files does not
   load `files.scm`.
-- **User docs:** [Standard Library](https://cvlmtg.github.io/HUME/standard-library.html)
+- **User docs:** [Standard Library](https://cvlmtg.github.io/HUME/reference/standard-library.html)
   for signatures, [core:stdlib](https://cvlmtg.github.io/HUME/core-plugins/stdlib.html)
   for load order.
 

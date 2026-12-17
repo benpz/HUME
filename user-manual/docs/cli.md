@@ -1,6 +1,6 @@
 # Command-line Flags
 
-HUME's command line is small: you configure almost everything in `init.scm`, not with flags. This page covers the `hume` command run from a shell. For the in-editor `:` prompt, see [Command mode](command-mode.md).
+HUME's command line is small: you configure almost everything in `init.scm`, not with flags. This page covers the `hume` command run from a shell. For the in-editor `:` prompt, see [Command mode](reference/command-mode.md).
 
 ## Synopsis
 

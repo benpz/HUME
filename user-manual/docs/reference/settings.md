@@ -1,6 +1,6 @@
 # Settings
 
-Every option HUME has, how text wrap works, the statusline elements, and how a file's language is detected. See [Setting options](configuration.md#setting-options) for how to change them.
+Every option HUME has, how text wrap works, the statusline elements, and how a file's language is detected. See [Setting options](../configuration.md#setting-options) for how to change them.
 
 An option's name starts with the area it belongs to: `indent-`, `insert-`, `gutter-`, `lsp-`, and so on. Type the area after `:set global ` and press `Tab` to list every option in it.
 
@@ -16,11 +16,11 @@ Set with `:set global <option>=<value>` or `(set-option! "option" value)`. All o
 
 For a `bool` option, `:set` accepts `true`/`false`, `on`/`off`, `yes`/`no`, or `1`/`0`; from Scheme, pass `#t`/`#f`. The tables write defaults as `true`/`false`.
 
-The `lsp-` options apply to every language server. `core:lsp` takes its own options when you load it. See [Language Servers](lsp.md#settings) for those, and for setup and commands.
+The `lsp-` options apply to every language server. `core:lsp` takes its own options when you load it. See [Language Servers](../lsp.md#settings) for those, and for setup and commands.
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `clipboard-joins-ring` | `always` \| `paste` \| `never` | `always` | When text copied in another application joins the kill ring. Values are listed under this table. See [Smart paste](copy-and-paste.md#smart-paste) |
+| `clipboard-joins-ring` | `always` \| `paste` \| `never` | `always` | When text copied in another application joins the kill ring. Values are listed under this table. See [Smart paste](../copy-and-paste.md#smart-paste) |
 | `command-completion` | `common-prefix` \| `first-candidate` | `common-prefix` | What the first `Tab` at the `:` or `\|` prompt does when several candidates match. `common-prefix` completes their longest shared text without picking one, so the next `Tab` picks the first. `first-candidate` fills in the first candidate at once. On a `:` command name, where the prompt already lists the matching commands as you type, the first `Tab` always fills in the first one |
 | `completion-docs` | bool | `true` | Show the highlighted completion's details and documentation in a box beside the completion menu. When off, or when the box doesn't fit beside the menu, the details show in the menu instead. |
 | `hook-before-save-timeout-ms` | integer ≥ 1 | `1000` | How long a save waits for `on-before-buffer-save` handlers before writing the file anyway |
@@ -44,16 +44,16 @@ The `lsp-` options apply to every language server. `core:lsp` takes its own opti
 | `script-init-budget-ms` | integer ≥ 1 | `10000` | The same budget for `init.scm` and for loading a plugin. A plugin that a `call!` inside a running command loads uses `script-command-budget-ms` instead. Set from `init.scm`, it applies from the next plugin load |
 | `scroll-jump-align` | `top` \| `center` \| `off` | `center` | Where the view lands after jumping forward to a paragraph or structural object (`}`, `g f`, …). `top` still respects `scroll-margin` |
 | `scroll-margin` | integer | `3` | Minimum lines kept above/below cursor. Above the cursor, scope header rows at the top of a pane count on top of it |
-| `session-directory` | path | `""` | Where saved sessions are kept (see [Saved sessions](files-and-buffers.md#saved-sessions)). Empty means `sessions` in HUME's state directory. Otherwise an absolute path, which may start with `~` |
-| `session-persist` | bool | `false` | Starting HUME with no files brings back the session last saved for `session-root`, and quitting saves it. See [Saved sessions](files-and-buffers.md#saved-sessions) |
-| `session-root` | path | the directory HUME started in | The directory a session belongs to; `:cd` doesn't change it. An absolute path, which may start with `~`. See [Saved sessions](files-and-buffers.md#saved-sessions) |
+| `session-directory` | path | `""` | Where saved sessions are kept (see [Saved sessions](../files-and-buffers.md#saved-sessions)). Empty means `sessions` in HUME's state directory. Otherwise an absolute path, which may start with `~` |
+| `session-persist` | bool | `false` | Starting HUME with no files brings back the session last saved for `session-root`, and quitting saves it. See [Saved sessions](../files-and-buffers.md#saved-sessions) |
+| `session-root` | path | the directory HUME started in | The directory a session belongs to; `:cd` doesn't change it. An absolute path, which may start with `~`. See [Saved sessions](../files-and-buffers.md#saved-sessions) |
 | `shell` | word list | `sh -c` | The program and leading arguments that run a shell command typed after `\|`, which is passed as the last argument. How to set it is listed under this table |
 | `statusline` | `left` \| `center` \| `right` | see [Statusline](#statusline) | Three `\|`-separated sections of comma-separated element names. Set it with `configure-statusline!`. From Scheme, `get-option` returns it as a hashmap of `'left`, `'center` and `'right`, each a list of element names, and `set-option!` takes such a hashmap |
-| `statusline-mode-colors` | bool | `true` | Tint the whole statusline with the current mode's color; off shows the [theme](themes.md)'s base `ui.statusline` color in every mode |
+| `statusline-mode-colors` | bool | `true` | Tint the whole statusline with the current mode's color; off shows the [theme](../themes.md)'s base `ui.statusline` color in every mode |
 | `syntax-highlight-max-bytes` | integer ≥ 1 | `1048576` | Files larger than this many bytes are not highlighted |
 | `tabline` | `always` \| `never` \| `dynamic` | `dynamic` | When to show the tab bar: always, never, or only once more than one tab is open |
-| `theme` | string | `sand` | Active color [theme](themes.md) name. Empty selects the built-in fallback theme |
-| `undo-directory` | path | `""` | Where saved undo history is kept (see [Saved undo history](files-and-buffers.md#saved-undo-history)). Empty means `undo` in HUME's state directory. Otherwise an absolute path, which may start with `~` |
+| `theme` | string | `sand` | Active color [theme](../themes.md) name. Empty selects the built-in fallback theme |
+| `undo-directory` | path | `""` | Where saved undo history is kept (see [Saved undo history](../files-and-buffers.md#saved-undo-history)). Empty means `undo` in HUME's state directory. Otherwise an absolute path, which may start with `~` |
 | `undo-levels` | integer | `0` | Max undo states kept per buffer; `0` means unlimited. Past the limit, new edits drop the oldest states, including whole abandoned branches |
 
 ::: details `clipboard-joins-ring` values
@@ -66,7 +66,7 @@ The `lsp-` options apply to every language server. `core:lsp` takes its own opti
 - With `:set`, separate words with spaces and double-quote a word that contains spaces.
 - From Scheme, pass a list of strings: `(set-option! "shell" '("fish" "-c"))`.
 
-`Tab` on the `|` prompt follows this shell's quoting (see [Shell commands](editing.md#shell-commands)).
+`Tab` on the `|` prompt follows this shell's quoting (see [Shell commands](../editing.md#shell-commands)).
 :::
 
 ## Buffer options
@@ -74,13 +74,13 @@ The `lsp-` options apply to every language server. `core:lsp` takes its own opti
 Each of these options has a global default and a per-buffer override, which wins when present. A buffer without an override follows the global default, including buffers already open when you change it.
 
 - Set the global default with `:set global <option>=<value>` or `(set-option! "option" value)`.
-- Override the current buffer with `:set buffer <option>=<value>`, or from a script with `(set-buffer-option! pane "option" value)`. To override per language, do it from the `on-language-set` hook (see [From `init.scm`](configuration.md#from-init-scm)).
+- Override the current buffer with `:set buffer <option>=<value>`, or from a script with `(set-buffer-option! pane "option" value)`. To override per language, do it from the `on-language-set` hook (see [From `init.scm`](../configuration.md#from-init-scm)).
 
 `language`, `line-ending` and `read-only` are the exceptions, with no global default:
 
 - `language` is auto-detected per buffer, and setting it overrides the detection for that buffer. `:set buffer language=` with nothing after the `=` (or `""` from a script) clears it.
 - `line-ending` is read from the file when it opens (new buffers use `lf`) and can only be set per buffer. Reloading the file from disk takes its line ending again.
-- `read-only` starts off for every file and scratch buffer and can only be set per buffer. `:ro` toggles it. See [Read-only buffers](files-and-buffers.md#read-only-buffers).
+- `read-only` starts off for every file and scratch buffer and can only be set per buffer. `:ro` toggles it. See [Read-only buffers](../files-and-buffers.md#read-only-buffers).
 
 A buffer option you set, with `:set buffer` or from a hook in your `init.scm`, beats a value a plugin sets for the same buffer, whichever comes first. `language`, `line-ending` and `read-only` rank the same way.
 
@@ -90,7 +90,7 @@ A buffer option you set, with `:set buffer` or from a hook in your `init.scm`, b
 | `context-enabled` | bool | `true` | Show the first line of each scope the top of the pane is inside (a function, a class, a Markdown section) over the pane's top rows, up to three, and fewer than half the pane's rows |
 | `context-outer-level` | bool | `false` | With more scopes than rows, keep the outermost scope's line and the innermost ones; off keeps only the innermost |
 | `file-reload-prompt` | bool | `true` | Prompt to reload when the current buffer's file changes on disk. `false` only warns; reload manually with `:e!` |
-| `gutter-folds` | bool | `true` | Show a caret beside each line a fold starts on, `▾` while open and `▸` while closed, for languages whose grammar has foldable regions. See [Folding](syntax-highlighting.md#folding) |
+| `gutter-folds` | bool | `true` | Show a caret beside each line a fold starts on, `▾` while open and `▸` while closed, for languages whose grammar has foldable regions. See [Folding](../syntax-highlighting.md#folding) |
 | `gutter-line-numbers` | `absolute` \| `relative` \| `hybrid` | `hybrid` | Line number display in the gutter |
 | `gutter-signs` | `always[:N]` \| `auto[:N]` | `always` | Gutter column for plugin-supplied signs (diagnostics, git changes, etc). Values are listed under this table |
 | `indent-guides` | bool | `true` | Draw vertical guides at each indentation level |
@@ -103,11 +103,11 @@ A buffer option you set, with `:set buffer` or from a hook in your `init.scm`, b
 | `line-ending` | `lf` \| `crlf` | *(from the file)* | The line ending a save writes. Changing it marks the buffer modified but is not an undo step, so `u` does not revert it. Setting it back to the file's own ending makes the buffer unmodified again |
 | `read-only` | bool | `false` | Refuse every edit and every write of the buffer. Always `true` for a read-only view such as `[messages]`, which can't be made writable |
 | `reflow-width` | integer, at least 1 | `80` | The widest line `:reflow` leaves, in columns, when it is given no width. See [Editing](command-mode.md#editing) |
-| `undo-persist` | bool | `false` | Saving the file also saves its undo history, so `u` can step back through it after the file is opened again. See [Saved undo history](files-and-buffers.md#saved-undo-history) |
+| `undo-persist` | bool | `false` | Saving the file also saves its undo history, so `u` can step back through it after the file is opened again. See [Saved undo history](../files-and-buffers.md#saved-undo-history) |
 | `whitespace-newline` | `none` \| `all` | `none` | When to render newline indicators |
 | `whitespace-space` | `none` \| `all` \| `trailing` | `none` | When to render space indicators. Also reveals invisible Unicode spaces (non-breaking and ideographic) with a distinct `⍽` marker |
 | `whitespace-tab` | `none` \| `all` \| `trailing` | `none` | When to render tab indicators |
-| `word-chars` | string | `""` | Extra characters counted as part of a word, e.g. `-` makes `foo-bar` one word instead of three. Set it per language from an `on-language-set` hook (see [From `init.scm`](configuration.md#from-init-scm)). Everything it affects is listed under this table |
+| `word-chars` | string | `""` | Extra characters counted as part of a word, e.g. `-` makes `foo-bar` one word instead of three. Set it per language from an `on-language-set` hook (see [From `init.scm`](../configuration.md#from-init-scm)). Everything it affects is listed under this table |
 | `word-selects-whitespace` | `off` \| `before` \| `after` | `before` | Which whitespace `w`/`W`/`b`/`B`, `m m`/`M M` and `m a w`/`m a W` add to the word they select. Listed under this table |
 | `wrap-mode` | `none` \| `soft[:N]` \| `word[:N]` \| `indent[:N]` | `indent` | Line wrapping. `N` is the wrap column (`0` or omitted = pane content width). `:set pane wrap-mode=<value>` also pins one pane above the buffer/global setting; see [Text wrap](#text-wrap) |
 
@@ -137,13 +137,13 @@ The characters count as part of a word for `w`/`b`, `m m`, `m i w`/`m a w`, the 
 They don't affect `W`/`B`/`M M`, which already treat punctuation as part of an uppercase word. Whitespace and newline characters are rejected.
 :::
 
-Characters the terminal cannot show (control characters, and invisible ones such as a zero-width space or a bidirectional override) always display as their codepoint (`<200b>`), whatever the options above say. They are styled with the [theme](themes.md#scopes-hume-adds)'s `ui.virtual.invisible` scope. You can't hide them as you can whitespace.
+Characters the terminal cannot show (control characters, and invisible ones such as a zero-width space or a bidirectional override) always display as their codepoint (`<200b>`), whatever the options above say. They are styled with the [theme](../themes.md#scopes-hume-adds)'s `ui.virtual.invisible` scope. You can't hide them as you can whitespace.
 
 ## Text wrap
 
 Three layers control text wrap: a global default, a per-buffer override and a per-pane pin. A command also toggles it per pane.
 
-- `wrap-mode` is a **buffer option**: a global default and per-buffer overrides, set as described under [Buffer options](#buffer-options). To wrap by file type (markdown but not source code, say), set it per language from an `on-language-set` hook (see [From `init.scm`](configuration.md#from-init-scm)).
+- `wrap-mode` is a **buffer option**: a global default and per-buffer overrides, set as described under [Buffer options](#buffer-options). To wrap by file type (markdown but not source code, say), set it per language from an `on-language-set` hook (see [From `init.scm`](../configuration.md#from-init-scm)).
 - `:set pane wrap-mode=<value>` pins the style for the current pane and the buffer it's showing, above both the buffer and global setting, without affecting other panes on the same buffer.
 - `:wrap` (alias of `:toggle-soft-wrap`) **toggles** wrapping on or off for the current pane and buffer.
 
@@ -224,8 +224,8 @@ To add your own element, place `"custom:<name>"` with any `<name>` you choose. `
 
 Placing the element and pushing its text are independent: either can come first, and neither errors if the other hasn't happened yet.
 
-`core:git-diff` ships a `"custom:git-branch"` element built this way (see [core:git-diff](core-plugins/git-diff.md)); add it to your own `configure-statusline!` call.
+`core:git-diff` ships a `"custom:git-branch"` element built this way (see [core:git-diff](../core-plugins/git-diff.md)); add it to your own `configure-statusline!` call.
 
 ## Language detection
 
-HUME detects a file's language from its extension, a glob pattern, or its shebang line. See [Teach HUME a new language](syntax-highlighting.md#teach-hume-a-new-language) for defining custom languages with `define-language!`, and for setting their project roots and language-server identifier with `configure-language!`. It also covers `register-grammar!`, for grammars HUME doesn't ship.
+HUME detects a file's language from its extension, a glob pattern, or its shebang line. See [Teach HUME a new language](../syntax-highlighting.md#teach-hume-a-new-language) for defining custom languages with `define-language!`, and for setting their project roots and language-server identifier with `configure-language!`. It also covers `register-grammar!`, for grammars HUME doesn't ship.

@@ -1,6 +1,6 @@
 # Writing Plugins
 
-A plugin is Scheme, like your `init.scm`, so anything you write there you can package and share. These pages walk through writing one. [Plugins](plugins.md) covers installing and loading them, [Scripting Language](scripting.md) the Scheme a plugin is written in, and the [Plugin API](plugin-api.md) lists every editor function with its arguments, results and errors.
+A plugin is Scheme, like your `init.scm`, so anything you write there you can package and share. These pages walk through writing one. [Plugins](plugins.md) covers installing and loading them, [Scripting Language](scripting.md) the Scheme a plugin is written in, and the [Plugin API](reference/plugin-api.md) lists every editor function with its arguments, results and errors.
 
 ## The smallest plugin
 

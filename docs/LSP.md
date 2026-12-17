@@ -10,7 +10,7 @@ more than one module. A decision with one implementing site is documented at tha
 | Editor functions | `hume-scripting/src/scheme_host/libraries/editor/` (`lsp.rs`, `decorations.rs`, `edits.rs`) over `hume-scripting/src/procedures/` (`lsp.rs`, `lsp/`), JSON in `hume-scripting/src/json.rs` and `scheme_host/libraries/text.rs` |
 | The feature plugin | `runtime/plugins/core/lsp/` (`README.md`, `docs/`) |
 | Installing servers | `docs/LSP-INSTALL.md`, `runtime/plugins/core/lsp-install/` |
-| Plugin author's API | `user-manual/docs/lsp-api.md`, `plugin-api.md` |
+| Plugin author's API | `user-manual/docs/reference/lsp-api.md`, `reference/plugin-api.md` |
 | End-user setup, keys, settings | `user-manual/docs/lsp.md` |
 | The protocol and HUME's split, as concepts | `docs/learning/lsp.md` |
 

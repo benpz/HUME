@@ -34,7 +34,7 @@ What each step shows:
 - **A second `x` moves on.** Each `x` selects the next line on its own, dropping the previous one. `Ctrl-x` extends instead. See [Line selection](#line-selection).
 - **`Esc` keeps what you typed selected.** After the change, `play` is still selected instead of reduced to a cursor, ready to act on again.
   - `i` re-enters *before* that selection, so use `a` to keep typing after it.
-  - Disable this with the `insert-select-on-exit` option (see [Buffer options](settings.md#buffer-options)).
+  - Disable this with the `insert-select-on-exit` option (see [Buffer options](reference/settings.md#buffer-options)).
 - **`y` reaches the system clipboard.** It copies to the clipboard as well as HUME's own kill ring, with no wiring. `p` pastes your last yank or delete, or text you have since copied in another application. See [Copy & Paste](copy-and-paste.md).
 
 Shift does not extend a selection: `W`, `H`, `J`, `K`, `L` do something else here or nothing, so read [Extending selections](#extending-selections) before reaching for them.
@@ -80,7 +80,7 @@ The tutor you started is the hands-on tour of everything else: carry on from its
 | Whitespace indicators | `add-highlighter global/whitespace show-whitespaces` | `(set-option! "whitespace-space" "all")`<br>`(set-option! "whitespace-tab" "all")`<br>`(set-option! "whitespace-newline" "all")` |
 | Keybinding | `map global normal <c-j> ...` | `(bind-key! 'normal "ctrl-j" "move-down")` |
 
-Kakoune's `extra_word_chars` is usually set per filetype from a `hook`. HUME's equivalent is `on-language-set`, setting the `word-chars` buffer option (see [Buffer options](settings.md#buffer-options)):
+Kakoune's `extra_word_chars` is usually set per filetype from a `hook`. HUME's equivalent is `on-language-set`, setting the `word-chars` buffer option (see [Buffer options](reference/settings.md#buffer-options)):
 
 ```scheme
 (register-hook! 'on-language-set
@@ -89,7 +89,7 @@ Kakoune's `extra_word_chars` is usually set per filetype from a `hook`. HUME's e
       (set-buffer-option! pane "word-chars" "-"))))
 ```
 
-`bind-key!` takes a command *name* (listed in [Editor Commands](editor-commands.md)), not a key sequence: there's no key-to-key remapping.
+`bind-key!` takes a command *name* (listed in [Editor Commands](reference/editor-commands.md)), not a key sequence: there's no key-to-key remapping.
 
 ## What's the same
 
@@ -147,7 +147,7 @@ To take the whitespace after the word instead, as Kakoune does, set `word-select
 (set-option! "word-selects-whitespace" "after")
 ```
 
-`w` still selects a whole word: with the cursor inside `foo`, Kakoune's `w` selects the rest of `foo`, while HUME's selects the next word. `off` selects the bare word with no whitespace. See [Buffer options](settings.md#buffer-options).
+`w` still selects a whole word: with the cursor inside `foo`, Kakoune's `w` selects the rest of `foo`, while HUME's selects the next word. `off` selects the bare word with no whitespace. See [Buffer options](reference/settings.md#buffer-options).
 
 ### Line selection
 
@@ -284,6 +284,6 @@ Language server support is a core plugin rather than a separate process you conf
 - A [plugin manager](core-plugins/plum.md), [Scheme scripting](configuration.md), and [hooks](writing-plugins/hooks.md)
 - [Language-server](lsp.md) and [tree-sitter](syntax-highlighting.md) support that ships with the editor
 - [Dot-repeat](editing.md#repeat) covering every edit, not only Insert-mode changes
-- A browsable graph of the undo history ([`core:undotree`](core-plugins/undotree.md)), and undo by time with [`:earlier 5m`](command-mode.md#editing)
+- A browsable graph of the undo history ([`core:undotree`](core-plugins/undotree.md)), and undo by time with [`:earlier 5m`](reference/command-mode.md#editing)
 - [Selecting every search match at once](moving-around.md#search-navigation) (`m /`)
 - Grammar-backed [structural text objects](#text-objects) and [navigation](moving-around.md#structural-navigation) (functions, classes, comments, tests, values)

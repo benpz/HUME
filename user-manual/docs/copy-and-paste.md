@@ -46,7 +46,7 @@ When the system clipboard holds text copied in another application, HUME adds it
 
 Text is added once. After you cycle past it, `p` keeps pasting the entry you chose until you copy something new. What HUME writes to the clipboard itself, with `y` or `"cy`, is never added this way.
 
-The [`clipboard-joins-ring`](settings.md) option sets when copied text is added:
+The [`clipboard-joins-ring`](reference/settings.md) option sets when copied text is added:
 
 - `paste`: only `p` adds it, so a `d` then `p` pastes the copied text and `[` brings back what you deleted.
 - `never`: copied text stays on the clipboard, and `"cp` pastes it.
@@ -122,7 +122,7 @@ A recorded macro is text in its register, one line of the keys you pressed: a ch
 
 Recording and replay are ignored while a macro is already replaying, and replay while one is recording, so a macro can't record itself or nest. In a read-only buffer a macro still moves the selections, and each edit it makes is refused.
 
-While a macro is recording, the default statusline shows `[recording @q]` on its right, naming the register. It is the `"MacroRecording"` element; see [Statusline](settings.md#statusline) to place it in a custom layout.
+While a macro is recording, the default statusline shows `[recording @q]` on its right, naming the register. It is the `"MacroRecording"` element; see [Statusline](reference/settings.md#statusline) to place it in a custom layout.
 
 ## Inserting a register while typing
 

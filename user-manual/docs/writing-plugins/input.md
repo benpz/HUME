@@ -62,7 +62,7 @@ A key the keymap doesn't bind does nothing, except a plain character, which type
 
 A binding never closes the picker by itself: it calls `(picker-close! token)`. To move the selection it calls `(picker-move! token count #:by 'row)`. `#:by` is `'row` (the default), `'page` or `'half-page`, and a negative `count` moves up.
 
-`core:stdlib`'s `stdlib/picker-keymap` is the keymap `core:pickers` uses. Give it the procedure that handles a chosen item, and it binds the usual picker keys to move, close, and open the selected item in place, in a new tab or in a split ([Picker keymap](../standard-library.md#picker-keymap) lists them). In the examples below, `open-item!` and `copy-path!` stand for procedures of your own:
+`core:stdlib`'s `stdlib/picker-keymap` is the keymap `core:pickers` uses. Give it the procedure that handles a chosen item, and it binds the usual picker keys to move, close, and open the selected item in place, in a new tab or in a split ([Picker keymap](../reference/standard-library.md#picker-keymap) lists them). In the examples below, `open-item!` and `copy-path!` stand for procedures of your own:
 
 ```scheme
 (picker! pane items (call! "stdlib/picker-keymap" open-item!) #:prompt "files: ")
@@ -133,7 +133,7 @@ To show rows differently from the text the query matches, pass `#:render`, a pro
 - `budget`: how many terminal cells one row gets.
 - `query`: the query the rows answer, to highlight what they matched.
 
-It returns one [row display](../plugin-api.md#row-display) per item, a string or a hashmap with spans, which can change the text as well as style it. Streamed rows go through it too, so a row can show a status letter in color or a path with its directory dimmed without parsing every line up front.
+It returns one [row display](../reference/plugin-api.md#row-display) per item, a string or a hashmap with spans, which can change the text as well as style it. Streamed rows go through it too, so a row can show a status letter in color or a path with its directory dimmed without parsing every line up front.
 
 The query still matches each item's display, `.` repeats a pick by it, and a binding still gets the payload.
 

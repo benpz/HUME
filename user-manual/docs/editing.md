@@ -17,7 +17,7 @@ Press `Esc` or `Ctrl-c` to return to Normal mode. `Ctrl-w` deletes the word befo
 
 While you type, the bracket just after the cursor has its matching bracket highlighted, so inside `()` the `(` stays highlighted as you type between them. When the character after the cursor isn't a bracket, the one before it is matched instead, so typing `)` shows the `(` it closes.
 
-Leaving Insert mode selects the text you typed, so you can act on it right away: delete it, surround it, search for it. If you typed nothing, the cursor stays where you started. The `insert-select-on-exit` option turns this off (see [Buffer options](settings.md#buffer-options)). With the typed text selected, `i` continues before it and `a` after it.
+Leaving Insert mode selects the text you typed, so you can act on it right away: delete it, surround it, search for it. If you typed nothing, the cursor stays where you started. The `insert-select-on-exit` option turns this off (see [Buffer options](reference/settings.md#buffer-options)). With the typed text selected, `i` continues before it and `a` after it.
 
 However you entered Insert mode, and even with `insert-select-on-exit` off, `m i i` selects what you last typed once you leave Insert mode. See [Text objects](selections.md#text-objects).
 
@@ -85,7 +85,7 @@ Numbers:
 
 - A `-` before a digit is a minus sign, unless it follows a letter, digit, `_` or closing bracket: in `x-1`, `1-1` and `f(x)-1` it separates, and only the last `1` changes.
 - A number right after a letter, `_` or closing bracket never goes below zero: `item1` minus 3 is `item0`.
-- Characters listed in the buffer's `word-chars` option count as letters for both rules (see [Buffer options](settings.md#buffer-options)).
+- Characters listed in the buffer's `word-chars` option count as letters for both rules (see [Buffer options](reference/settings.md#buffer-options)).
 - Hexadecimal (`0x1f`), octal (`0o17`) and binary (`0b101`) numbers change in their own base and never go below zero. Hex letters keep their case.
 - Leading zeros keep the width (`007` becomes `008`), and `_` separators are kept (`999_999` becomes `1_000_000`).
 - Digits inside a word count: `item1` becomes `item2`.
@@ -122,7 +122,7 @@ When no selection has anything to change, or a result doesn't fit (past the larg
 
 Which end of the selection is the anchor decides whether it aligns to the left or the right; `Ctrl-e` swaps anchor and head. See [Selections](selections.md#flipping-and-collapsing-the-selection).
 
-`>`/`<` shift every line touched by a selection by one indent level, using the buffer's `indent-width` and `indent-style` (see [Buffer options](settings.md#buffer-options)). A count shifts by that many levels at once (`3>`).
+`>`/`<` shift every line touched by a selection by one indent level, using the buffer's `indent-width` and `indent-style` (see [Buffer options](reference/settings.md#buffer-options)). A count shifts by that many levels at once (`3>`).
 
 ::: details Blank lines, mixed indentation and narrow indents
 - Blank and whitespace-only lines in the selection are left alone, so they never pick up trailing whitespace.
@@ -138,7 +138,7 @@ When the first thing you type on a new line closes a block, such as a closing br
 
 This uses the language's grammar and its indentation rules, which [PLUM](syntax-highlighting.md) installs with `:plum-install-grammar <language>`. Without them, a new line copies the current line's indent, and nothing moves back as you type. Set `indent-smart` to `#f` to turn automatic indentation off: new lines then start at the left margin, except a line that continues a comment.
 
-New indentation follows the buffer's `indent-width` and `indent-style`, as `>` and `<` do. To indent with tabs in a language, set its `indent-style` to `hard` (see [Buffer options](settings.md#buffer-options)).
+New indentation follows the buffer's `indent-width` and `indent-style`, as `>` and `<` do. To indent with tabs in a language, set its `indent-style` to `hard` (see [Buffer options](reference/settings.md#buffer-options)).
 
 Makefiles need tabs: `make` rejects a recipe line indented with spaces. Add this to `init.scm` to indent them with tabs:
 
@@ -199,7 +199,7 @@ If any process fails (it can't start, exits with an error, or prints something t
 
 A run is one undo step. In Insert mode its output belongs to the insert session's undo step, like the text you type. A run that fails or is stopped leaves `.` repeating whatever it repeated before.
 
-Commands run with `sh -c`, in HUME's working directory. Set the `shell` option to use another shell (see [Global options](settings.md#global-options)). A command that asks the terminal for input, such as `fzf` or a `sudo` password prompt, can't get it and waits until you press `Ctrl-c`.
+Commands run with `sh -c`, in HUME's working directory. Set the `shell` option to use another shell (see [Global options](reference/settings.md#global-options)). A command that asks the terminal for input, such as `fzf` or a `sudo` password prompt, can't get it and waits until you press `Ctrl-c`.
 
 ### While a command runs
 
@@ -222,7 +222,7 @@ While the editor waits, `Ctrl-c` stops the commands and changes nothing, and oth
 
 ### The command prompt
 
-The prompt edits like the [`:` prompt](default-keys.md#command-mode) and keeps its own history: `Up` and `Down` recall earlier commands. `Tab` completes the word under the cursor:
+The prompt edits like the [`:` prompt](reference/default-keys.md#command-mode) and keeps its own history: `Up` and `Down` recall earlier commands. `Tab` completes the word under the cursor:
 
 - a program on your `PATH`, where a command's name goes (at the start of the line, or after `|`, `;`, `&` or `(`)
 - a file path anywhere else, or when the word contains a path separator

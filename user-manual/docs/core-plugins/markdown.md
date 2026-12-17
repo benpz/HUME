@@ -41,7 +41,7 @@ Tables have a few limits:
 
 The colors and bands come from the [theme](../themes.md#scopes-hume-adds); to change them without editing it, [style the scopes from your config](../themes.md#styling-scopes-from-your-config).
 
-Only the lines on screen are drawn. After you scroll, the lines that came into view appear as written until `hook-viewport-debounce-ms` after you stop; lower it in [Settings](../settings.md#global-options) to shorten the wait.
+Only the lines on screen are drawn. After you scroll, the lines that came into view appear as written until `hook-viewport-debounce-ms` after you stop; lower it in [Settings](../reference/settings.md#global-options) to shorten the wait.
 
 `:toggle-markdown-preview` turns the preview off for the current buffer, or back on.
 
@@ -169,7 +169,7 @@ Lines count as a table only below a header with a `---` row. Cells follow the te
 
 ### Sorting rows
 
-To sort a table's rows by a column, select the column with `m |` and run [`:sort`](../command-mode.md#editing), or `:sort -r` to reverse. Each row moves whole, and the header and the `---` row stay where they are. A row `m |` left out splits the sort: the rows above it and the rows below it sort separately.
+To sort a table's rows by a column, select the column with `m |` and run [`:sort`](../reference/command-mode.md#editing), or `:sort -r` to reverse. Each row moves whole, and the header and the `---` row stay where they are. A row `m |` left out splits the sort: the rows above it and the rows below it sort separately.
 
 ### Moving rows and columns
 

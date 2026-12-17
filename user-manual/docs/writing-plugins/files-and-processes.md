@@ -1,8 +1,8 @@
 # Files & Processes
 
-Plugins are trusted code: they can read and write any file and run any program, with no sandboxed subset of the filesystem. For files, use the standard procedures (`open-input-file`, `file-exists?`, `delete-file`, and so on) and HUME's own (`read-file`, `write-file!`, `make-dir!`, `dir-entries`, `remove-dir!`, …), with `data-dir`, `runtime-dir` and `path-join` to find where things go (see [Filesystem & directories](../plugin-api.md#filesystem-directories)).
+Plugins are trusted code: they can read and write any file and run any program, with no sandboxed subset of the filesystem. For files, use the standard procedures (`open-input-file`, `file-exists?`, `delete-file`, and so on) and HUME's own (`read-file`, `write-file!`, `make-dir!`, `dir-entries`, `remove-dir!`, …), with `data-dir`, `runtime-dir` and `path-join` to find where things go (see [Filesystem & directories](../reference/plugin-api.md#filesystem-directories)).
 
-Before writing one of these yourself, check [Standard Library](../standard-library.md): its directory and git commands cover what plugins need most often (sorted subdirectory listing, git work-tree detection and repo-root resolution).
+Before writing one of these yourself, check [Standard Library](../reference/standard-library.md): its directory and git commands cover what plugins need most often (sorted subdirectory listing, git work-tree detection and repo-root resolution).
 
 Install or overwrite files only under `(data-dir)`, unless you have a specific reason to go elsewhere: HUME expects a plugin's own data (installed grammars, downloaded servers, plugin state) there.
 
@@ -34,4 +34,4 @@ These four are the only way to run a program, and none of them writes to a progr
 
 A command that fails to start or exits non-zero still calls `callback` instead of raising, so there's one place to handle the outcome.
 
-`spawn-async!` returns a job: `(cancel-async! job)` kills the command and discards its callback. That helps when a newer run supersedes an older one still running, such as a debounced action from a hook that fires on every keystroke. [Async & subprocesses](../plugin-api.md#async-subprocesses) has the result's keys and the output limits.
+`spawn-async!` returns a job: `(cancel-async! job)` kills the command and discards its callback. That helps when a newer run supersedes an older one still running, such as a debounced action from a hook that fires on every keystroke. [Async & subprocesses](../reference/plugin-api.md#async-subprocesses) has the result's keys and the output limits.

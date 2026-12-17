@@ -6,9 +6,9 @@ Reference for the editor functions a plugin or `init.scm` can call, the procedur
 - **[Language Server API](lsp-api.md)**: the editor functions for registering, configuring, and sending requests to language servers.
 - **[Standard Library](standard-library.md)**: `core:stdlib`, an optional core plugin. Reach its script functions through `call!`, like any plugin's: `(call! "stdlib/git-toplevel")`.
 
-The language they are called from, R7RS-small with its SRFIs, is described on [Scripting Language](scripting.md).
+The language they are called from, R7RS-small with its SRFIs, is described on [Scripting Language](../scripting.md).
 
-For walkthroughs and worked examples, see [Writing Plugins](writing-plugins.md), [Language Servers](lsp.md), [Configuration](configuration.md), and the pages linked throughout.
+For walkthroughs and worked examples, see [Writing Plugins](../writing-plugins.md), [Language Servers](../lsp.md), [Configuration](../configuration.md), and the pages linked throughout.
 
 ## Commands and functions
 
@@ -23,7 +23,7 @@ A script can run four kinds of things:
 
 An editor command takes what a key press supplies: the pane, then an optional count and extend flag. A script runs one, built in or defined by a plugin, with `call!`: `(call! "move-left" pane)`.
 
-A few built-in commands also act with a character or pattern that the key press asks for. A script passes it as an argument: `(call! "search-forward" pane "foo")` searches as if you had typed `foo` at the `/` prompt. [Calling other commands](writing-plugins/commands.md#calling-other-commands) lists them. To search without moving anything, use [`buffer-search`](#buffers-panes-selections).
+A few built-in commands also act with a character or pattern that the key press asks for. A script passes it as an argument: `(call! "search-forward" pane "foo")` searches as if you had typed `foo` at the `/` prompt. [Calling other commands](../writing-plugins/commands.md#calling-other-commands) lists them. To search without moving anything, use [`buffer-search`](#buffers-panes-selections).
 
 A script function is how a plugin, or `init.scm`, shares a procedure with other code: it takes the arguments its definition gives it, and other code reaches it by name with `call!`: `(call! "stdlib/git-toplevel")`. No key runs it.
 
@@ -87,7 +87,7 @@ How `set-scope-styles!` ranks and fails:
 - Of two styles from the same rank, the later wins.
 - The call raises for a malformed entry, a scope named twice, a malformed hex color, or an unknown modifier or underline name, and applies none of the entries.
 
-See [Reading options from Scheme](writing-plugins/options.md#reading-options-from-scheme) for the two option readers' fallback rules, [Styling scopes from your config](themes.md#styling-scopes-from-your-config) for scope styles and their colors, [Statusline](settings.md#statusline) for the built-in element names, and [Custom elements](settings.md#custom-elements) for the two statusline calls together.
+See [Reading options from Scheme](../writing-plugins/options.md#reading-options-from-scheme) for the two option readers' fallback rules, [Styling scopes from your config](../themes.md#styling-scopes-from-your-config) for scope styles and their colors, [Statusline](settings.md#statusline) for the built-in element names, and [Custom elements](settings.md#custom-elements) for the two statusline calls together.
 
 ## Key bindings
 
@@ -101,7 +101,7 @@ See [Reading options from Scheme](writing-plugins/options.md#reading-options-fro
 | `detach-keymap!` | `(detach-keymap! pane name)`{.sig} Turn off keymap `name` in `pane`'s buffer; a name with nothing bound into it logs a warning |
 | `set-register-prefix!` | `(set-register-prefix! name)`{.sig} Target a specific register (`0`–`9`, `q`, `k`, `c`, `b`) for the rest of the current command body's `call!`s |
 
-See [Key bindings](configuration.md#key-bindings) for the key-string grammar and full examples, [Keys for one buffer](configuration.md#keys-for-one-buffer) for keymaps, and [Register prefix](writing-plugins/commands.md#register-prefix) for `set-register-prefix!`.
+See [Key bindings](../configuration.md#key-bindings) for the key-string grammar and full examples, [Keys for one buffer](../configuration.md#keys-for-one-buffer) for keymaps, and [Register prefix](../writing-plugins/commands.md#register-prefix) for `set-register-prefix!`.
 
 ## Commands
 
@@ -110,7 +110,7 @@ See [Key bindings](configuration.md#key-bindings) for the key-string grammar and
 | `define-command!` |  | `(define-command! name doc proc [#:repeatable bool] [#:inline-output bool])`{.sig} Register `name` as an editor command. Both keywords default to `#f`. The key-hint box shows the first 50 columns of `doc` beside a key bound to the command, so start it with a short summary |
 | `define-function!` |  | `(define-function! name doc proc [#:inline-output bool])`{.sig} Register `name` as a script function, which `call!` runs with the arguments it is given. `#:inline-output` defaults to `#f` and works as `define-command!`'s. Start `doc` with a short summary |
 | `define-typed-command!` |  | `(define-typed-command! name doc proc [#:inline-output bool] [#:complete source] [#:usage text])`{.sig} Register `name` as a typed command, reachable as `:name`. `#:complete` names a completion source for its argument, and `#:usage` how its argument is written |
-| `call!` |  | `(call! name args ...)`{.sig} Run an editor command (built-in or Scheme-defined) or a script function, activating its plugin on demand. A script function takes `args` as they are. A built-in command takes `pane`, an optional count and extend flag, then the character or pattern for the few that need one; see [Calling other commands](writing-plugins/commands.md#calling-other-commands). Raises for a command that runs only from a key, such as `pipe` |
+| `call!` |  | `(call! name args ...)`{.sig} Run an editor command (built-in or Scheme-defined) or a script function, activating its plugin on demand. A script function takes `args` as they are. A built-in command takes `pane`, an optional count and extend flag, then the character or pattern for the few that need one; see [Calling other commands](../writing-plugins/commands.md#calling-other-commands). Raises for a command that runs only from a key, such as `pipe` |
 | `run-command-as-key!` | focused | `(run-command-as-key! pane name)`{.sig} Run editor command `name` on `pane` as pressing a key bound to it would, once your code has returned: a command that takes a character or a pattern asks for it, a command that runs only from a key such as `pipe` runs, it extends the selection in Extend mode, and `.` repeats it. It runs with no count or register. Raises for a name that is no editor command. When `pane` has closed or lost focus by then, the command does not run and an error says why |
 | `on-next-char!` |  | `(on-next-char! callback)`{.sig} Call `callback` with the next key typed as a character, or with `#f` when that key isn't one |
 | `command-plugin` |  | `(command-plugin name)`{.sig} The id string of the plugin that registered command or script function `name`: `"user"` for a top-level `init.scm` definition, `"hume"` for a built-in, one HUME's runtime files define, or a name that is neither |
@@ -124,7 +124,7 @@ See [Key bindings](configuration.md#key-bindings) for the key-string grammar and
 
 It is `#f` otherwise, including for a standard or SRFI procedure and for your own `define`s. Nothing is evaluated to answer.
 
-[Defining commands](writing-plugins/commands.md#defining-commands), [Sharing functions](writing-plugins/commands.md#sharing-functions), [Calling other commands](writing-plugins/commands.md#calling-other-commands), and [Reading characters](writing-plugins/input.md#reading-characters) show `define-command!`, `define-typed-command!`, `define-function!`, `call!`, and `on-next-char!` with examples.
+[Defining commands](../writing-plugins/commands.md#defining-commands), [Sharing functions](../writing-plugins/commands.md#sharing-functions), [Calling other commands](../writing-plugins/commands.md#calling-other-commands), and [Reading characters](../writing-plugins/input.md#reading-characters) show `define-command!`, `define-typed-command!`, `define-function!`, `call!`, and `on-next-char!` with examples.
 
 ## Supporting several HUME versions
 
@@ -164,7 +164,7 @@ Don't compare `'commit` values: hashes have no order.
 | Call | Effect |
 |------|--------|
 | `declare-plugin!` | `(declare-plugin! name [#:entry file] [#:commands names] [#:typed-commands names] [#:functions names] [#:events events] [#:languages languages])`{.sig} Declare the triggers that load a plugin lazily: in its own `manifest.scm`, or in `init.scm` for a local `./file.scm` or to give an installed plugin custom triggers. Keywords and raise cases are listed below the table |
-| `load-plugin!` | `(load-plugin! name [#:config hashmap] [#:ref ref])`{.sig} Bring in an installed or core plugin: lazily when it ships a `manifest.scm`, at startup otherwise. `#:config`, a hashmap with symbol keys, is the only way to pass configuration. `#:ref` pins an installed plugin to a tag, branch or commit (see [Pinning a version](plugins.md#pinning-a-version)). Raise cases are listed below the table |
+| `load-plugin!` | `(load-plugin! name [#:config hashmap] [#:ref ref])`{.sig} Bring in an installed or core plugin: lazily when it ships a `manifest.scm`, at startup otherwise. `#:config`, a hashmap with symbol keys, is the only way to pass configuration. `#:ref` pins an installed plugin to a tag, branch or commit (see [Pinning a version](../plugins.md#pinning-a-version)). Raise cases are listed below the table |
 | `loaded-plugins` | `(loaded-plugins)`{.sig} A list of the names of the plugins whose `plugin.scm` has finished loading, local files included; a plugin with only another `#:entry` file loaded is not listed |
 | `declared-plugins` | `(declared-plugins)`{.sig} A list of the names of the plugins `load-plugin!` or `declare-plugin!` named, `core:*` included, installed or not; local `./file.scm` entries are not listed |
 | `declared-plugin-ref` | `(declared-plugin-ref name)`{.sig} The `#:ref` the last `load-plugin!` of `name` passed, or `#f` |
@@ -195,7 +195,7 @@ Don't compare `'commit` values: hashes have no order.
 - a call from a `manifest.scm`;
 - an installed plugin directory holding neither `manifest.scm` nor `plugin.scm`.
 
-For the full picture (load timing, `#:config` semantics, dependency checks), see [Plugins](plugins.md), especially [How plugins are loaded](plugins.md#how-plugins-are-loaded), and [Depending on another plugin](writing-plugins/packaging.md#depending-on-another-plugin).
+For the full picture (load timing, `#:config` semantics, dependency checks), see [Plugins](../plugins.md), especially [How plugins are loaded](../plugins.md#how-plugins-are-loaded), and [Depending on another plugin](../writing-plugins/packaging.md#depending-on-another-plugin).
 
 ## Hooks
 
@@ -203,7 +203,7 @@ For the full picture (load timing, `#:config` semantics, dependency checks), see
 |------|--------|
 | `register-hook!` | `(register-hook! name proc)`{.sig} Register `proc` for lifecycle event `name`; raises for a lambda that can't take the event's arguments |
 
-See [Hooks](writing-plugins/hooks.md) for every hook name and its lambda signature.
+See [Hooks](../writing-plugins/hooks.md) for every hook name and its lambda signature.
 
 ## Logging
 
@@ -222,7 +222,7 @@ Until the next key, a message in the statusline gives way only to one at least a
 
 `:messages` shows only the severities [`messages-min-severity`](settings.md) admits: warnings and errors by default.
 
-Report from a plugin with `log!`. What a script writes to the current output port, with `display`, `write` or `newline`, becomes `'trace` messages, and reaches the terminal inside an `#:inline-output` command (see [Output](scripting.md#output)).
+Report from a plugin with `log!`. What a script writes to the current output port, with `display`, `write` or `newline`, becomes `'trace` messages, and reaches the terminal inside an `#:inline-output` command (see [Output](../scripting.md#output)).
 
 ## Buffers, panes & selections
 
@@ -237,7 +237,7 @@ The **Pane** column of the tables on this page and the [Language Server API](lsp
 
 A malformed argument is reported before either refusal. A call with no mark works with any pane value, including one that carries no pane.
 
-A command body receives the pane it was invoked through as its leading parameter (see [Defining commands](writing-plugins/commands.md#defining-commands)). To pick a specific pane of a buffer shown in several, list them with `(buffer-panes pane)`.
+A command body receives the pane it was invoked through as its leading parameter (see [Defining commands](../writing-plugins/commands.md#defining-commands)). To pick a specific pane of a buffer shown in several, list them with `(buffer-panes pane)`.
 
 A debounced or async continuation can fire after focus has moved, so capture the pane it acts on up front. When `pane` was captured before the request went out, check `(equal? pane (focused-pane))` before acting on a response.
 
@@ -306,7 +306,7 @@ In each `buffer-undo-tree` entry:
 - `'age-secs` is whole seconds since the revision was made.
 - `'current?` marks the revision the buffer is on, and `'saved?` the one last saved.
 
-[Reading selections](writing-plugins/text.md#reading-selections) and [Reading buffer text](writing-plugins/text.md#reading-buffer-text) show these calls with examples.
+[Reading selections](../writing-plugins/text.md#reading-selections) and [Reading buffer text](../writing-plugins/text.md#reading-buffer-text) show these calls with examples.
 
 ## Editing & navigation
 
@@ -321,7 +321,7 @@ In each `buffer-undo-tree` entry:
 
 ### Text edits
 
-`edit-text!` makes a change that differs from one selection to the next. Commands and `paste-text!` can't, since they do the same thing at every selection (see [Example: Markdown headings](writing-plugins/text.md#example-markdown-headings)).
+`edit-text!` makes a change that differs from one selection to the next. Commands and `paste-text!` can't, since they do the same thing at every selection (see [Example: Markdown headings](../writing-plugins/text.md#example-markdown-headings)).
 
 - Every range refers to the text before the call.
 - The entries can come in any order, and two insertions at the same offset go in list order.
@@ -383,7 +383,7 @@ It returns `#f`, moving nothing, when the line `loc` names is past the end of it
 
 A list of strings, such as `read-register`'s, is placed the way `p` places a register: one string per selection when the counts match, all of them joined otherwise. A prompt always gets them joined.
 
-Pasting into a buffer raises when the buffer is read-only or busy with a running `|`. The [`on-paste`](writing-plugins/hooks.md#rewriting-a-paste) handlers rewrite the text first, and it is in the buffer when `paste-text!` returns.
+Pasting into a buffer raises when the buffer is read-only or busy with a running `|`. The [`on-paste`](../writing-plugins/hooks.md#rewriting-a-paste) handlers rewrite the text first, and it is in the buffer when `paste-text!` returns.
 
 `paste-text!` ends a pending `on-next-char!` read without a character, as a terminal paste does.
 
@@ -411,7 +411,7 @@ For example, a key that inserts the working directory, in Insert mode and on the
 
 Both use the same list shape. A string a script writes pastes as whole lines when it ends in a newline, inline otherwise. So `(write-register! "3" (read-register "3"))` keeps the text but loses the shape of an entry that was yanked inline and happens to end in a newline.
 
-Valid names are `0`–`9`, `q` (the default macro register), `k` (kill-ring head), `c` (system clipboard), and `b` (black hole), the set the [`"` register prefix](copy-and-paste.md#register-prefix) accepts. Writing `k` acts like a yank to the kill ring, so values with no text add nothing to it. Writing `b` discards the values, with no message. Reading an unwritten register, `b`, or `c` while the system clipboard holds no text answers `#f`. A recorded macro reads as a list of one string, its keys in the notation [Macros](copy-and-paste.md#macros) describes, and text written to `q` or `0`–`9` replays as the keys it spells.
+Valid names are `0`–`9`, `q` (the default macro register), `k` (kill-ring head), `c` (system clipboard), and `b` (black hole), the set the [`"` register prefix](../copy-and-paste.md#register-prefix) accepts. Writing `k` acts like a yank to the kill ring, so values with no text add nothing to it. Writing `b` discards the values, with no message. Reading an unwritten register, `b`, or `c` while the system clipboard holds no text answers `#f`. A recorded macro reads as a list of one string, its keys in the notation [Macros](../copy-and-paste.md#macros) describes, and text written to `q` or `0`–`9` replays as the keys it spells.
 
 ## Language & syntax
 
@@ -434,11 +434,11 @@ Valid names are `0`–`9`, `q` (the default macro register), `k` (kill-ring head
 
 A keyword left out leaves its setting as it is. Values rank as `define-language!`'s definitions do. A `name` no language defines logs an error and changes nothing.
 
-[Teach HUME a new language](syntax-highlighting.md#teach-hume-a-new-language) shows `define-language!`, `configure-language!` and `register-grammar!` with examples.
+[Teach HUME a new language](../syntax-highlighting.md#teach-hume-a-new-language) shows `define-language!`, `configure-language!` and `register-grammar!` with examples.
 
 ### Installed grammars
 
-These calls name the folders where HUME keeps installed grammars, and carry out the steps that install one there. [PLUM](core-plugins/plum.md) installs grammars through them, and so can any plugin that fetches grammars its own way. At startup HUME registers the current install of each installed grammar of a language in `(bundled-languages)`, whichever plugin installed it and whether or not that plugin is loaded. The folders are in HUME's data directory, so each call that names one raises when `(data-dir)` is `#f`.
+These calls name the folders where HUME keeps installed grammars, and carry out the steps that install one there. [PLUM](../core-plugins/plum.md) installs grammars through them, and so can any plugin that fetches grammars its own way. At startup HUME registers the current install of each installed grammar of a language in `(bundled-languages)`, whichever plugin installed it and whether or not that plugin is loaded. The folders are in HUME's data directory, so each call that names one raises when `(data-dir)` is `#f`.
 
 Each language's grammar lives in `(grammar-dir name)`, one folder per install, named by a number. An install folder holds:
 
@@ -519,7 +519,7 @@ Each `diagnostics-for-buffer` entry is a hashmap with:
 - `'message`, `'code` and `'source`;
 - `'raw`, a JSON handle onto the diagnostic as the server sent it, and `'server`, the server that published it.
 
-[Hooks](writing-plugins/hooks.md) shows `diagnostics-for-buffer` and the hook that feeds it.
+[Hooks](../writing-plugins/hooks.md) shows `diagnostics-for-buffer` and the hook that feeds it.
 
 A `set-virtual-lines!` `'segments` is a list of hashmaps of `'start-char-col`, `'end-char-col` and `'scope`, char-column ranges in `'text`. An edge inside a character widens the segment to the whole character, and two segments sharing a character raise.
 
@@ -569,15 +569,15 @@ A plugin registers a completion *source*; the editor drives it. A request goes t
 
 All answers are ranked together in one menu, each against its own source's token; no source renders its own UI.
 
-[Completion sources](writing-plugins/completion.md#completion-sources) has the full walkthrough (a static source, richer items, trigger characters, an asynchronous typed-command argument source) and every option `register-completion-source!` takes. [Hooks](writing-plugins/hooks.md) has the `on-trigger-char` and `on-completion-accept` lambda signatures. The per-server variants of the two trigger calls are on the [Language Server API](lsp-api.md#language-servers) page.
+[Completion sources](../writing-plugins/completion.md#completion-sources) has the full walkthrough (a static source, richer items, trigger characters, an asynchronous typed-command argument source) and every option `register-completion-source!` takes. [Hooks](../writing-plugins/hooks.md) has the `on-trigger-char` and `on-completion-accept` lambda signatures. The per-server variants of the two trigger calls are on the [Language Server API](lsp-api.md#language-servers) page.
 
 `#:complete` on `define-typed-command!` also accepts a built-in source such as `"path"`.
 
 | Call | Effect |
 |------|--------|
-| `register-completion-source!` | `(register-completion-source! name proc #:target target [#:match kind] [#:priority n] [#:resolve proc] [#:token-chars chars] [#:cancel proc])`{.sig} Register `proc` as completion source `name` (see [Source options](writing-plugins/completion.md#source-options)) |
+| `register-completion-source!` | `(register-completion-source! name proc #:target target [#:match kind] [#:priority n] [#:resolve proc] [#:token-chars chars] [#:cancel proc])`{.sig} Register `proc` as completion source `name` (see [Source options](../writing-plugins/completion.md#source-options)) |
 | `completion-emit!` | `(completion-emit! id items [#:incomplete bool] [#:more bool] [#:span span] [#:prefix bool])`{.sig} Answer request `id` with `items`, or with part of the answer when `#:more` is `#t`. Returns `#f` if the answer was dropped: it was out of date, or the request was already answered without `#:more`. An `id` of `#f` is out of date the same way |
-| `register-shell-dialect!` | `(register-shell-dialect! name #:programs names [#:program-extensions exts] #:parse proc #:write proc)`{.sig} How `Tab` on the `\|` prompt reads and writes a word for the shells `#:programs` names (see [Shell dialects](writing-plugins/completion.md#shell-dialects)). `#:program-extensions` defaults to `'(".exe")` |
+| `register-shell-dialect!` | `(register-shell-dialect! name #:programs names [#:program-extensions exts] #:parse proc #:write proc)`{.sig} How `Tab` on the `\|` prompt reads and writes a word for the shells `#:programs` names (see [Shell dialects](../writing-plugins/completion.md#shell-dialects)). `#:program-extensions` defaults to `'(".exe")` |
 | `set-completion-triggers!` | `(set-completion-triggers! language source chars)`{.sig} Characters, a list of chars like `'(#\.)`, that invoke `'buffer` source `source` when typed in a `language` buffer. Replaces the previous set; `'()` removes it. An unknown `source` is reported in the message log |
 | `set-hook-triggers!` | `(set-hook-triggers! language source chars)`{.sig} Characters that fire the `on-trigger-char` hook, tagged `source`, when typed in a `language` buffer, for features other than completion such as signature help. Replaces the previous set; `'()` removes it |
 | `completion-top` | `(completion-top n)`{.sig} The top `n` ranked items of the open menu, each carrying its `source` |
@@ -586,7 +586,7 @@ All answers are ranked together in one menu, each against its own source's token
 
 ## Pickers
 
-Any plugin can drive a picker with these editor functions, opening one and pushing items into it instead of building its own fuzzy finder. [Custom pickers](writing-plugins/input.md#custom-pickers) and [Live requery (live grep)](writing-plugins/input.md#live-requery-live-grep) have full walkthroughs.
+Any plugin can drive a picker with these editor functions, opening one and pushing items into it instead of building its own fuzzy finder. [Custom pickers](../writing-plugins/input.md#custom-pickers) and [Live requery (live grep)](../writing-plugins/input.md#live-requery-live-grep) have full walkthroughs.
 
 | Call | Pane | Effect |
 |------|------|--------|
@@ -604,14 +604,14 @@ Any plugin can drive a picker with these editor functions, opening one and pushi
 
 - `#:pending #t` marks the panel as "results still arriving" until the first `picker-push!` or `picker-replace!`.
 - `#:truncate` is `'head` (default) or `'tail`, the end of an over-long row that is cut.
-- `#:render` styles or rewrites each row as it is shown; see [Drawing rows](writing-plugins/input.md#drawing-rows).
+- `#:render` styles or rewrites each row as it is shown; see [Drawing rows](../writing-plugins/input.md#drawing-rows).
 - `#:on-close` is called once when the picker closes.
 
 ## Other UI widgets
 
 | Call | Pane | Effect |
 |------|------|--------|
-| `prompt!` | focused | `(prompt! pane label callback [#:prefill text])`{.sig} Open a text prompt; `callback` fires once, later, with the confirmed text, or `#f` on cancel. Raises when another `prompt!` prompt is already open. When a `#:repeatable` command opened it, `.` repeats the answer without opening it; see [Dot-repeat](writing-plugins/commands.md#dot-repeat) |
+| `prompt!` | focused | `(prompt! pane label callback [#:prefill text])`{.sig} Open a text prompt; `callback` fires once, later, with the confirmed text, or `#f` on cancel. Raises when another `prompt!` prompt is already open. When a `#:repeatable` command opened it, `.` repeats the answer without opening it; see [Dot-repeat](../writing-plugins/commands.md#dot-repeat) |
 | `show-popup!` | focused | `(show-popup! pane text [#:anchor anchor] [#:kind kind] [#:lang language])`{.sig} Show a text popup, replacing any popup already showing. `#:lang` sets syntax highlighting, and the language's text formatter, when one is defined, draws the text; see [Formatting popup text](#formatting-popup-text). Returns a token for `close-popup!`, or `#f` if the popup didn't open. `#:anchor` and `#:kind` below the table |
 | `close-popup!` |  | `(close-popup! token)`{.sig} Close the popup `token` names |
 | `show-menu!` | focused | `(show-menu! pane items callback)`{.sig} Show a selection menu over `items`, a non-empty list of `(display . payload)` pairs, each display a [row display](#row-display). `callback` gets the chosen row's payload, or `#f` when the menu is dismissed. Returns a token for `close-menu!`, or `#f` if the menu didn't open. See below |
@@ -632,7 +632,7 @@ Its `#:kind` sets how long it lives:
 - `'sticky` (default) closes as soon as you leave the mode you opened it in.
 - `'scrollable` stays open (`Ctrl-u`/`Ctrl-d` scroll it) until any other key, paste, or mouse input.
 
-`show-menu!` raises on an empty list, on a row whose spans don't fit its text, and on a row naming a scope new to the session at the limit. It returns `#f` when the editor is not in Normal or Extend mode, or moved on before the call landed. When a `#:repeatable` command opened it, `.` repeats the choice without opening it; see [Dot-repeat](writing-plugins/commands.md#dot-repeat).
+`show-menu!` raises on an empty list, on a row whose spans don't fit its text, and on a row naming a scope new to the session at the limit. It returns `#f` when the editor is not in Normal or Extend mode, or moved on before the call landed. When a `#:repeatable` command opened it, `.` repeats the choice without opening it; see [Dot-repeat](../writing-plugins/commands.md#dot-repeat).
 
 ### Row display
 
@@ -673,7 +673,7 @@ A row still wider than `budget` is cut at the `#:truncate` end.
 
 A new drawer replaces the one already open. The outgoing drawer's `callback` fires with `#f` and its own token, so its owner knows that drawer is gone and can tell this from its new drawer closing.
 
-`show-drawer-list!` returns the token `close-drawer!`, `update-drawer-list!` and `drawer-selection` take. It returns `#f`, with a warning, when the editor is not in Normal or Extend mode, and `#f` when the editor moved on before the call landed. `.` never records a drawer pick; see [Dot-repeat](writing-plugins/commands.md#dot-repeat).
+`show-drawer-list!` returns the token `close-drawer!`, `update-drawer-list!` and `drawer-selection` take. It returns `#f`, with a warning, when the editor is not in Normal or Extend mode, and `#f` when the editor moved on before the call landed. `.` never records a drawer pick; see [Dot-repeat](../writing-plugins/commands.md#dot-repeat).
 
 `update-drawer-list!` takes `#:render` as `show-drawer-list!` does, and the drawer keeps the `#:truncate` it opened with. `selected` is clamped into `items`. To keep the current row, pass `(cdr (drawer-selection token))`.
 
@@ -733,7 +733,7 @@ A script that runs past `script-init-budget-ms`/`script-command-budget-ms` (see 
 - HUME's own waits don't count: running a program and waiting for it, deleting or replacing a directory tree (`remove-dir!`, `replace-dir!`), resolving paths with `first-path-outside`, and opening a grammar.
 - Everything else the script does counts.
 
-[Filesystem and processes](writing-plugins/files-and-processes.md) has examples.
+[Filesystem and processes](../writing-plugins/files-and-processes.md) has examples.
 
 ## Diffing
 
@@ -767,7 +767,7 @@ Each hunk of `diff-words` is a hashmap of `'old-start-char`, `'old-end-char`, `'
 
 It is meant for short texts such as one changed line. For long ones, compare lines with `diff-lines` first.
 
-[Comparing text](writing-plugins/text.md#comparing-text) has examples.
+[Comparing text](../writing-plugins/text.md#comparing-text) has examples.
 
 ## Text & strings
 
@@ -829,7 +829,7 @@ For `path->display`, a relative `path` or `dir` is taken against the working dir
 
 `path-absolute?` is `#t` for a path starting with `/` on macOS and Linux. On Windows it is `#t` for a drive path (`C:\x` or `C:/x`) or a network path (`\\server\share`), and `/x` is not absolute there.
 
-[Filesystem and processes](writing-plugins/files-and-processes.md) shows how to read a plugin's own files.
+[Filesystem and processes](../writing-plugins/files-and-processes.md) shows how to read a plugin's own files.
 
 A lock from `try-lock-file!` lasts until `unlock-file!`, or until the run that took it ends, or until HUME exits, so no lock is left behind. A run is everything one event starts:
 

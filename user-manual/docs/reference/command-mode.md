@@ -15,13 +15,13 @@ As you type a command name, a menu above the prompt lists the commands it could 
 
 Press `Tab` at any point to complete names and, where it makes sense, arguments. On a command name whose matches the menu already lists, the first `Tab` fills in the first of them, and each further `Tab` the next. Elsewhere, when several candidates match, the first `Tab` completes the text they share and opens the candidate list; another `Tab` picks the first candidate and `Shift-Tab` the last. `:set global command-completion=first-candidate` makes that first `Tab` fill in the first candidate at once instead.
 
-For running HUME from a shell instead, see [Command-line Flags](cli.md).
+For running HUME from a shell instead, see [Command-line Flags](../cli.md).
 
 ## Quitting and saving
 
 | Command | Effect |
 |---------|--------|
-| `:q`, `:quit` | Go back from a read-only view or unedited scratch buffer; otherwise close the focused pane, or its tab, or the buffer; quit HUME when there is nothing left to return to. See [Quitting](files-and-buffers.md#quitting) |
+| `:q`, `:quit` | Go back from a read-only view or unedited scratch buffer; otherwise close the focused pane, or its tab, or the buffer; quit HUME when there is nothing left to return to. See [Quitting](../files-and-buffers.md#quitting) |
 | `:q!` | Same, discarding unsaved changes |
 | `:qa`, `:quit-all` | Quit everything. Refuses if any buffer has unsaved changes, and shows the first one: in a pane or tab already showing it, or else in the focused pane |
 | `:qa!` | Quit everything, discarding unsaved changes |
@@ -32,7 +32,7 @@ For running HUME from a shell instead, see [Command-line Flags](cli.md).
 | `:wa!` | Save every modified buffer as `:w!` does, including those whose file changed on disk |
 | `:wq`, `:write-quit` | Save, then close as `:q` does |
 | `:wq!` | Save as `:w!` does, then close as `:wq` does |
-| `:save-session` | Save the session now, even if HUME started with files; quitting then saves it again. Needs `session-persist`. See [Saved sessions](files-and-buffers.md#saved-sessions) |
+| `:save-session` | Save the session now, even if HUME started with files; quitting then saves it again. Needs `session-persist`. See [Saved sessions](../files-and-buffers.md#saved-sessions) |
 
 Relative paths given to `:w` resolve against HUME's working directory (`:pwd`).
 
@@ -47,7 +47,7 @@ Relative paths given to `:w` resolve against HUME's working directory (`:pwd`).
 
 In arguments, `%` expands to the current file's path and `#` to the alternate buffer's, but only as a word of its own: `:w %.bak` won't expand. `#` needs a buffer with a file name. `:b` resolves `#` itself, so `:b #` also works for buffers without one.
 
-See [Files & Buffers](files-and-buffers.md#external-changes) for what happens when a file changes on disk.
+See [Files & Buffers](../files-and-buffers.md#external-changes) for what happens when a file changes on disk.
 
 ## Buffers
 
@@ -60,7 +60,7 @@ See [Files & Buffers](files-and-buffers.md#external-changes) for what happens wh
 | `:n`, `:new` | Open a new empty scratch buffer in the current pane |
 | `:bd`, `:buffer-delete` | Close the buffer; each pane showing it goes back to the file it showed before. Refuses if there are unsaved changes; closing the last one leaves a scratch buffer |
 | `:bd!` | Close the buffer, discarding unsaved changes |
-| `:ro`, `:read-only` | Make the buffer read-only, or writable again: a read-only buffer refuses every edit and every write. See [Read-only buffers](files-and-buffers.md#read-only-buffers) |
+| `:ro`, `:read-only` | Make the buffer read-only, or writable again: a read-only buffer refuses every edit and every write. See [Read-only buffers](../files-and-buffers.md#read-only-buffers) |
 
 To switch buffers from a key, bind the editor commands `goto-prev-buffer`, `goto-next-buffer` and `goto-alternate-buffer` in `init.scm`; `core:vim-keybind` binds `goto-alternate-buffer` to `Ctrl-6`. `buffer-new` opens a new scratch buffer, as `:new` does.
 
@@ -76,7 +76,7 @@ To switch buffers from a key, bind the editor commands `goto-prev-buffer`, `goto
 | `:sp [path]`, `:split [path]` | Split the focused pane, stacking the new pane below. The new pane shows the current buffer, or opens `path` |
 | `:vsp [path]`, `:vsplit [path]` | Split the focused pane side by side, the same way |
 
-Splitting a pane that is already too small is refused with a message. Focusing, closing, rotating and resizing panes use the `Ctrl-p` prefix; see [Default Keys](default-keys.md). See [Splits and panes](files-and-buffers.md#splits-and-panes) for how panes behave.
+Splitting a pane that is already too small is refused with a message. Focusing, closing, rotating and resizing panes use the `Ctrl-p` prefix; see [Default Keys](default-keys.md). See [Splits and panes](../files-and-buffers.md#splits-and-panes) for how panes behave.
 
 ## Tabs
 
@@ -89,7 +89,7 @@ Splitting a pane that is already too small is refused with a message. Focusing, 
 
 `:tabc` is refused while a shell command started with `|` from one of the tab's panes is running. `:tabclose!` stops the command and closes the tab.
 
-`Ctrl-p t`/`Ctrl-p T` also cycle tabs. See [Tabs](files-and-buffers.md#tabs) for how tabs behave.
+`Ctrl-p t`/`Ctrl-p T` also cycle tabs. See [Tabs](../files-and-buffers.md#tabs) for how tabs behave.
 
 ## Editing
 
@@ -119,7 +119,7 @@ A single selection that spans several rows keeps its place in the buffer: the ro
 - Each list item (`-`, `*`, `+`, `1.` or `1)`) is a paragraph of its own, and its later lines start under its text.
 - A heading (`#` to `######`) stays as it is and separates paragraphs.
 - Quoted lines (`>`) are refilled as a quote. A line holding only `>` separates paragraphs, and a change in quote depth starts a new one.
-- In a comment, each line keeps its comment marker (`//`, `#`, `--`, whatever the language uses). A line holding only the marker separates paragraphs, and a change from comment to code, or to another marker, starts a new one. The ` * ` that starts a line of a block comment is kept like a comment marker, in the comments where [Enter continues it](editing.md#comments).
+- In a comment, each line keeps its comment marker (`//`, `#`, `--`, whatever the language uses). A line holding only the marker separates paragraphs, and a change from comment to code, or to another marker, starts a new one. The ` * ` that starts a line of a block comment is kept like a comment marker, in the comments where [Enter continues it](../editing.md#comments).
 - A word that would turn a wrapped line into a list item, a quote, a heading or a comment line stays at the end of the line before, even when that makes the line too long.
 - Afterwards each rewrapped stretch is selected. When the text is already wrapped this way, nothing changes and the message says so.
 
@@ -188,8 +188,8 @@ Core plugins add typed commands of their own once you load them:
 - `core:markdown`: `:toggle-markdown-preview`.
 - `core:colorizer`: `:toggle-colorizer`.
 
-None of these plugins is loaded until you ask for it in `init.scm`. See [Core Plugins](core-plugins.md).
+None of these plugins is loaded until you ask for it in `init.scm`. See [Core Plugins](../core-plugins.md).
 
 ## Finding a command
 
-No command lists the typed commands. Type the first letters of a name to see the commands that start with them, or press `:`, then `Tab`, to list every typed command, including those of plugins that haven't started yet. Such a command shows its plugin in place of a description; type its name and a space to start the plugin and see the command's help. Neither list shows editor commands: see [Editor Commands](editor-commands.md) for those, or, with `core:pickers` loaded, press `H` to [pick one and run it](pickers.md#running-commands).
+No command lists the typed commands. Type the first letters of a name to see the commands that start with them, or press `:`, then `Tab`, to list every typed command, including those of plugins that haven't started yet. Such a command shows its plugin in place of a description; type its name and a space to start the plugin and see the command's help. Neither list shows editor commands: see [Editor Commands](editor-commands.md) for those, or, with `core:pickers` loaded, press `H` to [pick one and run it](../pickers.md#running-commands).

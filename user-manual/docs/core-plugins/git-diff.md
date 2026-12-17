@@ -50,7 +50,7 @@ Configure with `#:config`:
 
 Inline rendering's background tint and word highlights need your theme to define colors for them; HUME's bundled themes do.
 
-The plugin also keeps a `"custom:git-branch"` statusline element fresh for the focused buffer. Add it to your own `configure-statusline!` call (see [Statusline → Custom elements](../settings.md#custom-elements)). It updates when you switch to a buffer, when you save it and when HUME regains focus, and is empty for a buffer outside any repo.
+The plugin also keeps a `"custom:git-branch"` statusline element fresh for the focused buffer. Add it to your own `configure-statusline!` call (see [Statusline → Custom elements](../reference/settings.md#custom-elements)). It updates when you switch to a buffer, when you save it and when HUME regains focus, and is empty for a buffer outside any repo.
 
 ## Drawing a diff from a script
 
@@ -63,7 +63,7 @@ A command of your own can check and turn on the inline diff, or draw diffs of it
 | `(call! "git-diff/render-diff" pane source hunks)` | Draw `hunks` in the buffer as an inline diff |
 | `(call! "git-diff/release-diff" pane source)` | Clear what `source` drew and bring the buffer's own inline diff back |
 
-- `hunks` is the `'hunks` list that `diff-buffer-lines` or `buffer-revision-diff` returns (see [Diffing](../plugin-api.md#diffing)).
+- `hunks` is the `'hunks` list that `diff-buffer-lines` or `buffer-revision-diff` returns (see [Diffing](../reference/plugin-api.md#diffing)).
 - `source` is a name of your plugin's own, so its drawing never mixes with `core:git-diff`'s.
 
 Each `render-diff` call replaces what `source` drew for that buffer, and an empty list draws nothing. While a source draws, the buffer's own inline diff is hidden so changed lines don't show twice; the gutter signs stay.

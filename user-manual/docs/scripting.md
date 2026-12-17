@@ -2,7 +2,7 @@
 
 Your `init.scm` and every plugin are Scheme programs, run by HUME's own Scheme interpreter. It implements R7RS-small, the language of the [Revised⁷ Report on the Algorithmic Language Scheme](https://standards.scheme.org/official/r7rs.pdf), adds a set of SRFIs, the community's standard libraries, and HUME's own libraries on top.
 
-This page covers the language: what a script finds ready to call, where it differs from the report, and how code is split into files and environments. [Writing Plugins](writing-plugins.md) walks through using it, and the [Plugin API](plugin-api.md) lists every editor function.
+This page covers the language: what a script finds ready to call, where it differs from the report, and how code is split into files and environments. [Writing Plugins](writing-plugins.md) walks through using it, and the [Plugin API](reference/plugin-api.md) lists every editor function.
 
 New to Scheme? [Scheme Crash Course](scripting/scheme-crash-course.md) covers what you need to read and write HUME scripts.
 
@@ -12,7 +12,7 @@ A script finds three layers already imported, in `init.scm` and in every plugin.
 
 - **R7RS-small.** Everything the report's standard libraries define, except `(scheme complex)`: lists, strings, characters, vectors, bytevectors, records (`define-record-type`), `guard` and error objects, parameters, ports, `call/cc`, `dynamic-wind`, `eval`, and the procedures of `(scheme file)`, `(scheme process-context)` and `(scheme time)`. The report is the reference for each.
 - **SRFIs.** The libraries below, each in full, so its text is the reference.
-- **HUME's libraries.** The editor functions, listed on the [Plugin API](plugin-api.md) and [Language Server API](lsp-api.md) pages.
+- **HUME's libraries.** The editor functions, listed on the [Plugin API](reference/plugin-api.md) and [Language Server API](reference/lsp-api.md) pages.
 
 | SRFI | Gives |
 |------|-------|
@@ -39,11 +39,11 @@ HUME's libraries:
 | `(hume text)` | Regular expressions, word splitting, text fitted to terminal cells, diffs and JSON |
 | `(hume prelude)` | `bind-keys!`, `bind-keys-extend!`, `unbind-keys!` and `configure-statusline!` |
 | `(hume shells)` | The [shell dialects](writing-plugins/completion.md#shell-dialects) of the `\|` prompt: `register-shell-dialect!`, the `shell-word` record and the shipped dialects' procedures |
-| `(hume grammars)` | Where installed grammars live, and the steps that install one: see [Installed grammars](plugin-api.md#installed-grammars) |
+| `(hume grammars)` | Where installed grammars live, and the steps that install one: see [Installed grammars](reference/plugin-api.md#installed-grammars) |
 
 The last three are read from the runtime directory (see [File locations](configuration.md#file-locations)). Without one, HUME runs without them.
 
-[`command-exists?`](plugin-api.md#commands) lets a plugin check for an editor function that newer releases add (see [Supporting several HUME versions](plugin-api.md#supporting-several-hume-versions)).
+[`command-exists?`](reference/plugin-api.md#commands) lets a plugin check for an editor function that newer releases add (see [Supporting several HUME versions](reference/plugin-api.md#supporting-several-hume-versions)).
 
 ## Where it differs from the report
 
@@ -125,11 +125,11 @@ A plugin splits its code the same way: its entry file, `plugin.scm` or a file it
   An editor function also takes a hashmap built with another comparator. The parameters a language server request is built from mirror the server's JSON, so their keys are strings.
 - **Names from a fixed set**, such as a mode, a hook name or a severity, are symbols. A symbol the editor hands you is `eq?` to the same symbol in your code.
 - **Handles**, such as panes, timers, jobs and widget tokens, are opaque values. Compare two with `equal?`.
-- **JSON** from a language server stays a handle you read with `json-ref` (see [JSON handles](lsp-api.md#json-handles)). JSON `null` reads as the symbol `null`, and the symbol `null` writes it. Any other symbol in a request's parameters is sent as its name, a JSON string.
+- **JSON** from a language server stays a handle you read with `json-ref` (see [JSON handles](reference/lsp-api.md#json-handles)). JSON `null` reads as the symbol `null`, and the symbol `null` writes it. Any other symbol in a request's parameters is sent as its name, a JSON string.
 
 ## Errors
 
-Raise an error with `error` or `raise`, and catch one with `guard` or `with-exception-handler`. [`error-text`](plugin-api.md#logging) gives the text HUME reports for a raised value.
+Raise an error with `error` or `raise`, and catch one with `guard` or `with-exception-handler`. [`error-text`](reference/plugin-api.md#logging) gives the text HUME reports for a raised value.
 
 ```scheme
 (guard (e (#t (log! 'warning "could not read the notes:" (error-text e))))
@@ -140,20 +140,20 @@ A file that can't be read, written, created, renamed or deleted raises an error 
 
 An error that nothing catches is reported in `:messages`, with the file, line and column it was raised at and that line of code. In `init.scm` it stops the rest of the file; in a plugin it stops that plugin and the rest of `init.scm` goes on (see [Recovering from a failed plugin](plugins.md#recovering-from-a-failed-plugin)).
 
-A script that runs longer than its time budget is stopped where it is, and none of its error handlers run (see [Async & subprocesses](plugin-api.md#async-subprocesses)).
+A script that runs longer than its time budget is stopped where it is, and none of its error handlers run (see [Async & subprocesses](reference/plugin-api.md#async-subprocesses)).
 
 ## Output
 
 A script can't write to the terminal, because the editor is drawing on it. Each line a script writes with `display`, `write` or `newline` becomes a message in `:messages` instead:
 
-- A line written to the current output port is a `'trace` message. `:messages` shows it once [`messages-min-severity`](settings.md) is `trace`.
+- A line written to the current output port is a `'trace` message. `:messages` shows it once [`messages-min-severity`](reference/settings.md) is `trace`.
 - A line written to the current error port is an `'error` message.
 
 Inside a command defined with `#:inline-output #t`, both go to the terminal instead, in order with the output of the programs the command runs. Writing never raises.
 
 There is nothing to read: reading from the current input port raises.
 
-To tell the user something, use [`log!`](plugin-api.md#logging), which shows a message in the statusline, `:messages` or both, and takes the values to show after the message: `(log! 'info "saved" (buffer-name pane))`.
+To tell the user something, use [`log!`](reference/plugin-api.md#logging), which shows a message in the statusline, `:messages` or both, and takes the values to show after the message: `(log! 'info "saved" (buffer-name pane))`.
 
 ## Ending a script
 
