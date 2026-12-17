@@ -341,6 +341,7 @@ impl CommandRegistry {
             "Toggle the fold at each selection's line.",
             cmd_toggle_fold,
         )
+        .jump(JumpRule::PrimaryPastThreshold)
         .reg(self);
         ecmd_pane(
             "open-fold",
@@ -353,6 +354,7 @@ impl CommandRegistry {
             "Close the innermost fold around each selection.",
             cmd_close_fold,
         )
+        .jump(JumpRule::PrimaryPastThreshold)
         .reg(self);
         ecmd_pane(
             "open-all-folds",
@@ -365,6 +367,7 @@ impl CommandRegistry {
             "Close every foldable region in the pane.",
             cmd_close_all_folds,
         )
+        .jump(JumpRule::PrimaryPastThreshold)
         .reg(self);
 
         // ── Editor commands — view-trie scroll (z z / z k / z j) ──────────────

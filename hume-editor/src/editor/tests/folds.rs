@@ -516,6 +516,41 @@ fn toggle_fold_closes_then_opens() {
     assert_eq!(closed(&ed), []);
 }
 
+/// A function whose body runs seven lines, the cursor on its last.
+const RS_LONG_BODY: &str = "fn a() {\n    let a = 1;\n    let b = 2;\n    let c = 3;\n    let d = 4;\n    let e = 5;\n    let f = 6;\n    -[s]>top();\n}\n";
+
+#[test]
+fn closing_a_fold_far_above_the_cursor_records_a_jump() {
+    for close in ["zc", "zt", "zC"] {
+        let mut ed = rust_editor(RS_LONG_BODY);
+        keys(&mut ed, close);
+        assert_eq!(
+            state(&ed),
+            RS_LONG_BODY
+                .replacen("-[s]>", "s", 1)
+                .replacen("fn", "-[f]>n", 1),
+            "{close}"
+        );
+        keys(&mut ed, "zo");
+        ed.feed_key(key_ctrl('o'));
+        assert_eq!(state(&ed), RS_LONG_BODY, "{close}");
+    }
+}
+
+#[test]
+fn closing_a_fold_within_the_jump_threshold_records_none() {
+    let input = "-[y]>\nfn a() {\n    let x = 1;\n    let y = 2;\n}\n";
+    let mut ed = rust_editor(input);
+    type_cmd(&mut ed, ":goto 4");
+    keys(&mut ed, "zczo");
+    ed.feed_key(key_ctrl('o'));
+    assert_eq!(
+        state(&ed),
+        input,
+        "Ctrl-o goes back past the fold to before the goto"
+    );
+}
+
 /// An editor on [`RS`] with the `if` block closed and the cursor on its
 /// shown closing line.
 fn on_closing_line_of_closed_if() -> Editor {

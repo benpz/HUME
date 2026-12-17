@@ -91,6 +91,7 @@ While the top of a pane is inside a function, class, or Markdown section whose f
 A column in the gutter, beside the text, marks each line a foldable region starts on, such as a function, a block or a Markdown section: `▾` while it is open, `▸` while it is closed. A closed fold hides the region behind its first line. A last line holding only the region's closing bracket or keyword stays shown.
 
 - `z c` closes the innermost region around each cursor, `z o` opens the fold on the cursor's line, and `z t` does whichever applies. `z C` closes every region and `z O` opens every fold. Clicking a caret opens or closes its fold. See [Folding](reference/editor-commands.md#folding).
+- Closing a fold moves a cursor inside it to the fold's first line. When that moves the main cursor more than [`jump-list-min-lines`](reference/settings.md#global-options) lines, `Ctrl-o` takes it back to where it was, so you can open the fold and return.
 - A cursor that lands inside a closed fold, after a search, a jump, `:goto` or an undo, opens it. A selection covering every hidden line of a fold leaves it closed. `j` and `k` step over a closed fold.
 - Each pane has its own folds. A split starts with the folds of the pane it splits.
 - Folds follow your edits. Deleting a fold's first or last line opens it.
