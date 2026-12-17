@@ -3,6 +3,7 @@
 # Usage: stage.sh <target-triple> <layout>
 #   layout = "unix"    -> bin/hume + share/hume/runtime/<runtime contents>
 #   layout = "windows" -> hume.exe + runtime/<runtime contents>
+# Either way the runtime also gets manual/, the user manual compiled for :help.
 set -euo pipefail
 
 target="$1"
@@ -30,11 +31,15 @@ if [[ "$layout" == "unix" ]]; then
     cp "$bin_src" "$stage/bin/hume"
     chmod 755 "$stage/bin/hume"
     cp -R "$root/runtime/." "$stage/share/hume/runtime/"
+    runtime="$stage/share/hume/runtime"
 else
     mkdir -p "$stage/runtime"
     cp "$bin_src" "$stage/$exe"
     cp -R "$root/runtime/." "$stage/runtime/"
+    runtime="$stage/runtime"
 fi
+
+python3 "$root/scripts/compile-manual.py" "$root/user-manual/docs" "$runtime/manual"
 
 cp "$root/README.md" "$root/LICENSE" "$stage/"
 echo "Staged: $stage"

@@ -58,3 +58,28 @@ version, the cache serves the old hash and the sync won't notice — exactly the
 the sha256 pin exists to catch (see `docs/LSP-INSTALL.md`'s "Integrity" note). Run
 `python3 scripts/sync-lsp-sources.py --no-cache` periodically (not just on a version
 bump) to re-hash everything and catch a re-pushed tag.
+
+# Manual compiler
+
+`compile-manual.py <docs-dir> <dest-dir>` turns the user manual's pages into plain Markdown
+for `:help`. `stage.sh` runs it on `user-manual/docs`, writing into the staged runtime's
+`manual/`, so every release archive carries the manual of its own version; the repository
+holds no compiled copy. Each page keeps its relative path, so the links between pages still
+resolve.
+
+It rewrites the VitePress-only markup the manual uses:
+
+| Source | Compiled |
+|---|---|
+| `` `(f x)`{.sig} Text `` | `` `(f x)`: Text ``, several signatures in a row sharing the colon |
+| `<br>` in a table row | `; ` |
+| `::: info`/`tip`/`warning`/`danger [title]`, `::: details title` | a quote headed by the kind and title |
+| `::: code-group` | its fences, each under its `[label]` in bold |
+| `<div class="key-demo">` | each caption in bold over a `text` block, a selection between `«` and `»` |
+| `<img>`, `<div align="center">` | dropped |
+| `<<< @/path{lang}` | a `lang` fence holding the file |
+
+Fenced code and code spans stay as written. Any other HTML tag, `{.attribute}` or `:::`
+line stops it with the page and line, so a page that uses new markup fails the staging, and
+the unit test that compiles the whole manual, until this script handles it. Tests:
+`python3 -m unittest discover -s scripts/tests`.
