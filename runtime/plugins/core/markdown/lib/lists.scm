@@ -150,8 +150,18 @@
 
 (define (md-lists/numbered-start n) (md-preview/capture-start (md-lists/numbered-capture n)))
 
-;;; `(read-lines start end)` gives lines `[start, end)` as `(start-char . texts)`. See docs/lists.md's "Renumbering".
-(define (md-lists/numbered-lists groups line-of read-lines)
+;;; The `md-lists/numbered` for `capture`, an ordered marker from its first digit, on line `line`, the
+;;; line `text` starting at `start`.
+(define (md-lists/numbered-at capture line start text)
+  (let* ([col (md-preview/start-col capture start)]
+         [end (md-preview/skip-while text col md-preview/digit?)])
+    (md-lists/numbered capture line col (md-lists/text-col capture start text)
+                       (string->number (substring text col end)) (- end col) (string-ref text end))))
+
+;;; The lists `groups` holds, read through `lines`, a `md-preview/lines`. See docs/lists.md's "Renumbering".
+(define (md-lists/numbered-lists groups lines)
+  (define line-of (md-preview/lines-line-of lines))
+  (define info (md-preview/lines-info lines))
   (define parents
     (fold (lambda (run parents)
              (fold (lambda (nested parents) (hashmap-set parents (md-preview/capture-start nested) (car run)))
@@ -162,26 +172,25 @@
   (define (numbered-list run)
     (let* ([captures (md-preview/children run)]
            [parent (hashmap-ref/default parents (md-preview/capture-start (car run)) #f)]
-           [first-line (line-of (md-preview/capture-start (or parent (car captures))))]
-           [read (read-lines first-line (+ (line-of (md-preview/capture-start (last captures))) 1))])
+           [first-line (line-of (md-preview/capture-start (or parent (car captures))))])
+      ((md-preview/lines-load! lines)
+       (hash 'start-line first-line 'end-line (+ (line-of (md-preview/capture-start (last captures))) 1)))
       (md-lists/numbered-list
-        (if parent (md-lists/text-col parent (car read) (cadr read)) 0)
-        (let loop ([captures captures] [line first-line] [start (car read)] [texts (cdr read)] [out '()])
+        (if parent
+            (let ([at (info first-line)]) (md-lists/text-col parent (car at) (cdr at)))
+            0)
+        (let loop ([captures captures] [line first-line] [out '()])
           (if (null? captures)
               (reverse out)
-              (let ([next-start (+ start (string-length (car texts)) 1)]
-                    [capture (car captures)])
-                (if (>= (md-preview/capture-start capture) next-start)
-                    (loop captures (+ line 1) next-start (cdr texts) out)
-                    (let* ([text (car texts)]
-                           [capture (md-preview/marker capture start text)]
-                           [col (md-preview/start-col capture start)]
-                           [end (md-preview/skip-while text col md-preview/digit?)])
-                      (loop (cdr captures) line start texts
-                            (cons (md-lists/numbered capture line col (md-lists/text-col capture start text)
-                                                     (string->number (substring text col end))
-                                                     (- end col) (string-ref text end))
-                                  out))))))))))
+              (let* ([at (info line)]
+                     [start (car at)]
+                     [text (cdr at)]
+                     [capture (car captures)])
+                (if (> (md-preview/capture-start capture) (md-preview/line-end at))
+                    (loop captures (+ line 1) out)
+                    (loop (cdr captures) line
+                          (cons (md-lists/numbered-at (md-preview/marker capture start text) line start text)
+                                out)))))))))
   (map numbered-list (md-preview/runs-of groups "list")))
 
 ;;; See docs/lists.md's "Renumbering".
@@ -300,20 +309,21 @@
 
 ;;; The ordered markers of lines `[start, end)` of `by-line`, a vector of each line's markers.
 (define (md-lists/markers-in by-line start end)
-  (append-map (lambda (line) (vector-ref by-line line)) (iota (- end start) start)))
+  (apply append (vector->list by-line start end)))
 
 ;;; The columns at which `old` and `new`, the ordered markers of two runs of lines, hold different numbers.
 (define (md-lists/changed-cols old new)
   (remove (lambda (col) (equal? (md-lists/numbers-at old col) (md-lists/numbers-at new col)))
           (list-delete-neighbor-dups equal? (list-sort < (map md-lists/line-marker-col (append old new))))))
 
-;;; `old` holds the markers of the old lines; `reindented?` is true when only prefix blanks changed.
+;;; `old-line-markers` holds the markers of each old line; `reindented?` is true when only prefix blanks changed,
+;;; so old and new lines pair up in order.
 (define-record-type <md-lists/edited>
-  (md-lists/edited start end old cols reindented?)
+  (md-lists/edited start end old-line-markers cols reindented?)
   md-lists/edited?
   (start md-lists/edited-start)
   (end md-lists/edited-end)
-  (old md-lists/edited-old)
+  (old-line-markers md-lists/edited-old-line-markers)
   (cols md-lists/edited-cols)
   (reindented? md-lists/edited-reindented?))
 
@@ -344,11 +354,12 @@
                [old-end (hashmap-ref part 'old-end-line)]
                [new-start (hashmap-ref part 'new-start-line)]
                [new-end (hashmap-ref part 'new-end-line)]
-               [old (md-lists/markers-in old-by-line old-start old-end)]
+               [old-line-markers (vector->list old-by-line old-start old-end)]
+               [old (apply append old-line-markers)]
                [new (md-lists/markers-in new-by-line new-start new-end)])
           (md-lists/edited (+ offset new-start)
                            (+ offset new-end)
-                           old
+                           old-line-markers
                            (md-lists/changed-cols old new)
                            (and (< old-start old-end)
                                 (equal? (unindented old-texts old-containers old-start old-end)
@@ -378,6 +389,15 @@
                    [else (+ line 1)]))))
        edited))
 
+;;; Whether `col` lies where Markdown places the item after `numbered-list`'s last item above `line`: at or
+;;; past the list's base and left of that item's text.
+(define (md-lists/sibling-col? numbered-list line col)
+  (let ([above (take-while (lambda (n) (< (md-lists/numbered-line n) line))
+                           (md-lists/numbered-list-items numbered-list))])
+    (and (pair? above)
+         (<= (md-lists/numbered-list-base numbered-list) col)
+         (< col (md-lists/numbered-text-col (last above))))))
+
 ;;; The events `edited` gives the list `numbered-list`. See docs/lists.md's "Renumbering after an edit".
 (define (md-lists/list-events numbered-list edited)
   (let* ([numbered (md-lists/numbered-list-items numbered-list)]
@@ -394,15 +414,12 @@
                          [rest (drop-while above? numbered)]
                          [inside (take-while (lambda (n) (< (md-lists/numbered-line n) end)) rest)]
                          [after (drop rest (length inside))]
-                         [old-cols (map md-lists/line-marker-col (md-lists/edited-old e))]
-                         [sibling? (lambda (c)
-                                     (and (pair? before)
-                                          (member c old-cols)
-                                          (<= base c)
-                                          (< c (md-lists/numbered-text-col (last before)))))]
+                         [old (apply append (md-lists/edited-old-line-markers e))]
+                         [old-cols (map md-lists/line-marker-col old)]
+                         [sibling? (lambda (c) (and (member c old-cols) (md-lists/sibling-col? numbered-list start c)))]
                          [col (find (lambda (c) (or (member c cols) (sibling? c))) (md-lists/edited-cols e))])
                     (if col
-                        (let ([old-numbers (md-lists/numbers-at (delimited (md-lists/edited-old e)) col)])
+                        (let ([old-numbers (md-lists/numbers-at (delimited old) col)])
                           (cond
                             [(pair? inside)
                              (map (lambda (n) (event n (if (md-lists/edited-reindented? e) 'moved 'anchor) #f)) inside)]
@@ -415,6 +432,109 @@
 ;;; The events `edited`, from `md-lists/edited-hunks`, gives `lists`, from `md-lists/numbered-lists`.
 (define (md-lists/edited-events lists edited)
   (append-map (lambda (numbered) (md-lists/list-events numbered edited)) lists))
+
+;;; `tree-lists`, from `md-lists/numbered-lists` over `groups`, a match of `md-lists/edited-query`, with the
+;;; lists a reindent in `edited` leaves as the text of an item's paragraph, at most one per paragraph, each
+;;; taking in the nested list after it. See docs/lists.md's "Markers read as text".
+(define (md-lists/with-text-lists tree-lists groups edited lines)
+  (define line-of (md-preview/lines-line-of lines))
+  (define info (md-preview/lines-info lines))
+  (define reindents (filter md-lists/edited-reindented? edited))
+  (define (in? e line) (and (<= (md-lists/edited-start e) line) (< line (md-lists/edited-end e))))
+  (define nested
+    (fold (lambda (run nested) (hashmap-set nested (md-preview/capture-start (car run)) (md-preview/children run)))
+          (hash)
+          (md-preview/runs-of groups "list-parent")))
+  ;; The column `n`, a marker on a line of the reindent `e`, held before it: a reindent keeps the markers' order.
+  (define (old-col e n)
+    (let* ([line (md-lists/numbered-line n)]
+           [markers (md-lists/container-markers (md-lists/container-of (cdr (info line))))]
+           [index (length (take-while (lambda (m) (< (md-lists/line-marker-col m) (md-lists/numbered-col n)))
+                                      markers))])
+      (md-lists/line-marker-col
+        (list-ref (list-ref (md-lists/edited-old-line-markers e) (- line (md-lists/edited-start e))) index))))
+  ;; `(list . absorbed)` per paragraph of `run` that holds a list: the list, and the tree list it took in or `#f`.
+  (define (item-lists run)
+    (let* ([parent (car run)]
+           [paragraphs (md-preview/children run)]
+           [span (md-preview/lines-of line-of (md-preview/capture-start parent)
+                                      (md-preview/capture-end (last paragraphs)))]
+           [first-line (car span)])
+      ((md-preview/lines-load! lines) (md-preview/span-range span))
+      (let* ([at (info first-line)]
+             [base (md-lists/text-col parent (car at) (cdr at))]
+             [parent-marker (let ([col (md-preview/start-col (md-preview/marker parent (car at) (cdr at)) (car at))])
+                              (find (lambda (m) (= (md-lists/line-marker-col m) col))
+                                    (md-lists/container-markers (md-lists/container-of (cdr at)))))]
+             [marked (append-map
+                       (lambda (line)
+                         (let* ([at (info line)]
+                                [start (car at)]
+                                [text (cdr at)])
+                           (filter-map
+                             (lambda (m)
+                               (let* ([col (md-lists/line-marker-col m)]
+                                      [end (+ (md-preview/skip-while text col md-preview/digit?) 1)])
+                                 (and (<= base col (+ base 3))
+                                      (md-lists/numbered-at (list "ordered" (+ start col) (+ start end))
+                                                            line start text))))
+                             (md-lists/container-markers (md-lists/container-of text)))))
+                       (iota (- (cdr span) first-line) first-line))])
+        (define (same-list? n first)
+          (and (= (md-lists/numbered-col n) (md-lists/numbered-col first))
+               (char=? (md-lists/numbered-delimiter n) (md-lists/numbered-delimiter first))))
+        ;; The grammar read the marker as an item before the reindent, or its number follows the item's.
+        (define (moved? n)
+          (let ([line (md-lists/numbered-line n)]
+                [delimiter (md-lists/numbered-delimiter n)])
+            (any (lambda (e)
+                   (and (in? e line)
+                        (not (in? e first-line))
+                        (memv (md-lists/numbered-col n) (md-lists/edited-cols e))
+                        (or (and parent-marker
+                                 (= (md-lists/numbered-number n) (+ (md-lists/line-marker-number parent-marker) 1))
+                                 (char=? delimiter (md-lists/line-marker-delimiter parent-marker)))
+                            (let ([col (old-col e n)])
+                              (any (lambda (x)
+                                     (and (char=? delimiter (md-lists/numbered-delimiter
+                                                              (car (md-lists/numbered-list-items x))))
+                                          (md-lists/sibling-col? x line col)))
+                                   tree-lists)))))
+                 reindents)))
+        ;; The ordered list nested in the parent between `from` and `to`, `#f` for the parent's end.
+        (define (nested-list from to)
+          (find (lambda (x)
+                  (let ([start (md-lists/numbered-start (car (md-lists/numbered-list-items x)))])
+                    (any (lambda (node)
+                           (and (<= from (md-preview/capture-start node))
+                                (or (not to) (< (md-preview/capture-start node) to))
+                                (<= (md-preview/capture-start node) start)
+                                (< start (md-preview/capture-end node))))
+                         (hashmap-ref/default nested (md-preview/capture-start parent) '()))))
+                tree-lists))
+        (filter-map
+          (lambda (paragraph next)
+            (let* ([from (line-of (md-preview/capture-start paragraph))]
+                   [end (md-preview/capture-end paragraph)]
+                   [inside (filter (lambda (n) (and (< from (md-lists/numbered-line n))
+                                                    (< (md-lists/numbered-start n) end)))
+                                   marked)]
+                   [first (find moved? inside)])
+              (and first
+                   (let* ([after (nested-list end (and next (md-preview/capture-start next)))]
+                          [absorbed (and after (same-list? (car (md-lists/numbered-list-items after)) first) after)])
+                     (cons (md-lists/numbered-list
+                             base
+                             (append (filter (lambda (n) (same-list? n first)) (memq first inside))
+                                     (if absorbed (md-lists/numbered-list-items absorbed) '())))
+                           absorbed)))))
+          paragraphs
+          (append (cdr paragraphs) (list #f))))))
+  (if (null? reindents)
+      tree-lists
+      (let* ([found (append-map item-lists (md-preview/runs-of groups "text-parent"))]
+             [absorbed (filter-map cdr found)])
+        (append (remove (lambda (x) (memq x absorbed)) tree-lists) (map car found)))))
 
 ;;; Per item, the prefix of a new line `kind` (`'after` or `'before`) its line, or `#f`.
 (define (md-lists/next-prefixes items lists kind)

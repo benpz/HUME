@@ -287,6 +287,7 @@
 
 (define md-preview/bullet-markers "[(list_marker_minus) (list_marker_plus) (list_marker_star)]")
 (define md-preview/ordered-markers "[(list_marker_dot) (list_marker_parenthesis)]")
+(define md-preview/list-markers (string-append "[" md-preview/bullet-markers " " md-preview/ordered-markers "]"))
 
 (define (md-preview/item-pattern markers name)
   (string-append
@@ -327,7 +328,12 @@
 
 (define md-lists/numbered-query
   (string-append "(list (list_item " md-preview/ordered-markers " @ordered)) @list\n"
-                 "(list_item [" md-preview/bullet-markers " " md-preview/ordered-markers "] @list-parent (list) @nested)\n"))
+                 "(list_item " md-preview/list-markers " @list-parent (list) @nested)\n"))
+
+;;; The renumbering pass's query: the lists, and the paragraphs of items. See docs/lists.md's "Markers read as text".
+(define md-lists/edited-query
+  (string-append md-lists/numbered-query
+                 "(list_item " md-preview/list-markers " @text-parent (paragraph) @paragraph)\n"))
 
 (define md-lists/query
   (string-append

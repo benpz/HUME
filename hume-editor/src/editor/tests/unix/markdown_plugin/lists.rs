@@ -498,6 +498,82 @@ fn outdenting_an_item_counts_on_in_the_outer_list() {
     assert_eq!(text(&p.ed), "1. a\n   1. x\n2. y\n3. b\n");
 }
 
+/// The parser reads an indented two-digit marker right under an item's text
+/// as that text, since only a one-digit number starts a list there.
+#[test]
+fn indenting_a_two_digit_item_under_an_item_numbers_it_from_one() {
+    let p = indented("9. i\n-[10]>. n\n11. j\n", 4, ">");
+    assert_eq!(text(&p.ed), "9. i\n    1. n\n10. j\n");
+}
+
+#[test]
+fn indenting_a_two_digit_item_under_an_item_of_several_lines_numbers_it_from_one() {
+    let p = indented("9. i\n   j\n   k\n-[10]>. n\n11. l\n", 4, ">");
+    assert_eq!(text(&p.ed), "9. i\n   j\n   k\n    1. n\n10. l\n");
+}
+
+#[test]
+fn indenting_two_digit_items_into_a_new_nested_list_numbers_them_from_one() {
+    let p = indented("9. i\n-[10. n\n11. m]>\n12. j\n", 2, ">>");
+    assert_eq!(text(&p.ed), "9. i\n    1. n\n    2. m\n10. j\n");
+}
+
+#[test]
+fn indenting_an_item_with_a_numbered_line_of_text_renumbers_nothing() {
+    let p = indented("- a\n-[- Released in\n  1999. It was great.]>\n", 2, ">");
+    assert_eq!(
+        text(&p.ed),
+        "- a\n  - Released in\n    1999. It was great.\n"
+    );
+}
+
+#[test]
+fn indenting_a_numbered_line_of_an_items_text_renumbers_nothing() {
+    let p = indented("- Released in\n-[  1999. It was great.]>\n", 2, ">");
+    assert_eq!(text(&p.ed), "- Released in\n    1999. It was great.\n");
+}
+
+#[test]
+fn indenting_an_item_numbered_out_of_order_under_its_previous_item_numbers_it_from_one() {
+    let p = indented("9. Released in\n-[1999]>. It was great.\n", 3, ">");
+    assert_eq!(text(&p.ed), "9. Released in\n   1. It was great.\n");
+}
+
+#[test]
+fn indenting_an_item_numbered_out_of_order_counts_on_into_the_nested_list_after_it() {
+    let p = indented("9. a\n10. aaa\n-[15]>. dfk\n    1. foo\n16. fk\n", 4, ">");
+    assert_eq!(
+        text(&p.ed),
+        "9. a\n10. aaa\n    1. dfk\n    2. foo\n11. fk\n"
+    );
+}
+
+#[test]
+fn indenting_an_item_under_a_numbered_line_of_text_numbers_it_from_one() {
+    let p = indented("9. i\n   1999. Released\n-[10]>. n\n", 3, ">");
+    assert_eq!(text(&p.ed), "9. i\n   1999. Released\n   1. n\n");
+}
+
+/// The marker is text of the item's paragraph before the indent too, so only
+/// its number tells it is the item after `9.`.
+#[test]
+fn indenting_a_line_of_an_items_text_numbered_after_the_item_numbers_it_from_one() {
+    let p = indented("9. i\n   -[10]>. n\n", 1, ">");
+    assert_eq!(text(&p.ed), "9. i\n    1. n\n");
+}
+
+#[test]
+fn indenting_a_lazy_numbered_line_under_a_bullet_item_renumbers_nothing() {
+    let p = indented("- Released in\n-[1999]>. It was great.\n", 2, ">");
+    assert_eq!(text(&p.ed), "- Released in\n  1999. It was great.\n");
+}
+
+#[test]
+fn indenting_a_numbered_line_in_a_code_block_renumbers_nothing() {
+    let p = indented("9. i\n\n   ```\n   -[10]>. x\n   ```\n", 4, ">");
+    assert_eq!(text(&p.ed), "9. i\n\n   ```\n       10. x\n   ```\n");
+}
+
 #[test]
 fn deleting_an_item_indented_unlike_the_rest_renumbers_its_list() {
     let p = edited("1. a\n  -[2]>. b\n3. c\n", "xd");

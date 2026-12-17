@@ -8,11 +8,6 @@
 (define (md-lists/line-groups pane lines)
   (md-lists/groups pane md-lists/query (map (lambda (line) (cons line (+ line 1))) lines)))
 
-(define (md-lists/numbered-lists-of pane groups line-of)
-  (md-lists/numbered-lists groups line-of
-    (lambda (start end)
-      (cons (line->char-offset pane start) (buffer-lines pane #:range (hash 'start-line start 'end-line end))))))
-
 (define (md-lists/prefix-edits pane prefixes)
   (let ([sels (buffer-selections pane)])
     (unless (= (length sels) (length prefixes))
@@ -43,7 +38,7 @@
                            heads)])
           (if (every (lambda (item) (and item (md-lists/empty? item))) items)
               (edit-text! pane (map md-lists/ended-edit items))
-              (let ([prefixes (md-lists/next-prefixes items (md-lists/numbered-lists-of pane groups line-of) 'after)])
+              (let ([prefixes (md-lists/next-prefixes items (md-lists/numbered-lists groups reader) 'after)])
                 (insert-key! pane "enter")
                 (edit-text! pane (md-lists/prefix-edits pane prefixes)))))
         (insert-key! pane "enter"))))
@@ -60,7 +55,7 @@
                          (buffer-selections pane)))]
          [groups (md-lists/line-groups pane sources)]
          [prefixes (md-lists/next-prefixes (md-lists/items sources groups line-info)
-                                           (md-lists/numbered-lists-of pane groups line-of)
+                                           (md-lists/numbered-lists groups reader)
                                            (if below? 'after 'before))])
     (call! (if below? "open-line-below" "open-line-above") pane)
     (edit-text! pane (md-lists/prefix-edits pane prefixes))))
@@ -78,11 +73,10 @@
                      '())])
     (unless (null? edited)
       (let* ([reader (md-preview/line-reader pane)]
-             [line-of (md-preview/lines-line-of reader)]
              [line-info (md-preview/lines-info reader)]
-             [groups (md-lists/groups pane md-lists/numbered-query
+             [groups (md-lists/groups pane md-lists/edited-query
                                       (md-lists/edited-spans edited (buffer-line-count pane) line-info))]
-             [lists (md-lists/numbered-lists-of pane groups line-of)]
+             [lists (md-lists/with-text-lists (md-lists/numbered-lists groups reader) groups edited reader)]
              [edits (car (md-lists/renumber lists (md-lists/edited-events lists edited)))])
         (unless (null? edits)
           (let ([shown (buffer-panes pane)])

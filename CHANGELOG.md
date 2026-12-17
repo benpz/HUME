@@ -40,6 +40,7 @@
 - Files with very long lines, such as minified JSON, draw and scroll much faster when `wrap-mode` is `none`.
 
 ### Fixes
+- `core:markdown` numbers an item from 1 when indenting it starts a nested list, as `>` on `10.` under `9.` does.
 - The structural keys such as `g f` and `m i f` say when the buffer has no syntax tree, or its grammar doesn't describe that kind, rather than "no match".
 - The quote text objects and `m s` select a string by the grammar's own quotes, raw, triple-quoted and multi-line strings included, and skip a quote escaped with `\`.
 - Enter, `o`, `O` and `J` keep a repeated comment marker such as `;;` or `///` whole, rather than continuing or dropping only its first part.

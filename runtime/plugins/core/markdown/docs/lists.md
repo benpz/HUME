@@ -2,7 +2,7 @@
 
 The list query (`md-lists/query`) runs over the lines Enter's cursors are on, the lines
 `o` and `O` open from, and the lines `G X`'s selections touch. After an edit,
-`md-lists/numbered-query` runs instead (see "Which lists" below).
+`md-lists/edited-query` runs instead (see "Which lists" below).
 Its marker patterns are rooted at `list_item`, so a task box comes in a match with the
 marker before it. An ordered marker also comes in a match rooted at its `list`, so every
 ordered marker of a list on those lines comes back for renumbering, however far the list
@@ -85,14 +85,14 @@ on instead of anchoring. A part whose old and new lines differ only in the blank
 prefixes, as `>` and `<` give, is a reindent. A pure insertion or deletion stays whole,
 since `diff-lines` reads an empty text as one empty line.
 
-**Which lists.** `md-lists/numbered-query`, the list patterns alone, runs over each kept
-hunk's new lines, reaching back to the last non-blank line before them and on to the first
-one after, so a list that now starts after a blanked item comes back. A hunk touches a
-list when it changed a column that one of the list's markers is at, or a column where its
-old lines held a list's item: at or past the list's base and left of the text of the
-list's last item before the hunk, where Markdown places a sibling of that item. So `>` on
-`  3.` and `  4.` under `2. b` touches the list they leave, though its other items are at
-column 0. A hunk that touches a list gives (`md-lists/list-events`):
+**Which lists.** `md-lists/edited-query`, the list patterns and the paragraphs of items,
+runs over each kept hunk's new lines, reaching back to the last non-blank line before them
+and on to the first one after, so a list that now starts after a blanked item comes back.
+A hunk touches a list when it changed a column that one of the list's markers is at, or a
+column where its old lines held a list's item: at or past the list's base and left of the
+text of the list's last item before the hunk, where Markdown places a sibling of that
+item. So `>` on `  3.` and `  4.` under `2. b` touches the list they leave, though its
+other items are at column 0. A hunk that touches a list gives (`md-lists/list-events`):
 
 - an `'anchor` for each of the list's markers on the hunk's new lines: an edited number, a
   pasted item, an item Enter, `o` or `O` added. In a reindent each is a `'moved`: an item
@@ -105,6 +105,31 @@ column 0. A hunk that touches a list gives (`md-lists/list-events`):
   list after it alone, since a new delimiter starts a new list.
 
 A later anchor restarts the counting, so a pasted run of items keeps its own numbers.
+
+**Markers read as text.** The grammar starts a list in the middle of a paragraph only
+when its first number has one digit (CommonMark allows only `1`). So `>` on `10. n` under
+`9. i` leaves `    10. n` as the text of item 9's paragraph, and no list holds it.
+`md-lists/with-text-lists` builds those lists from the text and adds them to the lists of
+the tree. In a paragraph of an item, the first marker that a reindent moved to a column
+from the item's text column up to three past it starts one, when the item's own line did
+not move with it and the marker was an item before the reindent or follows the item:
+
+- the grammar read it as an item when an ordered list with its delimiter held an item
+  above it and its old column lay where that item's next sibling goes
+  (`md-lists/sibling-col?`, which "Which lists" uses too). A list continues whatever the
+  number, so `15.` after `10.`, or `1999.` after `9. Released in`, was the next item;
+- otherwise its number must be the item's plus one, with the item's delimiter: `10.` under
+  `9.` though it was already text there. `1999.` that was text, or a lazy line under a
+  bullet item, keeps its number.
+
+The later markers of that paragraph at its column, with its delimiter, join it, and so do
+the items of the ordered list nested in the item right after the paragraph when they share
+that column and delimiter: once renumbered, the grammar reads them as one list. The
+marker's own position must lie inside the paragraph's node, which can end in the blanks
+before a nested list's marker. Such a list goes through `md-lists/list-events` like the
+others, so its moved items are numbered from `1` and the nested items count on after them.
+A nested item that deleting the items before it leaves as text stays text, since no
+reindent moved it: deleting `    9. a` leaves `    10. b` under `9. i` as text.
 
 **Idempotence.** The pass leaves every list it touched counting on, so a second pass makes
 no edit. It stores the generation its edit made (`md-lists/*renumbered*`) and skips the
