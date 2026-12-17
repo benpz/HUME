@@ -35,6 +35,7 @@
 - In `--keys`, a line break presses Enter and a tab presses Tab, and any other control character is an error: write that key's name in angle brackets instead.
 - An `on-paste` handler that returns `""` leaves that selection as it is, rather than deleting it.
 - `core:markdown`'s `m i |` and `m |` select a blank cell's whole width, rather than its last blank.
+- `core:markdown`'s `Enter` starts the next list item only at the end of the item's line. In the middle of its text, the rest of the line moves to a new line of the same item.
 
 ### Performance
 - Files with very long lines, such as minified JSON, draw and scroll much faster when `wrap-mode` is `none`.

@@ -63,6 +63,15 @@
 (define (md-lists/past-prefix? item head)
   (>= (- head (md-lists/item-start item)) (md-lists/item-prefix-end item)))
 
+;;; Whether only blanks follow `head` on `item`'s line.
+(define (md-lists/at-end? item head)
+  (string-every md-preview/blank? (md-lists/item-text item) (- head (md-lists/item-start item))))
+
+;;; `item`'s prefix with its markers and task box blanked, for a line of its text. See docs/lists.md's "Prefixes".
+(define (md-lists/continuation-prefix item)
+  (string-map (lambda (c) (if (or (char=? c #\>) (md-preview/blank? c)) c #\space))
+              (substring (md-lists/item-text item) 0 (md-lists/item-prefix-end item))))
+
 (define (md-lists/empty? item)
   (= (md-lists/item-prefix-end item) (string-length (md-lists/item-text item))))
 

@@ -93,7 +93,9 @@ Elsewhere, `g d` does nothing.
 
 ### Continuing a list
 
-In a list, `Enter` starts the next item: a bullet gets the same bullet, a numbered item the next number, and a task item an unchecked box. A nested item continues at its own indent, and a quote line gets the next line's `>`. `o` and `O` open a line below or above in the same way.
+In a list, `Enter` at the end of an item's line starts the next item: a bullet gets the same bullet, a numbered item the next number, and a task item an unchecked box. A nested item continues at its own indent, and a quote line gets the next line's `>`. `o` and `O` open a line below or above in the same way.
+
+`Enter` in the middle of an item's text starts no item: the rest of the line moves to a new line of the same item, lined up under its text.
 
 `Enter` on an item with nothing after its marker or task box ends the list instead: the marker goes, and the items after it are renumbered to close the gap. On an empty quote line, it ends the quote.
 

@@ -33,8 +33,26 @@ fn enter_after_a_bullet_item_starts_the_next_one() {
 }
 
 #[test]
-fn enter_inside_an_item_splits_it_into_two_items() {
-    assert_eq!(entered("- fo-[o]>\n"), "- fo\n- -[o]>\n");
+fn enter_inside_an_items_text_carries_the_rest_onto_a_line_of_the_item() {
+    assert_eq!(entered("- fo-[o]>\n"), "- fo\n  -[o]>\n");
+}
+
+#[test]
+fn enter_inside_an_ordered_items_text_numbers_nothing() {
+    assert_eq!(
+        entered("1. a b c\n2. e d-[f]>\n3. g h i\n"),
+        "1. a b c\n2. e d\n   -[f]>\n3. g h i\n"
+    );
+}
+
+#[test]
+fn enter_inside_the_text_of_a_task_item_in_a_quote_keeps_the_quote() {
+    assert_eq!(entered("> - [ ] a-[b]>\n"), "> - [ ] a\n>       -[b]>\n");
+}
+
+#[test]
+fn enter_before_trailing_blanks_starts_the_next_item() {
+    assert_eq!(entered("1. a-[ ]>\n"), "1. a\n2. -[ ]>\n");
 }
 
 #[test]
@@ -247,8 +265,8 @@ fn a_dot_repeated_open_undoes_its_renumbering_first() {
 }
 
 #[test]
-fn two_cursors_on_one_item_line_each_start_an_item() {
-    assert_eq!(entered("- a-[b]>c-{d}>\n"), "- a\n- -[b]>c\n- -{d}>\n");
+fn two_cursors_inside_one_items_text_each_carry_onto_a_line_of_it() {
+    assert_eq!(entered("- a-[b]>c-{d}>\n"), "- a\n  -[b]>c\n  -{d}>\n");
 }
 
 #[test]

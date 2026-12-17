@@ -25,7 +25,10 @@ runs.
 `md-lists/next-prefix` copies the prefix, with each marker before the last turned into
 blanks (`1. - foo` gives `   - `), the last marker keeping its bullet or taking the new
 number, and a task box becoming `[ ]`. Enter continues a line only for a cursor past its
-prefix.
+prefix, and starts the next item only when nothing but blanks follow the cursor
+(`md-lists/at-end?`). A cursor inside the text gets `md-lists/continuation-prefix`
+instead: the prefix with its markers and task box blanked and its `>` kept, so the text it
+carries over stays a line of the item, lined up with its text.
 
 ## Ending a list
 

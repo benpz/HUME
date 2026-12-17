@@ -38,7 +38,12 @@
                            heads)])
           (if (every (lambda (item) (and item (md-lists/empty? item))) items)
               (edit-text! pane (map md-lists/ended-edit items))
-              (let ([prefixes (md-lists/next-prefixes items (md-lists/numbered-lists groups reader) 'after)])
+              (let* ([ends (map (lambda (item head) (and item (md-lists/at-end? item head) item)) items heads)]
+                     [prefixes (map (lambda (item end prefix)
+                                      (if end prefix (and item (md-lists/continuation-prefix item))))
+                                    items
+                                    ends
+                                    (md-lists/next-prefixes ends (md-lists/numbered-lists groups reader) 'after))])
                 (insert-key! pane "enter")
                 (edit-text! pane (md-lists/prefix-edits pane prefixes)))))
         (insert-key! pane "enter"))))
