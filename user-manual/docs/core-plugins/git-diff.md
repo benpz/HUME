@@ -19,14 +19,16 @@ Requires `core:stdlib` loaded first.
 | Command | Effect |
 |---------|--------|
 | `:toggle-git-signs [ref]` | Toggle gutter signs for the current buffer |
+| `git-diff/toggle-git-signs` | The same without a ref, as an editor command you can bind to a key |
 | `:toggle-inline-diff [ref]` | Toggle inline rendering (virtual deleted lines, word highlights, background tint) for the current buffer |
+| `git-diff/toggle-inline-diff` | The same without a ref, as an editor command you can bind to a key |
 
-- Both take an optional git ref, e.g. `:toggle-inline-diff HEAD~2`, and Tab-complete branches and tags from the current buffer's repo.
+- The typed commands take an optional git ref, e.g. `:toggle-inline-diff HEAD~2`, and Tab-complete branches and tags from the current buffer's repo.
 - Giving a ref always turns that rendering on and points it at that ref. The two commands share the ref, and it sticks across a later bare toggle off and on.
 - A file git doesn't track (untracked, new, or outside a repo) shows no diff.
 - A commit or checkout made outside HUME shows when you switch back to the buffer or HUME regains focus.
 
-Both are typed commands, with no keys bound by default. Each has an editor-command twin, without the ref argument, that you can bind to a key:
+The plugin ships no key. Bind the editor commands in your `init.scm`:
 
 ```scheme
 (bind-key! 'normal "space i" "git-diff/toggle-inline-diff")

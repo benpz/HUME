@@ -1,11 +1,18 @@
 # core:classic-paste
 
-GUI-style paste, if you'd rather keep the clipboard on its own keys:
-
-- `p` / `P` paste the kill ring.
-- `Ctrl-v` / `Ctrl-Shift-v` paste the system clipboard (`Ctrl-Shift-v` needs the kitty protocol).
-- [`clipboard-joins-ring`](../reference/settings.md) is set to `never`, so copied text stays off the kill ring. A `clipboard-joins-ring` you set yourself wins.
+GUI-style paste, if you'd rather keep the clipboard on its own keys. It rebinds `p` and `P` to paste the kill ring, and binds `Ctrl-v` and `Ctrl-Shift-v` to paste the system clipboard.
 
 ```scheme
 (load-plugin! "core:classic-paste")
 ```
+
+It also sets [`clipboard-joins-ring`](../reference/settings.md) to `never`, so copied text stays off the kill ring. A `clipboard-joins-ring` you set yourself wins.
+
+## Commands
+
+| Command | Key | Effect |
+|---------|-----|--------|
+| `classic-paste/ring-after` | `p` | Paste the kill ring after the selection |
+| `classic-paste/ring-before` | `P` | Paste the kill ring before the selection |
+| `classic-paste/clipboard-after` | `Ctrl-v` | Paste the system clipboard after the selection |
+| `classic-paste/clipboard-before` | `Ctrl-Shift-v` | Paste the system clipboard before the selection. The key needs the kitty protocol |

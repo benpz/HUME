@@ -9,10 +9,20 @@ Vim keys: `$`, `^`, `0`, `C` and `D` (change/delete to end of line), `Ctrl-6` (a
 
 Requires `core:stdlib` loaded first.
 
-By default (`'smart`), `C` is context-sensitive. On a bare cursor with no count it changes to end of line, as in Vim. With a real selection or any count prefix (e.g. `3C`), it runs HUME's own `copy-selection-on-next-line`, so that command stays reachable. Change this with `#:config`:
+## Commands
+
+| Command | Key | Effect |
+|---------|-----|--------|
+| `vim-keybind/change-to-eol` | `C`, with `'change-to-eol` set to `'on` | Change from the cursor to the end of the line |
+| `vim-keybind/change-to-eol-or-copy-line` | `C` | On a bare cursor with no count, change to the end of the line, as in Vim. With a real selection or any count prefix (e.g. `3C`), run HUME's own `copy-selection-on-next-line`, so that command stays reachable |
+| `vim-keybind/delete-to-eol` | `D` | Delete from the cursor to the end of the line |
+
+## Configuration
+
+`'change-to-eol` chooses what `C` runs. The default, `'smart`, binds `vim-keybind/change-to-eol-or-copy-line`; `'on` binds `vim-keybind/change-to-eol`; `'off` leaves `C` alone:
 
 ```scheme
 (load-plugin! "core:vim-keybind" #:config (hash 'change-to-eol 'on))
 ```
 
-`'on` always changes to end of line; `'off` leaves `C` alone. Every value needs `core:stdlib`.
+Every value needs `core:stdlib`.

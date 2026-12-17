@@ -186,7 +186,7 @@ Press `g` then a second key. Each names a destination: a place in the buffer or,
 | `g v` / `g V` | `goto-next-value` / `goto-prev-value` |  | Next/previous array/tuple/struct value |
 | `g x` / `g X` | `goto-next-tag` / `goto-prev-tag` |  | Next/previous tag pair |
 
-The structural pairs need a grammar that supports them, except `g x`/`g X`, which fall back to a plain-text scan. See [Moving Around](../moving-around.md#structural-navigation). `core:lsp` adds more keys under `g`; see [Keys added by core plugins](#keys-added-by-core-plugins).
+The structural pairs need a grammar that supports them, except `g x`/`g X`, which fall back to a plain-text scan. See [Moving Around](../moving-around.md#structural-navigation). [`core:lsp`](../core-plugins/lsp.md#commands) adds more keys under `g`.
 
 ## Edit prefix (`G`)
 
@@ -201,7 +201,7 @@ Press `G` then a second key. `G` holds edits of the selected text, where `g` hol
 | `G A` | `increment-sequence` |  | Add the count to the first selection's number or date, twice the count to the second's, and so on |
 | `G S` | `decrement-sequence` |  | Subtract in the same way as `G A` |
 
-`core:lsp` adds `G R` (rename); see [Keys added by core plugins](#keys-added-by-core-plugins).
+[`core:lsp`](../core-plugins/lsp.md#commands) adds `G R` (rename).
 
 ## View prefix (`z`)
 
@@ -218,7 +218,7 @@ Press `z` then a second key:
 | `z O` | `open-all-folds` |  | Open every fold |
 | `z C` | `close-all-folds` |  | Close every fold |
 
-`core:pickers` and `core:lsp` add more keys under `z`; see [Keys added by core plugins](#keys-added-by-core-plugins).
+[`core:pickers`](../core-plugins/pickers.md#commands) and [`core:lsp`](../core-plugins/lsp.md#commands) add more keys under `z`.
 
 ## Pane prefix (`Ctrl-p`)
 
@@ -414,19 +414,4 @@ Any other key dismisses the question and then works as usual.
 
 These keys exist once the plugin has loaded: `core:lsp`'s the first time a buffer gets a language, every other plugin's at startup. No core plugin loads unless your `init.scm` loads it. See [Core Plugins](../core-plugins.md).
 
-| Plugin | Key | Action |
-|--------|-----|--------|
-| `core:lsp` | `g d` / `g D` | Go to definition / declaration |
-| `core:lsp` | `g y` / `g i` | Go to type definition / implementation |
-| `core:lsp` | `g n` / `g p` | Next / previous diagnostic |
-| `core:lsp` | `K` | Hover |
-| `core:lsp` | `z r` | References |
-| `core:lsp` | `z a` | Code actions |
-| `core:lsp` | `z s` / `z S` | Document / workspace symbols |
-| `core:lsp` | `G R` | Rename |
-| `core:pickers` | `z f` | Pick a file |
-| `core:pickers` | `z b` | Pick an open buffer |
-| `core:pickers` | `z m` | Pick a modified file in the git repository |
-| `core:pickers` | `H` | Pick an editor command and run it |
-
-[`core:vim-keybind`](../core-plugins/vim-keybind.md) and [`core:classic-paste`](../core-plugins/classic-paste.md) change existing keys instead; each one's page lists them.
+Each plugin's page lists its keys with its commands: [`core:lsp`](../core-plugins/lsp.md#commands) and [`core:pickers`](../core-plugins/pickers.md#commands) add keys, and [`core:vim-keybind`](../core-plugins/vim-keybind.md#commands) and [`core:classic-paste`](../core-plugins/classic-paste.md#commands) change existing ones.
