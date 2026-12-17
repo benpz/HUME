@@ -43,19 +43,24 @@ jobs:
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-      # The manual includes runtime files by a path relative to its own
-      # source dir, so the tag's copies are extracted in the repo's layout.
-      - name: Check out release channel docs
+      # The release channel is the tag's own manual: its config, theme and
+      # pages, built with its own dependencies. The manual includes runtime
+      # files by a path relative to its source dir, so the tag's copies are
+      # extracted in the repo's layout.
+      - name: Check out release channel manual
         run: |
-          rm -rf user-manual/docs-release
-          mkdir user-manual/docs-release
-          git archive "${{ steps.release.outputs.tag }}" user-manual/docs runtime/init.scm.example | tar -x -C user-manual/docs-release
+          rm -rf user-manual/release
+          mkdir user-manual/release
+          git archive "${{ steps.release.outputs.tag }}" user-manual runtime/init.scm.example | tar -x -C user-manual/release
+
+      - name: Install release channel dependencies
+        working-directory: user-manual/release/user-manual
+        run: npm ci
 
       - name: Build release channel
-        working-directory: user-manual
+        working-directory: user-manual/release/user-manual
         env:
           DOCS_CHANNEL: release
-          DOCS_SRC: docs-release/user-manual/docs
           DOCS_BASE: /HUME/
           DOCS_OUT: .vitepress/dist-release
           DOCS_RELEASE_TAG: ${{ steps.release.outputs.tag }}
@@ -75,7 +80,7 @@ jobs:
         run: |
           rm -rf site
           mkdir -p site/nightly
-          cp -R .vitepress/dist-release/. site/
+          cp -R release/user-manual/.vitepress/dist-release/. site/
           cp -R .vitepress/dist-nightly/. site/nightly/
 
       - name: Upload artifact

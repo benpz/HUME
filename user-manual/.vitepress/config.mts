@@ -1,15 +1,12 @@
-import { existsSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
-import type { DefaultTheme } from 'vitepress'
 
-// Two channels are deployed from this one config: the latest tagged release
-// (default, served at the site root) and nightly (built from the working
-// tree, served under /nightly/). CI sets these env vars per build; `npm run
-// dev`/`npm run build` with none set reproduces today's single-channel site.
+// Two channels are deployed: the latest tagged release (served at the site
+// root) and nightly (built from the working tree, served under /nightly/).
+// CI builds the release channel with the tag's own copy of this directory,
+// so its config, sidebar and pages always match, and passes it these env
+// vars: renaming one breaks the build of every tag that predates the rename.
+// `npm run dev`/`npm run build` with none set builds a single nightly site.
 const channel = process.env.DOCS_CHANNEL ?? 'nightly'
-const srcDir = process.env.DOCS_SRC ?? 'docs'
 const outDir = process.env.DOCS_OUT ?? '.vitepress/dist'
 const base = process.env.DOCS_BASE ?? '/HUME/'
 const releaseTag = process.env.DOCS_RELEASE_TAG ?? 'latest release'
@@ -20,31 +17,12 @@ const releaseTag = process.env.DOCS_RELEASE_TAG ?? 'latest release'
 const releaseLink = channel === 'release' ? '/' : 'https://cvlmtg.github.io/HUME/'
 const nightlyLink = channel === 'nightly' ? '/' : 'https://cvlmtg.github.io/HUME/nightly/'
 
-const root = fileURLToPath(new URL('..', import.meta.url))
-
-// The release build pairs main's sidebar (this file) with an older tag's
-// docs/, so a page added since the tag would otherwise dangle. Prune it.
-function pageExists(link: string): boolean {
-  const file = link === '/' ? 'index.md' : `${link.slice(1)}.md`
-  return existsSync(resolve(root, srcDir, file))
-}
-
-function pruneSidebar(items: DefaultTheme.SidebarItem[]): DefaultTheme.SidebarItem[] {
-  return items.flatMap((item) => {
-    const pruned = item.items ? pruneSidebar(item.items) : []
-    if (pruned.length > 0) return [{ ...item, items: pruned }]
-    // An entry whose children were all pruned stays as a plain link to its own page.
-    if (item.link) return pageExists(item.link) ? [{ ...item, items: undefined, collapsed: undefined }] : []
-    return item.items ? [] : [item]
-  })
-}
-
 export default defineConfig({
   title: 'HUME',
   description: 'User manual for HUME — a modal text editor for the terminal',
 
   base,
-  srcDir,
+  srcDir: 'docs',
   outDir,
   // light + dark toggle (default). Use 'dark' to default to dark mode.
   appearance: true,
@@ -90,7 +68,7 @@ export default defineConfig({
       },
     ],
 
-    sidebar: pruneSidebar([
+    sidebar: [
       { text: 'Home', link: '/' },
       {
         text: 'Getting Started',
@@ -194,7 +172,7 @@ export default defineConfig({
           { text: 'Standard Library', link: '/reference/standard-library' },
         ],
       },
-    ]),
+    ],
 
     socialLinks: [
       { icon: 'github', link: 'https://github.com/cvlmtg/HUME' },
