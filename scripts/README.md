@@ -80,6 +80,14 @@ It rewrites the VitePress-only markup the manual uses:
 | `<img>`, `<div align="center">` | dropped |
 | `<<< @/path{lang}` | a `lang` fence holding the file |
 
+It also lays a page out for an 80-column terminal, so it reads without Markdown rendering. Headings stay as written:
+
+| Source | Compiled |
+|---|---|
+| a table | a block per row: `#### <first cell>`, then a `Header: value` line for each non-empty middle cell, then the last cell as a paragraph; `\|` reads as `|` |
+
+`core:help` finds a name by these blocks (`runtime/plugins/core/help/README.md`).
+
 Fenced code and code spans stay as written. Any other HTML tag, `{.attribute}` or `:::`
 line stops it with the page and line, so a page that uses new markup fails the staging, and
 the unit test that compiles the whole manual, until this script handles it. Tests:

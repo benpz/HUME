@@ -1,7 +1,6 @@
-;;; core:help — lib/index.scm: the names the manual defines. See README.md's "Lookup".
+;;; core:help — lib/index.scm: the blocks of the manual's pages, and the names they define. See README.md's "Lookup".
 
 (define help/folders '("reference" "core-plugins"))
-(define help/defining-headers '("Command" "Call" "Option" "Element"))
 
 (define-record-type <help/place>
   (help/make-place page title line)
@@ -37,16 +36,25 @@
           [(char=? (string-ref s i) ch) i]
           [else (loop (+ i 1))])))
 
-;;; The trimmed cells of the table row `line`, split at each `|` not
-;;; escaped as `\|`.
-(define (help/cells line)
-  (let ([n (string-length line)])
-    (let loop ([i 1] [start 1] [cells '()])
-      (cond [(>= i n)
-             (reverse (map string-trim-both (if (< start n) (cons (substring line start n) cells) cells)))]
-            [(char=? (string-ref line i) #\\) (loop (+ i 2) start cells)]
-            [(char=? (string-ref line i) #\|) (loop (+ i 1) (+ i 1) (cons (substring line start i) cells))]
-            [else (loop (+ i 1) start cells)]))))
+;;; The text of each code span in `text`. A span opens with a run of
+;;; backticks and closes at the next run as long; a space at both of its ends
+;;; is stripped, as in `` `` m a ` `` ``.
+(define (help/code-spans text)
+  (let loop ([i 0] [spans '()])
+    (let* ([open (help/index-from text #\` i)]
+           [run (and open (help/backticks text open))]
+           [close (and open (help/backtick-run text (+ open run) run))])
+      (cond
+        [close
+         (let* ([span (substring text (+ open run) close)]
+                [n (string-length span)]
+                [span (if (and (> n 2) (char=? (string-ref span 0) #\space)
+                               (char=? (string-ref span (- n 1)) #\space))
+                          (substring span 1 (- n 1))
+                          span)])
+           (loop (+ close run) (cons span spans)))]
+        [open (loop (+ open run) spans)]
+        [else (reverse spans)]))))
 
 (define (help/backticks s i)
   (let loop ([j i])
@@ -59,34 +67,6 @@
          (let ([run (help/backticks s at)])
            (if (= run n) at (help/backtick-run s (+ at run) n))))))
 
-;;; `s` with each `\|` read as `|`, as a table cell's code span reads.
-(define (help/unescape-pipes s)
-  (let loop ([chars (string->list s)] [out '()])
-    (cond [(null? chars) (list->string (reverse out))]
-          [(and (char=? (car chars) #\\) (pair? (cdr chars)) (char=? (cadr chars) #\|))
-           (loop (cddr chars) (cons #\| out))]
-          [else (loop (cdr chars) (cons (car chars) out))])))
-
-;;; The text of each code span in `cell`. A span opens with a run of
-;;; backticks and closes at the next run as long; a space at both of its ends
-;;; is stripped, as in `` `` m a ` `` ``.
-(define (help/code-spans cell)
-  (let loop ([i 0] [spans '()])
-    (let* ([open (help/index-from cell #\` i)]
-           [run (and open (help/backticks cell open))]
-           [close (and open (help/backtick-run cell (+ open run) run))])
-      (cond
-        [close
-         (let* ([text (substring cell (+ open run) close)]
-                [n (string-length text)]
-                [text (if (and (> n 2) (char=? (string-ref text 0) #\space)
-                               (char=? (string-ref text (- n 1)) #\space))
-                          (substring text 1 (- n 1))
-                          text)])
-           (loop (+ close run) (cons (help/unescape-pipes text) spans)))]
-        [open (loop (+ open run) spans)]
-        [else (reverse spans)]))))
-
 (define (help/drop-prefix prefix s)
   (if (string-prefix? prefix s) (substring s (string-length prefix) (string-length s)) s))
 
@@ -94,8 +74,10 @@
 (define (help/name text)
   (let* ([trimmed (string-trim-both text)]
          [typed? (string-prefix? ":" trimmed)]
-         [word (let ([s (help/drop-prefix ":" trimmed)])
-                 (substring s 0 (or (help/index-from s #\space 0) (string-length s))))]
+         [word (if typed?
+                   (let ([s (help/drop-prefix ":" trimmed)])
+                     (substring s 0 (or (help/index-from s #\space 0) (string-length s))))
+                   trimmed)]
          [word (if (and typed? (> (string-length word) 1) (string-suffix? "!" word))
                    (substring word 0 (- (string-length word) 1))
                    word)]
@@ -104,75 +86,110 @@
         (substring word 1 (- (string-length word) 1))
         word)))
 
-(define (help/table-line? line) (string-prefix? "|" line))
-
-(define (help/separator? line)
-  (and (help/table-line? line)
-       (let ([rest (string-trim-both (substring line 1 (string-length line)))])
-         (or (string-prefix? "-" rest) (string-prefix? ":-" rest)))))
-
 (define (help/fence? line) (string-prefix? "```" (string-trim-both line)))
 
+;;; The text of the page's level 1 heading, or `page`.
 (define (help/page-title lines page)
   (let ([heading (find (lambda (line) (string-prefix? "# " line)) lines)])
-    (if heading (substring heading 2 (string-length heading)) page)))
+    (if heading (string-trim-both (substring heading 2 (string-length heading))) page)))
 
-;;; A table row: its 0-based line, its table's header cells, its own cells
-;;; and the text of the heading above it, or `#f`.
-(define-record-type <help/row>
-  (help/make-row line header cells heading)
-  help/row?
-  (line help/row-line)
-  (header help/row-header)
-  (cells help/row-cells)
-  (heading help/row-heading))
+;;; The term of the block marker `line`, `#### term`, or `#f`.
+(define (help/marker-term line)
+  (and (string-prefix? "#### " line)
+       (let ([term (string-trim-both (substring line 5 (string-length line)))])
+         (and (not (string-null? term)) term))))
 
-;;; The table rows of `lines`, those in a code block left out.
-(define (help/rows lines)
-  (let loop ([rest lines] [at 0] [fence? #f] [header #f] [heading #f] [rows '()])
-    (if (null? rest)
-        (reverse rows)
-        (let ([line (car rest)])
-          (cond
-            [(help/fence? line) (loop (cdr rest) (+ at 1) (not fence?) #f heading rows)]
-            [fence? (loop (cdr rest) (+ at 1) #t #f heading rows)]
-            [(and (not header) (help/table-line? line) (pair? (cdr rest)) (help/separator? (cadr rest)))
-             (loop (cddr rest) (+ at 2) #f (help/cells line) heading rows)]
-            [(and header (help/table-line? line))
-             (loop (cdr rest) (+ at 1) #f header heading
-                   (cons (help/make-row at header (help/cells line) heading) rows))]
-            [else (loop (cdr rest) (+ at 1) #f #f (or (help/heading-text line) heading) rows)])))))
+;;; The `label . value` pairs of a block's label lines, `Label: value`.
+(define (help/labels lines)
+  (let loop ([rest lines] [labels '()])
+    (let* ([line (and (pair? rest) (car rest))]
+           [colon (and line (string-contains line ": "))])
+      (if (and colon (not (help/index-from (substring line 0 colon) #\` 0)))
+          (loop (cdr rest)
+                (cons (cons (substring line 0 colon) (substring line (+ colon 2) (string-length line))) labels))
+          (reverse labels)))))
 
-;;; The cell of `row` under the header `name`, or `#f`.
-(define (help/row-cell row name)
-  (let ([at (list-index (lambda (header) (equal? header name)) (help/row-header row))])
-    (and at (< at (length (help/row-cells row))) (list-ref (help/row-cells row) at))))
+;;; A block: its 0-based marker line, its term, its labels, its position in
+;;; the page's blocks and the text of the heading above it, or `#f`.
+(define-record-type <help/block>
+  (help/make-block line term labels ordinal heading)
+  help/block?
+  (line help/block-line)
+  (term help/block-term)
+  (labels help/block-labels)
+  (ordinal help/block-ordinal)
+  (heading help/block-heading))
 
-;;; `definitions` in line order, with each run of them on one line or
-;;; consecutive lines naming one key, its `key` of a definition, kept at its
-;;; first.
-(define (help/first-of-runs definitions key line)
+;;; The place of `block` on `page`, titled by the page's `title` and the
+;;; heading above the block, unless that heading is the title.
+(define (help/block-place page title block)
+  (let ([heading (help/block-heading block)])
+    (help/make-place page
+                     (if (and heading (not (equal? heading title)))
+                         (string-append title " › " heading)
+                         title)
+                     (help/block-line block))))
+
+(define (help/block-label block name)
+  (let ([label (assoc name (help/block-labels block))])
+    (and label (cdr label))))
+
+;;; The blocks of `lines`, those in a code block left out. A block's labels
+;;; are the first paragraph after its marker.
+(define (help/blocks lines)
+  (let ([headings (fold (lambda (heading map) (hashmap-set map (car heading) (cdr heading)))
+                        (hashmap (make-default-comparator))
+                        (help/headings lines))])
+    (let loop ([rest lines] [at 0] [fence? #f] [heading #f] [blocks '()])
+      (if (null? rest)
+          (reverse blocks)
+          (let* ([line (car rest)]
+                 [term (and (not fence?) (help/marker-term line))])
+            (cond
+              [(help/fence? line) (loop (cdr rest) (+ at 1) (not fence?) heading blocks)]
+              [term
+               (let ([after (if (and (pair? (cdr rest)) (string-null? (string-trim-both (cadr rest))))
+                                (cddr rest)
+                                (cdr rest))])
+                 (loop (cdr rest) (+ at 1) #f heading
+                       (cons (help/make-block at term (help/labels after) (length blocks) heading) blocks)))]
+              [else (loop (cdr rest) (+ at 1) fence?
+                          (or (hashmap-ref/default headings at #f) heading) blocks)]))))))
+
+;;; Whether `block` is a key's own block that names the command it runs,
+;;; which that command's own block covers.
+(define (help/names-command? block)
+  (let ([command (help/block-label block "Command")])
+    (and command (pair? (help/code-spans command)))))
+
+;;; `definitions` in page order, with each run of them in one block or
+;;; consecutive blocks under one heading naming one key, its `key` of a
+;;; definition, kept at its first. `block` reads a definition's block.
+(define (help/first-of-runs definitions key block)
   (let loop ([rest definitions] [last (hashmap (make-default-comparator))] [kept '()])
     (if (null? rest)
         (reverse kept)
         (let* ([definition (car rest)]
+               [this (block definition)]
                [before (hashmap-ref/default last (key definition) #f)]
-               [continues? (and before (<= (- (line definition) 1) before))])
+               [continues? (and before
+                                (<= (- (help/block-ordinal this) 1) (help/block-ordinal before))
+                                (equal? (help/block-heading before) (help/block-heading this)))])
           (loop (cdr rest)
-                (hashmap-set last (key definition) (line definition))
+                (hashmap-set last (key definition) this)
                 (if continues? kept (cons definition kept)))))))
 
-;;; The `(name . line)` definitions of `lines`.
+;;; The `(name . block)` definitions of `lines`.
 (define (help/definitions lines)
   (help/first-of-runs
-    (append-map (lambda (row)
-                  (if (member (car (help/row-header row)) help/defining-headers)
+    (append-map (lambda (block)
+                  (if (help/names-command? block)
+                      '()
                       (filter-map (lambda (span)
                                     (let ([name (help/name span)])
-                                      (and (not (string-null? name)) (cons name (help/row-line row)))))
-                                  (help/code-spans (car (help/row-cells row))))
-                      '()))
-                (help/rows lines))
+                                      (and (not (string-null? name)) (cons name block))))
+                                  (help/code-spans (help/block-term block)))))
+                (help/blocks lines))
     car cdr))
 
 (define help/*index* (box #f))
@@ -209,7 +226,7 @@
   (or (unbox help/*index*)
       (let ([index (help/build-index help/definitions car
                                      (lambda (page title definition)
-                                       (help/make-place page title (cdr definition))))])
+                                       (help/block-place page title (cdr definition))))])
         (set-box! help/*index* index)
         index)))
 

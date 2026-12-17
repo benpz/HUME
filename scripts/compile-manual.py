@@ -5,9 +5,10 @@ Usage: compile-manual.py <docs-dir> <dest-dir>
 
 Rewrites the VitePress-only markup the manual uses into Markdown a terminal
 editor can show, and writes every page to the same relative path under
-<dest-dir>, which must not exist yet. Markup it does not know stops it with
-the page and line, so a new construct in the manual is handled here before a
-release ships it.
+<dest-dir>, which must not exist yet. Each table row becomes a block under a
+level 4 heading, laid out to read on an 80-column screen. Markup it does not
+know stops it with the page and line, so a new construct in the manual is
+handled here before a release ships it.
 """
 
 import re
@@ -22,6 +23,9 @@ INCLUDE = re.compile(r"^<<<\s+@/(\S+?)\{(\w+)\}\s*$")
 IMAGE = re.compile(r"^\s*<img\s[^>]*>\s*$")
 LEFTOVER = re.compile(r"<[A-Za-z!/][^>]*>?|\{\.[\w-]+\}|^\s*:::")
 DEMO_TOKEN = re.compile(r'<span class="(sel|head)">|</span>|&nbsp;|[<&]|[^<&]+')
+TABLE_SEPARATOR = re.compile(r"^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$")
+CELL_BORDER = re.compile(r"(?<!\\)\|")
+ROW_HEADING = re.compile(r"^#{4}\s")
 
 BOX_TITLES = {"info": "Info", "tip": "Tip", "warning": "Warning", "danger": "Danger"}
 SELECTION_OPEN, SELECTION_CLOSE = "«", "»"
@@ -114,6 +118,34 @@ def key_demo(lines, where):
     return out
 
 
+def cells(row):
+    """The trimmed cells of the table row `row`, each `\\|` read as `|`."""
+    inner = row.strip()
+    inner = inner[1:] if inner.startswith("|") else inner
+    inner = inner[:-1] if inner.endswith("|") and not inner.endswith("\\|") else inner
+    return [cell.strip().replace("\\|", "|") for cell in CELL_BORDER.split(inner)]
+
+
+def table_blocks(header, rows):
+    """Each row as a level 4 heading naming its first cell, a line for each
+    middle cell labelled by its header, and its last cell as a paragraph."""
+    out = []
+    for row in rows:
+        row = row + [""] * (len(header) - len(row))
+        labels = [f"{header[i]}: {row[i]}" for i in range(1, len(header) - 1) if row[i]]
+        description = row[len(header) - 1] if len(header) > 1 else ""
+        if out:
+            out.append("")
+        out += [f"#### {row[0]}", ""]
+        if labels:
+            out += labels + [""]
+        if description:
+            out.append(description)
+        if out[-1] == "":
+            out.pop()
+    return out
+
+
 def compile_page(text, src_dir, name):
     lines = text.splitlines()
     out = []
@@ -127,6 +159,10 @@ def compile_page(text, src_dir, name):
             out.append(f"> {line}" if line else ">")
         else:
             out.append(line)
+
+    def blank_line_before():
+        if out and out[-1].strip() not in ("", ">"):
+            emit("")
 
     while i < len(lines):
         line = lines[i]
@@ -196,6 +232,26 @@ def compile_page(text, src_dir, name):
             for part in [f"```{include.group(2)}", *body.split("\n"), "```"]:
                 emit(part)
             continue
+        if line.lstrip().startswith("|") and i < len(lines) and TABLE_SEPARATOR.match(lines[i]):
+            rows = []
+            at = i - 1
+            i += 1
+            while i < len(lines) and lines[i].lstrip().startswith("|"):
+                rows.append(lines[i])
+                i += 1
+            parsed = []
+            for offset, row in [(at, line)] + [(at + 2 + n, row) for n, row in enumerate(rows)]:
+                row = inline(row)
+                check(row, f"{name}:{offset + 1}")
+                parsed.append(cells(row))
+            blank_line_before()
+            for block_line in table_blocks(parsed[0], parsed[1:]):
+                emit(block_line)
+            if i < len(lines) and lines[i].strip():
+                emit("")
+            continue
+        if ROW_HEADING.match(line):
+            raise ManualError(f"{where}: a level 4 heading, the level a help page gives a table row")
         line = inline(line)
         check(line, where)
         emit(line)

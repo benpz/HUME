@@ -1,6 +1,6 @@
 # core:help
 
-`:help` shows this manual inside HUME: the entry for a command, an editor function, a setting, a statusline element or a key, in a read-only `[help]` buffer with the cursor on its row.
+`:help` shows this manual inside HUME: the entry for a command, an editor function, a setting, a statusline element or a key, in a read-only `[help]` buffer with the cursor on it.
 
 ```scheme
 (load-plugin! "core:stdlib")
@@ -21,7 +21,7 @@ A name in more than one place, such as `theme`, which is both a typed command an
 
 ## Looking up a key
 
-`:help` also takes a key, written the way `bind-key!` takes it or as the keys you type: `:help g d`, `:help gd`, `:help ctrl-a` and `:help c-a` all work. It shows the entry for the command the key runs, with the key in its Default key column. A key that runs no command, such as `Esc` in a picker, shows its row in [Default Keys](../reference/default-keys.md).
+`:help` also takes a key, written the way `bind-key!` takes it or as the keys you type: `:help g d`, `:help gd`, `:help ctrl-a` and `:help c-a` all work. It shows the entry for the command the key runs, the one whose default key it is. A key that runs no command, such as `Esc` in a picker, shows its entry in [Default Keys](../reference/default-keys.md).
 
 - A key with several uses, such as `Enter`, opens a picker of them, each with the screen or the command it belongs to.
 - A key your configuration binds is found too. When it runs a command other than its default one, the picker offers both, marked "default" and "current".
@@ -29,11 +29,13 @@ A name in more than one place, such as `theme`, which is both a typed command an
 
 ## Where it opens
 
-The help buffer opens in a new pane below the one you are in, so the pages' tables keep the full width, and `:q` closes that pane. A pane of the current tab already showing help is reused instead.
+The help buffer opens in a new pane below the one you are in, so a page keeps the full width, and `:q` closes that pane. A pane of the current tab already showing help is reused instead.
 
 ## Inside a help page
 
 In a help page, `Enter` follows the link under the cursor, and `Ctrl-o` and `Ctrl-i` go back and forward: see [Commands](#commands). The fold keys do nothing there. A web address opens in your browser. Going back and forward also covers pages you opened with `:help`. The history starts afresh once you close the help buffer.
+
+A help page is laid out to read on an 80-column screen. Each row of a table on this website is a block in a help page: a heading naming it, then the row's other columns, each on a line headed by its column's name, then its description. Long lines wrap at their indent, whatever your `wrap-mode`.
 
 The page is Markdown: install the `markdown` grammar for its highlighting. With [`core:markdown`](markdown.md) loaded, it is drawn without its syntax.
 

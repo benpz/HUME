@@ -35,6 +35,7 @@
     (set-box! help/*buffer* shown)
     (set-box! help/*page* (car place))
     (set-buffer-option! shown "language" "markdown")
+    (set-buffer-option! shown "wrap-mode" "indent")
     (attach-keymap! shown help/keymap)
     (goto-location! shown (hash 'target shown 'char-offset (line->char-offset shown (cdr place))))))
 
@@ -74,20 +75,26 @@
                                                          'end-char (selection-end-char sel))))))])
     (and text (string-trim-both text))))
 
-;;; Show the places `text` names as a name and as a key: one opens, several
-;;; open a picker.
+;;; Show the places `text` names as a name and as a key, a place found as
+;;; both counted once: one opens, several open a picker.
 (define (help/look-up! pane text)
   (let* ([name (help/name text)]
          [keys (help/query-keys text)]
          [named (map (lambda (place) (cons name place)) (help/places name))])
     (let-values ([(keyed undocumented) (if keys (help/key-entries pane keys) (values '() '()))])
-      (let ([entries (append named keyed)])
+      (let ([entries (append named
+                             (remove (lambda (entry)
+                                       (any (lambda (name) (help/same-place? (cdr name) (cdr entry))) named))
+                                     keyed))])
         (cond
           [(and (pair? entries) (pair? (cdr entries))) (help/pick! pane entries)]
           [(pair? entries) (help/open-place! pane (cdar entries))]
           [(pair? undocumented)
            (error (string-append "help: " keys " runs " (car undocumented) ", which has no manual entry"))]
           [else (error (string-append "help: no manual entry for " text))])))))
+
+(define (help/same-place? a b)
+  (and (equal? (help/place-page a) (help/place-page b)) (= (help/place-line a) (help/place-line b))))
 
 (define (help/open-place! pane place)
   (help/visit! pane (cons (help/place-page place) (help/place-line place))))

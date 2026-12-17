@@ -62,50 +62,37 @@
       (and (not (string-index text char-whitespace?))
            (help/parse-keys (string-join (map string (string->list text)) " ")))))
 
-;;; The keys a cell's code spans name, a span naming none skipped.
-(define (help/cell-keys cell)
-  (filter-map help/parse-keys (help/code-spans cell)))
+;;; The keys the code spans of `text` name, a span naming none skipped.
+(define (help/text-keys text)
+  (filter-map help/parse-keys (help/code-spans text)))
 
-;;; The `(keys line command heading)` key definitions of `lines`, `command`
-;;; `#f` for a row naming none.
+;;; The `(keys block command)` key definitions of `lines`: a block's
+;;; `Default key` names keys of its command, and the term of a block that
+;;; names no command names keys of its own, `command` `#f`.
 (define (help/key-definitions lines)
   (help/first-of-runs
     (append-map
-      (lambda (row)
-        (let ([first-header (car (help/row-header row))]
-              [definitions-of (lambda (cell command)
-                        (map (lambda (keys) (list keys (help/row-line row) command (help/row-heading row)))
-                             (help/cell-keys cell)))])
-          (cond
-            [(and (equal? first-header "Command") (help/row-cell row "Default key"))
-             => (lambda (cell)
-                  (let ([names (map help/name (help/code-spans (car (help/row-cells row))))])
-                    (if (pair? names) (definitions-of cell (car names)) '())))]
-            [(member first-header '("Key" "Sequence"))
-             (let ([command (help/row-cell row "Command")])
-               (if (and command (pair? (help/code-spans command)))
-                   '()
-                   (definitions-of (car (help/row-cells row)) #f)))]
-            [else '()])))
-      (help/rows lines))
+      (lambda (block)
+        (let ([definitions-of (lambda (text command)
+                                (map (lambda (keys) (list keys block command)) (help/text-keys text)))]
+              [default-key (help/block-label block "Default key")]
+              [names (map help/name (help/code-spans (help/block-term block)))])
+          (append
+            (if (and default-key (pair? names)) (definitions-of default-key (car names)) '())
+            (if (help/names-command? block) '() (definitions-of (help/block-term block) #f)))))
+      (help/blocks lines))
     car cadr))
 
 (define help/*key-index* (box #f))
 
 ;;; Every key the manual names, each with its `(command . place)` entries in
-;;; page order. A row naming no command is titled by its page and heading.
+;;; page order.
 (define (help/key-index)
   (or (unbox help/*key-index*)
       (let ([index (help/build-index
                      help/key-definitions car
                      (lambda (page title definition)
-                       (let ([heading (list-ref definition 3)])
-                         (cons (list-ref definition 2)
-                               (help/make-place page
-                                                (if (and heading (not (list-ref definition 2)))
-                                                    (string-append title " › " heading)
-                                                    title)
-                                                (list-ref definition 1))))))])
+                       (cons (list-ref definition 2) (help/block-place page title (list-ref definition 1)))))])
         (set-box! help/*key-index* index)
         index)))
 

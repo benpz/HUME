@@ -109,9 +109,50 @@ class Includes(unittest.TestCase):
             )
 
 
+def marker(term):
+    return f"#### {term}"
+
+
+class Tables(unittest.TestCase):
+    def test_each_row_becomes_a_block_with_its_middle_cells_labelled(self):
+        self.assertEqual(
+            compile_text(
+                "| Option | Type | Default | Effect |\n|---|---|---|---|\n"
+                "| `theme` | string | `sand` | The theme |\n"
+                "| `wrap` | `a` \\| `b` | | How lines wrap |\n"
+            ),
+            f"{marker('`theme`')}\n\nType: string\nDefault: `sand`\n\nThe theme\n\n"
+            f"{marker('`wrap`')}\n\nType: `a` | `b`\n\nHow lines wrap\n",
+        )
+
+    def test_a_two_column_row_is_a_marker_over_its_description(self):
+        self.assertEqual(
+            compile_text("Before.\n\n| Key | Action |\n|-----|--------|\n| `Enter` | Run it |\n\nAfter.\n"),
+            f"Before.\n\n{marker('`Enter`')}\n\nRun it\n\nAfter.\n",
+        )
+
+    def test_an_empty_description_leaves_the_labels_alone(self):
+        self.assertEqual(
+            compile_text("| Part | Scope | Row |\n|---|---|---|\n| `@` | `warn` | |\n"),
+            f"{marker('`@`')}\n\nScope: `warn`\n",
+        )
+
+    def test_a_cell_keeps_its_line_breaks_and_signatures_rewritten(self):
+        self.assertEqual(
+            compile_text("| Call | Effect |\n|---|---|\n| `a`<br>`b` | `(a x)`{.sig} `(b x)`{.sig} Both |\n"),
+            f"{marker('`a`; `b`')}\n\n`(a x)` `(b x)`: Both\n",
+        )
+
+
+class Headings(unittest.TestCase):
+    def test_a_heading_keeps_its_hashes(self):
+        text = "# Title\n\nText\n\n## A section\n\n### Sub\n"
+        self.assertEqual(compile_text(text), text)
+
+
 class Untouched(unittest.TestCase):
     def test_a_fence_keeps_markup_as_written(self):
-        text = "```markdown\n::: info\n<br>\n`x`{.sig}\n```\n"
+        text = "```markdown\n# Title\n::: info\n<br>\n`x`{.sig}\n| A | B |\n|---|---|\n```\n"
         self.assertEqual(compile_text(text), text)
 
     def test_markup_inside_a_code_span_is_text(self):
@@ -127,6 +168,10 @@ class Leftovers(unittest.TestCase):
     def test_an_attribute_the_compiler_does_not_know_stops_it(self):
         with self.assertRaisesRegex(manual.ManualError, r"page\.md:1: .*\{\.wide\}"):
             compile_text("`x`{.wide}\n")
+
+    def test_a_level_4_heading_stops_it_as_a_table_row_heads_that_level(self):
+        with self.assertRaisesRegex(manual.ManualError, r"page\.md:3: .*level 4"):
+            compile_text("Text\n\n#### Sub\n")
 
 
 class WholeManual(unittest.TestCase):

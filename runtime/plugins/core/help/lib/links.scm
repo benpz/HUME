@@ -1,4 +1,4 @@
-;;; core:help — lib/links.scm: a link's target, and the place it names. See README.md's "Links".
+;;; core:help — lib/links.scm: a page's headings, a link's target, and the place it names. See README.md's "Links".
 
 (define help/link-pattern (regex "\\[[^\\]]*\\]\\([^)]*\\)|<[a-z]+:[^>]*>"))
 
@@ -68,30 +68,45 @@
       [dash? (loop (cdr chars) (cons (car chars) (cons #\- out)) #f)]
       [else (loop (cdr chars) (cons (car chars) out) #f)])))
 
+;;; The text of the `#` heading `line`, or `#f`.
 (define (help/heading-text line)
   (let ([hashes (or (help/index-from line #\space 0) 0)])
     (and (<= 1 hashes 6)
          (string-every (lambda (c) (char=? c #\#)) (substring line 0 hashes))
          (string-trim-both (substring line (+ hashes 1) (string-length line))))))
 
-;;; The 0-based line of the heading of `lines` whose anchor is `anchor`, a
-;;; repeated heading's anchor numbered `-1`, `-2` and so on, or `#f`.
-(define (help/heading-line lines anchor)
-  (let loop ([rest lines] [at 0] [fence? #f] [seen (hashmap (make-default-comparator))])
+;;; The `(line . text)` headings of `lines`, those in a code block and the
+;;; block markers left out, since a table row names no anchor on the
+;;; manual's website.
+(define (help/headings lines)
+  (let loop ([rest lines] [at 0] [fence? #f] [headings '()])
     (if (null? rest)
-        #f
+        (reverse headings)
         (let* ([line (car rest)]
-               [text (and (not fence?) (help/heading-text line))])
+               [text (and (not fence?) (not (help/marker-term line)) (help/heading-text line))])
           (cond
-            [(help/fence? line) (loop (cdr rest) (+ at 1) (not fence?) seen)]
-            [text
-             (let* ([slug (help/slug text)]
-                    [count (hashmap-ref/default seen slug 0)]
-                    [numbered (if (zero? count) slug (string-append slug "-" (number->string count)))])
-               (if (equal? numbered anchor)
-                   at
-                   (loop (cdr rest) (+ at 1) #f (hashmap-set seen slug (+ count 1)))))]
-            [else (loop (cdr rest) (+ at 1) fence? seen)])))))
+            [(help/fence? line) (loop (cdr rest) (+ at 1) (not fence?) headings)]
+            [text (loop (cdr rest) (+ at 1) fence? (cons (cons at text) headings))]
+            [else (loop (cdr rest) (+ at 1) fence? headings)])))))
+
+(define help/*anchors* (box (hashmap (make-default-comparator))))
+
+;;; `page`'s anchors, each to the 0-based line of its heading, a repeated
+;;; heading's anchor numbered `-1`, `-2` and so on. Read once a session.
+(define (help/anchors page)
+  (or (hashmap-ref/default (unbox help/*anchors*) page #f)
+      (let loop ([rest (help/headings (help/page-lines page))]
+                 [seen (hashmap (make-default-comparator))]
+                 [anchors (hashmap (make-default-comparator))])
+        (if (null? rest)
+            (begin (set-box! help/*anchors* (hashmap-set (unbox help/*anchors*) page anchors))
+                   anchors)
+            (let* ([slug (help/slug (cdar rest))]
+                   [count (hashmap-ref/default seen slug 0)]
+                   [anchor (if (zero? count) slug (string-append slug "-" (number->string count)))])
+              (loop (cdr rest)
+                    (hashmap-set seen slug (+ count 1))
+                    (hashmap-set anchors anchor (caar rest))))))))
 
 ;;; The `(page . line)` place the link `target` names from `page`.
 (define (help/link-place page target)
@@ -103,7 +118,7 @@
       (error (string-append "help: the link " target " names no page of the manual")))
     (cons linked
           (if (and anchor (not (string-null? anchor)))
-              (or (help/heading-line (help/page-lines linked) anchor)
+              (or (hashmap-ref/default (help/anchors linked) anchor #f)
                   (begin
                     (log! 'warning (string-append "help: " linked " has no heading #" anchor))
                     0))

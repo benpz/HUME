@@ -1,7 +1,7 @@
 # core:help
 
 `:help` shows the user manual's entry for a name or a key in a read-only `[help]` buffer,
-with the cursor on the row that defines it. The manual is the only reference: this plugin reads the
+with the cursor on the block that defines it. The manual is the only reference: this plugin reads the
 pages HUME ships, compiled to plain Markdown, and holds no documentation of its own.
 
 ## Usage
@@ -36,9 +36,9 @@ The keys are bound in the `help` keymap, which only the help buffer attaches.
 |---|---|
 | `manifest.scm` | Lazy activation on the six commands |
 | `plugin.scm` | `:help`, the help buffer, where it opens, its history and keys |
-| `lib/index.scm` | Reading the manual: its table rows, the names they define and where |
+| `lib/index.scm` | Reading the manual: its blocks, the names they define and where |
 | `lib/keys.scm` | Reading a key, the keys the manual names, and the commands a key runs now |
-| `lib/links.scm` | A link under the cursor, its target page, and the heading an anchor names |
+| `lib/links.scm` | A page's headings, a link under the cursor, its target page, and the heading an anchor names |
 
 ### The manual
 
@@ -46,31 +46,53 @@ The keys are bound in the `help` keymap, which only the help buffer attaches.
 archive gets them from `scripts/stage.sh`, a build from a checkout from
 `hume-editor/build.rs`. `:help` raises when the folder is missing.
 
+The compiler writes each row of a page's tables as a block (`scripts/README.md`):
+
+```
+#### `clipboard-joins-ring`
+
+Type: `always` | `paste` | `never`
+Default: `always`
+
+When text copied in another application joins the kill ring.
+```
+
+The marker, a level 4 heading, holds the row's first cell, so a block stacks in the
+context rows under the page's own headings. The label lines hold its middle cells under
+their headers, and the paragraph after them its last cell. A source page has no level 4
+heading of its own: the compiler stops at one. This plugin reads the blocks: a block's
+labels are the first paragraph after its marker, each line `Label: value` with no code
+span in the label.
+
 ### Lookup
 
 The index is built on the first lookup and kept for the session. It reads the pages of
 `manual/reference/` and `manual/core-plugins/`; guide pages repeat names in their own
 tables and stay out. These are the rules a manual page follows for its names to be found:
 
-1. **A name is defined by a table row:** a code span in the row's first cell. A row may
-   define several: aliases share the cell separated by commas (`` `:w`, `:write` ``), and
-   distinct names sharing one row are joined by `<br>`.
+1. **A name is defined by a table row:** a code span in the row's first cell, which is
+   the block's marker. A row may define several: aliases share the cell separated by
+   commas (`` `:w`, `:write` ``), and distinct names sharing one row are joined by `<br>`.
 2. **A variant gets its own row, directly below the row it varies:** the same command
    with arguments (`` `:w <path>` ``) or with `!` (`` `:w!` ``), its cell starting with
    the same name. It does not repeat the aliases.
-3. **Only a table whose first header is `Command`, `Call`, `Option` or `Element` defines
-   names.** A key table (`Key`), a plugin's styling table and the like define no names.
+3. **Every table's rows define names,** except a row whose `Command` cell holds a code
+   span: a key's row naming the command it runs, which that command's own row covers. A
+   last cell must not start with `Command: ` or `Default key: `, which would read as a label.
 
-A code span's name, and a query, read the same way: a leading `:` dropped, the first word
-kept, a typed command's trailing `!` dropped, then a leading `'` and surrounding `"`
-dropped. So `` `:w <path>` `` and `` `:w!` `` define `w`, `` `'mode` `` defines `mode` and
-`` `"Mode"` `` defines `Mode`. Names are case-sensitive.
+A code span's name, and a query, read the same way. A typed command, which starts with `:`,
+drops the `:`, keeps its first word and drops a trailing `!`; any other span is kept whole,
+so a key sequence such as `` `G T j` `` defines `G T j`. Then a leading `'` and surrounding
+`"` are dropped. So `` `:w <path>` `` and `` `:w!` `` define `w`, `` `'mode` `` defines `mode`
+and `` `"Mode"` `` defines `Mode`. Names are case-sensitive.
 
-A name defined twice in one row, or by rows next to each other, is one place, its first
-row, so `:help write` lands on `:w` with its variants below it.
+A name defined twice in one block, or by blocks next to each other under one heading, is
+one place, its first block, so `:help write` lands on `:w` with its variants below it.
 
-A query is looked up both as a name and as a key. One place opens; several, from either,
-open a picker; none raises.
+A query is looked up both as a name and as a key, and a place found as both counts once.
+One place opens; several, from either, open a picker; none raises. A picker row shows the
+place's page title and, after ` › `, the heading above it unless that is the page title, so
+the many `Backspace` rows of Default Keys each name their screen.
 
 ### Keys
 
@@ -84,16 +106,14 @@ uses; a binding to any other named key is not found.
 
 The manual names keys in two places, both read from the same pages as the names:
 
-1. **A `Command` table's `Default key` column:** each code span in it that reads as a key
-   is a key of the row's command. A code span that is not a key is skipped, so a cell must
+1. **A `Default key` column:** each code span in it that reads as a key is a key of the
+   command its row names first. A code span that is not a key is skipped, so a cell must
    not hold one that reads as a key, such as `:` for the command prompt.
-2. **A table whose first header is `Key` or `Sequence`,** in the rows that name no
-   command: rows of a table with no `Command` column, and rows whose `Command` cell holds
-   no code span. Each code span of the first cell that reads as a key is one. A row naming
-   a command is left to that command's own row. Such a row is titled by its page and the
-   heading above it, which names the screen the key works in.
+2. **A row's first cell,** in the rows that define names: each code span of it that reads
+   as a key is one, so `Esc` in a picker's key table and the command `delete` are both
+   keys.
 
-Rows next to each other naming one key are one place, as for names. The commands a key
+Blocks next to each other under one heading naming one key are one place, as for names. The commands a key
 runs now come from `key-commands` for the buffer `:help` runs in, in its mode, which is
 Normal or Extend: the `:` prompt has closed by then. Each adds its own entry unless the
 manual gives it as one of the key's defaults. When one does, the key's default commands
@@ -104,8 +124,8 @@ manual has no entry for raises.
 
 When a pane of the active tab shows the help buffer, that pane is focused and reused.
 Otherwise `split-pane!` opens a new pane on the help buffer below the focused pane, so a
-page's wide tables keep the full width, and `:q` there closes the pane. A split the pane
-is too small for leaves help in the focused pane. A help pane in another tab is left alone.
+page keeps the full width, and `:q` there closes the pane. A split the pane is too small
+for leaves help in the focused pane. A help pane in another tab is left alone.
 
 ### Links
 
@@ -131,6 +151,9 @@ the help buffer has been closed.
 - A help page's folds stay open: the help keymap binds the five fold keys to
   `help/keep-folds-open`, which only says so. An unbinding in a buffer's keymap leaves the
   global binding in force, so a binding is what blocks them.
+
+- The help buffer wraps at its indent (`wrap-mode` `indent`) whatever the global setting:
+  a page holds a paragraph on one line, and a block's lines wrap inside the block.
 
 - `Enter` follows a link, not also `g d`: with `core:markdown` loaded, the help buffer, a
   Markdown buffer, gets its keymap too, attached after the `help` keymap and so ahead of
