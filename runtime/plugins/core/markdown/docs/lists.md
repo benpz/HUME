@@ -22,13 +22,13 @@ runs.
 - **Otherwise** `#f`, an item's continuation line included, whose `block_continuation` is
   blanks only.
 
-`md-lists/next-prefix` copies the prefix, with each marker before the last turned into
-blanks (`1. - foo` gives `   - `), the last marker keeping its bullet or taking the new
-number, and a task box becoming `[ ]`. Enter continues a line only for a cursor past its
-prefix, and starts the next item only when nothing but blanks follow the cursor
-(`md-lists/at-end?`). A cursor inside the text gets `md-lists/continuation-prefix`
-instead: the prefix with its markers and task box blanked and its `>` kept, so the text it
-carries over stays a line of the item, lined up with its text.
+`md-lists/continuation-prefix` is the prefix with its markers and task box blanked and its
+`>` kept. `md-lists/next-prefix` writes the last marker back into it, keeping its bullet or
+taking the new number, and a task box as `[ ]` (`1. - foo` gives `   - `). Enter continues
+a line only for a cursor past its prefix, and starts the next item only when nothing but
+blanks follow the cursor (`md-lists/at-end?`). A cursor inside the text gets the
+continuation prefix instead, so the text it carries over stays a line of the item, lined
+up with its text.
 
 ## Ending a list
 
