@@ -61,8 +61,10 @@ fn a_session_whose_indices_all_hold_passes() {
 }
 
 #[test]
-fn a_session_with_no_tab_passes() {
+fn a_session_with_no_buffer_and_no_tab_passes() {
     let mut snapshot = valid();
+    snapshot.buffers.clear();
+    snapshot.mru.clear();
     snapshot.tabs.clear();
     assert_eq!(check(&snapshot), Ok(()));
 }
@@ -72,10 +74,7 @@ fn every_index_past_what_the_session_holds_is_refused() {
     let broken: [fn(&mut SessionSnapshot); 10] = [
         |s| s.mru = vec![1],
         |s| s.current_tab = 1,
-        |s| {
-            s.tabs.clear();
-            s.current_tab = 1;
-        },
+        |s| s.tabs.clear(),
         |s| s.tabs[0].splits[0].pane = 1,
         |s| {
             s.tabs[0].panes.pop();

@@ -455,6 +455,41 @@ fn with_no_pane_showing_a_file_the_alternate_comes_back() {
     assert_eq!(layout(&again), [">*a.txt 80x24"]);
 }
 
+#[test]
+fn with_no_pane_showing_a_file_the_focused_pane_s_place_in_the_alternate_comes_back() {
+    let project = Project::new(&[("a.txt", &lines(200))]);
+    let mut ed = project.start(&[], PERSIST);
+    type_cmd(&mut ed, ":e a.txt");
+    type_cmd(&mut ed, ":50");
+    type_cmd(&mut ed, ":150");
+    ed.settle_views();
+    let at = state(&ed);
+    let top = ed.pane_viewport(ed.view.focused_pane()).top();
+    ed.report(Severity::Warning, "logged");
+    type_cmd(&mut ed, ":messages");
+    let jumps_in_a = |ed: &Editor| -> Vec<hume_rope::line::ContentLine> {
+        let (jumps, _) = ed.state.panes.entries[ed.view.focused_pane()]
+            .jumps
+            .history();
+        jumps
+            .iter()
+            .filter(|j| ed.state.buffers.get(j.buffer_id).display_name() == "a.txt")
+            .map(|j| j.primary_line)
+            .collect()
+    };
+    let saved = jumps_in_a(&ed);
+    assert!(
+        saved.len() >= 2,
+        "sanity: the list holds a.txt jumps: {saved:?}"
+    );
+
+    let again = restart(&project, ed);
+    assert_eq!(layout(&again), [">*a.txt 80x24"]);
+    assert_eq!(state(&again), at);
+    assert_eq!(again.pane_viewport(again.view.focused_pane()).top(), top);
+    assert_eq!(jumps_in_a(&again), saved);
+}
+
 /// A pane whose cursor moved while its tab was hidden, as a plugin's
 /// `set-selections!` can move it, saves the view it would show once its tab
 /// is focused, as it does when the tab is visited before quitting. Two tabs

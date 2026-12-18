@@ -28,7 +28,8 @@ pub(super) struct SessionSnapshot {
     pub(super) mru: Vec<usize>,
     /// The tabs in display order, each with only its panes that show a file,
     /// laid out as closing the others would leave it. A tab with none is
-    /// left out, so there are none when no pane shows a file.
+    /// left out. When that leaves none, the focused pane alone is kept on the
+    /// most recent file, so there is no tab only when there is no buffer.
     pub(super) tabs: Vec<TabSnapshot>,
     /// The current tab. When it is left out, the first tab after it, or else
     /// the last one; 0 when there is none.
@@ -149,7 +150,7 @@ impl SessionSnapshot {
                 })
             })
             .collect();
-        let mru = state
+        let mru: Vec<usize> = state
             .buffers
             .mru()
             .iter()
@@ -157,7 +158,7 @@ impl SessionSnapshot {
             .collect();
         let shows_no_file = |pid| !index.contains_key(view.panes[pid].buffer_id());
         let current = state.tabs.current_pos();
-        let (positions, tabs): (Vec<usize>, Vec<TabSnapshot>) = state
+        let (positions, mut tabs): (Vec<usize>, Vec<TabSnapshot>) = state
             .tabs
             .layouts(view.focused_layout())
             .enumerate()
@@ -176,7 +177,12 @@ impl SessionSnapshot {
                             .expect("the focused pane is a leaf of its layout"),
                         panes: leaves
                             .iter()
-                            .map(|&(_, pid)| capture_pane(state, view, &index, pid))
+                            .map(|&(_, pid)| {
+                                let shown = *index
+                                    .get(view.panes[pid].buffer_id())
+                                    .expect("a kept pane shows a kept file");
+                                capture_pane(state, view, &index, pid, shown)
+                            })
                             .collect(),
                         splits,
                     },
@@ -187,6 +193,23 @@ impl SessionSnapshot {
             .iter()
             .position(|&pos| pos >= current)
             .unwrap_or(positions.len().saturating_sub(1));
+        // Restore shows the most recent file in the pane it starts on, so the
+        // focused pane's selections and jumps in it are kept for that pane.
+        if tabs.is_empty()
+            && let Some(&shown) = mru.last()
+        {
+            tabs.push(TabSnapshot {
+                panes: vec![capture_pane(
+                    state,
+                    view,
+                    &index,
+                    view.focused_pane(),
+                    shown,
+                )],
+                splits: Vec::new(),
+                focused: 0,
+            });
+        }
         // The macro registers are the ones only the user writes.
         let registers = MACRO_REGISTERS
             .into_iter()
@@ -249,11 +272,13 @@ fn grow(
     }
 }
 
+/// `pid`'s state for each kept buffer, saved as showing buffer `shown`.
 fn capture_pane(
     state: &EditorState,
     view: &EngineView,
     index: &SecondaryMap<BufferId, usize>,
     pid: PaneId,
+    shown: usize,
 ) -> PaneSnapshot {
     let pane = &view.panes[pid];
     let entry = &state.panes.entries[pid];
@@ -281,9 +306,7 @@ fn capture_pane(
         cursor,
     );
     PaneSnapshot {
-        shown: *index
-            .get(pane.buffer_id())
-            .expect("a kept pane shows a kept file"),
+        shown,
         buffers,
         jumps,
         jump_cursor,

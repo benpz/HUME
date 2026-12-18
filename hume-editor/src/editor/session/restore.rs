@@ -87,11 +87,6 @@ impl Editor {
             return;
         };
 
-        if tabs.is_empty() {
-            // No pane showed a file: the starting pane shows the most recent.
-            let pid = self.view.focused_pane();
-            focus::switch_pane_to_buffer(&mut self.state, &mut self.view, pid, fallback.bid);
-        }
         let mut tab_ids = Vec::with_capacity(tabs.len());
         let mut left_out = 0;
         for (n, saved) in tabs.iter().enumerate() {
@@ -109,9 +104,7 @@ impl Editor {
                 format!("session: {n} panes did not fit and were not restored"),
             ),
         }
-        if let Some(&current) = tab_ids.get(current_tab) {
-            tab::switch_to_tab(&mut self.state, &mut self.view, current);
-        }
+        tab::switch_to_tab(&mut self.state, &mut self.view, tab_ids[current_tab]);
         for &i in &mru {
             if let Some(opened) = opened[i] {
                 self.state.buffers.touch_mru(opened.bid);
@@ -293,6 +286,9 @@ fn check(snapshot: &SessionSnapshot) -> Result<(), &'static str> {
     order.sort_unstable();
     if !order.into_iter().eq(0..buffers) {
         return Err("the recent-buffer order does not list each buffer once");
+    }
+    if snapshot.tabs.is_empty() && buffers > 0 {
+        return Err("a session with files has no tab");
     }
     if snapshot.current_tab >= snapshot.tabs.len().max(1) {
         return Err("the current tab is past the tabs");

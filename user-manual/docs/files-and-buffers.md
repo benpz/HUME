@@ -175,7 +175,7 @@ With `session-persist` on, quitting HUME saves the session of its session root, 
 - the registers `q` and `0`–`9`, recorded macros included;
 - what you typed at the `:`, `/`, `?` and `|` prompts, and the last search, so `n` works at once.
 
-Other open files, scratch buffers, read-only views such as `[messages]`, unsaved changes, the kill ring `k` and the clipboard `c` are not kept. A pane showing a scratch buffer or a read-only view is left out, as if you had closed it, and so is a tab with no other pane. A session records which files to reopen, not their text, so save your changes to keep them.
+Other open files, scratch buffers, read-only views such as `[messages]`, unsaved changes, the kill ring `k` and the clipboard `c` are not kept. A pane showing a scratch buffer or a read-only view is left out, as if you had closed it, and so is a tab with no other pane. If no pane shows a file, the last file you had open comes back in its place, where you left it. A session records which files to reopen, not their text, so save your changes to keep them.
 
 - Turn it on with `(set-option! "session-persist" #t)` in `init.scm`. Turning it off stops both saving and restoring, and deletes nothing.
 - Starting HUME with files, as in `hume notes.txt`, opens just those files and leaves the saved session alone. Quitting that run doesn't save over it.
