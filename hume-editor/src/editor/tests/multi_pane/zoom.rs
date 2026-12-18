@@ -49,7 +49,7 @@ fn each_tab_keeps_its_own_zoom() {
     ed.execute_typed("tabnew", None).unwrap();
     assert!(!is_zoomed(&ed), "a new tab starts unzoomed");
 
-    ed.execute_keymap_command("goto-prev-tab", Count::UNTYPED, false);
+    ed.execute_keymap_command("tab-goto-prev", Count::UNTYPED, false);
     assert!(is_zoomed(&ed));
     assert_eq!(ed.view.focused_pane(), b);
 }

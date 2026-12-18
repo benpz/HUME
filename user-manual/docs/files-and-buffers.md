@@ -76,7 +76,7 @@ Wrap follows the buffer/global setting unless you pin it for a pane: `:wrap` tog
 
 A **tab** is a saved window layout (its own splits and focused pane), not a per-buffer strip. Switching away from a tab and back restores its splits and focus where you left them. The `:tab*` commands are listed under [Tabs](reference/command-mode.md#tabs), and the keys for switching tabs under [Pane prefix](reference/default-keys.md#pane-prefix-ctrl-p).
 
-`:tabnext`/`:tabprev` also exist as editor commands, `goto-next-tab` and `goto-prev-tab`, for binding to a key, and so does `:tabnew` without a path, as `tab-new`.
+`:tabnext`/`:tabprev` also exist as editor commands, `tab-goto-next` and `tab-goto-prev`, for binding to a key, and so does `:tabnew` without a path, as `tab-new`.
 
 Click a tab in the tab bar to switch to it. The bar scrolls when tabs overflow the screen width. By default it appears only once more than one tab is open; the `tabline` option changes this (see [Global options](reference/settings.md#global-options)).
 

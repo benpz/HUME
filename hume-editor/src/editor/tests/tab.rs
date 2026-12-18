@@ -1,5 +1,5 @@
 // Tab pages: `:tabnew`/`:tabclose`/`:tabnext`/`:tabprev`, their mappable
-// `goto-next-tab`/`goto-prev-tab` siblings (`Ctrl-p t`/`Ctrl-p T`), and the
+// `tab-goto-next`/`tab-goto-prev` siblings (`Ctrl-p t`/`Ctrl-p T`), and the
 // tabline's own visibility setting. See `editor::tab`'s module doc for the
 // model: a tab is a saved window layout, not a per-buffer strip.
 
@@ -459,7 +459,7 @@ fn tabnext_and_tabprev_aliases_work() {
     assert_eq!(ed.state.tabs.current(), tab_b);
 }
 
-/// `Ctrl-p t` / `Ctrl-p T`: the mappable `goto-next-tab`/`goto-prev-tab`
+/// `Ctrl-p t` / `Ctrl-p T`: the mappable `tab-goto-next`/`tab-goto-prev`
 /// siblings of `:tabnext`/`:tabprev`.
 #[test]
 fn ctrl_p_t_and_shift_t_cycle_tabs() {
@@ -485,14 +485,14 @@ fn ctrl_p_t_and_shift_t_cycle_tabs() {
     );
 }
 
-/// `goto-next-tab` dispatched via `call!`/`run_command_sync` (the path a
+/// `tab-goto-next` dispatched via `call!`/`run_command_sync` (the path a
 /// script hook or a custom Insert-mode keybinding reaches, not a keypress or
 /// mouse click) must leave the outgoing pane exactly the way
 /// `clicking_another_tab_while_in_insert_...` (`tests/mouse.rs`) proves the
 /// mouse path does: every tab switch ends the outgoing sessions in
 /// `focus::install_layout`, so this isn't a per-caller special case.
 #[test]
-fn goto_next_tab_via_call_while_in_insert_exits_insert_and_commits_the_outgoing_pane() {
+fn tab_goto_next_via_call_while_in_insert_exits_insert_and_commits_the_outgoing_pane() {
     let tmp = tempfile::tempdir().unwrap();
     let path = tmp.path().join("other.txt");
     std::fs::write(&path, "zz\n").unwrap();
@@ -521,8 +521,8 @@ fn goto_next_tab_via_call_while_in_insert_exits_insert_and_commits_the_outgoing_
 
     let pane = focused_pane(&ed);
     live_host!(ed)
-        .run_command_sync("goto-next-tab", pane, NativeCall::default())
-        .expect("goto-next-tab must not error");
+        .run_command_sync("tab-goto-next", pane, NativeCall::default())
+        .expect("tab-goto-next must not error");
 
     assert_eq!(
         ed.state.mode(),

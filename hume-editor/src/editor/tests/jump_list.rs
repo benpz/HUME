@@ -1009,18 +1009,18 @@ fn assert_buffer_switch_records_every_selection(name: &str) {
 }
 
 #[test]
-fn goto_next_buffer_records_every_selection() {
-    assert_buffer_switch_records_every_selection("goto-next-buffer");
+fn buffer_goto_next_records_every_selection() {
+    assert_buffer_switch_records_every_selection("buffer-goto-next");
 }
 
 #[test]
-fn goto_prev_buffer_records_every_selection() {
-    assert_buffer_switch_records_every_selection("goto-prev-buffer");
+fn buffer_goto_prev_records_every_selection() {
+    assert_buffer_switch_records_every_selection("buffer-goto-prev");
 }
 
 #[test]
-fn goto_alternate_buffer_records_every_selection() {
-    assert_buffer_switch_records_every_selection("goto-alternate-buffer");
+fn buffer_goto_alternate_records_every_selection() {
+    assert_buffer_switch_records_every_selection("buffer-goto-alternate");
 }
 
 #[test]

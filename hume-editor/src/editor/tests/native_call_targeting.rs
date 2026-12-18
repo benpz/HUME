@@ -135,8 +135,8 @@ const FORMERLY_PANELESS: [&str; 6] = [
     "tab-new",
     "command-mode",
     "toggle-extend",
-    "goto-next-tab",
-    "goto-prev-tab",
+    "tab-goto-next",
+    "tab-goto-prev",
 ];
 
 /// The subset of [`FORMERLY_PANELESS`] that acts on focus: every one of

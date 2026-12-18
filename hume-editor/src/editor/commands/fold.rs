@@ -122,7 +122,7 @@ fn fold_at_heads(
     apply_fold(state, view, t.pid(), lines, op)
 }
 
-pub(in crate::editor) fn cmd_toggle_fold(
+pub(in crate::editor) fn cmd_fold_toggle(
     state: &mut EditorState,
     view: &mut EngineView,
     t: CommandPane,
@@ -132,7 +132,7 @@ pub(in crate::editor) fn cmd_toggle_fold(
     fold_at_heads(state, view, t, FoldOp::Toggle)
 }
 
-pub(in crate::editor) fn cmd_open_fold(
+pub(in crate::editor) fn cmd_fold_open(
     state: &mut EditorState,
     view: &mut EngineView,
     t: CommandPane,
@@ -142,7 +142,7 @@ pub(in crate::editor) fn cmd_open_fold(
     fold_at_heads(state, view, t, FoldOp::Open)
 }
 
-pub(in crate::editor) fn cmd_close_fold(
+pub(in crate::editor) fn cmd_fold_close(
     state: &mut EditorState,
     view: &mut EngineView,
     t: CommandPane,
@@ -152,7 +152,7 @@ pub(in crate::editor) fn cmd_close_fold(
     fold_at_heads(state, view, t, FoldOp::Close)
 }
 
-pub(in crate::editor) fn cmd_open_all_folds(
+pub(in crate::editor) fn cmd_fold_open_all(
     state: &mut EditorState,
     view: &mut EngineView,
     t: CommandPane,
@@ -167,7 +167,7 @@ pub(in crate::editor) fn cmd_open_all_folds(
 ///
 /// # Errors
 /// When the buffer has no regions to close (see [`fold_layers`]).
-pub(in crate::editor) fn cmd_close_all_folds(
+pub(in crate::editor) fn cmd_fold_close_all(
     state: &mut EditorState,
     view: &mut EngineView,
     t: CommandPane,

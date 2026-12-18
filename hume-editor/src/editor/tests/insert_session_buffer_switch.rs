@@ -176,10 +176,10 @@ fn close_buffer_ends_insert_session_on_focused_pane() {
     assert_eq!(ed.state.buffers.get(other_bid).text().to_string(), "Zxyz\n");
 }
 
-// ── A Pane-category `call!` (goto-alternate-buffer) ─────────────────────────
+// ── A Pane-category `call!` (buffer-goto-alternate) ─────────────────────────
 
 #[test]
-fn goto_alternate_buffer_call_ends_insert_session_on_focused_pane() {
+fn buffer_goto_alternate_call_ends_insert_session_on_focused_pane() {
     let mut ed = editor_from("-[a]>bc\n");
     let old_bid = ed.focused_buffer_id();
     let other_bid = ed.open_scratch(BufferText::from("xyz\n"));
@@ -194,8 +194,8 @@ fn goto_alternate_buffer_call_ends_insert_session_on_focused_pane() {
 
     let pane = focused_pane(&ed);
     live_host!(ed)
-        .run_command_sync("goto-alternate-buffer", pane, NativeCall::default())
-        .expect("goto-alternate-buffer must run");
+        .run_command_sync("buffer-goto-alternate", pane, NativeCall::default())
+        .expect("buffer-goto-alternate must run");
 
     assert_eq!(
         ed.state.mode(),
@@ -484,20 +484,20 @@ fn goto_location_from_an_auto_indented_blank_line_records_a_jump_back() {
 }
 
 #[test]
-fn goto_next_buffer_from_an_auto_indented_blank_line_records_a_jump_back() {
+fn buffer_goto_next_from_an_auto_indented_blank_line_records_a_jump_back() {
     let (mut ed, old_bid, new_bid) = insert_on_an_auto_indented_blank_line();
 
     let pane = focused_pane(&ed);
     live_host!(ed)
         .run_command_sync(
-            "goto-next-buffer",
+            "buffer-goto-next",
             pane,
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
             },
         )
-        .expect("goto-next-buffer must not error");
+        .expect("buffer-goto-next must not error");
     assert_eq!(
         ed.focused_buffer_id(),
         new_bid,

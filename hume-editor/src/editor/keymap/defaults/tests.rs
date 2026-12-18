@@ -265,11 +265,11 @@ fn view_trie_is_directional_and_frees_vims_initials() {
         (key!('z'), "center-view-on-cursor"),
         (key!('k'), "top-view-on-cursor"),
         (key!('j'), "bottom-view-on-cursor"),
-        (key!('t'), "toggle-fold"),
-        (key!('o'), "open-fold"),
-        (key!('c'), "close-fold"),
-        (key!('O'), "open-all-folds"),
-        (key!('C'), "close-all-folds"),
+        (key!('t'), "fold-toggle"),
+        (key!('o'), "fold-open"),
+        (key!('c'), "fold-close"),
+        (key!('O'), "fold-open-all"),
+        (key!('C'), "fold-close-all"),
     ];
     for (key, name) in bound {
         assert!(

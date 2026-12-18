@@ -62,13 +62,13 @@ pub(in crate::editor) fn cmd_jump_forward(
 
 // ── Alternate buffer ─────────────────────────────────────────────────────────
 
-/// `Ctrl-6` / `goto-alternate-buffer`: switch to the second-most-recently
+/// `Ctrl-6` / `buffer-goto-alternate`: switch to the second-most-recently
 /// viewed buffer. The history is global (`mru`), not per pane, so
 /// [`BufferStore::second_most_recent`](crate::editor::buffer::store::BufferStore::second_most_recent)
 /// needs no notion of a current buffer. The target pane's outgoing buffer is
 /// touched first, then the target, so a second call from any pane toggles
 /// back. Both touches are no-ops when `t` is the focused pane.
-pub(in crate::editor) fn cmd_goto_alternate_buffer(
+pub(in crate::editor) fn cmd_buffer_goto_alternate(
     state: &mut EditorState,
     view: &mut EngineView,
     t: CommandPane,
@@ -89,7 +89,7 @@ pub(in crate::editor) fn cmd_goto_alternate_buffer(
 // ── Open-order buffer cycling ────────────────────────────────────────────────
 
 /// The one place an open-order buffer step is taken, shared by the mappable
-/// `goto-next-buffer`/`goto-prev-buffer` and their typed `:bnext`/`:bprev`
+/// `buffer-goto-next`/`buffer-goto-prev` and their typed `:bnext`/`:bprev`
 /// spellings. Needs no same-buffer guard: with one buffer open `step`
 /// returns it unchanged and the switch is inert, and `with_jump` records
 /// only a move.
@@ -103,8 +103,8 @@ pub(super) fn goto_buffer_in_order(
     switch_pane_to_buffer(state, view, t.pid(), target);
 }
 
-/// `goto-next-buffer`: switch to the next buffer in open-order.
-pub(in crate::editor) fn cmd_goto_next_buffer(
+/// `buffer-goto-next`: switch to the next buffer in open-order.
+pub(in crate::editor) fn cmd_buffer_goto_next(
     state: &mut EditorState,
     view: &mut EngineView,
     t: CommandPane,
@@ -115,8 +115,8 @@ pub(in crate::editor) fn cmd_goto_next_buffer(
     Ok(())
 }
 
-/// `goto-prev-buffer`: switch to the previous buffer in open-order.
-pub(in crate::editor) fn cmd_goto_prev_buffer(
+/// `buffer-goto-prev`: switch to the previous buffer in open-order.
+pub(in crate::editor) fn cmd_buffer_goto_prev(
     state: &mut EditorState,
     view: &mut EngineView,
     t: CommandPane,

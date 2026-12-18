@@ -471,7 +471,7 @@ fn key_commands_hands_over_each_row_as_a_hashmap() {
             doc: "Move left.".to_owned(),
         },
         KeyCommand {
-            name: "goto-alternate-buffer".to_owned(),
+            name: "buffer-goto-alternate".to_owned(),
             keys: Vec::new(),
             doc: "Go to the alternate buffer.".to_owned(),
         },
@@ -483,7 +483,7 @@ fn key_commands_hands_over_each_row_as_a_hashmap() {
                                             (hashmap-ref row 'doc)))
                         (key-commands (open-pane)))
                    '(("move-left" ("h" "left") "Move left.")
-                     ("goto-alternate-buffer" () "Go to the alternate buffer.")))"#,
+                     ("buffer-goto-alternate" () "Go to the alternate buffer.")))"#,
     );
 }
 

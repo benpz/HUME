@@ -89,15 +89,15 @@ fn a_local_keymap_binding_is_listed_only_over_its_buffer() {
         &mut ed,
         BindMode::Normal,
         &[key('M'), key('x')],
-        "goto-alternate-buffer",
+        "buffer-goto-alternate",
     );
     assert_eq!(
-        keys_of(&ed, "goto-alternate-buffer"),
+        keys_of(&ed, "buffer-goto-alternate"),
         Some(strings(&["M x"]))
     );
 
     open_other_buffer(&mut ed, "xyz\n");
-    assert_eq!(keys_of(&ed, "goto-alternate-buffer"), Some(Vec::new()));
+    assert_eq!(keys_of(&ed, "buffer-goto-alternate"), Some(Vec::new()));
 }
 
 #[test]
@@ -147,7 +147,7 @@ fn a_shorter_binding_hides_the_sequences_under_it() {
 #[test]
 fn an_unbound_built_in_is_listed_with_no_key() {
     let ed = editor_from("-[a]>bc\n");
-    assert_eq!(keys_of(&ed, "goto-alternate-buffer"), Some(Vec::new()));
+    assert_eq!(keys_of(&ed, "buffer-goto-alternate"), Some(Vec::new()));
 }
 
 #[test]
@@ -174,9 +174,9 @@ fn a_built_in_only_an_insert_mode_key_runs_is_listed_with_no_key() {
         &mut ed,
         BindMode::Insert,
         &[key_ctrl('x')],
-        "goto-alternate-buffer",
+        "buffer-goto-alternate",
     );
-    assert_eq!(keys_of(&ed, "goto-alternate-buffer"), Some(Vec::new()));
+    assert_eq!(keys_of(&ed, "buffer-goto-alternate"), Some(Vec::new()));
 }
 
 #[test]

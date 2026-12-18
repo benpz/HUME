@@ -240,8 +240,8 @@ fn build_pane_trie() -> KeyTrie {
     // `g`: every letter `t`/`T` could take there is already claimed by
     // STRUCTURAL_OBJECTS' `class` navigation (`build_goto_trie`). Uppercase
     // `T` = "previous" mirrors the `g`-trie's own lower/upper convention.
-    t.bind_leaf(key!('t'), cmd!("goto-next-tab"));
-    t.bind_leaf(key!('T'), cmd!("goto-prev-tab"));
+    t.bind_leaf(key!('t'), cmd!("tab-goto-next"));
+    t.bind_leaf(key!('T'), cmd!("tab-goto-prev"));
     t
 }
 
@@ -260,11 +260,11 @@ fn build_view_trie() -> KeyTrie {
     t.bind_leaf(key!('z'), cmd!("center-view-on-cursor"));
     t.bind_leaf(key!('k'), cmd!("top-view-on-cursor"));
     t.bind_leaf(key!('j'), cmd!("bottom-view-on-cursor"));
-    t.bind_leaf(key!('t'), cmd!("toggle-fold"));
-    t.bind_leaf(key!('o'), cmd!("open-fold"));
-    t.bind_leaf(key!('c'), cmd!("close-fold"));
-    t.bind_leaf(key!('O'), cmd!("open-all-folds"));
-    t.bind_leaf(key!('C'), cmd!("close-all-folds"));
+    t.bind_leaf(key!('t'), cmd!("fold-toggle"));
+    t.bind_leaf(key!('o'), cmd!("fold-open"));
+    t.bind_leaf(key!('c'), cmd!("fold-close"));
+    t.bind_leaf(key!('O'), cmd!("fold-open-all"));
+    t.bind_leaf(key!('C'), cmd!("fold-close-all"));
     t
 }
 

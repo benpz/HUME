@@ -17,7 +17,7 @@ fn alternate_buffer_is_previous_focused() {
 }
 
 #[test]
-fn goto_alternate_buffer_switches_to_alternate_and_is_involutive() {
+fn buffer_goto_alternate_switches_to_alternate_and_is_involutive() {
     let (p1, _t1) = temp_file("file1\n");
     let (p2, _t2) = temp_file("file2\n");
     let mut ed = editor_from("-[h]>ello\n");
@@ -30,41 +30,41 @@ fn goto_alternate_buffer_switches_to_alternate_and_is_involutive() {
     let pane = focused_pane(&ed);
     live_host!(ed)
         .run_command_sync(
-            "goto-alternate-buffer",
+            "buffer-goto-alternate",
             pane,
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
             },
         )
-        .expect("goto-alternate-buffer must not error");
+        .expect("buffer-goto-alternate must not error");
     assert_eq!(
         ed.focused_buffer_id(),
         id_a,
-        "goto-alternate-buffer must switch to alternate"
+        "buffer-goto-alternate must switch to alternate"
     );
 
     let _bid = ed.focused_buffer_id();
     let pane = focused_pane(&ed);
     live_host!(ed)
         .run_command_sync(
-            "goto-alternate-buffer",
+            "buffer-goto-alternate",
             pane,
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
             },
         )
-        .expect("goto-alternate-buffer must not error");
+        .expect("buffer-goto-alternate must not error");
     assert_eq!(
         ed.focused_buffer_id(),
         id_b,
-        "goto-alternate-buffer again returns to starting buffer"
+        "buffer-goto-alternate again returns to starting buffer"
     );
 }
 
 #[test]
-fn goto_alternate_buffer_pushes_jump_entry() {
+fn buffer_goto_alternate_pushes_jump_entry() {
     let (p1, _t1) = temp_file("file1\n");
     let (p2, _t2) = temp_file("file2\n");
     let mut ed = editor_from("-[h]>ello\n");
@@ -76,18 +76,18 @@ fn goto_alternate_buffer_pushes_jump_entry() {
     let pane = focused_pane(&ed);
     live_host!(ed)
         .run_command_sync(
-            "goto-alternate-buffer",
+            "buffer-goto-alternate",
             pane,
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
             },
         )
-        .expect("goto-alternate-buffer must not error");
+        .expect("buffer-goto-alternate must not error");
     assert_ne!(
         ed.focused_buffer_id(),
         id_before,
-        "goto-alternate-buffer changes focus"
+        "buffer-goto-alternate changes focus"
     );
     let _bid = ed.focused_buffer_id();
     let pane = focused_pane(&ed);
@@ -104,7 +104,7 @@ fn goto_alternate_buffer_pushes_jump_entry() {
     assert_eq!(
         ed.focused_buffer_id(),
         id_before,
-        "jump-backward retraces goto-alternate-buffer"
+        "jump-backward retraces buffer-goto-alternate"
     );
 }
 
@@ -170,14 +170,14 @@ fn alternate_follows_focus_order_not_open_order() {
     let pane = focused_pane(&ed);
     live_host!(ed)
         .run_command_sync(
-            "goto-alternate-buffer",
+            "buffer-goto-alternate",
             pane,
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
             },
         )
-        .expect("goto-alternate-buffer must not error");
+        .expect("buffer-goto-alternate must not error");
     ed.settle();
     assert_eq!(ed.focused_buffer_id(), id_c);
 
@@ -191,19 +191,19 @@ fn alternate_follows_focus_order_not_open_order() {
     let pane = focused_pane(&ed);
     live_host!(ed)
         .run_command_sync(
-            "goto-alternate-buffer",
+            "buffer-goto-alternate",
             pane,
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
             },
         )
-        .expect("goto-alternate-buffer must not error");
+        .expect("buffer-goto-alternate must not error");
     ed.settle();
     assert_eq!(
         ed.focused_buffer_id(),
         id_a,
-        "goto-alternate-buffer must toggle A <-> C, not collapse into B"
+        "buffer-goto-alternate must toggle A <-> C, not collapse into B"
     );
 }
 

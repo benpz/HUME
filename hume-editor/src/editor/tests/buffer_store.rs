@@ -187,7 +187,7 @@ fn bprev_records_a_jump() {
     assert_typed_step_records_a_jump("bp");
 }
 
-/// `goto-next-buffer`/`goto-prev-buffer` cycle through buffers in open-order:
+/// `buffer-goto-next`/`buffer-goto-prev` cycle through buffers in open-order:
 /// the mappable, key-bindable siblings of `:bnext`/`:bprev`.
 #[test]
 fn goto_next_prev_buffer_cycle() {
@@ -195,67 +195,67 @@ fn goto_next_prev_buffer_cycle() {
     let bid_a = ed.focused_buffer_id();
     let bid_b = ed.open_scratch(BufferText::from("b\n"));
     let bid_c = ed.open_scratch(BufferText::from("c\n"));
-    // Still focused on a. goto-next-buffer → b.
+    // Still focused on a. buffer-goto-next → b.
     let pane = focused_pane(&ed);
     live_host!(ed)
         .run_command_sync(
-            "goto-next-buffer",
+            "buffer-goto-next",
             pane,
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
             },
         )
-        .expect("goto-next-buffer must not error");
+        .expect("buffer-goto-next must not error");
     assert_eq!(ed.focused_buffer_id(), bid_b, "advances to b");
     let pane = focused_pane(&ed);
     live_host!(ed)
         .run_command_sync(
-            "goto-next-buffer",
+            "buffer-goto-next",
             pane,
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
             },
         )
-        .expect("goto-next-buffer must not error");
+        .expect("buffer-goto-next must not error");
     assert_eq!(ed.focused_buffer_id(), bid_c, "advances to c");
     let pane = focused_pane(&ed);
     live_host!(ed)
         .run_command_sync(
-            "goto-next-buffer",
+            "buffer-goto-next",
             pane,
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
             },
         )
-        .expect("goto-next-buffer must not error");
+        .expect("buffer-goto-next must not error");
     assert_eq!(ed.focused_buffer_id(), bid_a, "wraps to a");
-    // goto-prev-buffer from a → c.
+    // buffer-goto-prev from a → c.
     let pane = focused_pane(&ed);
     live_host!(ed)
         .run_command_sync(
-            "goto-prev-buffer",
+            "buffer-goto-prev",
             pane,
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
             },
         )
-        .expect("goto-prev-buffer must not error");
+        .expect("buffer-goto-prev must not error");
     assert_eq!(ed.focused_buffer_id(), bid_c, "wraps to c");
     let pane = focused_pane(&ed);
     live_host!(ed)
         .run_command_sync(
-            "goto-prev-buffer",
+            "buffer-goto-prev",
             pane,
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
             },
         )
-        .expect("goto-prev-buffer must not error");
+        .expect("buffer-goto-prev must not error");
     assert_eq!(ed.focused_buffer_id(), bid_b, "back to b");
 }
 

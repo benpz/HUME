@@ -62,11 +62,11 @@ See [Files & Buffers](../files-and-buffers.md#external-changes) for what happens
 | `:bd!` | Close the buffer, discarding unsaved changes |
 | `:ro`, `:read-only` | Make the buffer read-only, or writable again: a read-only buffer refuses every edit and every write. See [Read-only buffers](../files-and-buffers.md#read-only-buffers) |
 
-To switch buffers from a key, bind the editor commands `goto-prev-buffer`, `goto-next-buffer` and `goto-alternate-buffer` in `init.scm`; `core:vim-keybind` binds `goto-alternate-buffer` to `Ctrl-6`. `buffer-new` opens a new scratch buffer, as `:new` does.
+To switch buffers from a key, bind the editor commands `buffer-goto-prev`, `buffer-goto-next` and `buffer-goto-alternate` in `init.scm`; `core:vim-keybind` binds `buffer-goto-alternate` to `Ctrl-6`. `buffer-new` opens a new scratch buffer, as `:new` does.
 
 ```scheme
-(bind-key! 'normal "ctrl-h" "goto-prev-buffer")
-(bind-key! 'normal "ctrl-l" "goto-next-buffer")
+(bind-key! 'normal "ctrl-h" "buffer-goto-prev")
+(bind-key! 'normal "ctrl-l" "buffer-goto-next")
 ```
 
 ## Panes

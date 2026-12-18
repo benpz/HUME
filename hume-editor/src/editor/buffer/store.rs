@@ -47,7 +47,7 @@ pub(crate) struct BufferStore {
     /// open (see `open`'s own doc for why) and otherwise promoted by the two
     /// focus chokepoints, every focus move in [`crate::editor::focus`] and
     /// [`crate::editor::focus::switch_pane_to_buffer`] (focused
-    /// switch only), plus `cmd_goto_alternate_buffer`'s own explicit touches
+    /// switch only), plus `cmd_buffer_goto_alternate`'s own explicit touches
     /// for a remote-pane dispatch; see that function's doc for why it can't
     /// rely on the two chokepoints alone.
     /// Always holds the same entries as `order`, just in a different order.
@@ -334,7 +334,7 @@ impl BufferStore {
     /// "alternate buffer," one single global history shared by every pane
     /// rather than a per-pane notion: `mru`'s tail is always "whatever was
     /// last viewed, however it was viewed" (a keypress on the focused pane,
-    /// or a `goto-alternate-buffer` touch from any other), so the entry
+    /// or a `buffer-goto-alternate` touch from any other), so the entry
     /// right before it is always "the previous one," regardless of which
     /// pane is asking. `None` when fewer than two buffers are open (`mru`
     /// is seeded at open, so this needs no buffer to have actually been

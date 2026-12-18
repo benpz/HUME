@@ -293,7 +293,7 @@ Vim's `0` / `$` / `^` are not bound by default; HUME uses the `g` keys above. To
 
 The tab commands [listed above](#what-s-the-same) behave as in Vim, including its placement rules: `:tabnew` opens right after the current tab, and `:tabclose` lands on the neighbor to the right (or the left, if there is none). `tabline` is HUME's `showtabline`, with `dynamic` / `always` / `never` standing in for `1` / `2` / `0`. See [Tabs](files-and-buffers.md#tabs).
 
-The keys moved: `g t` / `g T` jump between classes or types (see [Muscle-memory traps](#muscle-memory-traps)). Cycle tabs with `Ctrl-p t` / `Ctrl-p T`; the commands to bind are `goto-next-tab` / `goto-prev-tab`.
+The keys moved: `g t` / `g T` jump between classes or types (see [Muscle-memory traps](#muscle-memory-traps)). Cycle tabs with `Ctrl-p t` / `Ctrl-p T`; the commands to bind are `tab-goto-next` / `tab-goto-prev`.
 
 ## What Vim has that HUME doesn't
 

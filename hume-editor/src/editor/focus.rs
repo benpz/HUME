@@ -143,7 +143,7 @@ pub(in crate::editor) fn install_layout(
 
 /// Promote the focused pane's buffer in `BufferStore.mru` at the focus move
 /// itself, not when `Editor::detect_buffer_enter` next observes it:
-/// `goto-alternate-buffer` reads `mru`'s tail as the buffer on screen, and a
+/// `buffer-goto-alternate` reads `mru`'s tail as the buffer on screen, and a
 /// command chained after the move in the same dispatch would otherwise read
 /// the previous one.
 fn touch_focused_mru(state: &mut EditorState, view: &EngineView) {

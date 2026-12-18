@@ -134,7 +134,7 @@ The same hook can give a file type keys of its own; see [Keys for one buffer](#k
 
 ```scheme
 (bind-key! 'normal "ctrl-j" "move-down")
-(bind-key! 'normal "space b" "goto-alternate-buffer")
+(bind-key! 'normal "space b" "buffer-goto-alternate")
 (unbind-key! 'normal "ctrl-j")
 ```
 

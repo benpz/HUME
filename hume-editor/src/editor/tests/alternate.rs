@@ -11,14 +11,14 @@ fn alternate_buffer_none_with_single_buffer() {
     assert_eq!(ed.state.buffers.second_most_recent(), None);
 }
 
-// ── goto-alternate-buffer  ────────────────────────────────────────────────────
+// ── buffer-goto-alternate  ────────────────────────────────────────────────────
 
-/// Worked example from `cmd_goto_alternate_buffer`'s own doc: a remote call
+/// Worked example from `cmd_buffer_goto_alternate`'s own doc: a remote call
 /// on a non-focused pane B must use the *global* history (`mru`'s own last
 /// two entries), not B's own buffer, and a second remote call on B must
 /// toggle back, since B's own touches are now part of that same history.
 #[test]
-fn goto_alternate_buffer_on_a_remote_pane_uses_the_global_history_and_toggles_on_repeat() {
+fn buffer_goto_alternate_on_a_remote_pane_uses_the_global_history_and_toggles_on_repeat() {
     use hume_core::PaneHandle;
     use hume_editing::text::BufferText;
     use hume_engine::pipeline::Direction;
@@ -57,14 +57,14 @@ fn goto_alternate_buffer_on_a_remote_pane_uses_the_global_history_and_toggles_on
     // pane's history, not baz, B's own buffer.
     let ran = live_host!(ed)
         .run_command_sync(
-            "goto-alternate-buffer",
+            "buffer-goto-alternate",
             PaneHandle::with_pane(baz_bid, pid_b),
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
             },
         )
-        .expect("goto-alternate-buffer on B must not error");
+        .expect("buffer-goto-alternate on B must not error");
     assert!(ran);
     assert_eq!(
         ed.view.panes[pid_b].buffer_id(),
@@ -81,14 +81,14 @@ fn goto_alternate_buffer_on_a_remote_pane_uses_the_global_history_and_toggles_on
     // outgoing touch from the first call is now part of the same history.
     let ran = live_host!(ed)
         .run_command_sync(
-            "goto-alternate-buffer",
+            "buffer-goto-alternate",
             PaneHandle::with_pane(bar_bid, pid_b),
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
             },
         )
-        .expect("goto-alternate-buffer on B must not error");
+        .expect("buffer-goto-alternate on B must not error");
     assert!(ran);
     assert_eq!(
         ed.view.panes[pid_b].buffer_id(),
@@ -103,20 +103,20 @@ fn goto_alternate_buffer_on_a_remote_pane_uses_the_global_history_and_toggles_on
 }
 
 #[test]
-fn goto_alternate_buffer_warns_when_no_alternate() {
+fn buffer_goto_alternate_warns_when_no_alternate() {
     let mut ed = editor_from("-[h]>ello\n");
     let id_before = ed.focused_buffer_id();
     let pane = focused_pane(&ed);
     let ran = live_host!(ed)
         .run_command_sync(
-            "goto-alternate-buffer",
+            "buffer-goto-alternate",
             pane,
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
             },
         )
-        .expect("goto-alternate-buffer must not error");
+        .expect("buffer-goto-alternate must not error");
     assert!(!ran, "a refusal with no alternate must report Ok(false)");
     assert_eq!(
         ed.focused_buffer_id(),

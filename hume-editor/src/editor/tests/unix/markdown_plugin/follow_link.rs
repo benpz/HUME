@@ -268,7 +268,7 @@ fn a_missing_heading_of_an_open_parsed_file_warns_at_once() {
     assert_eq!(follow(&mut p), "t");
     p.parse();
     assert_eq!(missed(&p, "nowhere"), 1);
-    call(&mut p.ed, "goto-alternate-buffer");
+    call(&mut p.ed, "buffer-goto-alternate");
     call(&mut p.ed, "markdown/follow-link");
     assert_eq!(missed(&p, "nowhere"), 2);
 }
@@ -316,7 +316,7 @@ fn leaving_the_file_before_it_parses_stays_on_the_other_buffer() {
     let mut p = linking("[-[s]>ee](b.md#part-two)\n", &[("b.md", b)]);
     assert_eq!(follow(&mut p), "t");
     let target = p.ed.focused_buffer_id();
-    call(&mut p.ed, "goto-alternate-buffer");
+    call(&mut p.ed, "buffer-goto-alternate");
     let (width, height) = p.size;
     poll_until(
         &mut p.ed,
@@ -371,7 +371,7 @@ fn a_heading_found_by_the_parse_logs_no_warning() {
 fn the_next_follow_drops_the_wait_and_its_warning() {
     let mut p = linking("[-[n]>otes](n.txt#a)\n", &[("n.txt", "x\n# A\n")]);
     assert_eq!(follow(&mut p), "t");
-    call(&mut p.ed, "goto-alternate-buffer");
+    call(&mut p.ed, "buffer-goto-alternate");
     assert_eq!(state(&p.ed), "[-[n]>otes](n.txt#a)\n");
     call(&mut p.ed, "markdown/follow-link");
     assert_eq!(state(&p.ed), "-[x]>\n# A\n");

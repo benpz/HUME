@@ -32,7 +32,7 @@ natively, `o` to flip the selection in Extend mode, and `Ctrl-6` for the alterna
 | Normal | `$` | `goto-line-end` | End of line |
 | Normal | `C` | per `'change-to-eol` | See [`C` and `D`](#c-and-d) |
 | Normal | `D` | `vim-keybind/delete-to-eol` | Delete from the cursor to the end of the line |
-| Normal | `Ctrl-6` | `goto-alternate-buffer` | Alternate buffer |
+| Normal | `Ctrl-6` | `buffer-goto-alternate` | Alternate buffer |
 | Extend | `o` | `flip-selections` | Swap the selection's ends |
 
 ## How it works

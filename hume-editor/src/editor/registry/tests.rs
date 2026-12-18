@@ -833,9 +833,9 @@ fn jump_and_visual_move_flags_are_correct() {
         "goto-matching-pair",
         "goto-next-paragraph",
         "goto-prev-paragraph",
-        "goto-alternate-buffer",
-        "goto-next-buffer",
-        "goto-prev-buffer",
+        "buffer-goto-alternate",
+        "buffer-goto-next",
+        "buffer-goto-prev",
         "buffer-new",
     ]
     .into_iter()

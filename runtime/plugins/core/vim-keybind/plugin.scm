@@ -29,7 +29,7 @@
 
 ;; ── Alternate buffer ──────────────────────────────────────────────────────────
 ;; Portable form of vim's Ctrl-^ — see README.md's "`Ctrl-6`".
-(bind-key! 'normal "ctrl-6" "goto-alternate-buffer")
+(bind-key! 'normal "ctrl-6" "buffer-goto-alternate")
 
 ;; ── C / D ─────────────────────────────────────────────────────────────────────
 ;; See README.md's "How it works".

@@ -337,35 +337,35 @@ impl CommandRegistry {
 
         // ── Editor commands — folding (z t / z o / z c / z O / z C) ──────────
         ecmd_pane(
-            "toggle-fold",
+            "fold-toggle",
             "Toggle the fold at each selection's line.",
-            cmd_toggle_fold,
+            cmd_fold_toggle,
         )
         .jump(JumpRule::PrimaryPastThreshold)
         .reg(self);
         ecmd_pane(
-            "open-fold",
+            "fold-open",
             "Open the closed fold at each selection's line.",
-            cmd_open_fold,
+            cmd_fold_open,
         )
         .reg(self);
         ecmd_pane(
-            "close-fold",
+            "fold-close",
             "Close the innermost fold around each selection.",
-            cmd_close_fold,
+            cmd_fold_close,
         )
         .jump(JumpRule::PrimaryPastThreshold)
         .reg(self);
         ecmd_pane(
-            "open-all-folds",
+            "fold-open-all",
             "Open every closed fold in the pane.",
-            cmd_open_all_folds,
+            cmd_fold_open_all,
         )
         .reg(self);
         ecmd_pane(
-            "close-all-folds",
+            "fold-close-all",
             "Close every foldable region in the pane.",
-            cmd_close_all_folds,
+            cmd_fold_close_all,
         )
         .jump(JumpRule::PrimaryPastThreshold)
         .reg(self);
@@ -522,23 +522,23 @@ impl CommandRegistry {
         )
         .reg(self);
         ecmd_pane(
-            "goto-alternate-buffer",
+            "buffer-goto-alternate",
             "Switch to the most-recently-focused other buffer.",
-            cmd_goto_alternate_buffer,
+            cmd_buffer_goto_alternate,
         )
         .jump(JumpRule::Selections)
         .reg(self);
         ecmd_pane(
-            "goto-next-buffer",
+            "buffer-goto-next",
             "Switch to the next buffer in open-order.",
-            cmd_goto_next_buffer,
+            cmd_buffer_goto_next,
         )
         .jump(JumpRule::Selections)
         .reg(self);
         ecmd_pane(
-            "goto-prev-buffer",
+            "buffer-goto-prev",
             "Switch to the previous buffer in open-order.",
-            cmd_goto_prev_buffer,
+            cmd_buffer_goto_prev,
         )
         .jump(JumpRule::Selections)
         .reg(self);
@@ -556,15 +556,15 @@ impl CommandRegistry {
         // pane-focus commands below; see `commands::tab`'s module doc for
         // why that disqualifies the jump-list recording `.jump(..)` triggers.
         ecmd_focused(
-            "goto-next-tab",
+            "tab-goto-next",
             "Switch to the next tab in display order.",
-            cmd_goto_next_tab,
+            cmd_tab_goto_next,
         )
         .reg(self);
         ecmd_focused(
-            "goto-prev-tab",
+            "tab-goto-prev",
             "Switch to the previous tab in display order.",
-            cmd_goto_prev_tab,
+            cmd_tab_goto_prev,
         )
         .reg(self);
         ecmd_focused(

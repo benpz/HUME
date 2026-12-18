@@ -265,11 +265,11 @@ Hide a region of the buffer behind its first line. See [Folding](../syntax-highl
 
 | Command | Default key | Effect |
 |---------|-------------|--------|
-| `close-all-folds` | `z C` | Close every foldable region of the buffer in the pane. |
-| `close-fold` | `z c` | Close the innermost open foldable region holding each selection's line. |
-| `open-all-folds` | `z O` | Open every closed fold in the pane. |
-| `open-fold` | `z o` | Open the closed fold at each selection's line. |
-| `toggle-fold` | `z t` | Open the closed fold at each selection's line, or else close the innermost foldable region holding it. |
+| `fold-close` | `z c` | Close the innermost open foldable region holding each selection's line. |
+| `fold-close-all` | `z C` | Close every foldable region of the buffer in the pane. |
+| `fold-open` | `z o` | Open the closed fold at each selection's line. |
+| `fold-open-all` | `z O` | Open every closed fold in the pane. |
+| `fold-toggle` | `z t` | Open the closed fold at each selection's line, or else close the innermost foldable region holding it. |
 
 ## Panes, buffers, and tabs
 
@@ -277,12 +277,10 @@ Split, focus, and close panes; switch buffers; switch tabs.
 
 | Command | Default key | Effect |
 |---------|-------------|--------|
+| `buffer-goto-alternate` | — | Switch to the most-recently-focused other buffer. |
+| `buffer-goto-next` | — | Switch to the next buffer, in the order they were opened. |
+| `buffer-goto-prev` | — | Switch to the previous buffer, in the order they were opened. |
 | `buffer-new` | — | Open a new empty scratch buffer. |
-| `goto-alternate-buffer` | — | Switch to the most-recently-focused other buffer. |
-| `goto-next-buffer` | — | Switch to the next buffer, in the order they were opened. |
-| `goto-next-tab` | `Ctrl-p t` | Switch to the next tab in display order. |
-| `goto-prev-buffer` | — | Switch to the previous buffer, in the order they were opened. |
-| `goto-prev-tab` | `Ctrl-p T` | Switch to the previous tab in display order. |
 | `pane-close` | `Ctrl-p c` | Close the focused pane. |
 | `pane-equalize` | `Ctrl-p =` | Give every pane of the tab an equal share of its row or column. |
 | `pane-focus-down` | `Ctrl-p j` | Focus the pane below. |
@@ -300,6 +298,8 @@ Split, focus, and close panes; switch buffers; switch tabs.
 | `pane-split` | `Ctrl-p s` | Split the focused pane, stacking the new pane below it. |
 | `pane-vsplit` | `Ctrl-p v` | Split the focused pane side by side. |
 | `pane-zoom` | `Ctrl-p z` | Fill the tab with the focused pane, or show the split again. |
+| `tab-goto-next` | `Ctrl-p t` | Switch to the next tab in display order. |
+| `tab-goto-prev` | `Ctrl-p T` | Switch to the previous tab in display order. |
 | `tab-new` | — | Open a fresh pane viewing the focused buffer in a new tab. |
 
 The four resize commands take the space from, or give it to, the next pane: in the focused pane's innermost column for a height change, in its innermost row for a width change. When the focused pane is the last there, the pane before it is used instead.

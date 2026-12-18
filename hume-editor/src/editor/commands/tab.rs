@@ -1,6 +1,6 @@
 //! Tab-page commands: `:tabnew`/`:tabclose` cores (the typed `:` wrappers
 //! live in `typed_misc.rs`, next to `:split`/`:vsplit`, so they can share
-//! `open_path_arg`) and the mappable `goto-next-tab`/`goto-prev-tab`.
+//! `open_path_arg`) and the mappable `tab-goto-next`/`tab-goto-prev`.
 //!
 //! Each tab owns its own window layout (its own `LayoutTree` + focused
 //! pane); see `editor::tab`'s module doc for the full model. Panes are
@@ -8,8 +8,8 @@
 //! `view.panes: SlotMap<PaneId, Pane>` regardless of which tab is active:
 //! only `view.layout` (which panes are *reachable*) differs per tab.
 //!
-//! `goto-next-tab`/`goto-prev-tab` carry no `.jump(..)` meta,
-//! unlike `goto-next-buffer`/`goto-prev-buffer`: a tab switch changes
+//! `tab-goto-next`/`tab-goto-prev` carry no `.jump(..)` meta,
+//! unlike `buffer-goto-next`/`buffer-goto-prev`: a tab switch changes
 //! the focused pane itself (a different pane, possibly in a different tab),
 //! and the jump list is written to `state.panes.entries[view.focused_pane()].jumps`
 //! read *after* the switch, the same reason `pane-focus-next`/`-prev`/`-left`/
@@ -81,8 +81,8 @@ pub(crate) fn cmd_tab_new(
     Ok(())
 }
 
-/// `goto-next-tab`: switch to the next tab in display order.
-pub(crate) fn cmd_goto_next_tab(
+/// `tab-goto-next`: switch to the next tab in display order.
+pub(crate) fn cmd_tab_goto_next(
     state: &mut EditorState,
     view: &mut EngineView,
     _fp: FocusedPane,
@@ -93,8 +93,8 @@ pub(crate) fn cmd_goto_next_tab(
     Ok(())
 }
 
-/// `goto-prev-tab`: switch to the previous tab in display order.
-pub(crate) fn cmd_goto_prev_tab(
+/// `tab-goto-prev`: switch to the previous tab in display order.
+pub(crate) fn cmd_tab_goto_prev(
     state: &mut EditorState,
     view: &mut EngineView,
     _fp: FocusedPane,

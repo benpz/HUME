@@ -212,11 +212,11 @@ Press `z` then a second key:
 | `z k` | `top-view-on-cursor` |  | Scroll cursor to top of screen |
 | `z z` | `center-view-on-cursor` |  | Center view on cursor |
 | `z j` | `bottom-view-on-cursor` |  | Scroll cursor to bottom of screen |
-| `z t` | `toggle-fold` |  | Open or close the fold at the cursor |
-| `z o` | `open-fold` |  | Open the fold at the cursor |
-| `z c` | `close-fold` |  | Close the fold around the cursor |
-| `z O` | `open-all-folds` |  | Open every fold |
-| `z C` | `close-all-folds` |  | Close every fold |
+| `z t` | `fold-toggle` |  | Open or close the fold at the cursor |
+| `z o` | `fold-open` |  | Open the fold at the cursor |
+| `z c` | `fold-close` |  | Close the fold around the cursor |
+| `z O` | `fold-open-all` |  | Open every fold |
+| `z C` | `fold-close-all` |  | Close every fold |
 
 [`core:pickers`](../core-plugins/pickers.md#commands) and [`core:lsp`](../core-plugins/lsp.md#commands) add more keys under `z`.
 
@@ -243,8 +243,8 @@ Press `Ctrl-p` then a second key:
 | `Ctrl-p -` | `pane-shrink-height` |  | Make the focused pane a row shorter (that many with a count) |
 | `Ctrl-p =` | `pane-equalize` |  | Give every pane of the tab an equal share of its row or column |
 | `Ctrl-p z` | `pane-zoom` |  | Fill the tab with the focused pane, or show the split again |
-| `Ctrl-p t` | `goto-next-tab` |  | Switch to the next tab in display order |
-| `Ctrl-p T` | `goto-prev-tab` |  | Switch to the previous tab in display order |
+| `Ctrl-p t` | `tab-goto-next` |  | Switch to the next tab in display order |
+| `Ctrl-p T` | `tab-goto-prev` |  | Switch to the previous tab in display order |
 
 With a count, `Ctrl-p r` and `Ctrl-p R` move the panes that many places.
 
