@@ -10,7 +10,10 @@
 
 (define (md-destinations/resolve pane path)
   (let ([file (buffer-path pane)])
-    (and file (path-join (path-parent file) path))))
+    (cond
+      [file (path-join (path-parent file) path)]
+      [(path-absolute? path) path]
+      [else #f])))
 
 (define md-destinations/plain (regex "^[^\\s()]*$"))
 

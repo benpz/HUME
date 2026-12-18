@@ -460,8 +460,8 @@ fn a_link_to_a_folder_raises() {
 }
 
 #[test]
-fn a_link_in_a_buffer_with_no_file_raises() {
-    let mut p = linking("-[x]>\n", &[]);
+fn a_relative_link_in_a_buffer_with_no_file_raises() {
+    let mut p = linking("-[x]>\n", &[("n.md", "hello\n")]);
     p.open_unsaved_marked("[-[n]>otes](n.md)\n");
     p.parse();
     assert!(
@@ -469,6 +469,16 @@ fn a_link_in_a_buffer_with_no_file_raises() {
         "{}",
         status(&p.ed)
     );
+}
+
+#[test]
+fn an_absolute_link_in_a_buffer_with_no_file_opens_its_file() {
+    let mut p = linking("-[x]>\n", &[("n.md", "hello\n")]);
+    let path = p.tmp.path().join("n.md");
+    p.open_unsaved_marked(&format!("[-[n]>otes]({})\n", path.to_str().unwrap()));
+    p.parse();
+    assert_eq!(follow(&mut p), "t", "{}", status(&p.ed));
+    assert_eq!(state(&p.ed), "-[h]>ello\n");
 }
 
 #[test]

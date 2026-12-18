@@ -17,7 +17,7 @@ A **URL** is a scheme, `://` and no whitespace. A **path** is a one-line `pasted
 part before its first `#` names an existing file or folder, read from the buffer's file's
 folder (`path-join` keeps an absolute path as it is). A `pasted` starting with `#` names a
 heading, not a path, so pasting a tag over text makes no link. A buffer without a file
-links no path: a relative one would be read from the working directory.
+links only an absolute path: a relative one would be read from the working directory.
 
 The link stays selected, so a second `p` replaces it with the bare text: smart paste's
 repeat check compares the selection with the pasted text, and the link differs from it.
@@ -26,8 +26,9 @@ repeat check compares the selection with the pasted text, and the link differs f
 
 `destinations.scm` writes every destination the plugin produces, splits one into its path,
 the part before the first `#`, and its fragment, the part after, and reads a path from the
-buffer's file's folder, the way a renderer does. A path is read as given, so a caller
-decoding one splits it first and a `%23` in it stays part of a file's name. A
+buffer's file's folder, the way a renderer does. An absolute path is read as it is, in a
+buffer without a file too, where a relative path names nothing. A path is read as given,
+so a caller decoding one splits it first and a `%23` in it stays part of a file's name. A
 destination is written bare when CommonMark reads it bare: not empty, no whitespace, not
 starting with `<`, and parentheses paired. Otherwise it goes between `<` and `>`, which
 hold anything but a line break, `<` or `>`; a text holding one of those gets no
@@ -40,8 +41,8 @@ links](#following-links) describes.
 The `markdown:paths` source finds the last `](` before the cursor on its line. What
 follows is the destination typed so far: after a `<`, the angle form, holding no `<` or
 `>`; otherwise the bare form, holding no whitespace and no unpaired `)`, which would end
-the link. The source answers an empty list, leaving the menu to the other sources, in a
-buffer without a file, outside both forms, and for a destination starting with `/` (joined
+the link. The source answers an empty list, leaving the menu to the other sources, for a
+relative destination in a buffer without a file, outside both forms, and for a destination starting with `/` (joined
 to the buffer's folder it would name the filesystem root) or holding `#` (a fragment names
 no file).
 

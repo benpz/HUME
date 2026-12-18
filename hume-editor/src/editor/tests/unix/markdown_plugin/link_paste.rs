@@ -219,10 +219,17 @@ fn a_path_over_a_file_name_makes_a_link() {
 }
 
 #[test]
-fn a_path_in_an_unsaved_buffer_replaces_the_selection() {
+fn a_relative_path_in_an_unsaved_buffer_replaces_the_selection() {
+    let mut p = editing_in_notes("-[x]>\n");
+    p.open_unsaved_marked("see -[foo]> here\n");
+    assert_eq!(paste(p, "todo.md"), "see todo.md here\n");
+}
+
+#[test]
+fn an_absolute_path_in_an_unsaved_buffer_makes_a_link() {
     let mut p = editing_in_notes("-[x]>\n");
     p.open_unsaved_marked("see -[foo]> here\n");
     let path = p.tmp.path().join("notes/todo.md");
     let path = path.to_str().unwrap();
-    assert_eq!(paste(p, path), format!("see {path} here\n"));
+    assert_eq!(paste(p, path), format!("see [foo]({path}) here\n"));
 }
