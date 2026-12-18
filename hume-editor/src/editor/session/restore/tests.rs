@@ -13,7 +13,7 @@ fn valid() -> SessionSnapshot {
     let text = BufferText::from("a\n");
     let selections = || SelectionsSnapshot::of(&SelectionSet::at_text_start(&text));
     let pane = || PaneSnapshot {
-        shown: Some(0),
+        shown: 0,
         buffers: vec![PaneBufferSnapshot {
             buffer: 0,
             selections: selections(),
@@ -61,17 +61,27 @@ fn a_session_whose_indices_all_hold_passes() {
 }
 
 #[test]
+fn a_session_with_no_tab_passes() {
+    let mut snapshot = valid();
+    snapshot.tabs.clear();
+    assert_eq!(check(&snapshot), Ok(()));
+}
+
+#[test]
 fn every_index_past_what_the_session_holds_is_refused() {
     let broken: [fn(&mut SessionSnapshot); 10] = [
         |s| s.mru = vec![1],
         |s| s.current_tab = 1,
-        |s| s.tabs.clear(),
+        |s| {
+            s.tabs.clear();
+            s.current_tab = 1;
+        },
         |s| s.tabs[0].splits[0].pane = 1,
         |s| {
             s.tabs[0].panes.pop();
         },
         |s| s.tabs[0].focused = 2,
-        |s| s.tabs[0].panes[1].shown = Some(1),
+        |s| s.tabs[0].panes[1].shown = 1,
         |s| s.tabs[0].panes[0].buffers[0].buffer = 3,
         |s| s.tabs[0].panes[1].jumps[0].buffer = 1,
         |s| s.tabs[0].panes[0].jump_cursor = 2,

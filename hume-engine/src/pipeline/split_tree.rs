@@ -1134,6 +1134,23 @@ impl FocusedLayout {
         self.zoom.into_tiled().tree.into_detached()
     }
 
+    /// The tiled tree and its focused pane as closing each pane `closes`
+    /// names would leave them, the layout itself unchanged. `None` when it
+    /// names every pane.
+    pub fn without(&self, closes: impl Fn(PaneId) -> bool) -> Option<(LayoutTree, PaneId)> {
+        let TiledLayout { tree, focus } = self.zoom.tiled();
+        let (mut tree, mut focus) = (tree.clone(), *focus);
+        for pid in tree.leaves().into_iter().filter(|&pid| closes(pid)) {
+            // Only a sole leaf refuses the prune, and one is sole once
+            // every other leaf is closed.
+            let survivor = tree.prune_leaf(pid)?;
+            if pid == focus {
+                focus = survivor;
+            }
+        }
+        Some((tree, focus))
+    }
+
     /// Focus `pid`, which must be a leaf of the tree. Focusing another pane
     /// unzooms.
     pub(crate) fn focus(&mut self, pid: PaneId) {

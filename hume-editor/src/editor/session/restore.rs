@@ -87,6 +87,11 @@ impl Editor {
             return;
         };
 
+        if tabs.is_empty() {
+            // No pane showed a file: the starting pane shows the most recent.
+            let pid = self.view.focused_pane();
+            focus::switch_pane_to_buffer(&mut self.state, &mut self.view, pid, fallback.bid);
+        }
         let mut tab_ids = Vec::with_capacity(tabs.len());
         let mut left_out = 0;
         for (n, saved) in tabs.iter().enumerate() {
@@ -104,7 +109,9 @@ impl Editor {
                 format!("session: {n} panes did not fit and were not restored"),
             ),
         }
-        tab::switch_to_tab(&mut self.state, &mut self.view, tab_ids[current_tab]);
+        if let Some(&current) = tab_ids.get(current_tab) {
+            tab::switch_to_tab(&mut self.state, &mut self.view, current);
+        }
         for &i in &mru {
             if let Some(opened) = opened[i] {
                 self.state.buffers.touch_mru(opened.bid);
@@ -154,11 +161,7 @@ impl Editor {
         opened: &[Option<Opened>],
         fallback: BufferId,
     ) -> usize {
-        let shows = |pane: &PaneSnapshot| {
-            pane.shown
-                .and_then(|i| opened[i])
-                .map_or(fallback, |opened| opened.bid)
-        };
+        let shows = |pane: &PaneSnapshot| opened[pane.shown].map_or(fallback, |opened| opened.bid);
         if first {
             let pid = self.view.focused_pane();
             focus::switch_pane_to_buffer(
@@ -291,7 +294,7 @@ fn check(snapshot: &SessionSnapshot) -> Result<(), &'static str> {
     if !order.into_iter().eq(0..buffers) {
         return Err("the recent-buffer order does not list each buffer once");
     }
-    if snapshot.current_tab >= snapshot.tabs.len() {
+    if snapshot.current_tab >= snapshot.tabs.len().max(1) {
         return Err("the current tab is past the tabs");
     }
     for tab in &snapshot.tabs {
@@ -305,7 +308,7 @@ fn check(snapshot: &SessionSnapshot) -> Result<(), &'static str> {
             return Err("a tab's focused pane is past its panes");
         }
         for pane in &tab.panes {
-            pane.shown.map_or(Ok(()), buffer)?;
+            buffer(pane.shown)?;
             pane.buffers
                 .iter()
                 .try_for_each(|kept| buffer(kept.buffer))?;

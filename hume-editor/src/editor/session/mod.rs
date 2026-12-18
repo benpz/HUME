@@ -51,7 +51,7 @@ pub(in crate::editor) use restore::rewrite_saved_shares;
 
 const STAMP: Stamp = Stamp {
     magic: b"HUMESESS",
-    format: 3,
+    format: 4,
     kind: "a session file",
 };
 

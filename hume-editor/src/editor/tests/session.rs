@@ -98,7 +98,7 @@ fn quitting_a_run_started_with_no_files_saves_its_session() {
 
     let bytes = std::fs::read(project.session_file()).expect("a session file");
     let mut header = b"HUMESESS".to_vec();
-    header.extend_from_slice(&3u32.to_le_bytes());
+    header.extend_from_slice(&4u32.to_le_bytes());
     assert_eq!(bytes[..header.len()], header[..]);
 }
 
@@ -402,6 +402,57 @@ fn tabs_splits_and_focus_come_back() {
 
     let again = restart(&project, ed);
     assert_eq!(layout(&again), before);
+}
+
+#[test]
+fn a_pane_showing_no_file_is_left_out_as_closing_it_would_leave_the_layout() {
+    let project = Project::new(&[("a.txt", "a\n"), ("b.txt", "b\n")]);
+    let mut ed = project.start(&[], PERSIST);
+    type_cmd(&mut ed, ":e a.txt");
+    type_cmd(&mut ed, ":vsplit b.txt");
+    ed.report(Severity::Warning, "logged");
+    type_cmd(&mut ed, ":split");
+    type_cmd(&mut ed, ":messages");
+    assert_eq!(
+        layout(&ed),
+        [">Horizontal(a.txt 39x24, Vertical(b.txt 40x11, *[messages] 40x12))"],
+        "setup"
+    );
+
+    let again = restart(&project, ed);
+    assert_eq!(layout(&again), [">Horizontal(a.txt 39x24, *b.txt 40x24)"]);
+}
+
+#[test]
+fn a_tab_showing_no_file_is_left_out_and_the_next_one_is_current() {
+    let project = Project::new(&[("a.txt", "a\n"), ("b.txt", "b\n")]);
+    let mut ed = project.start(&[], PERSIST);
+    type_cmd(&mut ed, ":e a.txt");
+    type_cmd(&mut ed, ":tabnew");
+    type_cmd(&mut ed, ":new");
+    type_cmd(&mut ed, ":tabnew b.txt");
+    type_cmd(&mut ed, ":tabprev");
+    assert_eq!(
+        layout(&ed),
+        ["*a.txt 80x23", ">**scratch-2* 80x23", "*b.txt 80x23"],
+        "setup"
+    );
+
+    let again = restart(&project, ed);
+    assert_eq!(layout(&again), ["*a.txt 80x23", ">*b.txt 80x23"]);
+}
+
+#[test]
+fn with_no_pane_showing_a_file_the_alternate_comes_back() {
+    let project = Project::new(&[("a.txt", "a\n")]);
+    let mut ed = project.start(&[], PERSIST);
+    type_cmd(&mut ed, ":e a.txt");
+    ed.report(Severity::Warning, "logged");
+    type_cmd(&mut ed, ":messages");
+    assert_eq!(layout(&ed), [">*[messages] 80x24"], "setup");
+
+    let again = restart(&project, ed);
+    assert_eq!(layout(&again), [">*a.txt 80x24"]);
 }
 
 /// A pane whose cursor moved while its tab was hidden, as a plugin's

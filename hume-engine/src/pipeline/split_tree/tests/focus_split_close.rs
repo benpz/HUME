@@ -330,3 +330,26 @@ fn a_collapse_into_a_resized_split_before_its_last_member_keeps_every_seam_where
     // and `e` takes the column left over.
     assert_eq!(widths(&layout, &[a, c, d, e]), vec![41, 11, 11, 34]);
 }
+
+#[test]
+fn a_layout_without_some_panes_is_the_one_closing_each_of_them_leaves() {
+    let [a, b, c, d] = hume_core::fresh_ids();
+    let mut layout = width_split_around_a_height_split_holding_a_width_split(a, b, c, d);
+    resize(&mut layout, Direction::Horizontal, Resize::Grow, 10);
+    layout.focus(b);
+
+    let without = layout.without(|pid| pid == b || pid == d);
+
+    for closed in [b, d] {
+        layout.focus(closed);
+        let _detached = layout.close_focused().expect("more than one pane");
+    }
+    assert_eq!(without, Some((layout.tree().clone(), c)));
+}
+
+#[test]
+fn a_layout_without_every_pane_is_none() {
+    let [a, b] = hume_core::fresh_ids();
+    let layout = FocusedLayout::from_parts(height_split_of_two(a, b), a);
+    assert_eq!(layout.without(|_| true), None);
+}

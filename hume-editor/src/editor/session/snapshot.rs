@@ -26,8 +26,12 @@ pub(super) struct SessionSnapshot {
     pub(super) buffers: Vec<BufferSnapshot>,
     /// Every buffer index once, least recently shown first.
     pub(super) mru: Vec<usize>,
-    /// The tabs in display order.
+    /// The tabs in display order, each with only its panes that show a file,
+    /// laid out as closing the others would leave it. A tab with none is
+    /// left out, so there are none when no pane shows a file.
     pub(super) tabs: Vec<TabSnapshot>,
+    /// The current tab. When it is left out, the first tab after it, or else
+    /// the last one; 0 when there is none.
     pub(super) current_tab: usize,
     /// Each kept register's pieces: each one's text and shape.
     pub(super) registers: Vec<(char, Vec<(String, ShapeSnapshot)>)>,
@@ -72,8 +76,8 @@ pub(super) enum SplitDirection {
 
 #[derive(Debug, Serialize, Deserialize)]
 pub(super) struct PaneSnapshot {
-    /// The buffer the pane shows, `None` for one no session keeps.
-    pub(super) shown: Option<usize>,
+    /// The buffer the pane shows.
+    pub(super) shown: usize,
     /// The pane's state for each kept buffer it has shown.
     pub(super) buffers: Vec<PaneBufferSnapshot>,
     pub(super) jumps: Vec<JumpSnapshot>,
@@ -151,27 +155,38 @@ impl SessionSnapshot {
             .iter()
             .filter_map(|&bid| index.get(bid).copied())
             .collect();
-        let tabs = state
+        let shows_no_file = |pid| !index.contains_key(view.panes[pid].buffer_id());
+        let current = state.tabs.current_pos();
+        let (positions, tabs): (Vec<usize>, Vec<TabSnapshot>) = state
             .tabs
             .layouts(view.focused_layout())
-            .map(|(_, layout)| {
+            .enumerate()
+            .filter_map(|(pos, (_, layout))| {
+                let (tree, focus) = layout.without(shows_no_file)?;
                 let mut splits = Vec::new();
                 let mut leaves = Vec::new();
-                grow(layout.tree(), 0, &mut splits, &mut leaves);
+                grow(&tree, 0, &mut splits, &mut leaves);
                 leaves.sort_by_key(|&(n, _)| n);
-                TabSnapshot {
-                    focused: leaves
-                        .iter()
-                        .position(|&(_, pid)| pid == layout.focused())
-                        .expect("the focused pane is a leaf of its layout"),
-                    panes: leaves
-                        .iter()
-                        .map(|&(_, pid)| capture_pane(state, view, &index, pid))
-                        .collect(),
-                    splits,
-                }
+                Some((
+                    pos,
+                    TabSnapshot {
+                        focused: leaves
+                            .iter()
+                            .position(|&(_, pid)| pid == focus)
+                            .expect("the focused pane is a leaf of its layout"),
+                        panes: leaves
+                            .iter()
+                            .map(|&(_, pid)| capture_pane(state, view, &index, pid))
+                            .collect(),
+                        splits,
+                    },
+                ))
             })
-            .collect();
+            .unzip();
+        let current_tab = positions
+            .iter()
+            .position(|&pos| pos >= current)
+            .unwrap_or(positions.len().saturating_sub(1));
         // The macro registers are the ones only the user writes.
         let registers = MACRO_REGISTERS
             .into_iter()
@@ -190,7 +205,7 @@ impl SessionSnapshot {
             buffers,
             mru,
             tabs,
-            current_tab: state.tabs.current_pos(),
+            current_tab,
             registers,
             search: state.registers.search_register().map(str::to_owned),
             history: state
@@ -266,7 +281,9 @@ fn capture_pane(
         cursor,
     );
     PaneSnapshot {
-        shown: index.get(pane.buffer_id()).copied(),
+        shown: *index
+            .get(pane.buffer_id())
+            .expect("a kept pane shows a kept file"),
         buffers,
         jumps,
         jump_cursor,
