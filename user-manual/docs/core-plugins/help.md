@@ -1,5 +1,7 @@
 # core:help
 
+<img src="/core_help.png" alt="core:markdown in action" />
+
 `:help` shows this manual inside HUME: the entry for a command, an editor function, a setting, a statusline element or a key, in a read-only `[help]` buffer with the cursor on it.
 
 ```scheme

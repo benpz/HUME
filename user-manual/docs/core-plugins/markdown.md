@@ -1,6 +1,6 @@
 # core:markdown
 
-<img src="/core_markdown_preview.png" alt="core:markdown in action" />
+<img src="/core_markdown.png" alt="core:markdown in action" />
 
 Draws Markdown without its syntax, in the style of a rendered preview, right in the buffer you edit, and helps you write headings, links, lists, task boxes and tables.
 
