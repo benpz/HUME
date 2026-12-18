@@ -410,7 +410,7 @@ fn synthetic_buffer_e_bang_errors() {
     assert!(ed.doc().is_read_only(), "buffer must still be read-only");
 }
 
-// ── show-read-only-buffer! ────────────────────────────────────────────────────
+// ── read-only-buffer! and split-pane! ──────────────────────────────────────────
 
 /// Defines `:probe` as `body`, with `pane` bound to the pane it runs in, and
 /// runs it.
@@ -432,34 +432,196 @@ fn labelled_count(ed: &Editor, label: &str) -> usize {
         .count()
 }
 
-/// The pane switches to a read-only buffer labelled `[name]` holding `text`,
-/// with the cursor on the first line.
+fn labelled(ed: &Editor, label: &str) -> BufferId {
+    ed.state
+        .buffers
+        .iter()
+        .find_map(|(bid, buf)| {
+            buf.label()
+                .is_some_and(|l| l.to_string() == label)
+                .then_some(bid)
+        })
+        .unwrap_or_else(|| panic!("no buffer is labelled {label}"))
+}
+
+/// The buffer `[name]` is read-only, holds `text`, and no pane shows it.
 #[test]
-fn show_read_only_buffer_opens_the_text_in_the_pane() {
+fn read_only_buffer_opens_the_text_without_showing_it() {
+    let mut ed = editor_from("-[h]>ello\n");
+    let before = ed.focused_buffer_id();
+    run_show_probe(
+        &mut ed,
+        r#"(read-only-buffer! "report" "one\ntwo\nthree\n")"#,
+    );
+
+    assert_eq!(ed.focused_buffer_id(), before, "{:?}", error_log(&ed));
+    let report = ed.state.buffers.get(labelled(&ed, "[report]"));
+    assert!(report.is_read_only());
+    assert_eq!(report.text().to_string(), "one\ntwo\nthree\n");
+}
+
+/// `read-only-buffer!` answers a value naming the buffer, which
+/// `switch-to-buffer!` shows with the cursor on the first line.
+#[test]
+fn a_read_only_buffer_switched_to_shows_its_first_line() {
     let mut ed = editor_from("-[h]>ello\n");
     run_show_probe(
         &mut ed,
-        r#"(show-read-only-buffer! pane "report" "one\ntwo\nthree\n")"#,
+        r#"(switch-to-buffer! pane (read-only-buffer! "report" "one\ntwo\nthree\n"))"#,
     );
 
-    assert!(ed.doc().is_read_only());
-    assert_eq!(ed.doc().display_name(), "[report]");
-    assert_eq!(ed.doc().text().to_string(), "one\ntwo\nthree\n");
+    assert_eq!(ed.doc().display_name(), "[report]", "{:?}", error_log(&ed));
     assert_eq!(ed.current_view().primary().head().offset().index(), 0);
 }
 
-/// `show-read-only-buffer!` returns the pane now showing the view, so the
-/// next call reads the view, not the buffer the value it was given names.
+/// Defines `:show WORD`, which fills `[report]` with three lines of `WORD`
+/// and shows it in the command's pane.
+fn define_show(ed: &mut Editor) {
+    let tmp = tempfile::tempdir().unwrap();
+    run(
+        ed,
+        tmp.path(),
+        r#"(define-typed-command! "show" "" (lambda (pane arg)
+             (switch-to-buffer! pane (read-only-buffer! "report" (string-append arg "\n" arg "\n" arg "\n")))))"#,
+    );
+}
+
+/// New text replaces the old from its first line, in the pane showing the
+/// buffer and in a pane that showed it before.
 #[test]
-fn show_read_only_buffer_returns_the_pane_now_showing_the_view() {
+fn a_read_only_buffer_shows_new_text_from_its_first_line() {
+    let mut ed = editor_from("-[h]>ello\n");
+    let file = ed.focused_buffer_id();
+    define_show(&mut ed);
+    type_cmd(&mut ed, ":show one");
+    press(&mut ed, "jj");
+    assert_eq!(
+        ed.current_view().primary().head().offset().index(),
+        8,
+        "setup"
+    );
+
+    type_cmd(&mut ed, ":show two");
+    assert_eq!(
+        ed.doc().text().to_string(),
+        "two\ntwo\ntwo\n",
+        "{:?}",
+        error_log(&ed)
+    );
+    assert_eq!(
+        ed.current_view().primary().head().offset().index(),
+        0,
+        "shown"
+    );
+
+    press(&mut ed, "jj");
+    ed.enter_buffer(FocusedPane::current(&ed.view), file);
+    type_cmd(&mut ed, ":show six");
+    assert_eq!(
+        ed.doc().text().to_string(),
+        "six\nsix\nsix\n",
+        "{:?}",
+        error_log(&ed)
+    );
+    assert_eq!(
+        ed.current_view().primary().head().offset().index(),
+        0,
+        "shown before"
+    );
+}
+
+/// A second call with the same name replaces the first call's text in the
+/// same buffer.
+#[test]
+fn read_only_buffer_reuses_the_named_buffer() {
     let mut ed = editor_from("-[h]>ello\n");
     run_show_probe(
         &mut ed,
-        r#"(let ((view (show-read-only-buffer! pane "report" "one\n")))
-             (log! 'info (buffer-name view)))"#,
+        r#"(read-only-buffer! "report" "first\n")
+           (read-only-buffer! "report" "second\n")"#,
     );
 
-    assert_eq!(ed.state.status_msg.text(), Some("[report]"));
+    assert_eq!(labelled_count(&ed, "[report]"), 1, "{:?}", error_log(&ed));
+    let report = ed.state.buffers.get(labelled(&ed, "[report]"));
+    assert_eq!(report.text().to_string(), "second\n");
+}
+
+/// The editor's own view names and an empty name raise.
+#[test]
+fn read_only_buffer_refuses_editor_view_names() {
+    for name in ["messages", "plugin-status", "lsp-status", ""] {
+        let mut ed = editor_from("-[h]>ello\n");
+        let buffers = ed.state.buffers.len();
+        run_show_probe(&mut ed, &format!(r#"(read-only-buffer! "{name}" "x\n")"#));
+
+        assert_eq!(ed.state.buffers.len(), buffers, "{name:?}");
+        assert!(has_error(&ed, "read-only-buffer!"), "{name:?} must raise");
+    }
+}
+
+/// `split-pane!` stacks a new pane on the buffer, focuses it, and answers
+/// the value naming it.
+#[test]
+fn split_pane_stacks_a_focused_pane_on_the_buffer() {
+    let mut ed = editor_from("-[h]>ello\n");
+    ed.resize_terminal(80, 24);
+    let first = ed.view.focused_pane();
+    run_show_probe(
+        &mut ed,
+        r#"(log! 'info (buffer-name (split-pane! pane (read-only-buffer! "report" "one\n"))))"#,
+    );
+
+    assert_eq!(
+        ed.state.status_msg.text(),
+        Some("[report]"),
+        "{:?}",
+        error_log(&ed)
+    );
+    assert_eq!(ed.view.shown_pane_ids().len(), 2);
+    let new = ed.view.focused_pane();
+    assert_ne!(new, first);
+    assert_eq!(ed.focused_buffer_id(), labelled(&ed, "[report]"));
+    assert_eq!(ed.state.pane_size(&ed.view, new).width(), 80, "stacked");
+}
+
+/// `#:vertical` puts the new pane beside the old one, as `:vsplit` does.
+#[test]
+fn split_pane_vertical_puts_the_pane_beside() {
+    let mut ed = editor_from("-[h]>ello\n");
+    ed.resize_terminal(80, 24);
+    run_show_probe(
+        &mut ed,
+        r#"(split-pane! pane (read-only-buffer! "report" "one\n") #:vertical #t)"#,
+    );
+
+    assert_eq!(ed.view.shown_pane_ids().len(), 2, "{:?}", error_log(&ed));
+    let size = ed.state.pane_size(&ed.view, ed.view.focused_pane());
+    assert!(size.width() < 80, "side by side: {size:?}");
+    assert!(size.height() > 20, "side by side: {size:?}");
+}
+
+/// A split the pane is too small for answers `#f` and changes nothing.
+#[test]
+fn split_pane_answers_false_when_the_pane_is_too_small() {
+    let mut ed = editor_from("-[h]>ello\n");
+    let mut ctx = hume_engine::pipeline::RenderContext::new();
+    ed.resize_terminal(80, 7);
+    ed.settle();
+    ed.prepare_frame(&mut ctx);
+    let before = ed.focused_buffer_id();
+    run_show_probe(
+        &mut ed,
+        r#"(log! 'info (text-of (split-pane! pane (read-only-buffer! "report" "one\n"))))"#,
+    );
+
+    assert_eq!(
+        ed.state.status_msg.text(),
+        Some("#f"),
+        "{:?}",
+        error_log(&ed)
+    );
+    assert_eq!(ed.view.shown_pane_ids().len(), 1);
+    assert_eq!(ed.focused_buffer_id(), before);
 }
 
 /// `buffer-read-only?` is `#t` for the view and `#f` for the file buffer
@@ -469,7 +631,7 @@ fn buffer_read_only_is_true_for_a_plugin_view_only() {
     let mut ed = editor_from("-[h]>ello\n");
     run_show_probe(
         &mut ed,
-        r#"(let ((view (show-read-only-buffer! pane "report" "one\n")))
+        r#"(let ((view (read-only-buffer! "report" "one\n")))
              (log! 'info (string-append (text-of (buffer-read-only? pane)) " "
                                         (text-of (buffer-read-only? view)))))"#,
     );
@@ -514,7 +676,7 @@ fn pane_repointing_calls_return_the_pane_now_showing_the_target() {
     let original = ed.doc().display_name();
     run_show_probe(
         &mut ed,
-        r#"(let* ((view (show-read-only-buffer! pane "report" "one\n"))
+        r#"(let* ((view (switch-to-buffer! pane (read-only-buffer! "report" "one\n")))
                   (back (switch-to-buffer! view pane))
                   (view-again (goto-location! back (hashmap (make-default-comparator) 'target view 'char-offset 0))))
              (log! 'info (string-append (buffer-name back) "|" (buffer-name view-again))))"#,
@@ -526,47 +688,10 @@ fn pane_repointing_calls_return_the_pane_now_showing_the_target() {
     );
 }
 
-/// A second call with the same name replaces the first call's text in the
-/// same buffer. It names the pane through `(focused-pane)`: after the first
-/// call, `pane` names a buffer its pane does not show.
-#[test]
-fn show_read_only_buffer_reuses_the_named_buffer() {
-    let mut ed = editor_from("-[h]>ello\n");
-    run_show_probe(
-        &mut ed,
-        r#"(show-read-only-buffer! pane "report" "first\n")
-           (show-read-only-buffer! (focused-pane) "report" "second\n")"#,
-    );
-
-    assert_eq!(labelled_count(&ed, "[report]"), 1);
-    assert_eq!(ed.doc().text().to_string(), "second\n");
-}
-
-/// The editor's own view names and an empty name raise, and leave the pane
-/// where it was.
-#[test]
-fn show_read_only_buffer_refuses_editor_view_names() {
-    for name in ["messages", "plugin-status", "lsp-status", ""] {
-        let mut ed = editor_from("-[h]>ello\n");
-        let before = ed.focused_buffer_id();
-        run_show_probe(
-            &mut ed,
-            &format!(r#"(show-read-only-buffer! pane "{name}" "x\n")"#),
-        );
-
-        assert_eq!(ed.focused_buffer_id(), before, "{name:?}");
-        assert_eq!(labelled_count(&ed, &format!("[{name}]")), 0, "{name:?}");
-        assert!(
-            has_error(&ed, "show-read-only-buffer!"),
-            "{name:?} must raise"
-        );
-    }
-}
-
 /// View text is not a file: a shebang in it gives the view no language, and
 /// the view still announces its open.
 #[test]
-fn show_read_only_buffer_text_gets_no_language_but_announces_its_open() {
+fn read_only_buffer_text_gets_no_language_but_announces_its_open() {
     let mut ed = editor_from("-[h]>ello\n");
     ed.state
         .config
@@ -579,7 +704,7 @@ fn show_read_only_buffer_text_gets_no_language_but_announces_its_open() {
         tmp.path(),
         r##"(register-hook! 'on-buffer-open (lambda (pane) (log! 'warning "opened")))
            (define-typed-command! "probe" "" (lambda (pane)
-             (show-read-only-buffer! pane "report" "#!/usr/bin/env python\nprint(1)\n")))"##,
+             (switch-to-buffer! pane (read-only-buffer! "report" "#!/usr/bin/env python\nprint(1)\n"))))"##,
     );
     type_cmd(&mut ed, ":probe");
     ed.settle();

@@ -137,6 +137,7 @@ fn split_focused_pane(
             None => Ok(fp.bid(view)),
         },
     )
+    .map(|_| ())
 }
 
 /// Resolve a `:split`/`:vsplit` path argument to a `BufferId`, opening the

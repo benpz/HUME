@@ -28,8 +28,7 @@ const UNFOCUSED: &str = "(p (cadr (buffer-panes pane)))";
 
 /// `p` names the unfocused pane with the command's buffer, while that pane
 /// shows another buffer.
-const STALE: &str =
-    r#"(p (cadr (buffer-panes pane))) (shown (show-read-only-buffer! p "probe" "x"))"#;
+const STALE: &str = r#"(p (cadr (buffer-panes pane))) (shown (switch-to-buffer! p (read-only-buffer! "probe" "x")))"#;
 
 /// Every builtin that needs the focused pane refuses another pane showing
 /// its buffer; no other builtin does.

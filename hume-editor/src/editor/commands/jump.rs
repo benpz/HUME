@@ -241,8 +241,9 @@ pub(in crate::editor) fn cmd_split_pane(
     _mode: MotionMode,
 ) -> Result<(), CommandError> {
     super::split_pane_onto(state, view, fp, Direction::Vertical, |_, view| {
-        Ok(fp.bid(view))
+        Ok::<_, CommandError>(fp.bid(view))
     })
+    .map(|_| ())
 }
 
 /// `Ctrl-p v`: split the focused pane side by side, onto the same buffer.
@@ -255,8 +256,9 @@ pub(in crate::editor) fn cmd_vsplit_pane(
     _mode: MotionMode,
 ) -> Result<(), CommandError> {
     super::split_pane_onto(state, view, fp, Direction::Horizontal, |_, view| {
-        Ok(fp.bid(view))
+        Ok::<_, CommandError>(fp.bid(view))
     })
+    .map(|_| ())
 }
 
 /// `Ctrl-p c`: close the focused pane, collapsing the split onto its sibling.

@@ -25,9 +25,10 @@ use hume_scripting::command_name::fold;
 use hume_scripting::host::{
     BufferHost, BufferOptionReads, BufferOptionWrites, BufferReads, BufferWrites, Captures,
     CommandDispatch, CommandHolder, CommandHost, CommandReads, CommandWrites, CursorHost,
-    DispatchGroup, EditorHost, EventHost, EventReads, EventWrites, LanguageHost, LanguageReads,
-    LanguageWrites, NativeCall, ParsedTextReads, SelectionInfo, SettingsHost, SettingsReads,
-    SettingsWrites, ShownHandle, StoredLanguage, WorkspaceHost, WorkspaceReads, WorkspaceWrites,
+    DispatchGroup, EditorHost, EventHost, EventReads, EventWrites, FocusedHandle, LanguageHost,
+    LanguageReads, LanguageWrites, NativeCall, PaneSplit, ParsedTextReads, SelectionInfo,
+    SettingsHost, SettingsReads, SettingsWrites, ShownHandle, StoredLanguage, WorkspaceHost,
+    WorkspaceReads, WorkspaceWrites,
 };
 
 /// One recorded `run_command_sync` call: `(name, pane, call)`; see
@@ -245,13 +246,16 @@ impl BufferWrites for MockHost {
     ) -> Result<PaneHandle, String> {
         Err("MockHost: switch_to_buffer not available".into())
     }
-    fn show_read_only_buffer(
+    fn read_only_buffer(&mut self, _name: &str, _text: &str) -> Result<BufferId, String> {
+        Err("MockHost: read_only_buffer not available".into())
+    }
+    fn split_pane(
         &mut self,
-        _pane: ShownHandle,
-        _name: &str,
-        _text: &str,
-    ) -> Result<PaneHandle, String> {
-        Err("MockHost: show_read_only_buffer not available".into())
+        _pane: FocusedHandle,
+        _target: BufferId,
+        _split: PaneSplit,
+    ) -> Result<Option<PaneHandle>, String> {
+        Err("MockHost: split_pane not available".into())
     }
 }
 

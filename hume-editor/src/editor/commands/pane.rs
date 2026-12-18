@@ -136,23 +136,23 @@ impl From<SplitTooSmall> for CommandError {
 }
 
 /// Split the focused pane so the new pane views the buffer `buffer` names,
-/// and move focus to it. Refused when the split does not fit, before
-/// `buffer` runs (see `open_pane_in_layout`). `commands::run`
+/// move focus to it, and return it. Refused when the split does not fit,
+/// before `buffer` runs (see `open_pane_in_layout`). `commands::run`
 /// returns that refusal as `false`, which is how the Scheme
 /// `call!` boolean (see `hume_scripting::host::CommandDispatch::run_command_sync`)
 /// reports the refusal back to a caller like `stdlib/with-pane-command`.
 ///
 /// Shared core for the typed `:split`/`:vsplit [path]` commands (whose
-/// `buffer` opens an optional path argument) and the bare keymap-bound
+/// `buffer` opens an optional path argument), the bare keymap-bound
 /// `pane-split`/`pane-vsplit` commands (which always split onto the focused
-/// pane's own buffer).
-pub(in crate::editor) fn split_pane_onto(
+/// pane's own buffer) and `split-pane!` (onto the buffer a script names).
+pub(in crate::editor) fn split_pane_onto<E: From<SplitTooSmall>>(
     state: &mut EditorState,
     view: &mut EngineView,
     fp: FocusedPane,
     direction: Direction,
-    buffer: impl FnOnce(&mut EditorState, &mut EngineView) -> Result<BufferId, CommandError>,
-) -> Result<(), CommandError> {
+    buffer: impl FnOnce(&mut EditorState, &mut EngineView) -> Result<BufferId, E>,
+) -> Result<PaneId, E> {
     let old_focused = fp.pid();
     let old_buffer_id = view.panes[old_focused].buffer_id();
     // At the size the source pane has before the split shrinks it, so a
@@ -196,5 +196,5 @@ pub(in crate::editor) fn split_pane_onto(
     // `open_pane` already seeded every per-pane map for `new_pid`, so
     // `focus_pane` is complete here.
     focus_pane(state, view, new_pid);
-    Ok(())
+    Ok(new_pid)
 }

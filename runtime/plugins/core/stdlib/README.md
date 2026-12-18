@@ -113,7 +113,8 @@ A list command shows its output in a read-only buffer, because a list does not f
 status-line slot `log!` writes to. `stdlib/report-section` renders one section: a
 `title (count)` header, followed by `, hint` when the section has items (`hint` may be
 `#f`), then one indented line per item, or `none`. `stdlib/show-report!` joins sections
-with a blank line and shows them with `show-read-only-buffer!`, in the buffer `[name]`.
+with a blank line, puts them in the buffer `[name]` with `read-only-buffer!`, and shows it
+in the pane with `switch-to-buffer!`.
 
 ### Picker keymap
 

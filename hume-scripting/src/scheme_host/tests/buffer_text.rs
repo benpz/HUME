@@ -6,7 +6,7 @@ use hume_rope::offset::ExclusiveRange;
 
 use super::editor::editor_host;
 use super::*;
-use crate::host::UndoNode;
+use crate::host::{PaneSplit, UndoNode};
 use crate::testing::recording_host::{Call, RecordingHost};
 
 const OTHER_COMPARATOR: &str = "(make-comparator (lambda (x) #t) equal? #f (lambda (x) 0))";
@@ -459,20 +459,54 @@ fn switch_to_buffer_points_the_pane_at_the_target_and_answers_the_pane() {
 }
 
 #[test]
-fn show_read_only_buffer_gives_the_host_the_name_and_the_text_and_answers_the_pane() {
+fn read_only_buffer_gives_the_host_the_name_and_the_text_and_answers_the_buffer() {
     let (mut host, mut editor) = host_reading("ab\n");
     holds_on(
         &mut host,
         &mut editor,
-        r#"(equal? (show-read-only-buffer! (open-pane) "notes" "a\nb") (open-pane))"#,
+        r#"(equal? (buffer-name (read-only-buffer! "notes" "a\nb")) "notes")"#,
     );
     assert_eq!(
         editor.calls,
-        [Call::ShowReadOnlyBuffer {
-            pane: editor.pane(),
+        [Call::ReadOnlyBuffer {
             name: "notes".to_owned(),
             text: "a\nb".to_owned()
         }]
+    );
+}
+
+#[test]
+fn split_pane_gives_the_host_the_pane_the_target_and_the_side() {
+    let (mut host, mut editor) = host_reading("ab\n");
+    let lib = editor.buffers[1].id;
+    holds_on(
+        &mut host,
+        &mut editor,
+        "(and (not (split-pane! (open-pane) (cadr (buffers))))
+              (not (split-pane! (open-pane) (cadr (buffers)) #:vertical #t)))",
+    );
+    assert_eq!(
+        editor.calls,
+        [
+            Call::SplitPane {
+                pane: editor.pane(),
+                target: lib,
+                split: PaneSplit::Stacked
+            },
+            Call::SplitPane {
+                pane: editor.pane(),
+                target: lib,
+                split: PaneSplit::SideBySide
+            }
+        ]
+    );
+    assert_eq!(
+        refusal_on(
+            &mut host,
+            &mut editor,
+            "(split-pane! (open-pane) (open-pane) #:vertical 1)"
+        ),
+        "#:vertical: expected a boolean 1"
     );
 }
 

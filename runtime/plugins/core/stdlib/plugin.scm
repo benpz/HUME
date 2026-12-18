@@ -107,7 +107,7 @@
         (string-join (map (lambda (item) (string-append "  " item "\n")) items) ""))))
 
 (define (stdlib/show-report! pane name sections)
-  (show-read-only-buffer! pane name (string-join sections "\n")))
+  (switch-to-buffer! pane (read-only-buffer! name (string-join sections "\n"))))
 
 ;; ── Plugin config helpers ────────────────────────────────────────────────────
 

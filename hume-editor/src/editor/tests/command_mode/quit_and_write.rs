@@ -471,6 +471,33 @@ fn colon_q_on_messages_in_a_split_that_showed_no_file_closes_the_split() {
     assert_eq!(ed.focused_buffer_id(), messages);
 }
 
+/// `split-pane!` opens the pane on the view, so the pane never showed the
+/// file the split started from.
+#[test]
+fn colon_q_on_a_view_split_pane_opened_closes_the_split() {
+    let (mut ed, _file) = editor_with_file("-[h]>ello\n", "hello\n");
+    let a = ed.focused_buffer_id();
+    let tmp = tempfile::tempdir().unwrap();
+    run(
+        &mut ed,
+        tmp.path(),
+        r#"(define-typed-command! "report" "" (lambda (pane)
+             (split-pane! pane (read-only-buffer! "report" "one\n"))))"#,
+    );
+    type_cmd(&mut ed, ":report");
+    assert_eq!(
+        ed.view.shown_pane_ids().len(),
+        2,
+        "setup: {:?}",
+        error_log(&ed)
+    );
+
+    type_cmd(&mut ed, ":q");
+
+    assert_eq!(ed.view.shown_pane_ids().len(), 1, "the split closes");
+    assert_eq!(ed.focused_buffer_id(), a);
+}
+
 #[test]
 fn colon_q_on_messages_in_a_tab_that_showed_no_file_closes_the_tab() {
     let (mut ed, _tmp) = editor_with_file("-[h]>ello\n", "hello\n");

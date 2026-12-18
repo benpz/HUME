@@ -3,6 +3,7 @@
 
 use hume_core::{BufferId, OnUnsaved, PaneHandle};
 use hume_editing::text::BufferText;
+use hume_engine::pipeline::{Direction, SplitTooSmall};
 use hume_platform::path::AbsolutePath;
 use hume_rope::line::{ContentLine, join_line_ranges};
 use hume_rope::offset::{ExclusiveRange, InclusiveRange};
@@ -10,9 +11,13 @@ use hume_rope::offset::{ExclusiveRange, InclusiveRange};
 use super::EditorHostImpl;
 use crate::editor::buffer::lifecycle::CloseBufferRefused;
 use crate::editor::buffer::{TextRefusal, ViewLabel};
-use crate::editor::commands::{CommandPane, FocusedPane, effective_word_chars, word_search_input};
+use crate::editor::commands::{
+    CommandPane, FocusedPane, effective_word_chars, split_pane_onto, word_search_input,
+};
 use crate::editor::jump_list::{JumpRule, with_jump};
-use hume_scripting::host::{BufferReads, BufferWrites, ShownHandle, StoredLanguage, ViewportLines};
+use hume_scripting::host::{
+    BufferReads, BufferWrites, FocusedHandle, PaneSplit, ShownHandle, StoredLanguage, ViewportLines,
+};
 
 impl<'a> BufferReads for EditorHostImpl<'a> {
     // ── Enumeration ──────────────────────────────────────────────────────────
@@ -212,23 +217,26 @@ impl<'a> BufferWrites for EditorHostImpl<'a> {
         );
         Ok(PaneHandle::with_pane(target, t.pid()))
     }
-    fn show_read_only_buffer(
-        &mut self,
-        pane: ShownHandle,
-        name: &str,
-        text: &str,
-    ) -> Result<PaneHandle, String> {
-        let t = self.shown(pane)?;
-        let pid = t.pid();
+    fn read_only_buffer(&mut self, name: &str, text: &str) -> Result<BufferId, String> {
         let label = ViewLabel::named(name).map_err(|e| e.to_string())?;
-        let view = crate::editor::buffer::lifecycle::show_read_only_view(
-            self.state,
-            self.view,
-            t,
-            &label,
-            text,
-            Some(ContentLine::new(0)),
-        );
-        Ok(PaneHandle::with_pane(view, pid))
+        Ok(crate::editor::buffer::lifecycle::write_read_only_view(
+            self.state, self.view, &label, text,
+        ))
+    }
+    fn split_pane(
+        &mut self,
+        pane: FocusedHandle,
+        target: BufferId,
+        split: PaneSplit,
+    ) -> Result<Option<PaneHandle>, String> {
+        let fp = self.focused(pane)?;
+        let direction = match split {
+            PaneSplit::Stacked => Direction::Vertical,
+            PaneSplit::SideBySide => Direction::Horizontal,
+        };
+        match split_pane_onto(self.state, self.view, fp, direction, |_, _| Ok(target)) {
+            Ok(pid) => Ok(Some(PaneHandle::with_pane(target, pid))),
+            Err(SplitTooSmall) => Ok(None),
+        }
     }
 }

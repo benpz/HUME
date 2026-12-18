@@ -63,8 +63,12 @@ const ENTRIES: &[(&str, &[Argument])] = &[
     ),
     ("switch-to-buffer!", &[PANE, ("o", Some("101"))]),
     (
-        "show-read-only-buffer!",
-        &[PANE, ("\"name\"", Some("101")), ("\"text\"", Some("102"))],
+        "split-pane!",
+        &[
+            PANE,
+            ("o", Some("101")),
+            ("#:vertical #f", Some("#:vertical 102")),
+        ],
     ),
     ("lsp-stop!", &[PANE]),
     ("lsp-restart!", &[PANE]),
@@ -406,7 +410,7 @@ const BLAMED_FIRST: &[(&str, &[usize])] = &[
     ("char-offset->line", &[1, 0]),
     ("line->char-offset", &[1, 0]),
     ("switch-to-buffer!", &[1, 0]),
-    ("show-read-only-buffer!", &[1, 2, 0]),
+    ("split-pane!", &[1, 2, 0]),
     ("lsp-request!", &[3, 0, 4, 5, 2, 1, 6, 7, 8, 9, 10]),
     ("lsp-request-all!", &[3, 0, 4, 2, 1, 5, 6, 7, 8, 9]),
     ("buffer-search", &[1, 0]),

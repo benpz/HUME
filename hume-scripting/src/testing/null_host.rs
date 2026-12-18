@@ -29,11 +29,11 @@ use crate::host::{
     BufferHost, BufferOptionReads, BufferOptionWrites, BufferReads, BufferWrites, CallTarget,
     Captures, ClaimRefused, CommandDispatch, CommandHolder, CommandHost, CommandKind, CommandReads,
     CommandWrites, CursorHost, DispatchGroup, EditorHost, EventHost, EventReads, EventShape,
-    EventSubject, EventWrites, InlineOutput, LanguageHost, LanguageReads, LanguageWrites,
-    LocationPlace, LspHost, LspReads, LspRegistryReads, LspWrites, OutputHost, ParsedTextReads,
-    PositionParams, RangeParams, RangesParams, SelectionInfo, SettingsHost, SettingsReads,
-    SettingsWrites, ShownHandle, StoredLanguage, TerminalWrites, TrackedHold, WorkspaceHost,
-    WorkspaceReads, WorkspaceWrites, check_lazy_claim,
+    EventSubject, EventWrites, FocusedHandle, InlineOutput, LanguageHost, LanguageReads,
+    LanguageWrites, LocationPlace, LspHost, LspReads, LspRegistryReads, LspWrites, OutputHost,
+    PaneSplit, ParsedTextReads, PositionParams, RangeParams, RangesParams, SelectionInfo,
+    SettingsHost, SettingsReads, SettingsWrites, ShownHandle, StoredLanguage, TerminalWrites,
+    TrackedHold, WorkspaceHost, WorkspaceReads, WorkspaceWrites, check_lazy_claim,
 };
 use crate::procedures::lsp::LSP_NOTIFICATION_EVENT;
 use crate::types::{GrammarReg, ScriptCmdDef, ScriptFnDef, ScriptTypedCmdDef};
@@ -210,13 +210,16 @@ impl BufferWrites for NullHost {
     ) -> Result<PaneHandle, String> {
         Err("NullHost: switch_to_buffer not available".into())
     }
-    fn show_read_only_buffer(
+    fn read_only_buffer(&mut self, _name: &str, _text: &str) -> Result<BufferId, String> {
+        Err("NullHost: read_only_buffer not available".into())
+    }
+    fn split_pane(
         &mut self,
-        _pane: ShownHandle,
-        _name: &str,
-        _text: &str,
-    ) -> Result<PaneHandle, String> {
-        Err("NullHost: show_read_only_buffer not available".into())
+        _pane: FocusedHandle,
+        _target: BufferId,
+        _split: PaneSplit,
+    ) -> Result<Option<PaneHandle>, String> {
+        Err("NullHost: split_pane not available".into())
     }
 }
 

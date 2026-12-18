@@ -4,7 +4,7 @@ use hume_core::{BufferId, OnUnsaved, PaneHandle};
 use hume_editing::text::BufferText;
 use hume_platform::path::AbsolutePath;
 
-use super::ShownHandle;
+use super::{FocusedHandle, ShownHandle};
 use crate::BufferVisibility;
 
 /// The lines every pane showing a buffer shows, as
@@ -37,6 +37,15 @@ pub struct UndoNode {
     pub current: bool,
     /// This revision is the one last saved (or first opened).
     pub saved: bool,
+}
+
+/// Where `split-pane!` puts the new pane, beside the pane it splits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PaneSplit {
+    /// Below it, as `:split` does.
+    Stacked,
+    /// To its right, as `:vsplit` does.
+    SideBySide,
 }
 
 /// A buffer's language as the editor stores it, and the origin of the write
@@ -147,16 +156,21 @@ pub trait BufferWrites {
         pane: ShownHandle,
         target: BufferId,
     ) -> Result<PaneHandle, String>;
-    /// Show `text` on `pane`'s own pane in the read-only buffer labelled
-    /// `[name]`, opening it on first use and replacing its text after, and
-    /// return the handle naming that pane and the view. `Err` for an empty
-    /// name or one the editor's own views use.
-    fn show_read_only_buffer(
+    /// Put `text` in the read-only buffer labelled `[name]`, opening it on
+    /// first use and replacing its text after, and return its id. No pane
+    /// shows it for this call, and every pane that has shown it starts again
+    /// at its first line. `Err` for an empty name or one the editor's own
+    /// views use.
+    fn read_only_buffer(&mut self, name: &str, text: &str) -> Result<BufferId, String>;
+    /// Split `pane`'s pane with a new pane on `target`, placed as `split`
+    /// says, focus it, and return the handle naming it. `Ok(None)`, changing
+    /// nothing, when the pane is too small to split.
+    fn split_pane(
         &mut self,
-        pane: ShownHandle,
-        name: &str,
-        text: &str,
-    ) -> Result<PaneHandle, String>;
+        pane: FocusedHandle,
+        target: BufferId,
+        split: PaneSplit,
+    ) -> Result<Option<PaneHandle>, String>;
 }
 
 /// Buffer/pane enumeration, reads, lifecycle, and viewport geometry,

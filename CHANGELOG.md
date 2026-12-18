@@ -25,6 +25,7 @@
 
 ### Plugins & scripting
 - `define-typed-command!` takes `#:usage`, shown in the command's help at the `:` prompt.
+- `show-read-only-buffer!` is replaced by `read-only-buffer!` and the new `split-pane!`. Write `(switch-to-buffer! pane (read-only-buffer! name text))` instead.
 - New `key-commands` lists the editor commands a key can run, and `run-command-as-key!` runs one as its key would.
 - New `define-function!` defines a script function: a procedure other plugins and `init.scm` reach by name with `call!`, which no key runs. `declare-plugin!` lists them under `#:functions`. `core:stdlib`'s helpers, `git-diff/render-diff` and the other procedures the core plugins share are script functions now: in your own plugin, define such a procedure with `define-function!` and list it under `#:functions` instead of `#:commands`.
 - The editor commands `insert-before`, `insert-after`, `delete-selection` and `surround-paren`/`-bracket`/`-brace`/`-angle` are removed. Use `insert-at-selection-start`, `insert-at-selection-end`, `delete-char-forward` and `surround-select` with the character, as in `(call! "surround-select" pane #\()`.

@@ -118,10 +118,6 @@ const PANE_PROBES: &[(PaneNeed, &str)] = &[
     (PaneNeed::Shown, "(switch-to-buffer! p p)"),
     (
         PaneNeed::Shown,
-        r#"(show-read-only-buffer! p "name" "text")"#,
-    ),
-    (
-        PaneNeed::Shown,
         "(goto-location! p (hashmap (make-default-comparator) 'target p 'char-offset 0))",
     ),
     (PaneNeed::Shown, "(goto-revision! p 0)"),
@@ -148,6 +144,7 @@ const PANE_PROBES: &[(PaneNeed, &str)] = &[
         r#"(live-picker! p (hashmap (make-default-comparator) "esc" (lambda (i t) (picker-close! t))) #:source (lambda (t q) q))"#,
     ),
     (PaneNeed::Focused, r#"(insert-key! p "tab")"#),
+    (PaneNeed::Focused, "(split-pane! p p)"),
     (PaneNeed::Focused, r#"(paste-text! p "x")"#),
     (PaneNeed::Focused, r#"(run-command-as-key! p "move-left")"#),
     (PaneNeed::Focused, "(lsp-show-status! p)"),

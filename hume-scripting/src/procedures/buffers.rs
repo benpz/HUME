@@ -12,7 +12,9 @@ use hume_rope::offset::ExclusiveRange;
 use regex_cursor::engines::meta::Regex;
 
 use crate::ScriptValue;
-use crate::host::{BufferReads, BufferWrites, CursorHost, SelectionInfo, ShownHandle};
+use crate::host::{
+    BufferReads, BufferWrites, CursorHost, FocusedHandle, PaneSplit, SelectionInfo, ShownHandle,
+};
 use crate::ids::BufferGeneration;
 use crate::procedures::panes::not_live;
 use crate::run_state::RunState;
@@ -365,16 +367,28 @@ pub(crate) fn switch_to_buffer(
     buffers.switch_to_buffer(pane, target)
 }
 
-/// Shows `text` on `pane`'s pane in the read-only buffer labelled `[name]`,
-/// replacing the text a buffer of that name already holds. `Err` for an
-/// empty `name` and for a name the editor's own views use.
-pub(crate) fn show_read_only_buffer(
+/// Puts `text` in the read-only buffer labelled `[name]`, replacing the text
+/// a buffer of that name already holds, and answers it with no pane. `Err`
+/// for an empty `name` and for a name the editor's own views use.
+pub(crate) fn read_only_buffer(
     buffers: &mut dyn BufferWrites,
-    pane: ShownHandle,
     name: &str,
     text: &str,
 ) -> Result<PaneHandle, String> {
-    buffers.show_read_only_buffer(pane, name, text)
+    buffers
+        .read_only_buffer(name, text)
+        .map(PaneHandle::buffer_only)
+}
+
+/// Splits `pane`'s pane with a focused new pane on `target`. `None` when the
+/// pane is too small to split.
+pub(crate) fn split_pane(
+    buffers: &mut dyn BufferWrites,
+    pane: FocusedHandle,
+    target: BufferId,
+    split: PaneSplit,
+) -> Result<Option<PaneHandle>, String> {
+    buffers.split_pane(pane, target, split)
 }
 
 /// The 0-indexed content line of the primary cursor of `pane`'s pane, read

@@ -152,9 +152,8 @@ pub(in crate::editor) fn enter_buffer(
 }
 
 /// Show `content` on pane `t` in the read-only view buffer labelled
-/// `label`, recording no jump. The first call opens the buffer; a later
-/// call replaces its text in place, so the buffer list never holds two
-/// views with one label. The cursor lands as [`present_view`] places it.
+/// `label`, as [`write_read_only_view`] writes it, recording no jump. The
+/// cursor lands as [`present_view`] places it.
 pub(in crate::editor) fn show_read_only_view(
     state: &mut EditorState,
     ev: &mut EngineView,
@@ -163,7 +162,21 @@ pub(in crate::editor) fn show_read_only_view(
     content: &str,
     cursor_line: Option<ContentLine>,
 ) -> BufferId {
-    let bid = if let Some(existing) = state.buffers.find_by_label(label) {
+    let bid = write_read_only_view(state, ev, label, content);
+    present_view(state, ev, t, bid, cursor_line);
+    bid
+}
+
+/// Put `content` in the read-only view buffer labelled `label`, showing it
+/// on no pane. The first call opens the buffer; a later call replaces its
+/// text in place, so the buffer list never holds two views with one label.
+pub(in crate::editor) fn write_read_only_view(
+    state: &mut EditorState,
+    ev: &mut EngineView,
+    label: &ViewLabel,
+    content: &str,
+) -> BufferId {
+    if let Some(existing) = state.buffers.find_by_label(label) {
         // `set_view_content` resets history and every position stored for
         // the buffer: the new content shares only the buffer id with the
         // text it overwrites.
@@ -175,9 +188,7 @@ pub(in crate::editor) fn show_read_only_view(
         existing
     } else {
         open_view_buffer(state, ev, BufferText::from(content), label)
-    };
-    present_view(state, ev, t, bid, cursor_line);
-    bid
+    }
 }
 
 /// Open a read-only view buffer labelled `label` holding `text`. No buffer

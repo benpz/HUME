@@ -6,7 +6,7 @@
 use hume_core::PaneHandle;
 use hume_scheme::{Arity, Error, Heap, NamedParameter, Value};
 
-use crate::host::SelectionInfo;
+use crate::host::{PaneSplit, SelectionInfo};
 use crate::ids::{BufferGeneration, ScriptBufferKey, ScriptPane};
 use crate::procedures::text::ScriptRegex;
 use crate::procedures::{buffers, diff};
@@ -22,6 +22,8 @@ const RELATIVE: NamedParameter = keyword("relative");
 const RANGE: NamedParameter = keyword("range");
 
 const DISCARD_UNSAVED: NamedParameter = keyword("discard-unsaved");
+
+const VERTICAL: NamedParameter = keyword("vertical");
 
 const FOCUSED_PANE: Keyed<0, 1> = Keyed {
     named: &[IN_SCOPE],
@@ -46,6 +48,11 @@ const BUFFER_LINES: Keyed<1, 1> = Keyed {
 const CLOSE_BUFFER: Keyed<1, 1> = Keyed {
     named: &[DISCARD_UNSAVED],
     function: close_buffer,
+};
+
+const SPLIT_PANE: Keyed<2, 1> = Keyed {
+    named: &[VERTICAL],
+    function: split_pane,
 };
 
 pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[
@@ -111,11 +118,8 @@ pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[
     HostNative::new("open-buffer!", Arity::Exactly(1), open_buffer),
     HostNative::with_parameters("close-buffer!", &CLOSE_BUFFER),
     HostNative::new("switch-to-buffer!", Arity::Exactly(2), switch_to_buffer),
-    HostNative::new(
-        "show-read-only-buffer!",
-        Arity::Exactly(3),
-        show_read_only_buffer,
-    ),
+    HostNative::new("read-only-buffer!", Arity::Exactly(2), read_only_buffer),
+    HostNative::with_parameters("split-pane!", &SPLIT_PANE),
     HostNative::new("diff-buffer-lines", Arity::Exactly(2), diff_buffer_lines),
     HostNative::new(
         "buffer-revision-diff",
@@ -641,25 +645,53 @@ fn switch_to_buffer(
     Ok(heap.alloc_opaque(ScriptPane(shown)))
 }
 
-/// `(show-read-only-buffer! pane name text)`: see
-/// [`buffers::show_read_only_buffer`].
-fn show_read_only_buffer(
+/// `(read-only-buffer! name text)`: see [`buffers::read_only_buffer`].
+fn read_only_buffer(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     arguments: &[Value],
 ) -> Result<Value, Error> {
-    let pane = decode::pane(heap, arguments[0], "pane")?;
-    let name = decode::string(heap, arguments[1], "name")?;
-    let text = decode::string(heap, arguments[2], "text")?;
-    let pane = decode::shown_handle(ctx, pane, "pane")?;
-    let shown = buffers::show_read_only_buffer(
+    let name = decode::string(heap, arguments[0], "name")?;
+    let text = decode::string(heap, arguments[1], "text")?;
+    let buffer = buffers::read_only_buffer(
         ctx.host.live_write().map_err(raise)?.buffers(),
-        pane,
         &name,
         &text,
     )
     .map_err(raise)?;
-    Ok(heap.alloc_opaque(ScriptPane(shown)))
+    Ok(heap.alloc_opaque(ScriptPane(buffer)))
+}
+
+/// `(split-pane! pane target #:vertical vertical)`: see
+/// [`buffers::split_pane`]. `#f` when the pane is too small to split.
+fn split_pane(
+    ctx: &mut ScriptCtx<'_>,
+    heap: &mut Heap,
+    Arguments {
+        required: [pane, target],
+        named: [vertical],
+        ..
+    }: Arguments<2, 0, 1>,
+) -> Result<Value, Error> {
+    let pane = decode::pane(heap, pane, "pane")?;
+    let target = decode::pane(heap, target, "target")?;
+    let split = if decode::boolean(or_false(vertical), "#:vertical")? {
+        PaneSplit::SideBySide
+    } else {
+        PaneSplit::Stacked
+    };
+    let pane = decode::focused_handle(ctx, pane, "pane")?;
+    let target = decode::live_buffer_of(ctx, target, "target")?;
+    let shown = buffers::split_pane(
+        ctx.host.live_write().map_err(raise)?.buffers(),
+        pane,
+        target,
+        split,
+    )
+    .map_err(raise)?;
+    Ok(shown.map_or(convert::ABSENT, |shown| {
+        heap.alloc_opaque(ScriptPane(shown))
+    }))
 }
 
 /// `(diff-buffer-lines pane ref-text)`: see [`diff::diff_buffer_lines`].

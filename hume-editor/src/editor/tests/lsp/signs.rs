@@ -471,7 +471,7 @@ fn a_sign_source_registered_once_survives_a_view_replacing_its_text() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "report" "" (lambda (pane text)
-             (show-read-only-buffer! pane "report" text)))"#,
+             (switch-to-buffer! pane (read-only-buffer! "report" text))))"#,
     );
     type_cmd(&mut ed, ":report first");
     type_cmd(&mut ed, ":claim");

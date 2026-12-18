@@ -38,13 +38,13 @@ use crate::host::{
     DecorationWrites, DiagnosticCounts, DiagnosticEntry, DiagnosticRange, DiffHost, DispatchGroup,
     DrawerItems, EditHost, EditWrites, EditorHost, EmittedWord, EventHost, FocusedHandle,
     LanguageHost, LanguageReads, LanguageWrites, LivePickerOpts, LocationPlace, LspHost, LspReads,
-    LspRegistryReads, LspWrites, MarkedLines, ParsedTextReads, PasteAudience, PasteQuestion,
-    PasteReads, PickerBinding, PickerCommonOpts, PickerFeedMode, PickerOpts, PickerSourceOpts,
-    PickerStep, PopupKind, PositionParams, RangeParams, RangesParams, RegisterHost, RegisterReads,
-    RegisterWrites, RowDisplay, SelectionInfo, SetError, SettingsHost, SettingsReads,
-    SettingsWrites, ShownHandle, StoredLanguage, SupersedeKey, SyntaxHost, TimerHost, TrackedFate,
-    TrackedHold, UiHost, UiReads, UiWrites, UndoNode, ViewportLines, WireTextEdit, WorkspaceHost,
-    WorkspaceReads, WorkspaceWrites,
+    LspRegistryReads, LspWrites, MarkedLines, PaneSplit, ParsedTextReads, PasteAudience,
+    PasteQuestion, PasteReads, PickerBinding, PickerCommonOpts, PickerFeedMode, PickerOpts,
+    PickerSourceOpts, PickerStep, PopupKind, PositionParams, RangeParams, RangesParams,
+    RegisterHost, RegisterReads, RegisterWrites, RowDisplay, SelectionInfo, SetError, SettingsHost,
+    SettingsReads, SettingsWrites, ShownHandle, StoredLanguage, SupersedeKey, SyntaxHost,
+    TimerHost, TrackedFate, TrackedHold, UiHost, UiReads, UiWrites, UndoNode, ViewportLines,
+    WireTextEdit, WorkspaceHost, WorkspaceReads, WorkspaceWrites,
 };
 use crate::json::JsonHandle;
 use crate::procedures::lsp::LSP_NOTIFICATION_EVENT;
@@ -93,10 +93,14 @@ pub(crate) enum Call {
         pane: PaneHandle,
         target: BufferId,
     },
-    ShowReadOnlyBuffer {
-        pane: PaneHandle,
+    ReadOnlyBuffer {
         name: String,
         text: String,
+    },
+    SplitPane {
+        pane: PaneHandle,
+        target: BufferId,
+        split: PaneSplit,
     },
     CompletionEmit {
         id: HostToken,
@@ -1160,19 +1164,26 @@ impl BufferWrites for RecordingHost {
         self.calls.push(Call::SwitchToBuffer { pane, target });
         Ok(pane)
     }
-    fn show_read_only_buffer(
-        &mut self,
-        pane: ShownHandle,
-        name: &str,
-        text: &str,
-    ) -> Result<PaneHandle, String> {
-        let pane = self.shown(pane)?;
-        self.calls.push(Call::ShowReadOnlyBuffer {
-            pane,
+    fn read_only_buffer(&mut self, name: &str, text: &str) -> Result<BufferId, String> {
+        self.calls.push(Call::ReadOnlyBuffer {
             name: name.to_owned(),
             text: text.to_owned(),
         });
-        Ok(pane)
+        Ok(self.open_buffer_named(name))
+    }
+    fn split_pane(
+        &mut self,
+        pane: FocusedHandle,
+        target: BufferId,
+        split: PaneSplit,
+    ) -> Result<Option<PaneHandle>, String> {
+        let pane = self.focused(pane)?;
+        self.calls.push(Call::SplitPane {
+            pane,
+            target,
+            split,
+        });
+        Ok(None)
     }
 }
 
