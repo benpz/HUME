@@ -29,7 +29,7 @@ select cells and columns and move rows and columns.
 | Key | Type | Default | Effect |
 |---|---|---|---|
 | `'preview` | bool | `#t` | Whether the preview starts on in each buffer. Popups are drawn either way |
-| `'rule-width` | integer ≥ 1 | `40` | How many `─` a rule draws, since a plugin cannot read the pane width |
+| `'rule-width` | integer ≥ 1 | `40` | How many `─` a rule draws at least, since a plugin cannot read the pane width. A rule written longer draws at its own length |
 | `'continue-lists` | bool | `#t` | Whether Enter, `o` and `O` continue lists and quotes, and an edit renumbers the ordered items after it |
 
 ## Commands

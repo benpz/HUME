@@ -228,5 +228,5 @@ Configure with `#:config`:
 | Option | Type | Default | Effect |
 |---|---|---|---|
 | `'preview` | boolean | `#t` | Whether the preview starts on in each buffer. Popups and the completion documentation box are drawn either way |
-| `'rule-width` | integer (≥ 1) | `40` | How many `─` a horizontal rule draws |
+| `'rule-width` | integer (≥ 1) | `40` | How many `─` a horizontal rule draws at least. A rule written longer than this is drawn at its own length |
 | `'continue-lists` | boolean | `#t` | Whether `Enter`, `o` and `O` continue a list or quote, and changing or deleting an item renumbers the items after it |

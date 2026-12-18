@@ -44,6 +44,7 @@
 - An `on-paste` handler that returns `""` leaves that selection as it is, rather than deleting it.
 - `core:markdown`'s `m i |` and `m |` select a blank cell's whole width, rather than its last blank.
 - `core:markdown`'s `Enter` starts the next list item only at the end of the item's line. In the middle of its text, the rest of the line moves to a new line of the same item.
+- `core:markdown` draws a horizontal rule written longer than `'rule-width` at its own length.
 
 ### Performance
 - Files with very long lines, such as minified JSON, draw and scroll much faster when `wrap-mode` is `none`.

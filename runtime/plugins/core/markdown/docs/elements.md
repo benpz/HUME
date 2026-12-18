@@ -12,7 +12,7 @@ What each element is drawn from and as, and the node shapes the queries rely on.
 | Task | `task_list_marker_unchecked`, `_checked` after a bullet, or a box read from the line | Bullet and box become `☐` or `☑`, scope `markup.list.unchecked` or `markup.list.checked`. An ordered item's box stays raw |
 | Quote marker | `block_quote_marker`, and each `>` in a `block_continuation` | `┃`, scope `markup.quote` |
 | Lazy quote line | a `block_quote` line with no marker | `┃ ` inserted at the first non-blank char |
-| Rule | `thematic_break` | `─` × `'rule-width`, scope `punctuation.special` |
+| Rule | `thematic_break` | `─` × `'rule-width`, or one per char of the rule as written when that is more, scope `punctuation.special` |
 | Fence | `fenced_code_block`, its delimiters and `info_string` | Delimiters and info string hidden. Every line gets `markup.raw.block.line`, kept while revealed |
 
 ## Inline elements

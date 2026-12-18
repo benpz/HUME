@@ -301,6 +301,26 @@ fn horizontal_rule_is_rule_width_dashes() {
 }
 
 #[test]
+fn a_rule_longer_than_rule_width_draws_as_long_as_its_line() {
+    let mut p = preview_with(
+        Some("(hashmap (make-default-comparator) 'rule-width 10)"),
+        Grammars::Both,
+    );
+    // "a\n" 0..2, "\n" 2, 15 dashes 3..18, "\n" 18.
+    let bid = p.open("a.md", &format!("a\n\n{}\n", "-".repeat(15)));
+    p.render();
+    assert_eq!(
+        p.conceals(bid),
+        [replaced(
+            3,
+            18,
+            &"─".repeat(15),
+            Some("punctuation.special")
+        )]
+    );
+}
+
+#[test]
 fn fence_lines_hide_their_fence_chars_and_info_string_and_band_the_block() {
     // "```rust\n" 0..8, "fn f() {}\n" 8..18, "```\n" 18..22.
     let (p, bid) = rendered("```rust\nfn f() {}\n```\n");

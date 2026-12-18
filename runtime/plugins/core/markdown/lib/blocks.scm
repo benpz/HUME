@@ -119,13 +119,15 @@
             ranges)))
       (md-preview/captured groups "quote"))))
 
-(define (md-preview/rules! groups rule-width emit!)
-  (let ([rule (make-string rule-width #\─)])
-    (for-each
-      (lambda (c)
-        (emit! 'conceals (md-preview/conceal (md-preview/capture-start c) (md-preview/capture-end c)
-                                             rule "punctuation.special" #f)))
-      (md-preview/captured groups "rule"))))
+(define (md-preview/rules! groups line-of line-info rule-width emit!)
+  (for-each
+    (lambda (c)
+      (let* ([start (md-preview/capture-start c)]
+             [width (- (md-preview/line-end (md-preview/capture-line c line-of line-info)) start)])
+        (emit! 'conceals (md-preview/conceal start (md-preview/capture-end c)
+                                             (make-string (max rule-width width) #\─)
+                                             "punctuation.special" #f))))
+    (md-preview/captured groups "rule")))
 
 (define (md-preview/fences! groups line-of emit!)
   (for-each
@@ -157,6 +159,6 @@
     (md-preview/setext-headings! groups line-of line-info emit!)
     (md-preview/lists! groups line-of line-info emit!)
     (md-preview/quotes! groups ranges line-of line-info emit!)
-    (md-preview/rules! groups rule-width emit!)
+    (md-preview/rules! groups line-of line-info rule-width emit!)
     (md-preview/fences! groups line-of emit!)
     (md-preview/found conceals bands highlights)))
