@@ -13,7 +13,7 @@ pages HUME ships, compiled to plain Markdown, and holds no documentation of its 
 
 - **Depends on:** `core:stdlib`, for the picker keymap, the selection helpers and
   `stdlib/open-externally!`.
-- **Activates on:** `:help`, `:h` and its four editor commands (`manifest.scm`).
+- **Activates on:** `:help`, `:h` and its three editor commands (`manifest.scm`).
 - **User docs:** [core:help](https://cvlmtg.github.io/HUME/core-plugins/help.html).
 
 ## Commands
@@ -22,9 +22,8 @@ pages HUME ships, compiled to plain Markdown, and holds no documentation of its 
 |---|---|---|
 | | `:help [<name or key>]`, `:h` | Show the entry for `name` or `key`, the selected text's, or a picker of every name |
 | `Enter` | `help/follow-link` | Follow the link under the cursor in a help page |
-| `Ctrl-o` | `help/back` | Show the help page shown before this one |
-| `Ctrl-i` | `help/forward` | Show again the page `help/back` left |
-| `z c`, `z o`, `z t`, `z C`, `z O` | `help/keep-folds-open` | Leave the page's folds open |
+| `[` | `help/back` | Show the help page shown before this one |
+| `]` | `help/forward` | Show again the page `help/back` left |
 
 The keys are bound in the `help` keymap, which only the help buffer attaches.
 
@@ -34,7 +33,7 @@ The keys are bound in the `help` keymap, which only the help buffer attaches.
 
 | File | Role |
 |---|---|
-| `manifest.scm` | Lazy activation on the six commands |
+| `manifest.scm` | Lazy activation on the five commands |
 | `plugin.scm` | `:help`, the help buffer, where it opens, its history and keys |
 | `lib/index.scm` | Reading the manual: its blocks, the names they define and where |
 | `lib/keys.scm` | Reading a key, the keys the manual names, and the commands a key runs now |
@@ -148,22 +147,14 @@ the help buffer has been closed.
 
 ## Design decisions
 
-- A help page's folds stay open: the help keymap binds the five fold keys to
-  `help/keep-folds-open`, which only says so. An unbinding in a buffer's keymap leaves the
-  global binding in force, so a binding is what blocks them.
+- The page history is on `[` and `]`, and `Ctrl-o`/`Ctrl-i` keep the jump list. Every page
+  is shown in the one `[help]` buffer, so a jump into a page left behind reads as absent:
+  the jump list moves within the page shown. `[` and `]` cycle the paste ring elsewhere,
+  which a read-only buffer has no use for.
 
 - The help buffer wraps at its indent (`wrap-mode` `indent`) whatever the global setting:
   a page holds a paragraph on one line, and a block's lines wrap inside the block.
 
 - `Enter` follows a link, not also `g d`: with `core:markdown` loaded, the help buffer, a
   Markdown buffer, gets its keymap too, attached after the `help` keymap and so ahead of
-  it, and its `g d` wins. `core:markdown` binds no Normal-mode `Enter`, `Ctrl-o` or
-  `Ctrl-i`.
-
-## Known limitations
-
-- The fold keys are blocked as HUME binds them by default. A fold command your
-  configuration binds to another key, and a click on a fold caret, still fold a help page.
-
-- `Ctrl-i` reaches `help/forward` only under the kitty keyboard protocol. A legacy
-  terminal sends it as `Tab`, which keeps its global binding.
+  it, and its `g d` wins. `core:markdown` binds no Normal-mode `Enter`, `[` or `]`.

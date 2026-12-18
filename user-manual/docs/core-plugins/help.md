@@ -35,7 +35,7 @@ The help buffer opens in a new pane below the one you are in, so a page keeps th
 
 ## Inside a help page
 
-In a help page, `Enter` follows the link under the cursor, and `Ctrl-o` and `Ctrl-i` go back and forward: see [Commands](#commands). The fold keys do nothing there. A web address opens in your browser. Going back and forward also covers pages you opened with `:help`. The history starts afresh once you close the help buffer.
+In a help page, `Enter` follows the link under the cursor, and `[` and `]` go back and forward between pages: see [Commands](#commands). `Ctrl-o` and `Ctrl-i` move through the jump list within the page you are reading. A web address opens in your browser. Going back and forward also covers pages you opened with `:help`. The history starts afresh once you close the help buffer.
 
 A help page is laid out to read on an 80-column screen. Each row of a table on this website is a block in a help page: a heading naming it, then the row's other columns, each on a line headed by its column's name, then its description. Long lines wrap at their indent, whatever your `wrap-mode`.
 
@@ -47,6 +47,5 @@ The page is Markdown: install the `markdown` grammar for its highlighting. With 
 |---------|-------------|--------|
 | `:help [name or key]`, `:h` | | Show the entry for `name` or `key`; with neither, the selected text's, or a picker of every name |
 | `help/follow-link` | `Enter` in a help page | Follow the link under the cursor |
-| `help/back` | `Ctrl-o` in a help page | Show the help page shown before this one |
-| `help/forward` | `Ctrl-i` in a help page | Show again the page `help/back` left. In a terminal without the kitty keyboard protocol, `Ctrl-i` is `Tab` and keeps its own binding |
-| `help/keep-folds-open` | `z c`, `z o`, `z t`, `z C`, `z O` in a help page | Leave the page's folds open: a help page doesn't fold |
+| `help/back` | `[` in a help page | Show the help page shown before this one |
+| `help/forward` | `]` in a help page | Show again the page `help/back` left |

@@ -464,12 +464,12 @@ fn a_link_is_followed_and_history_goes_back_and_forward() {
     assert_eq!(shown(&h.ed), COMMAND_MODE, "{:?}", error_log(&h.ed));
     assert_eq!(cursor_line(&h.ed), files);
 
-    h.ed.feed_event(key_ctrl('o'));
+    press(&mut h.ed, "[");
     h.ed.settle();
     assert_eq!(shown(&h.ed), SETTINGS);
     assert_eq!(cursor_line(&h.ed), link_row);
 
-    h.ed.feed_event(key_ctrl('i'));
+    press(&mut h.ed, "]");
     h.ed.settle();
     assert_eq!(shown(&h.ed), COMMAND_MODE);
     assert_eq!(cursor_line(&h.ed), files);
@@ -564,7 +564,7 @@ fn copy_tree(from: &Path, to: &Path) {
 }
 
 /// With `core:markdown` loaded, its keymap joins the help buffer's, and
-/// `Enter`, `Ctrl-o` and `Ctrl-i` still move through help.
+/// `Enter`, `[` and `]` still move through help.
 #[test]
 fn help_keys_work_with_core_markdown_loaded() {
     let mut h = help_editor("-[a]>bc\n", 200, 61, true);
@@ -581,11 +581,11 @@ fn help_keys_work_with_core_markdown_loaded() {
     assert_eq!(shown(&h.ed), COMMAND_MODE, "{:?}", error_log(&h.ed));
     assert_eq!(cursor_line(&h.ed), files);
 
-    h.ed.feed_event(key_ctrl('o'));
+    press(&mut h.ed, "[");
     h.ed.settle();
     assert_eq!(shown(&h.ed), SETTINGS);
 
-    h.ed.feed_event(key_ctrl('i'));
+    press(&mut h.ed, "]");
     h.ed.settle();
     assert_eq!(cursor_line(&h.ed), files);
 }
@@ -777,21 +777,4 @@ fn a_help_page_wraps_at_its_indent_whatever_the_global_setting() {
         "{:?}",
         error_log(&h.ed)
     );
-}
-
-#[test]
-fn the_fold_keys_do_nothing_in_a_help_page() {
-    let mut h = help_editor("-[a]>bc\n", 200, 61, true);
-    help(&mut h.ed, ":help write");
-
-    for keys in ["zc", "zo", "zt", "zC", "zO"] {
-        press(&mut h.ed, keys);
-        h.ed.settle();
-        assert_eq!(
-            h.ed.state.status_msg.text(),
-            Some("help: folds stay open in a help page"),
-            "{keys}: {:?}",
-            error_log(&h.ed)
-        );
-    }
 }

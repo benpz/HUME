@@ -163,14 +163,6 @@
   "Show again the help page left by going back."
   (lambda (pane) (help/step! pane help/*forward* help/*back*)))
 
-(define-command! "help/keep-folds-open"
-  "Leave a help page's folds open."
-  (lambda (pane)
-    (help/check-pane pane)
-    (log! 'info "help: folds stay open in a help page")))
-
 (bind-key! 'normal "enter" "help/follow-link" #:keymap help/keymap)
-(bind-key! 'normal "ctrl-o" "help/back" #:keymap help/keymap)
-(bind-key! 'normal "ctrl-i" "help/forward" #:keymap help/keymap)
-(for-each (lambda (key) (bind-key! 'normal key "help/keep-folds-open" #:keymap help/keymap))
-          '("z c" "z o" "z t" "z C" "z O"))
+(bind-key! 'normal "[" "help/back" #:keymap help/keymap)
+(bind-key! 'normal "]" "help/forward" #:keymap help/keymap)
