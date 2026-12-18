@@ -113,6 +113,7 @@ const EDITOR_GROUPS: &[(&str, &[&str])] = &[
             "switch-to-buffer!",
             "read-only-buffer!",
             "split-pane!",
+            "open-tab!",
             "diff-buffer-lines",
             "buffer-revision-diff",
             "buffer-changes-since",

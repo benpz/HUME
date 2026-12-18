@@ -129,27 +129,23 @@ Movement keys call `picker-move!` and leave the picker open. `Esc` only closes i
 calls `picker-close!` before the handler: `.` runs the closing binding again in full, so
 nothing may come before the close that `.` should not repeat.
 
-`stdlib/with-tab`, `stdlib/with-vsplit` and `stdlib/with-split` each wrap a handler. Accepting
-an item then does two things:
+The handler gets the picker's payload and a placement: `stdlib/in-pane` for `Enter` and
+`Ctrl-o`, `stdlib/with-tab`, `stdlib/with-vsplit` and `stdlib/with-split` for the others.
+The handler turns the payload into a buffer and calls `(place buffer)`, or
+`(place buffer #:at loc)` to land on `loc`, a location in that buffer in any form
+`goto-location!` takes. A placement answers the pane now showing the buffer, or `#f` when
+it placed nothing.
 
-1. Place a pane: a new tab, a side-by-side split or a stacked split. The placement command
-   leaves the new pane focused.
-2. Call the handler with the picker's selected payload.
+The handler names the buffer before any pane opens, so a split or a tab opens directly on
+it: the new pane has shown no other buffer, and `:q` there closes it instead of going back
+to the file the picker was opened over. With `#:at`, `stdlib/in-pane` leaves the move to
+`goto-location!`, so a jump into another file records one jump, not a switch and then a
+goto.
 
-Because the new pane is focused before the handler runs, the handler stays unchanged: its
-`(switch-to-buffer! (focused-pane) (open-buffer! path))` or `(goto-location! …)` targets
-the focused pane, which is the newly placed one. None of the three interprets `payload`, so
-a handler works with any payload shape: a path, a buffer id, a `path:line:col` location.
-
-Two guards sit in front of placement. `with-vsplit` and `with-split` share them in
-`stdlib/with-pane-command`; `with-tab` has only the first, since a new tab has no
-minimum-size failure:
-
-- **A false payload** (an empty or not-yet-matching picker) skips placement but still
-  calls the handler, which decides what "nothing matched" means, the same as `Enter`.
-- **A split refused for being too small** skips the handler, so the payload does not open
-  in the pane that stayed put. This matches the typed `:split` and `:vsplit [path]`
-  commands, which abort before the side effect.
+A false payload (an empty or not-yet-matching picker) still calls the handler, which
+decides what "nothing matched" means. A split the pane is too small for places nothing, and
+`split-pane!` shows the refusal as `pane-split` does. A location whose line has gone from
+its file warns and answers `#f`.
 
 ### Word tokenization
 

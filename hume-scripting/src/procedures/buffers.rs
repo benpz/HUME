@@ -391,6 +391,14 @@ pub(crate) fn split_pane(
     buffers.split_pane(pane, target, split)
 }
 
+/// Opens a tab whose one pane shows `target`, focused.
+pub(crate) fn open_tab(
+    buffers: &mut dyn BufferWrites,
+    target: BufferId,
+) -> Result<PaneHandle, String> {
+    buffers.open_tab(target)
+}
+
 /// The 0-indexed content line of the primary cursor of `pane`'s pane, read
 /// live: it reflects the edits and motions that ran earlier in the same eval.
 pub(crate) fn buffer_cursor_line(

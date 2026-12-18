@@ -627,7 +627,9 @@ fn picker_keymap_editor() -> (Editor, RuntimeDirs, tempfile::TempDir) {
              (lambda (pane)
                (picker! pane (list {items})
                  (call! "stdlib/picker-keymap"
-                   (lambda (item) (log! 'info (if item (number->string item) "none")))))))"#
+                   (lambda (item place)
+                     (when item (place (focused-pane)))
+                     (log! 'info (if item (number->string item) "none")))))))"#
     );
     eval(&mut ed, &mut host, &source).expect("define the pick command");
     ed.scripting = Some(host);
@@ -717,8 +719,10 @@ fn picker_keymap_typing_and_backspace_edit_the_query() {
     assert_eq!(session.query(), "4");
 }
 
+/// `Ctrl-s` hands over the item and a placement that shows a buffer in a
+/// new split.
 #[test]
-fn picker_keymap_ctrl_s_splits_the_pane_then_hands_the_item_over() {
+fn picker_keymap_ctrl_s_hands_over_a_placement_that_splits_the_pane() {
     let (mut ed, _guard, _init_dir) = picker_keymap_editor();
     let panes_before = ed.view.panes.len();
 
@@ -738,7 +742,7 @@ fn picker_keymap_takes_an_overriding_key_through_hashmap_set() {
     let source = r#"(define-typed-command! "pick" ""
          (lambda (pane)
            (picker! pane (list (cons "a" "A") (cons "b" "B"))
-             (hashmap-set (call! "stdlib/picker-keymap" (lambda (item) (log! 'info item)))
+             (hashmap-set (call! "stdlib/picker-keymap" (lambda (item place) (log! 'info item)))
                           "esc" (lambda (item token) (picker-close! token) (log! 'info "custom esc"))))))"#;
     eval(&mut ed, &mut host, source).expect("define the pick command");
     ed.scripting = Some(host);

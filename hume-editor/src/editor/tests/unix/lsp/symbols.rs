@@ -386,6 +386,78 @@ fn accepting_a_workspace_symbol_jumps_to_it() {
     assert_eq!(head(&ed), FOO_CALL);
 }
 
+/// The text of `src/lib.rs`, a file of the rig no buffer has open, and the
+/// char offset of `foo` (line 1, col 3) in it.
+const LIB: &str = "fn bar() {}\nfn foo() {}\n";
+const LIB_FOO: usize = 12 + 3;
+
+/// Workspace symbols `foo`, in `src/lib.rs`, and `main`.
+fn lib_reply(tmp: &Path) -> serde_json::Value {
+    serde_json::json!([
+        {"name": "foo", "kind": 12,
+         "location": loc(&file_uri(&rig_root(tmp).join("src/lib.rs")), 1, 3)},
+        {"name": "main", "kind": 12, "location": loc(&rust_rig_uri(tmp), 0, 3)}
+    ])
+}
+
+/// Accepts `foo` in the workspace symbol picker, in `src/lib.rs`.
+fn accept_lib_foo(tmp: &Path) -> (Editor, RealRuntimeDirs, BufferId) {
+    let (mut ed, guard, _requests) = workspace_setup(tmp, lib_reply(tmp));
+    std::fs::write(rig_root(tmp).join("src/lib.rs"), LIB).unwrap();
+    let main = ed.focused_buffer_id();
+
+    call_and_pump(&mut ed, "lsp/workspace-symbols");
+    type_query(&mut ed, "fo");
+    ed.feed_key(key_enter());
+    pump_lsp(&mut ed);
+    (ed, guard, main)
+}
+
+#[test]
+fn accepting_a_workspace_symbol_opens_its_file_when_no_buffer_has_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (ed, _guard, _main) = accept_lib_foo(tmp.path());
+
+    let path = ed
+        .state
+        .buffers
+        .get(ed.focused_buffer_id())
+        .path()
+        .expect("a file buffer");
+    assert!(path.ends_with("src/lib.rs"), "{path:?}");
+    assert_eq!(head(&ed), LIB_FOO);
+}
+
+/// The jump into another file is one jump: going back once returns to
+/// where the picker opened.
+#[test]
+fn accepting_a_symbol_in_another_file_records_one_jump() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (mut ed, _guard, main) = accept_lib_foo(tmp.path());
+
+    call_counted(&mut ed, "jump-backward", Count::typed(1));
+
+    assert_eq!(ed.focused_buffer_id(), main);
+    assert_eq!(head(&ed), 0);
+}
+
+/// `Ctrl-s` opens the symbol in a new stacked split, at the symbol.
+#[test]
+fn ctrl_s_on_a_symbol_opens_a_split_at_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (mut ed, _guard, _requests) = document_setup(tmp.path(), nested_reply());
+    frame(&mut ed, 80, 24);
+
+    call_and_pump(&mut ed, "lsp/document-symbols");
+    ed.feed_key(key_down());
+    ed.settle();
+    ed.feed_key(key_ctrl('s'));
+    pump_lsp(&mut ed);
+
+    assert_eq!(ed.view.shown_pane_ids().len(), 2);
+    assert_eq!(head(&ed), FOO_CALL);
+}
+
 #[test]
 fn workspace_symbols_without_a_provider_name_the_server_that_lacks_it() {
     let tmp = tempfile::tempdir().unwrap();

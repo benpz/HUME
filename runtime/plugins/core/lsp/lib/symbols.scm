@@ -31,10 +31,18 @@
   (let ((chars (lsp-range->char-range pane range)))
     (and chars (hash 'target pane 'char-offset (hashmap-ref chars 'start-char)))))
 
-(define (lsp/goto-symbol! row)
+(define (lsp/goto-symbol! row place)
   (when row
-    (let ((target (lsp/symbol-row-target row)))
-      (lsp/jump-to! (if (pair? target) (lsp/range-location (car target) (cdr target)) target)))))
+    (let* ((target (lsp/symbol-row-target row))
+           (buffer (if (pair? target)
+                       (car target)
+                       (or (hashmap-ref target 'buffer) (open-buffer! (hashmap-ref target 'path)))))
+           (location (if (pair? target)
+                         (lsp/range-location (car target) (cdr target))
+                         (hashmap-ref target 'location))))
+      (if location
+          (place buffer #:at location)
+          (log! 'warning "lsp: the location no longer exists")))))
 
 (define (lsp/symbol-span start end scope)
   (hash 'start-char start 'end-char end 'scope scope 'selected-scope "ui.text.focus"))
@@ -70,7 +78,7 @@
   (if (json-contains? sym "location")
       (cons (lsp/symbol-item (json-ref sym "name") (json-ref sym "kind")
                              (json-ref-or sym #f "containerName")
-                             (json-ref sym "location"))
+                             (cons pane (json-ref (json-ref sym "location") "range")))
             acc)
       (lsp/push-document-symbol-rows pane sym #f acc)))
 
@@ -105,7 +113,7 @@
                   (and place
                        (lsp/symbol-item (json-ref sym "name") (json-ref sym "kind")
                                         (lsp/place-display place working-dir)
-                                        (hashmap-ref place 'location))))
+                                        place)))
                 placed places)))
 
 (define lsp/workspace-symbols-key (lsp-supersede-key))

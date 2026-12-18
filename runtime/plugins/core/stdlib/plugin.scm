@@ -33,29 +33,29 @@
 
 ;; ── Picker keymap ─────────────────────────────────────────────────────────────
 
-;;; A false/no payload skips the tab but still calls `handler` — see README.md's "Picker keymap".
-(define (stdlib/with-tab handler)
-  (lambda (payload)
-    (when payload (call! "tab-new" (focused-pane)))
-    (handler payload)))
+;;; The placements a picker handler is given: see README.md's "Picker keymap".
+(define (stdlib/go-to shown at)
+  (cond
+    [(not (and shown at)) shown]
+    [(goto-location! shown at)]
+    [else (log! 'warning "the location no longer exists") #f]))
 
-;;; Shared core for `with-vsplit`/`with-split` — see README.md's "Picker keymap".
-(define (stdlib/with-pane-command command handler)
-  (lambda (payload)
-    (if payload
-        (when (call! command (focused-pane)) (handler payload))
-        (handler payload))))
+(define (stdlib/in-pane target #:at [at #f])
+  (stdlib/go-to (if at (focused-pane) (switch-to-buffer! (focused-pane) target)) at))
 
-(define (stdlib/with-vsplit handler)
-  (stdlib/with-pane-command "pane-vsplit" handler))
+(define (stdlib/with-tab target #:at [at #f])
+  (stdlib/go-to (open-tab! target) at))
 
-(define (stdlib/with-split handler)
-  (stdlib/with-pane-command "pane-split" handler))
+(define (stdlib/with-vsplit target #:at [at #f])
+  (stdlib/go-to (split-pane! (focused-pane) target #:vertical #t) at))
 
-(define (stdlib/picker-accept handler)
+(define (stdlib/with-split target #:at [at #f])
+  (stdlib/go-to (split-pane! (focused-pane) target) at))
+
+(define (stdlib/picker-accept handler place)
   (lambda (item token)
     (picker-close! token)
-    (handler item)))
+    (handler item place)))
 
 (define (stdlib/picker-mover count by)
   (lambda (item token)
@@ -72,11 +72,11 @@
         "ctrl-d" (stdlib/picker-mover 1 'half-page)
         "ctrl-u" (stdlib/picker-mover -1 'half-page)
         "esc" (lambda (item token) (picker-close! token))
-        "enter" (stdlib/picker-accept handler)
-        "ctrl-o" (stdlib/picker-accept handler)
-        "ctrl-t" (stdlib/picker-accept (stdlib/with-tab handler))
-        "ctrl-v" (stdlib/picker-accept (stdlib/with-vsplit handler))
-        "ctrl-s" (stdlib/picker-accept (stdlib/with-split handler))))
+        "enter" (stdlib/picker-accept handler stdlib/in-pane)
+        "ctrl-o" (stdlib/picker-accept handler stdlib/in-pane)
+        "ctrl-t" (stdlib/picker-accept handler stdlib/with-tab)
+        "ctrl-v" (stdlib/picker-accept handler stdlib/with-vsplit)
+        "ctrl-s" (stdlib/picker-accept handler stdlib/with-split)))
 
 ;; ── Command-argument helper ──────────────────────────────────────────────────
 
@@ -304,15 +304,15 @@
   stdlib/config-list)
 
 (define-function! "stdlib/with-tab"
-  "Wrap a picker handler to open items in a new tab."
+  "Show a buffer in a new tab."
   stdlib/with-tab)
 
 (define-function! "stdlib/with-vsplit"
-  "Wrap a picker handler to open items side by side."
+  "Show a buffer in a new side-by-side split."
   stdlib/with-vsplit)
 
 (define-function! "stdlib/with-split"
-  "Wrap a picker handler to open items stacked."
+  "Show a buffer in a new stacked split."
   stdlib/with-split)
 
 (define-function! "stdlib/picker-keymap"

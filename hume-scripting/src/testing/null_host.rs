@@ -221,6 +221,9 @@ impl BufferWrites for NullHost {
     ) -> Result<Option<PaneHandle>, String> {
         Err("NullHost: split_pane not available".into())
     }
+    fn open_tab(&mut self, _target: BufferId) -> Result<PaneHandle, String> {
+        Err("NullHost: open_tab not available".into())
+    }
 }
 
 impl SettingsReads for NullHost {

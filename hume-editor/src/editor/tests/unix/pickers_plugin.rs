@@ -102,8 +102,8 @@ fn files_picker_in_git_repo_uses_git_index_and_opens_selection() {
 /// `picker_keymap` decode → `PickerSession::binding_for` → the binding's
 /// `picker-close!`). The Rust-level unit tests in `tests/picker.rs` cover
 /// the dispatch mechanism itself with a synthetic session; this proves
-/// `core:pickers`' actual shipped wiring, `stdlib/with-tab`'s `(call!
-/// "tab-new")`, and the keymap's bindings all compose.
+/// `core:pickers`' actual shipped wiring, `stdlib/with-tab`'s `open-tab!`,
+/// and the keymap's bindings all compose.
 #[test]
 fn files_picker_ctrl_t_opens_selection_in_a_new_tab() {
     let guard = RuntimeDirs::new();
@@ -158,8 +158,7 @@ fn files_picker_ctrl_t_opens_selection_in_a_new_tab() {
 }
 
 /// A query matching nothing leaves the picker's payload false:
-/// `stdlib/with-tab`'s payload guard must skip `(call! "tab-new" (focused-pane))` for that
-/// case, not open a stray tab and then no-op the file open.
+/// the handler places nothing for that case, so no stray tab opens.
 #[test]
 fn files_picker_ctrl_t_on_no_match_does_not_open_a_tab() {
     let guard = RuntimeDirs::new();
@@ -195,10 +194,8 @@ fn files_picker_ctrl_t_on_no_match_does_not_open_a_tab() {
     );
 }
 
-/// A pane too small to split must abort the whole action (no split, and no
-/// file opened in the pane that stayed put), matching the typed `:vsplit
-/// [path]` command's own guard, which checks before opening its path
-/// argument rather than after.
+/// A pane too small to split refuses the split, and the pane that stayed
+/// put keeps its buffer.
 #[test]
 fn files_picker_ctrl_v_in_a_too_narrow_pane_does_nothing() {
     let guard = RuntimeDirs::new();
@@ -249,9 +246,7 @@ fn files_picker_ctrl_v_in_a_too_narrow_pane_does_nothing() {
 
 /// The success-side counterpart of `files_picker_ctrl_v_in_a_too_narrow_pane_does_nothing`:
 /// in a pane wide enough to split, Ctrl-v creates the new pane and opens the
-/// selection there, leaving the source pane's buffer untouched. This covers
-/// the success branch of `stdlib/with-pane-command`'s `(when (call! command)
-/// (handler payload))` guard.
+/// selection there, leaving the source pane's buffer untouched.
 #[test]
 fn files_picker_ctrl_v_opens_selection_in_a_new_pane() {
     let guard = RuntimeDirs::new();
@@ -1111,6 +1106,70 @@ fn buffers_picker_renders_the_row_of_a_buffer_closed_while_it_is_open() {
     let guard = ed.state.views.picker.read();
     let rows = &guard.as_ref().expect("picker showing").rows;
     assert!(rows.iter().all(Option::is_some), "every row rendered");
+}
+
+/// Picks the read-only buffer `[report]` in the buffers picker with
+/// `placement`, the key that opens it in a new split or tab, from a pane
+/// showing a file.
+fn pick_report_with(placement: KeyEvent) -> (Editor, BufferId) {
+    let guard = RuntimeDirs::new();
+    let sandbox = Sandbox::new();
+    std::fs::write(sandbox.raw().join("one.txt"), "one\n").unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ed = setup(
+        &guard,
+        tmp.path(),
+        "-[h]>ello\n",
+        r#"(define-typed-command! "report" "" (lambda (pane) (read-only-buffer! "report" "one\n")))"#,
+    );
+    ed.state
+        .set_cwd(&hume_platform::path::AbsolutePath::rooted(sandbox.path()))
+        .unwrap();
+    type_cmd(&mut ed, ":e one.txt");
+    let file = ed.focused_buffer_id();
+    assert!(ed.state.buffers.get(file).path().is_some(), "setup");
+    frame(&mut ed, 80, 24);
+    type_cmd(&mut ed, ":report");
+
+    ed.feed_key(key('z'));
+    ed.feed_key(key('b'));
+    for ch in "report".chars() {
+        ed.feed_key(key(ch));
+    }
+    ed.feed_key(placement);
+    ed.settle();
+    assert_eq!(
+        ed.state.buffers.get(ed.focused_buffer_id()).display_name(),
+        "[report]",
+        "setup: {:?}",
+        error_log(&ed)
+    );
+    (ed, file)
+}
+
+/// `:q` in a split `Ctrl-s` opened on a read-only buffer closes the split:
+/// the new pane has shown no other buffer.
+#[test]
+fn buffers_picker_ctrl_s_split_on_a_read_only_buffer_closes_on_quit() {
+    let (mut ed, file) = pick_report_with(key_ctrl('s'));
+    assert_eq!(ed.view.shown_pane_ids().len(), 2, "setup");
+
+    type_cmd(&mut ed, ":q");
+
+    assert_eq!(ed.view.shown_pane_ids().len(), 1, "{:?}", error_log(&ed));
+    assert_eq!(ed.focused_buffer_id(), file);
+}
+
+/// `:q` in a tab `Ctrl-t` opened on a read-only buffer closes the tab.
+#[test]
+fn buffers_picker_ctrl_t_tab_on_a_read_only_buffer_closes_on_quit() {
+    let (mut ed, file) = pick_report_with(key_ctrl('t'));
+    assert_eq!(ed.state.tabs.len(), 2, "setup");
+
+    type_cmd(&mut ed, ":q");
+
+    assert_eq!(ed.state.tabs.len(), 1, "{:?}", error_log(&ed));
+    assert_eq!(ed.focused_buffer_id(), file);
 }
 
 #[test]

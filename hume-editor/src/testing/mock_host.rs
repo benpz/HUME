@@ -257,6 +257,9 @@ impl BufferWrites for MockHost {
     ) -> Result<Option<PaneHandle>, String> {
         Err("MockHost: split_pane not available".into())
     }
+    fn open_tab(&mut self, _target: BufferId) -> Result<PaneHandle, String> {
+        Err("MockHost: open_tab not available".into())
+    }
 }
 
 impl SettingsReads for MockHost {

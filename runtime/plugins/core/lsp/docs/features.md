@@ -24,15 +24,17 @@ same path, line and column appear once (`lsp-locations->merged-places`):
 
 `lsp/references` always opens the drawer, even for one result, because "where is this
 used" expects a list. Its request adds `context.includeDeclaration`. Every jump lands on
-`(focused-pane)`, so it goes where the user is when the response arrives. Goto, the
-drawer's rows and the symbol pickers all jump through `lsp/jump-to!`, which warns when
-the line has gone from its file: `goto-location!` answers `#f`, or a document symbol's
-range is past the end of the buffer, so its location is `#f`.
+`(focused-pane)`, so it goes where the user is when the response arrives. Goto and the
+drawer's rows jump through `lsp/jump-to!`, which warns when `goto-location!` answers `#f`
+because the line has gone from its file.
 
 ## Symbols
 
 `symbols.scm` serves `lsp/document-symbols` and `lsp/workspace-symbols`. Both list their
-rows as `name  kind  detail` and jump to the accepted row in `(focused-pane)`.
+rows as `name  kind  detail` and hand the accepted row's buffer and location to the
+[Picker keymap](../../stdlib/README.md#picker-keymap)'s placement, which shows the buffer
+and moves to the location. A location that is `#f`, a document symbol's range past the end
+of the buffer, warns instead.
 
 A row's payload is an `lsp/symbol-row`: its jump target, and the char lengths of its name
 and kind. The pickers' `#:render`, `lsp/render-symbol-rows`, reads those lengths to give
@@ -45,11 +47,10 @@ cuts a long row.
 `lsp/document-symbols` asks every server offering `documentSymbolProvider` and shows one
 `picker!` over every server's answers. A `DocumentSymbol[]` answer is walked pre-order, a
 symbol's detail being its parent's name and its jump target its `selectionRange`. A
-`SymbolInformation[]` answer keeps its own `location` and uses `containerName` as the
-detail. Since a `DocumentSymbol` carries no `uri`, its row's target is the pane and the
-`selectionRange` as a pair, which `lsp-range->char-range` turns into the place to jump to
-only for the row that is accepted, in the server's position encoding. No symbol at all logs
-"No symbols found".
+`SymbolInformation[]` answer jumps to its `location`'s range and uses `containerName` as
+the detail. Every row's target is the pane and the range as a pair, which
+`lsp-range->char-range` turns into the place to jump to only for the row that is accepted,
+in the server's position encoding. No symbol at all logs "No symbols found".
 
 `lsp/workspace-symbols` opens an empty `live-picker!`. Each query, once the debounce
 window passes, sends `workspace/symbol` to every server offering the feature with one
@@ -62,7 +63,9 @@ An answer that arrives after the user typed on is dropped, since its token is fo
 earlier query.
 
 The detail is the symbol's `path:line:col`, the path relative to the working directory when
-inside it. A symbol HUME cannot jump to is left out:
+inside it. A row's target is the symbol's `lsp-locations->places` entry: its `'buffer`, or
+its `'path` opened when no buffer has the file, and its `'location`. A symbol HUME cannot
+jump to is left out:
 
 - one whose `location` has no `range`, since the client does not advertise
   `workspaceSymbol/resolve`;

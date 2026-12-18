@@ -510,6 +510,18 @@ fn split_pane_gives_the_host_the_pane_the_target_and_the_side() {
     );
 }
 
+#[test]
+fn open_tab_gives_the_host_the_target() {
+    let (mut host, mut editor) = host_reading("ab\n");
+    let lib = editor.buffers[1].id;
+    holds_on(
+        &mut host,
+        &mut editor,
+        "(equal? (buffer-key (open-tab! (cadr (buffers)))) (buffer-key (cadr (buffers))))",
+    );
+    assert_eq!(editor.calls, [Call::OpenTab { target: lib }]);
+}
+
 /// Whether `hunks`, a list of hunks, is the one that replaces the line `b`
 /// of the old text with `c`.
 const ONE_HUNK: &str = r#"(lambda (hunks)

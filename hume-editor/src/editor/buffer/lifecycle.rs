@@ -151,22 +151,6 @@ pub(in crate::editor) fn enter_buffer(
     }
 }
 
-/// Show `content` on pane `t` in the read-only view buffer labelled
-/// `label`, as [`write_read_only_view`] writes it, recording no jump. The
-/// cursor lands as [`present_view`] places it.
-pub(in crate::editor) fn show_read_only_view(
-    state: &mut EditorState,
-    ev: &mut EngineView,
-    t: CommandPane,
-    label: &ViewLabel,
-    content: &str,
-    cursor_line: Option<ContentLine>,
-) -> BufferId {
-    let bid = write_read_only_view(state, ev, label, content);
-    present_view(state, ev, t, bid, cursor_line);
-    bid
-}
-
 /// Put `content` in the read-only view buffer labelled `label`, showing it
 /// on no pane. The first call opens the buffer; a later call replaces its
 /// text in place, so the buffer list never holds two views with one label.

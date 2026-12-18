@@ -90,6 +90,7 @@ const CMD: &[&str] = &[
     "lsp-stop!",
     "on-next-char!",
     "open-buffer!",
+    "open-tab!",
     "pane-live?",
     "panes",
     "parsed-text-captures",

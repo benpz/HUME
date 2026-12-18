@@ -102,6 +102,9 @@ pub(crate) enum Call {
         target: BufferId,
         split: PaneSplit,
     },
+    OpenTab {
+        target: BufferId,
+    },
     CompletionEmit {
         id: HostToken,
         parts: Vec<serde_json::Value>,
@@ -1184,6 +1187,10 @@ impl BufferWrites for RecordingHost {
             split,
         });
         Ok(None)
+    }
+    fn open_tab(&mut self, target: BufferId) -> Result<PaneHandle, String> {
+        self.calls.push(Call::OpenTab { target });
+        Ok(PaneHandle::buffer_only(target))
     }
 }
 

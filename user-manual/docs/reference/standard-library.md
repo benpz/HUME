@@ -97,21 +97,21 @@ Use it when `str` is that buffer's own content, typically one of its lines. Call
 
 | Call | Effect |
 |------|--------|
-| `stdlib/picker-keymap` | `(call! "stdlib/picker-keymap" handler)`{.sig} A keymap for `picker!`/`live-picker!` that calls `handler` with the chosen item; keys below |
-| `stdlib/with-tab` | `(call! "stdlib/with-tab" handler)`{.sig} Wrap `handler`: open a new tab, then call `handler` with the picker's payload |
-| `stdlib/with-vsplit` | `(call! "stdlib/with-vsplit" handler)`{.sig} Wrap `handler`: split the focused pane side by side, then call `handler` in the new pane with the picker's payload |
-| `stdlib/with-split` | `(call! "stdlib/with-split" handler)`{.sig} Wrap `handler`: split the focused pane stacked, then call `handler` in the new pane with the picker's payload |
+| `stdlib/picker-keymap` | `(call! "stdlib/picker-keymap" handler)`{.sig} A keymap for `picker!`/`live-picker!` that calls `handler` with the chosen item and where to show it; keys below |
+| `stdlib/with-tab` | `(call! "stdlib/with-tab" target [#:at loc])`{.sig} Show `target`'s buffer in a new tab, and return the pane value for it |
+| `stdlib/with-vsplit` | `(call! "stdlib/with-vsplit" target [#:at loc])`{.sig} Show `target`'s buffer in a new pane beside the focused one, and return the pane value for it, or `#f` when the pane is too small to split |
+| `stdlib/with-split` | `(call! "stdlib/with-split" target [#:at loc])`{.sig} The same, in a new pane below the focused one |
 
 The keymap's keys:
 
 - `Down`/`Ctrl-n` and `Up`/`Ctrl-p` move the selection; `PageDown`/`PageUp` move it a page, `Ctrl-d`/`Ctrl-u` half a page.
 - `Esc` closes the picker.
-- `Enter`/`Ctrl-o` close it and call `handler` with the selected item.
+- `Enter`/`Ctrl-o` close it and call `handler` with the selected item, to show it in the current pane.
 - `Ctrl-t`, `Ctrl-v` and `Ctrl-s` do the same in a new tab, a vertical split and a horizontal split.
 
-`handler` takes one argument, the selected item's payload, or `#f` when nothing matches. `picker-keymap` returns a hashmap, so a plugin changes or adds a key with `hashmap-set` (see [Custom pickers](../writing-plugins/input.md#custom-pickers)).
+`handler` takes two arguments: the selected item's payload, or `#f` when nothing matches, and `place`, a procedure that shows a buffer where the key asks. `(place target)` shows `target`'s buffer and returns the pane value showing it. `(place target #:at loc)` also moves to `loc`, a location in that buffer in any form [`goto-location!`](plugin-api.md#going-to-a-location) takes. `place` returns `#f` when it shows nothing: the pane is too small to split, or `loc`'s line has gone from its file. `picker-keymap` returns a hashmap, so a plugin changes or adds a key with `hashmap-set` (see [Custom pickers](../writing-plugins/input.md#custom-pickers)).
 
-`with-tab`/`with-vsplit`/`with-split` are its building blocks, for a binding of your own that opens the item somewhere else. With a `#f` payload they open nothing and still call `handler`. When the focused pane is too small to split, `with-vsplit` and `with-split` leave it as it is and don't call `handler`.
+A split or tab opens on the buffer itself, so `:q` there on a read-only buffer closes the split or tab. `with-tab`/`with-vsplit`/`with-split` are what `place` does for `Ctrl-t`, `Ctrl-v` and `Ctrl-s`, for a command of your own that shows a buffer the same way.
 
 ## Language server request batches
 

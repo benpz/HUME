@@ -12,11 +12,11 @@
 ;; ── Shared ────────────────────────────────────────────────────────────────────
 
 ;;; See README.md's "How it works".
-(define (pickers/switch-to! target)
-  (when target (switch-to-buffer! (focused-pane) target)))
+(define (pickers/show! target place)
+  (when target (place target)))
 
-(define (pickers/open-file! path)
-  (pickers/switch-to! (and path (open-buffer! path))))
+(define (pickers/open-file! path place)
+  (pickers/show! (and path (open-buffer! path)) place))
 
 (define (pickers/source-picker! pane prompt handler cmd args #:render [render #f])
   (picker-source-spawn! (picker! pane '()
@@ -69,8 +69,8 @@
       (if root
           (pickers/source-picker!
            pane "git: "
-           (lambda (entry)
-             (pickers/open-file! (and entry (path-join root (pickers/status-path entry)))))
+           (lambda (entry place)
+             (pickers/open-file! (and entry (path-join root (pickers/status-path entry))) place))
            "git" pickers/git-status-args
            #:render (lambda (rows budget query)
                       (map (lambda (row) (pickers/git-row (car row) budget)) rows)))
@@ -101,7 +101,7 @@
       (picker! pane (map (lambda (buffer)
                            (cons (or (buffer-display-path buffer) (buffer-name buffer)) buffer))
                          (buffers))
-               (call! "stdlib/picker-keymap" pickers/switch-to!)
+               (call! "stdlib/picker-keymap" pickers/show!)
                #:prompt "buffers: "
                #:render (lambda (rows budget query)
                           (map (lambda (row) (pickers/buffer-row row current)) rows))))))
@@ -158,7 +158,7 @@
                             row))
                     rows)
                (hashmap-delete (call! "stdlib/picker-keymap"
-                                      (lambda (row)
+                                      (lambda (row place)
                                         (when row
                                           (run-command-as-key! pane (hashmap-ref (cdr row) 'name)))))
                                "ctrl-t" "ctrl-v" "ctrl-s")

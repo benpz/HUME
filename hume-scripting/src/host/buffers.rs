@@ -164,13 +164,16 @@ pub trait BufferWrites {
     fn read_only_buffer(&mut self, name: &str, text: &str) -> Result<BufferId, String>;
     /// Split `pane`'s pane with a new pane on `target`, placed as `split`
     /// says, focus it, and return the handle naming it. `Ok(None)`, changing
-    /// nothing, when the pane is too small to split.
+    /// nothing but the status line, when the pane is too small to split.
     fn split_pane(
         &mut self,
         pane: FocusedHandle,
         target: BufferId,
         split: PaneSplit,
     ) -> Result<Option<PaneHandle>, String>;
+    /// Open a tab after the current one whose one pane shows `target`,
+    /// switch to it, and return the handle naming that pane.
+    fn open_tab(&mut self, target: BufferId) -> Result<PaneHandle, String>;
 }
 
 /// Buffer/pane enumeration, reads, lifecycle, and viewport geometry,

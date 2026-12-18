@@ -120,6 +120,7 @@ pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[
     HostNative::new("switch-to-buffer!", Arity::Exactly(2), switch_to_buffer),
     HostNative::new("read-only-buffer!", Arity::Exactly(2), read_only_buffer),
     HostNative::with_parameters("split-pane!", &SPLIT_PANE),
+    HostNative::new("open-tab!", Arity::Exactly(1), open_tab),
     HostNative::new("diff-buffer-lines", Arity::Exactly(2), diff_buffer_lines),
     HostNative::new(
         "buffer-revision-diff",
@@ -692,6 +693,15 @@ fn split_pane(
     Ok(shown.map_or(convert::ABSENT, |shown| {
         heap.alloc_opaque(ScriptPane(shown))
     }))
+}
+
+/// `(open-tab! target)`: see [`buffers::open_tab`].
+fn open_tab(ctx: &mut ScriptCtx<'_>, heap: &mut Heap, arguments: &[Value]) -> Result<Value, Error> {
+    let target = decode::pane(heap, arguments[0], "target")?;
+    let target = decode::live_buffer_of(ctx, target, "target")?;
+    let shown = buffers::open_tab(ctx.host.live_write().map_err(raise)?.buffers(), target)
+        .map_err(raise)?;
+    Ok(heap.alloc_opaque(ScriptPane(shown)))
 }
 
 /// `(diff-buffer-lines pane ref-text)`: see [`diff::diff_buffer_lines`].

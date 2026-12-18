@@ -220,8 +220,10 @@ impl Editor {
         lifecycle::enter_buffer(&mut self.state, &mut self.view, fp.pid(), target);
     }
 
-    /// Show `content` in the read-only view labelled `label` on `fp`; see
-    /// [`lifecycle::show_read_only_view`]. Returns the view buffer's id.
+    /// Show `content` on `fp` in the read-only view labelled `label`, as
+    /// [`lifecycle::write_read_only_view`] writes it, recording no jump, and
+    /// return the view buffer's id. The cursor lands as
+    /// [`lifecycle::present_view`] places it.
     pub(in crate::editor) fn open_read_only_view(
         &mut self,
         fp: FocusedPane,
@@ -229,13 +231,8 @@ impl Editor {
         content: &str,
         cursor_line: Option<hume_rope::line::ContentLine>,
     ) -> BufferId {
-        lifecycle::show_read_only_view(
-            &mut self.state,
-            &mut self.view,
-            fp.pane(),
-            label,
-            content,
-            cursor_line,
-        )
+        let bid = lifecycle::write_read_only_view(&mut self.state, &mut self.view, label, content);
+        lifecycle::present_view(&mut self.state, &mut self.view, fp.pane(), bid, cursor_line);
+        bid
     }
 }

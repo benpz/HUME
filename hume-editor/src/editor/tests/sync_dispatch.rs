@@ -98,9 +98,8 @@ fn run_command_sync_unknown_name_errors() {
 /// `run_command_sync` on a native command that refuses outright (here:
 /// `pane-vsplit` too small to fit; see `multi_pane/split_layout.rs`'s
 /// `vsplit_too_narrow_is_noop_with_warning` for the Rust-level guard this
-/// exercises through the script sync path) must return `Ok(false)`. This is
-/// the value `stdlib/with-pane-command` reads via `call!` to decide whether
-/// to run its handler.
+/// exercises through the script sync path) must return `Ok(false)`, the
+/// value a script's `call!` answers.
 #[test]
 fn run_command_sync_returns_false_when_the_split_is_refused() {
     let mut ed = editor_from("-[h]>ello\n");

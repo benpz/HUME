@@ -82,6 +82,7 @@ pub(in crate::scheme_host::tests) const CALLS: &[(&str, &str)] = &[
     ("switch-to-buffer!", "(switch-to-buffer! p p)"),
     ("read-only-buffer!", "(read-only-buffer! \"gate\" \"text\")"),
     ("split-pane!", "(split-pane! p p)"),
+    ("open-tab!", "(open-tab! p)"),
     ("diff-buffer-lines", "(diff-buffer-lines p \"a\\n\")"),
     ("buffer-revision-diff", "(buffer-revision-diff p 0)"),
     (

@@ -62,7 +62,7 @@ A key the keymap doesn't bind does nothing, except a plain character, which type
 
 A binding never closes the picker by itself: it calls `(picker-close! token)`. To move the selection it calls `(picker-move! token count #:by 'row)`. `#:by` is `'row` (the default), `'page` or `'half-page`, and a negative `count` moves up.
 
-`core:stdlib`'s `stdlib/picker-keymap` is the keymap `core:pickers` uses. Give it the procedure that handles a chosen item, and it binds the usual picker keys to move, close, and open the selected item in place, in a new tab or in a split ([Picker keymap](../reference/standard-library.md#picker-keymap) lists them). In the examples below, `open-item!` and `copy-path!` stand for procedures of your own:
+`core:stdlib`'s `stdlib/picker-keymap` is the keymap `core:pickers` uses. Give it the procedure that handles a chosen item, and it binds the usual picker keys to move, close, and open the selected item in place, in a new tab or in a split ([Picker keymap](../reference/standard-library.md#picker-keymap) lists them). The procedure gets the item and `place`, which shows a buffer where the key asks. In the examples below, `open-item!` and `copy-path!` stand for procedures of your own:
 
 ```scheme
 (picker! pane items (call! "stdlib/picker-keymap" open-item!) #:prompt "files: ")
@@ -95,8 +95,8 @@ For a handful of items (buffers, a plugin's own static list, a quick synchronous
   (lambda (pane)
     (let ((token (picker! pane '()
                    (call! "stdlib/picker-keymap"
-                     (lambda (path)
-                       (when path (switch-to-buffer! (focused-pane) (open-buffer! path)))))
+                     (lambda (path place)
+                       (when path (place (open-buffer! path)))))
                    #:prompt "files: ")))
       (when token
         (picker-source-spawn! token "git" '("ls-files" "-z" "--cached" "--others" "--exclude-standard") #:nul #t)))))
@@ -163,7 +163,10 @@ A picker whose query should re-run an external command with the new pattern on e
 ```scheme
 (define (grep/open! pane seed)
   (live-picker! pane (call! "stdlib/picker-keymap"
-                       (lambda (row) (when row (goto-location! pane (grep/parse row)))))
+                       (lambda (row place)
+                         (when row
+                           (let ((loc (grep/parse row)))
+                             (place (open-buffer! (hashmap-ref loc 'target)) #:at loc)))))
                 #:prompt "grep: " #:query seed
                 #:source (picker-command-source
                           (lambda (query)

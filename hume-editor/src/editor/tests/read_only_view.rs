@@ -474,25 +474,19 @@ fn a_read_only_buffer_switched_to_shows_its_first_line() {
     assert_eq!(ed.current_view().primary().head().offset().index(), 0);
 }
 
-/// Defines `:show WORD`, which fills `[report]` with three lines of `WORD`
-/// and shows it in the command's pane.
-fn define_show(ed: &mut Editor) {
-    let tmp = tempfile::tempdir().unwrap();
-    run(
-        ed,
-        tmp.path(),
-        r#"(define-typed-command! "show" "" (lambda (pane arg)
-             (switch-to-buffer! pane (read-only-buffer! "report" (string-append arg "\n" arg "\n" arg "\n")))))"#,
-    );
-}
-
 /// New text replaces the old from its first line, in the pane showing the
 /// buffer and in a pane that showed it before.
 #[test]
 fn a_read_only_buffer_shows_new_text_from_its_first_line() {
     let mut ed = editor_from("-[h]>ello\n");
     let file = ed.focused_buffer_id();
-    define_show(&mut ed);
+    let tmp = tempfile::tempdir().unwrap();
+    run(
+        &mut ed,
+        tmp.path(),
+        r#"(define-typed-command! "show" "" (lambda (pane arg)
+             (switch-to-buffer! pane (read-only-buffer! "report" (string-append arg "\n" arg "\n" arg "\n")))))"#,
+    );
     type_cmd(&mut ed, ":show one");
     press(&mut ed, "jj");
     assert_eq!(
@@ -604,10 +598,7 @@ fn split_pane_vertical_puts_the_pane_beside() {
 #[test]
 fn split_pane_answers_false_when_the_pane_is_too_small() {
     let mut ed = editor_from("-[h]>ello\n");
-    let mut ctx = hume_engine::pipeline::RenderContext::new();
-    ed.resize_terminal(80, 7);
-    ed.settle();
-    ed.prepare_frame(&mut ctx);
+    frame(&mut ed, 80, 7);
     let before = ed.focused_buffer_id();
     run_show_probe(
         &mut ed,
@@ -622,6 +613,65 @@ fn split_pane_answers_false_when_the_pane_is_too_small() {
     );
     assert_eq!(ed.view.shown_pane_ids().len(), 1);
     assert_eq!(ed.focused_buffer_id(), before);
+}
+
+/// A split the pane is too small for reports what `pane-split` reports.
+#[test]
+fn split_pane_reports_a_pane_too_small_as_pane_split_does() {
+    let status = |body: &str| {
+        let mut ed = editor_from("-[h]>ello\n");
+        frame(&mut ed, 80, 7);
+        run_show_probe(&mut ed, body);
+        ed.state.status_msg.text().map(str::to_owned)
+    };
+
+    let pane_split = status(r#"(call! "pane-split" pane)"#);
+    assert!(pane_split.is_some(), "pane-split reports the refusal");
+    assert_eq!(
+        status(r#"(split-pane! pane (read-only-buffer! "report" "one\n"))"#),
+        pane_split
+    );
+}
+
+/// `open-tab!` opens a tab whose one pane shows the buffer, focuses it, and
+/// answers the value naming it.
+#[test]
+fn open_tab_opens_a_focused_tab_on_the_buffer() {
+    let mut ed = editor_from("-[h]>ello\n");
+    let tabs = ed.state.tabs.len();
+    run_show_probe(
+        &mut ed,
+        r#"(log! 'info (buffer-name (open-tab! (read-only-buffer! "report" "one\n"))))"#,
+    );
+
+    assert_eq!(
+        ed.state.status_msg.text(),
+        Some("[report]"),
+        "{:?}",
+        error_log(&ed)
+    );
+    assert_eq!(ed.state.tabs.len(), tabs + 1);
+    assert_eq!(ed.view.shown_pane_ids().len(), 1);
+    assert_eq!(ed.focused_buffer_id(), labelled(&ed, "[report]"));
+}
+
+/// `:q` in a tab `open-tab!` opened on a read-only buffer closes the tab:
+/// its pane has shown no other buffer, so it has no file to go back to.
+#[test]
+fn quit_closes_a_tab_opened_on_a_read_only_buffer() {
+    let (mut ed, _file) = editor_with_file("-[h]>ello\n", "hello\n");
+    let file = ed.focused_buffer_id();
+    let tabs = ed.state.tabs.len();
+    run_show_probe(
+        &mut ed,
+        r#"(open-tab! (read-only-buffer! "report" "one\n"))"#,
+    );
+    assert_eq!(ed.state.tabs.len(), tabs + 1, "setup: {:?}", error_log(&ed));
+
+    type_cmd(&mut ed, ":q");
+
+    assert_eq!(ed.state.tabs.len(), tabs, "{:?}", error_log(&ed));
+    assert_eq!(ed.focused_buffer_id(), file);
 }
 
 /// `buffer-read-only?` is `#t` for the view and `#f` for the file buffer

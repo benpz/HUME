@@ -39,10 +39,10 @@ palette is the exception: it takes `H`, a key HUME's default keymap leaves free.
 ## How it works
 
 Every finder takes `core:stdlib`'s [Picker keymap](../stdlib/README.md#picker-keymap)
-around a handler that switches `(focused-pane)` to the picked buffer. Reading focus is that
-keymap's contract: a placement key focuses the pane it creates before the handler runs. The
-index's [capture the target](../README.md#capture-the-target-dont-re-read-focus) pattern
-does not apply, since a binding runs before the next key is read.
+around a handler that hands the picked buffer to the placement the key gives it, opening a
+picked file first. The placement reads `(focused-pane)`: the index's
+[capture the target](../README.md#capture-the-target-dont-re-read-focus) pattern does not
+apply, since a binding runs before the next key is read.
 
 `z f` and `z m` fill their picker from a command's NUL-separated output through
 `picker-source-spawn!`, which shows the picker as pending until the command exits, stops

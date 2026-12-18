@@ -51,13 +51,16 @@ pub(in crate::editor) fn open_pane_in_layout<E: From<SplitTooSmall>>(
 /// split-beside-an-existing-pane one: a new tab isn't beside anything, and
 /// its graft touches `TabStore` (stash the outgoing tab, allocate the new
 /// one), not just `view.layout`, so it can't share that function's body.
+/// Returns the new pane's id.
 pub(in crate::editor) fn open_pane_as_new_tab(
     state: &mut EditorState,
     view: &mut EngineView,
     bid: BufferId,
-) {
-    let layout = FocusedLayout::new(open_pane(state, view, bid));
-    crate::editor::tab::open_tab(state, view, layout);
+) -> PaneId {
+    let pane = open_pane(state, view, bid);
+    let pid = pane.pane_id();
+    crate::editor::tab::open_tab(state, view, FocusedLayout::new(pane));
+    pid
 }
 
 /// Remove every per-pane state map entry for a detached pane (`panes`,
@@ -140,19 +143,19 @@ impl From<SplitTooSmall> for CommandError {
 /// before `buffer` runs (see `open_pane_in_layout`). `commands::run`
 /// returns that refusal as `false`, which is how the Scheme
 /// `call!` boolean (see `hume_scripting::host::CommandDispatch::run_command_sync`)
-/// reports the refusal back to a caller like `stdlib/with-pane-command`.
+/// reports it to a script; `split-pane!` reports it and answers `#f`.
 ///
 /// Shared core for the typed `:split`/`:vsplit [path]` commands (whose
 /// `buffer` opens an optional path argument), the bare keymap-bound
 /// `pane-split`/`pane-vsplit` commands (which always split onto the focused
 /// pane's own buffer) and `split-pane!` (onto the buffer a script names).
-pub(in crate::editor) fn split_pane_onto<E: From<SplitTooSmall>>(
+pub(in crate::editor) fn split_pane_onto(
     state: &mut EditorState,
     view: &mut EngineView,
     fp: FocusedPane,
     direction: Direction,
-    buffer: impl FnOnce(&mut EditorState, &mut EngineView) -> Result<BufferId, E>,
-) -> Result<PaneId, E> {
+    buffer: impl FnOnce(&mut EditorState, &mut EngineView) -> Result<BufferId, CommandError>,
+) -> Result<PaneId, CommandError> {
     let old_focused = fp.pid();
     let old_buffer_id = view.panes[old_focused].buffer_id();
     // At the size the source pane has before the split shrinks it, so a
