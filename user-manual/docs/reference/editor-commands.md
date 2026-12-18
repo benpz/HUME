@@ -24,7 +24,6 @@ Every command needs a `pane` that names a pane; a value with only a buffer (from
 - `command-mode`
 - toggling or leaving Extend mode (`toggle-extend`, `collapse-and-exit-extend`, `collapse-to-anchor-and-exit-extend`)
 - paste and paste cycling
-- `repeat-last-action`
 - switching or opening tabs
 - every pane focus, split, close, rotate, resize and zoom command
 
@@ -196,6 +195,7 @@ Move text between the buffer, the kill ring, and the system clipboard.
 
 | Command | Default key | Effect |
 |---------|-------------|--------|
+| `insert-register` | `Ctrl-r` (Insert mode and Command mode) | Insert the register named by the next key, or the file's path (`f`) or its directory (`p`), relative to the working directory. See [Inserting a register while typing](../copy-and-paste.md#inserting-a-register-while-typing). |
 | `paste-after` | — | Paste register contents after the selection. With no register prefix, reads the kill-ring head, with no clipboard fallback. |
 | `paste-before` | — | Paste register contents before the selection. With no register prefix, reads the kill-ring head, with no clipboard fallback. |
 | `paste-ring-newer` | `]` | Cycle kill ring one step newer and re-paste. |
@@ -203,7 +203,6 @@ Move text between the buffer, the kill ring, and the system clipboard.
 | `smart-paste-after` | `p` | Smart paste after the selection: the kill-ring head, after adding any text newly copied in another application. The [`clipboard-joins-ring`](settings.md) option sets when that text is added; see [Smart paste](../copy-and-paste.md#smart-paste). |
 | `smart-paste-before` | `P` | Smart paste before the selection, adding copied text to the kill ring as `p` does. |
 | `yank` | `y` | Copy selections to the clipboard and kill ring without deleting. |
-| `insert-register` | `Ctrl-r` (Insert mode and Command mode) | Insert the register named by the next key, or the file's path (`f`) or its directory (`p`), relative to the working directory. See [Inserting a register while typing](../copy-and-paste.md#inserting-a-register-while-typing). |
 
 ## Undo and repeat
 

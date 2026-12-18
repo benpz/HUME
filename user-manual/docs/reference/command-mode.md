@@ -31,6 +31,7 @@ For running HUME from a shell instead, see [Command-line Flags](../cli.md).
 | `:wa`, `:write-all` | Save every modified buffer, skipping read-only ones |
 | `:wa!` | Save every modified buffer as `:w!` does, including those whose file changed on disk |
 | `:wq`, `:write-quit` | Save, then close as `:q` does |
+| `:wq <path>` | Save as, then close as `:q` does |
 | `:wq!` | Save as `:w!` does, then close as `:wq` does |
 | `:save-session` | Save the session now, even if HUME started with files; quitting then saves it again. Needs `session-persist`. See [Saved sessions](../files-and-buffers.md#saved-sessions) |
 
@@ -83,11 +84,10 @@ Splitting a pane that is already too small is refused with a message. Focusing, 
 | Command | Effect |
 |---------|--------|
 | `:tabe [path]`, `:tabnew [path]` | Open a new tab. Its pane shows the current buffer, or opens `path` |
-| `:tabc`, `:tabclose` | Close the current tab and its panes; its buffers stay open. Refused for the only tab, or while a shell command runs (see below) |
+| `:tabc`, `:tabclose` | Close the current tab and its panes; its buffers stay open. Refused for the only tab, or while a shell command started with `\|` from one of its panes is running |
+| `:tabc!` | Close the tab, stopping that shell command first |
 | `:tabn`, `:tabnext` | Switch to the next tab, wrapping around |
 | `:tabp`, `:tabprev` | Switch to the previous tab, wrapping around |
-
-`:tabc` is refused while a shell command started with `|` from one of the tab's panes is running. `:tabclose!` stops the command and closes the tab.
 
 `Ctrl-p t`/`Ctrl-p T` also cycle tabs. See [Tabs](../files-and-buffers.md#tabs) for how tabs behave.
 
@@ -102,6 +102,8 @@ Splitting a pane that is already too small is refused with a message. Focusing, 
 | `:earlier [n\|5m]` | Step back `n` revisions (`:earlier`, `:earlier 3`), or back to how the buffer looked an age ago (`:earlier 5m`) |
 | `:later [n\|5m]` | Step forward again after `:earlier`, same argument forms |
 
+### Sorting
+
 `:sort` groups your selections into runs of adjacent rows and sorts each run on its own. Each row's key is the text you selected on it, not necessarily the whole line:
 
 - Select whole lines to sort a file (`%` selects the whole buffer).
@@ -112,18 +114,6 @@ A run sorts numerically only if every row's key looks like a number: one row wit
 Two selections on the same row combine into one key rather than counting as separate rows, so `:sort` can't sort several items within one line.
 
 A single selection that spans several rows keeps its place in the buffer: the rows underneath it reorder, but the selection still covers the same stretch of text afterward.
-
-`:reflow` works on whole lines: every line a selection touches, so a cursor rewraps just its own line and `m i p` then `:reflow` rewraps a paragraph. Within those lines, a blank line separates paragraphs and stays where it is. Each paragraph's words are refilled to fit, and a word longer than the width gets a line of its own rather than being split.
-
-- The first line keeps its indentation, and the later lines take the second line's, so a hanging indent keeps its shape. A paragraph of one line continues at its own indentation.
-- Each list item (`-`, `*`, `+`, `1.` or `1)`) is a paragraph of its own, and its later lines start under its text.
-- A heading (`#` to `######`) stays as it is and separates paragraphs.
-- Quoted lines (`>`) are refilled as a quote. A line holding only `>` separates paragraphs, and a change in quote depth starts a new one.
-- In a comment, each line keeps its comment marker (`//`, `#`, `--`, whatever the language uses). A line holding only the marker separates paragraphs, and a change from comment to code, or to another marker, starts a new one. The ` * ` that starts a line of a block comment is kept like a comment marker, in the comments where [Enter continues it](../editing.md#comments).
-- A word that would turn a wrapped line into a list item, a quote, a heading or a comment line stays at the end of the line before, even when that makes the line too long.
-- Afterwards each rewrapped stretch is selected. When the text is already wrapped this way, nothing changes and the message says so.
-
-`:earlier` and `:later` step through the undo history: back, then forward again along the path redo follows. A bare number counts revisions; a number with an `s`/`m`/`h`/`d` suffix names an age (`:earlier 90s`, `:later 2h`). Going past either end stops at the oldest or newest revision with a message.
 
 <div class="key-demo">
 <strong>Select the count on each row, then run <code>:sort</code></strong><br>
@@ -136,6 +126,22 @@ zoe&nbsp;&nbsp;&nbsp;19<br>
 mia&nbsp;&nbsp;&nbsp;34<br>
 kai&nbsp;&nbsp;&nbsp;52
 </div>
+
+### Reflowing
+
+`:reflow` works on whole lines: every line a selection touches, so a cursor rewraps just its own line and `m i p` then `:reflow` rewraps a paragraph. Within those lines, a blank line separates paragraphs and stays where it is. Each paragraph's words are refilled to fit, and a word longer than the width gets a line of its own rather than being split.
+
+- The first line keeps its indentation, and the later lines take the second line's, so a hanging indent keeps its shape. A paragraph of one line continues at its own indentation.
+- Each list item (`-`, `*`, `+`, `1.` or `1)`) is a paragraph of its own, and its later lines start under its text.
+- A heading (`#` to `######`) stays as it is and separates paragraphs.
+- Quoted lines (`>`) are refilled as a quote. A line holding only `>` separates paragraphs, and a change in quote depth starts a new one.
+- In a comment, each line keeps its comment marker (`//`, `#`, `--`, whatever the language uses). A line holding only the marker separates paragraphs, and a change from comment to code, or to another marker, starts a new one. The ` * ` that starts a line of a block comment is kept like a comment marker, in the comments where [Enter continues it](../editing.md#comments).
+- A word that would turn a wrapped line into a list item, a quote, a heading or a comment line stays at the end of the line before, even when that makes the line too long.
+- Afterwards each rewrapped stretch is selected. When the text is already wrapped this way, nothing changes and the message says so.
+
+### Stepping through history
+
+`:earlier` and `:later` step through the undo history: back, then forward again along the path redo follows. A bare number counts revisions; a number with an `s`/`m`/`h`/`d` suffix names an age (`:earlier 90s`, `:later 2h`). Going past either end stops at the oldest or newest revision with a message.
 
 ## Settings
 
@@ -159,7 +165,14 @@ See [Settings](settings.md) for every option.
 | `:wrap`, `:toggle-soft-wrap` | Toggle line wrapping in this pane. See [wrap styles](settings.md#text-wrap) |
 | `:mes`, `:messages` | Show the message log in a read-only buffer |
 
-`:theme-debug` prints one line, strongest highlight first. Each highlight under the cursor is shown as its chain of theme keys followed by the style the chain resolves to, for example `comment.line.documentation → comment.line #927c5f/- italic`. The chain stops at the first key that has an entry in your theme or a script style; that last key is the one setting the style. A `-` means that key leaves the channel unset, so a lower highlight, then the theme's `ui.text`, then the terminal's default show through. Modifiers follow the colors, then an underline the key sets as `underline=<shape>[/#rrggbb]` in the theme file's shape words, for example `markup.link.url -/- underline=line`. When no key on the chain has an entry, the line ends with `(no entry)` and `ui.text` colors the text. Only highlights are reported: the cursor, selection and cursorline are painted separately. A `…` marks where the line was cut to fit the statusline; weaker highlights are dropped first.
+`:theme-debug` prints one line, strongest highlight first. Each highlight under the cursor is shown as its chain of theme keys followed by the style the chain resolves to, for example `comment.line.documentation → comment.line #927c5f/- italic`.
+
+- The chain stops at the first key that has an entry in your theme or a script style; that last key is the one setting the style.
+- A `-` means that key leaves the channel unset, so a lower highlight, then the theme's `ui.text`, then the terminal's default show through.
+- Modifiers follow the colors, then an underline the key sets as `underline=<shape>[/#rrggbb]` in the theme file's shape words, for example `markup.link.url -/- underline=line`.
+- When no key on the chain has an entry, the line ends with `(no entry)` and `ui.text` colors the text.
+- Only highlights are reported: the cursor, selection and cursorline are painted separately.
+- A `…` marks where the line was cut to fit the statusline; weaker highlights are dropped first.
 
 ## Navigation
 
@@ -181,6 +194,7 @@ See [Settings](settings.md) for every option.
 Core plugins add typed commands of their own once you load them:
 
 - `core:plum`: the `:plum-*` commands, which install and manage plugins, grammars and themes.
+- `core:help`: `:help` and `:h`, which show this manual inside HUME.
 - `core:lsp`: `:lsp-status`, `:lsp-stop`, `:lsp-restart`, `:diagnostics`, `:format-source` and `:toggle-inlay-hints`.
 - `core:lsp-install`: `:lsp-install`, `:lsp-uninstall` and `:lsp-catalog`.
 - `core:git-diff`: `:toggle-git-signs` and `:toggle-inline-diff`.
@@ -192,4 +206,6 @@ None of these plugins is loaded until you ask for it in `init.scm`. See [Core Pl
 
 ## Finding a command
 
-No command lists the typed commands. Type the first letters of a name to see the commands that start with them, or press `:`, then `Tab`, to list every typed command, including those of plugins that haven't started yet. Such a command shows its plugin in place of a description; type its name and a space to start the plugin and see the command's help. Neither list shows editor commands: see [Editor Commands](editor-commands.md) for those, or, with `core:pickers` loaded, press `H` to [pick one and run it](../pickers.md#running-commands).
+- Type the first letters of a name to see the typed commands that start with them, or press `:`, then `Tab`, to list every typed command, including those of plugins that haven't started yet. Such a command shows its plugin in place of a description; type its name and a space to start the plugin and see the command's help.
+- With [`core:help`](../core-plugins/help.md) loaded, `:help` with nothing selected opens a picker of every name this reference documents, and `:help <name>` shows that name's entry.
+- Neither prompt list shows editor commands: see [Editor Commands](editor-commands.md) for those, or, with `core:pickers` loaded, press `H` to [pick one and run it](../pickers.md#running-commands).

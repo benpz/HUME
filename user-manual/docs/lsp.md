@@ -285,7 +285,7 @@ The save waits for the language server's answer, and `:wa` also formats buffers 
 
 If there is no server, or it fails or doesn't answer within `hook-before-save-timeout-ms` (see [Global options](reference/settings.md#global-options)), the buffer is saved as it is. An answer that arrives later still formats the buffer, leaving it modified.
 
-`lsp/format-document` also takes an optional third argument: a list of LSP ranges to format instead of the whole buffer, such as the `"ranges"` list [`lsp-linewise-ranges-params`](reference/lsp-api.md#language-servers) returns.
+`lsp/format-document` also takes an optional third argument: a list of LSP ranges to format instead of the whole buffer, such as the `"ranges"` list [`lsp-linewise-ranges-params`](reference/lsp-api.md#positions) returns.
 
 ## Managing servers
 

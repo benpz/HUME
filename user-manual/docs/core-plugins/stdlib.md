@@ -1,6 +1,6 @@
 # core:stdlib
 
-A toolkit of small helpers that other plugins build on, not something you use directly. `core:buffer-words`, `core:git-diff`, `core:lsp`, `core:lsp-install`, `core:pickers`, `core:plum` and `core:vim-keybind` all depend on it, so load it before them:
+A toolkit of small helpers that other plugins build on, not something you use directly. Every other core plugin except `core:classic-paste` and `core:undotree` depends on it, so load it before them:
 
 ```scheme
 (load-plugin! "core:stdlib")

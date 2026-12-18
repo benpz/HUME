@@ -197,22 +197,29 @@ With a Markdown [language server](../lsp.md#install-a-server) installed (`:lsp-i
 
 ## Commands
 
-| Command | Effect |
-|---------|--------|
-| `:toggle-markdown-preview` | Turn the preview off for the current buffer, or back on |
-| `markdown/toggle-preview` | The same, as an editor command you can bind to a key |
-| `markdown/enter` | What `Enter` does in a Markdown buffer |
-| `markdown/open-below`<br>`markdown/open-above` | What `o` and `O` do in a Markdown buffer |
-| `markdown/toggle-task` | What `G X` does in a Markdown buffer |
-| `markdown/heading` | What `G H` does in a Markdown buffer |
-| `markdown/bold`<br>`markdown/italic` | What `M B` and `M I` do in a Markdown buffer |
-| `markdown/code`<br>`markdown/strikethrough` | What `M C` and `M S` do in a Markdown buffer |
-| `markdown/follow-link` | What `g d` does in a Markdown buffer |
-| `markdown/select-cell` | What `m i \|` does in a Markdown buffer |
-| `markdown/select-around-cell` | What `m a \|` does in a Markdown buffer |
-| `markdown/select-column` | What `m \|` does in a Markdown buffer |
-| `markdown/move-row-up`<br>`markdown/move-row-down` | What `G T k` and `G T j` do in a Markdown buffer |
-| `markdown/move-column-left`<br>`markdown/move-column-right` | What `G T h` and `G T l` do in a Markdown buffer |
+The keys are bound in Markdown buffers only.
+
+| Command | Default key | Effect |
+|---------|-------------|--------|
+| `:toggle-markdown-preview` | | Turn the [preview](#preview) off for the current buffer, or back on |
+| `markdown/toggle-preview` | | The same, as an editor command you can bind to a key |
+| `markdown/enter` | `Enter` (Insert mode) | Start the next list item or quote line, or end the list on an empty item. See [Continuing a list](#continuing-a-list) |
+| `markdown/open-below` | `o` | Open a line below, continuing a list or quote |
+| `markdown/open-above` | `O` | Open a line above, continuing a list or quote |
+| `markdown/toggle-task` | `G X` | Check or uncheck the task boxes on the selected lines. See [Task boxes](#task-boxes) |
+| `markdown/heading` | `G H` | Turn the selected lines into headings, or back into body text. See [Headings](#headings) |
+| `markdown/bold` | `M B` | Toggle bold. See [Inline styles](#inline-styles) |
+| `markdown/italic` | `M I` | Toggle italic |
+| `markdown/code` | `M C` | Toggle inline code |
+| `markdown/strikethrough` | `M S` | Toggle strikethrough |
+| `markdown/follow-link` | `g d` | Follow the link under the cursor. See [Following a link](#following-a-link) |
+| `markdown/select-cell` | `m i \|` | Select the text of a table cell. See [Selecting cells](#selecting-cells) |
+| `markdown/select-around-cell` | `m a \|` | Select a table cell with the `\|` before it and the blanks after it |
+| `markdown/select-column` | `m \|` | Select the cells of a table column. See [Selecting a column](#selecting-a-column) |
+| `markdown/move-row-up` | `G T k` / `G T Up` | Move table rows up. See [Moving rows and columns](#moving-rows-and-columns) |
+| `markdown/move-row-down` | `G T j` / `G T Down` | Move table rows down |
+| `markdown/move-column-left` | `G T h` / `G T Left` | Move table columns left |
+| `markdown/move-column-right` | `G T l` / `G T Right` | Move table columns right |
 
 Called with `call!`, `markdown/follow-link` returns `#f`, doing nothing, when the cursor is on no link, or on a wiki or reference link with no `lsp/goto-definition` command, so a key can run another command after it.
 

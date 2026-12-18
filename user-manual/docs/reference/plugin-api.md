@@ -33,8 +33,27 @@ The standard procedures, the SRFIs' and your own `define`s are plain Scheme proc
 
 ## Conventions
 
+### Names and signatures
+
 - A function whose call changes something (editor state, a registration, a process, a file) ends in `!`. Reads, and functions that only build a value like `debounce`, don't.
 - A call on a pane takes the pane first; one on a whole language takes the language first, then what it names there: `(set-signs! pane source signs)`, `(set-hook-triggers! language source chars)`.
+- In a signature, `[#:kw value]` is an optional keyword argument, and its entry gives the default. A keyword shown without brackets is required. Optional values are keywords, never a positional `#f` placeholder. The exception is `define-language!`, whose extensions, globs, and shebangs are positional lists you can drop from the end. The brackets belong to the notation: in code, `[` and `]` read as parentheses.
+
+### Pane values
+
+Almost every call on this page takes a **pane** value: an opaque handle naming a buffer and, where relevant, the pane it's associated with. You get one as a command's or hook's leading argument, from `(focused-pane)`, or from `(buffers)`/`(panes)`/`(buffer-panes pane)`; see [Buffers, panes & selections](#buffers-panes-selections). Compare two pane values with `equal?`.
+
+A pane value that carries no pane (most hook arguments, and every entry `(buffers)` returns) still works for anything that only needs the buffer (`buffer-text`, `buffer-path`, the decoration setters, and so on).
+
+The **Pane** column of the tables on this page and the [Language Server API](lsp-api.md) page marks the calls that need the pane itself:
+
+- *shown*: raises if the value carries no pane, if that pane has closed, or if it has moved to another buffer.
+- *focused*: also raises when that pane isn't the focused one.
+
+A malformed argument is reported before either refusal. A call with no mark works with any pane value, including one that carries no pane.
+
+### Positions
+
 - Lines, columns, and char offsets are 0-based everywhere. Add 1 only to show a line number to the user.
 - `'start-char`/`'end-char` are char offsets into a whole text: the buffer, or a text you passed in, such as the new side of a `diff-lines` word span. `'start-char-col`/`'end-char-col` are char columns within one line, such as a virtual line's `'segments`.
 - A char offset runs from 0 to the length of the text. The length is where a range ends, and a jump to it lands on the last character. Something attached to a character, like an inlay hint, needs an offset below it.
@@ -45,28 +64,55 @@ The standard procedures, the SRFIs' and your own `define`s are plain Scheme proc
 - A position your plugin computes for a buffer raises when out of range. A position from outside, such as a language server's answer or a file on disk, may be out of date:
   - a column past the end of its line moves to the line's end;
   - a line past the end of the text gives `#f` (`lsp-position->char-offset`, `lsp-range->char-range`, `goto-location!`) or makes the whole call raise (`apply-text-edits!`, `apply-workspace-edit!`).
-- In a signature, `[#:kw value]` is an optional keyword argument, and its entry gives the default. A keyword shown without brackets is required. Optional values are keywords, never a positional `#f` placeholder. The exception is `define-language!`, whose extensions, globs, and shebangs are positional lists you can drop from the end. The brackets belong to the notation: in code, `[` and `]` read as parentheses.
-- A structured value you pass in or get back (a decoration entry, a diagnostic, a request error, a plugin's `#:config`) is a [SRFI 146](https://srfi.schemers.org/srfi-146/srfi-146.html) hashmap with symbol keys. `hash` builds one from keys and values in turn, with the default comparator: `(hash 'line 0 'text "!" 'scope "error")`. Read one with `(hashmap-ref d 'message)`. The exceptions:
-  - Values decoded from a language server's JSON are JSON handles (see [JSON handles](lsp-api.md#json-handles)).
-  - The `lsp-*-params` results (`(hashmap-ref (lsp-position-params pane) "position")`) and the items `completion-top` returns (source: `(hashmap-ref item "source")`) have string keys, as in the server's JSON.
-  - Picker items `(display . payload)` and `register-lsp-server!`'s `#:env` `("KEY" . "VALUE")` are pairs, not records. A picker's keymap is a hashmap with key-spec string keys.
-  - A selection from `buffer-selections` is not a record either: read it with the `selection-*` calls.
-- Every UI opener (`show-popup!`, `show-menu!`, `show-drawer-list!`, `picker!`, `live-picker!`) returns a token, which every call that closes or changes that widget takes.
-  - A stale token (the widget already closed or was replaced) makes the call a no-op, or makes it return `#f` where its entry says so. A late callback can never touch someone else's widget.
-  - An opener returns `#f` when the open was dropped before it could happen, and `#f` is a stale token too.
-- Where a call may run depends on what it touches:
-  - Calls that read or change a live buffer, pane, selection, or widget raise at the top level of `init.scm` and in a plugin body loaded at startup, since nothing is on screen yet. So do calls that start background work that calls you back later (`after!`, `spawn-async!`, `path-programs`) and the calls that stop it (`cancel-timer!`, `cancel-async!`). Call them from a command, hook, timer, or callback.
-  - Registrations raise inside a command, hook, timer, or callback. Call them at the top level of `init.scm` or in a plugin body. They are `bind-key!` and its variants without `#:keymap`, `define-command!`, `define-function!`, `define-typed-command!`, `register-hook!`, `register-lsp-notification-hook!`, `register-completion-source!`, `define-language!` and `configure-language!`.
-  - `load-plugin!` works only at the top level of `init.scm`. `declare-plugin!` works there and in a plugin's own `manifest.scm`.
-- A procedure you hand over to be called later (a hook handler, a callback, a `#:render`) must take the arguments its call's entry lists, and the call that takes it raises at once when it can't.
-  - A lambda with a fitting rest or optional parameter is accepted, as is an editor function.
-  - An `on-before-buffer-save` handler is the exception: it must take one argument or two, not both.
-  - `define-function!` checks only that its `proc` is a procedure. `define-command!` and `define-typed-command!` also raise for one that needs more than the three arguments a command is given.
-- Settings, key bindings, language definitions and grammars rank by whose behalf they are made: the user's beat a plugin's, and a plugin's beat HUME's own. The entries below say which of two values from the same rank wins.
-  - Code acts for the user in `init.scm`, at `:set`, and in any command run from a key or the `:` prompt, including one a plugin defined, along with the hooks, timers and callbacks that code sets up.
-  - A plugin's body acts for the plugin, as do the hooks, timers and callbacks the body sets up.
-- A value from a fixed set of names (a mode, a hook name, a log level) is a symbol, like `'insert`. A symbol the editor hands you is `eq?` to the same one you wrote.
-- An option's value is the exception: one from a fixed set of names, such as `indent-style`'s, is a string both ways. `get-option` returns `"soft"`, and `set-option!` and `set-buffer-option!` refuse `'soft`.
+
+### Values
+
+A structured value you pass in or get back (a decoration entry, a diagnostic, a request error, a plugin's `#:config`) is a [SRFI 146](https://srfi.schemers.org/srfi-146/srfi-146.html) hashmap with symbol keys. `hash` builds one from keys and values in turn, with the default comparator: `(hash 'line 0 'text "!" 'scope "error")`. Read one with `(hashmap-ref d 'message)`.
+
+| Call | Effect |
+|------|--------|
+| `hash` | `(hash key value ...)`{.sig} A hashmap of the keys and values given in turn, with the default comparator |
+
+The exceptions:
+
+- Values decoded from a language server's JSON are JSON handles (see [JSON handles](lsp-api.md#json-handles)).
+- The `lsp-*-params` results (`(hashmap-ref (lsp-position-params pane) "position")`) and the items `completion-top` returns (source: `(hashmap-ref item "source")`) have string keys, as in the server's JSON.
+- Picker items `(display . payload)` and `register-lsp-server!`'s `#:env` `("KEY" . "VALUE")` are pairs, not records. A picker's keymap is a hashmap with key-spec string keys.
+- A selection from `buffer-selections` is not a record either: read it with the `selection-*` calls.
+
+A value from a fixed set of names (a mode, a hook name, a log level) is a symbol, like `'insert`. A symbol the editor hands you is `eq?` to the same one you wrote.
+
+An option's value is the exception: one from a fixed set of names, such as `indent-style`'s, is a string both ways. `get-option` returns `"soft"`, and `set-option!` and `set-buffer-option!` refuse `'soft`.
+
+### Widget tokens
+
+Every UI opener (`show-popup!`, `show-menu!`, `show-drawer-list!`, `picker!`, `live-picker!`) returns a token, which every call that closes or changes that widget takes.
+
+- A stale token (the widget already closed or was replaced) makes the call a no-op, or makes it return `#f` where its entry says so. A late callback can never touch someone else's widget.
+- An opener returns `#f` when the open was dropped before it could happen, and `#f` is a stale token too.
+
+### Where a call may run
+
+It depends on what the call touches:
+
+- Calls that read or change a live buffer, pane, selection, or widget raise at the top level of `init.scm` and in a plugin body loaded at startup, since nothing is on screen yet. So do calls that start background work that calls you back later (`after!`, `spawn-async!`, `path-programs`) and the calls that stop it (`cancel-timer!`, `cancel-async!`). Call them from a command, hook, timer, or callback.
+- Registrations raise inside a command, hook, timer, or callback. Call them at the top level of `init.scm` or in a plugin body. They are `bind-key!` and its variants without `#:keymap`, `define-command!`, `define-function!`, `define-typed-command!`, `register-hook!`, `register-lsp-notification-hook!`, `register-completion-source!`, `define-language!` and `configure-language!`.
+- `load-plugin!` works only at the top level of `init.scm`. `declare-plugin!` works there and in a plugin's own `manifest.scm`.
+
+### Callbacks
+
+A procedure you hand over to be called later (a hook handler, a callback, a `#:render`) must take the arguments its call's entry lists, and the call that takes it raises at once when it can't.
+
+- A lambda with a fitting rest or optional parameter is accepted, as is an editor function.
+- An `on-before-buffer-save` handler is the exception: it must take one argument or two, not both.
+- `define-function!` checks only that its `proc` is a procedure. `define-command!` and `define-typed-command!` also raise for one that needs more than the three arguments a command is given.
+
+### Ranking
+
+Settings, key bindings, language definitions and grammars rank by whose behalf they are made: the user's beat a plugin's, and a plugin's beat HUME's own. The entries below say which of two values from the same rank wins.
+
+- Code acts for the user in `init.scm`, at `:set`, and in any command run from a key or the `:` prompt, including one a plugin defined, along with the hooks, timers and callbacks that code sets up.
+- A plugin's body acts for the plugin, as do the hooks, timers and callbacks the body sets up.
 
 ## Settings & statusline
 
@@ -110,12 +156,27 @@ See [Key bindings](../configuration.md#key-bindings) for the key-string grammar 
 | `define-command!` |  | `(define-command! name doc proc [#:repeatable bool] [#:inline-output bool])`{.sig} Register `name` as an editor command. Both keywords default to `#f`. The key-hint box shows the first 50 columns of `doc` beside a key bound to the command, so start it with a short summary |
 | `define-function!` |  | `(define-function! name doc proc [#:inline-output bool])`{.sig} Register `name` as a script function, which `call!` runs with the arguments it is given. `#:inline-output` defaults to `#f` and works as `define-command!`'s. Start `doc` with a short summary |
 | `define-typed-command!` |  | `(define-typed-command! name doc proc [#:inline-output bool] [#:complete source] [#:usage text])`{.sig} Register `name` as a typed command, reachable as `:name`. `#:complete` names a completion source for its argument, and `#:usage` how its argument is written |
-| `call!` |  | `(call! name args ...)`{.sig} Run an editor command (built-in or Scheme-defined) or a script function, activating its plugin on demand. A script function takes `args` as they are. A built-in command takes `pane`, an optional count and extend flag, then the character or pattern for the few that need one; see [Calling other commands](../writing-plugins/commands.md#calling-other-commands). Raises for a command that runs only from a key, such as `pipe` |
-| `run-command-as-key!` | focused | `(run-command-as-key! pane name)`{.sig} Run editor command `name` on `pane` as pressing a key bound to it would, once your code has returned: a command that takes a character or a pattern asks for it, a command that runs only from a key such as `pipe` runs, it extends the selection in Extend mode, and `.` repeats it. It runs with no count or register. Raises for a name that is no editor command. When `pane` has closed or lost focus by then, the command does not run and an error says why |
+| `call!` |  | `(call! name args ...)`{.sig} Run an editor command (built-in or Scheme-defined) or a script function, activating its plugin on demand. Arguments below the table |
+| `run-command-as-key!` | focused | `(run-command-as-key! pane name)`{.sig} Run editor command `name` on `pane` as pressing a key bound to it would, once your code has returned. See below |
 | `on-next-char!` |  | `(on-next-char! callback)`{.sig} Call `callback` with the next key typed as a character, or with `#f` when that key isn't one |
 | `command-plugin` |  | `(command-plugin name)`{.sig} The id string of the plugin that registered command or script function `name`: `"user"` for a top-level `init.scm` definition, `"hume"` for a built-in, one HUME's runtime files define, or a name that is neither |
 | `command-exists?` |  | `(command-exists? name)`{.sig} `#t` if your code can use `name`, `#f` otherwise. See below |
-| `key-commands` |  | `(key-commands pane)`{.sig} The editor commands a key can run in `pane`'s buffer, in the current mode, as a list of hashmaps. `'name` is the command, `'keys` a list of the key sequences that run it, each written as `bind-key!` takes it, and `'doc` the first line of its doc. The commands keys run come first, ordered by their first key; then each editor command no key runs, built in or a plugin's, with no keys, by name. Script functions are never listed. Insert-mode keys are left out, and so is a built-in command that works only in Insert mode, unless a key runs it |
+| `key-commands` |  | `(key-commands pane)`{.sig} The editor commands a key can run in `pane`'s buffer, in the current mode, as a list of hashmaps of `'name`, `'keys` and `'doc`. See below |
+
+What `call!` passes on depends on what it runs:
+
+- A script function takes `args` as they are.
+- A built-in command takes `pane`, an optional count and extend flag, then the character or pattern for the few that need one; see [Calling other commands](../writing-plugins/commands.md#calling-other-commands).
+- A command that runs only from a key, such as `pipe`, raises.
+
+`run-command-as-key!` runs the command as a key press does:
+
+- a command that takes a character or a pattern asks for it;
+- a command that runs only from a key, such as `pipe`, runs;
+- it extends the selection in Extend mode, and `.` repeats it;
+- it runs with no count or register.
+
+It raises for a name that is no editor command. When `pane` has closed or lost focus by the time your code returns, the command does not run and an error says why.
 
 `command-exists?` is `#t` for:
 
@@ -123,6 +184,14 @@ See [Key bindings](../configuration.md#key-bindings) for the key-string grammar 
 - a name one of HUME's libraries exports: an editor function, `call!` included, or a form such as `bind-keys!`.
 
 It is `#f` otherwise, including for a standard or SRFI procedure and for your own `define`s. Nothing is evaluated to answer.
+
+In each `key-commands` entry:
+
+- `'name` is the command;
+- `'keys` is a list of the key sequences that run it, each written as `bind-key!` takes it;
+- `'doc` is the first line of its doc.
+
+The commands keys run come first, ordered by their first key; then each editor command no key runs, built in or a plugin's, with no keys, by name. Script functions are never listed. Insert-mode keys are left out, and so is a built-in command that works only in Insert mode, unless a key runs it.
 
 [Defining commands](../writing-plugins/commands.md#defining-commands), [Sharing functions](../writing-plugins/commands.md#sharing-functions), [Calling other commands](../writing-plugins/commands.md#calling-other-commands), and [Reading characters](../writing-plugins/input.md#reading-characters) show `define-command!`, `define-typed-command!`, `define-function!`, `call!`, and `on-next-char!` with examples.
 
@@ -203,7 +272,46 @@ For the full picture (load timing, `#:config` semantics, dependency checks), see
 |------|--------|
 | `register-hook!` | `(register-hook! name proc)`{.sig} Register `proc` for lifecycle event `name`; raises for a lambda that can't take the event's arguments |
 
-See [Hooks](../writing-plugins/hooks.md) for every hook name and its lambda signature.
+Each hook calls its handlers with the arguments listed here:
+
+| Hook | Arguments | Fires when |
+|------|-----------|------------|
+| `on-buffer-open` | `(pane)` | A buffer is opened |
+| `on-buffer-close` | `(pane)` | A buffer is about to close |
+| `on-before-buffer-save` | `(pane)` or `(pane done)` | A buffer is about to be written to its file. See [Before a save](../writing-plugins/hooks.md#before-a-save) |
+| `on-buffer-save` | `(pane)` | A buffer has been written to its file |
+| `on-buffer-enter` | `(pane)` | The focused buffer changes |
+| `on-focus-gained` | `()` | The terminal regains focus |
+| `on-mode-change` | `(old new)` | The editor mode changes. Both are mode symbols (`'normal`, `'insert`, `'extend`, `'command`, `'search`, `'sift`); compare with `eq?` |
+| `on-language-set` | `(pane lang)` | A buffer's language is detected or changed. `lang` is the language name, or `""` when the buffer has none |
+| `on-diagnostics-changed` | `(pane)` | A buffer's LSP diagnostics change. Pull details with `diagnostics-for-buffer` |
+| `on-lsp-attach` | `(pane server)` | A language server is ready for a buffer, once per server on that buffer. `server` is the server value, the same one each time for one running server |
+| `on-inlay-hints-refresh` | `(pane server)` | A language server asks for fresh inlay hints, once per buffer it gives hints to. `server` is the asking server's value |
+| `on-lsp-detach` | `(pane server)` | A language server stops serving a buffer that stays open: it was stopped or restarted, or the server list or the buffer's language changed so it doesn't include it |
+| `on-lsp-notification` | `(server method params)` | A language server sends a notification HUME doesn't handle itself. The arguments are the sending server, the method name, and `params` as a JSON handle |
+| `on-viewport-change` | `(pane range headers)` | The lines a pane shows change, the lines its scope headers show included. `range` is the value `viewport-range` returns; `headers` lists the lines the pane's scope headers show |
+| `on-trigger-char` | `(pane char source)` | A registered trigger character is typed. `char` is a Scheme char, like `#\.` |
+| `on-completion-accept` | `(pane item)` | A completion entry is accepted |
+| `on-paste` | `(pane pasted previous)` | Text is about to be pasted into a buffer, by `p`, `P`, `[`, `]`, the terminal or `paste-text!`. Return the text to paste instead, or `#f`. See [Rewriting a paste](../writing-plugins/hooks.md#rewriting-a-paste) |
+| `on-option-change` | `(key value)` | A global setting is changed (`:set global`, `set-option!`, `:theme`). `key` is a string, `value` the option's new value as `get-option` returns it |
+| `on-text-changed` | `(pane changes)` | A buffer's text changes. `changes` lists what changed since the previous `on-text-changed`, or is `#f`. See [Text and undo changes](../writing-plugins/hooks.md#text-and-undo-changes) |
+| `on-undo-history-changed` | `(pane)` | A buffer's undo history changes: an edit is recorded, an undo, redo or jump moves to another revision, or a write changes which revision is saved. Pull the tree with `buffer-undo-tree` |
+| `on-syntax-changed` | `(pane)` | A buffer's syntax tree is parsed or reparsed, or the buffer loses its tree |
+
+Which pane a `pane` argument names depends on the hook:
+
+- `on-buffer-enter`, `on-viewport-change`, `on-trigger-char` and `on-completion-accept`: the pane the event happened in.
+- `on-paste`: the pane the text is pasted into.
+- `on-before-buffer-save`: the pane the save was asked from, while it still shows the buffer.
+- Every other hook is about a buffer with no pane of its own, and its value carries no particular pane.
+
+More on three of them:
+
+- `on-lsp-notification`: HUME handles `window/logMessage`, `window/showMessage`, `$/progress`, and `publishDiagnostics` itself. To handle only some methods, use [`register-lsp-notification-hook!`](lsp-api.md#requests).
+- `on-viewport-change`: `range` is 0-based and end-exclusive. `headers` holds one range of the same shape per header row, top row first, `'()` with none.
+- `on-syntax-changed`: after a parse or reparse, `syntax-captures` answers from the new tree. A buffer loses its tree when its language is cleared or it grows past `syntax-highlight-max-bytes`, and `syntax-captures` then returns an empty list.
+
+[Hooks](../writing-plugins/hooks.md) shows handlers at work: before a save, on opening and closing buffers, on text and undo changes, and rewriting a paste.
 
 ## Logging
 
@@ -226,16 +334,7 @@ Report from a plugin with `log!`. What a script writes to the current output por
 
 ## Buffers, panes & selections
 
-Almost every call on this page takes a **pane** value: an opaque handle naming a buffer and, where relevant, the pane it's associated with. You get one as a command's or hook's leading argument, from `(focused-pane)`, or from `(buffers)`/`(panes)`/`(buffer-panes pane)` below. Compare two pane values with `equal?`.
-
-A pane value that carries no pane (most hook arguments, and every entry `(buffers)` returns) still works for anything that only needs the buffer (`buffer-text`, `buffer-path`, the decoration setters, and so on).
-
-The **Pane** column of the tables on this page and the [Language Server API](lsp-api.md) page marks the calls that need the pane itself:
-
-- *shown*: raises if the value carries no pane, if that pane has closed, or if it has moved to another buffer.
-- *focused*: also raises when that pane isn't the focused one.
-
-A malformed argument is reported before either refusal. A call with no mark works with any pane value, including one that carries no pane.
+A pane value and the **Pane** column of the tables are explained under [Pane values](#pane-values).
 
 A command body receives the pane it was invoked through as its leading parameter (see [Defining commands](../writing-plugins/commands.md#defining-commands)). To pick a specific pane of a buffer shown in several, list them with `(buffer-panes pane)`.
 
@@ -330,7 +429,7 @@ In each `buffer-undo-tree` entry:
 - The entries can come in any order, and two insertions at the same offset go in list order.
 - One `u` undoes the whole list.
 
-`apply-text-edits!` does the same with edits a language server sent. It decodes their positions with the encoding of the server that sent them, as [`apply-workspace-edit!`](lsp-api.md#language-servers) does. A hashmap you build by hand (not pulled from a response through `json-ref`/`json-list`) has no encoding, so it is rejected.
+`apply-text-edits!` does the same with edits a language server sent. It decodes their positions with the encoding of the server that sent them, as [`apply-workspace-edit!`](lsp-api.md#workspace-edits) does. A hashmap you build by hand (not pulled from a response through `json-ref`/`json-list`) has no encoding, so it is rejected.
 
 Selections in every pane showing the buffer follow the text. A cursor where text is inserted moves past it. A cursor on replaced or deleted text lands where the new text starts.
 
@@ -572,7 +671,7 @@ A plugin registers a completion *source*; the editor drives it. A request goes t
 
 All answers are ranked together in one menu, each against its own source's token; no source renders its own UI.
 
-[Completion sources](../writing-plugins/completion.md#completion-sources) has the full walkthrough (a static source, richer items, trigger characters, an asynchronous typed-command argument source) and every option `register-completion-source!` takes. [Hooks](../writing-plugins/hooks.md) has the `on-trigger-char` and `on-completion-accept` lambda signatures. The per-server variants of the two trigger calls are on the [Language Server API](lsp-api.md#language-servers) page.
+[Completion sources](../writing-plugins/completion.md#completion-sources) has the full walkthrough (a static source, richer items, trigger characters, an asynchronous typed-command argument source) and every option `register-completion-source!` takes. [Hooks](../writing-plugins/hooks.md) has the `on-trigger-char` and `on-completion-accept` lambda signatures. The per-server variants of the two trigger calls are under [Attachment triggers](lsp-api.md#attachment-triggers).
 
 `#:complete` on `define-typed-command!` also accepts a built-in source such as `"path"`.
 
@@ -581,6 +680,10 @@ All answers are ranked together in one menu, each against its own source's token
 | `register-completion-source!` | `(register-completion-source! name proc #:target target [#:match kind] [#:priority n] [#:resolve proc] [#:token-chars chars] [#:cancel proc])`{.sig} Register `proc` as completion source `name` (see [Source options](../writing-plugins/completion.md#source-options)) |
 | `completion-emit!` | `(completion-emit! id items [#:incomplete bool] [#:more bool] [#:span span] [#:prefix bool])`{.sig} Answer request `id` with `items`, or with part of the answer when `#:more` is `#t`. Returns `#f` if the answer was dropped: it was out of date, or the request was already answered without `#:more`. An `id` of `#f` is out of date the same way |
 | `register-shell-dialect!` | `(register-shell-dialect! name #:programs names [#:program-extensions exts] #:parse proc #:write proc)`{.sig} How `Tab` on the `\|` prompt reads and writes a word for the shells `#:programs` names (see [Shell dialects](../writing-plugins/completion.md#shell-dialects)). `#:program-extensions` defaults to `'(".exe")` |
+| `shell-word`<br>`shell-word?` | `(shell-word start end command? typed dir open prefix)`{.sig} `(shell-word? v)`{.sig} Build the word a dialect's `#:parse` returns, and tell one from any other value. [Shell dialects](../writing-plugins/completion.md#shell-dialects) explains each field |
+| `shell-word-start`<br>`shell-word-end`<br>`shell-word-command?`<br>`shell-word-typed`<br>`shell-word-dir`<br>`shell-word-open`<br>`shell-word-prefix` | `(shell-word-start word)`{.sig} The field of `word`, a `shell-word`, that each one names |
+| `shell/posix-parse`<br>`shell/posix-write` | `(shell/posix-parse input cursor)`{.sig} `(shell/posix-write word name close?)`{.sig} The `#:parse` and `#:write` procedures of the shipped dialect for `sh` and the shells that read words as it does, for a dialect of your own to reuse |
+| `shell/fish-parse`<br>`shell/fish-write`<br>`shell/pwsh-parse`<br>`shell/pwsh-write`<br>`shell/cmd-parse`<br>`shell/cmd-write` | The same two procedures for the shipped fish, PowerShell and `cmd` dialects |
 | `set-completion-triggers!` | `(set-completion-triggers! language source chars)`{.sig} Characters, a list of chars like `'(#\.)`, that invoke `'buffer` source `source` when typed in a `language` buffer. Replaces the previous set; `'()` removes it. An unknown `source` is reported in the message log |
 | `set-hook-triggers!` | `(set-hook-triggers! language source chars)`{.sig} Characters that fire the `on-trigger-char` hook, tagged `source`, when typed in a `language` buffer, for features other than completion such as signature help. Replaces the previous set; `'()` removes it |
 | `completion-top` | `(completion-top n)`{.sig} The top `n` ranked items of the open menu, each carrying its `source` |
@@ -593,7 +696,7 @@ Any plugin can drive a picker with these editor functions, opening one and pushi
 
 | Call | Pane | Effect |
 |------|------|--------|
-| `picker!` | focused | `(picker! pane items keymap [#:prompt text] [#:pending bool] [#:query text] [#:truncate side] [#:render proc] [#:on-close thunk])`{.sig} Open a fuzzy-finder panel over a fixed `items` list of `(display . payload)` pairs. `keymap` maps each key the picker answers to a `(lambda (item token) ...)`. An unbound plain character types into the query, an unbound `Backspace` deletes a character from it, an unbound `Ctrl-w` deletes a word and an unbound `Left` or `Right` moves the cursor in it. Returns a token, or `#f` when a `#:repeatable` command's `.` answers the picker without opening it. Keywords below the table |
+| `picker!` | focused | `(picker! pane items keymap [#:prompt text] [#:pending bool] [#:query text] [#:truncate side] [#:render proc] [#:on-close thunk])`{.sig} Open a fuzzy-finder panel over a fixed `items` list of `(display . payload)` pairs. `keymap` maps each key the picker answers to a `(lambda (item token) ...)`. Returns a token, or `#f` when a `#:repeatable` command's `.` answers the picker without opening it. Unbound keys and keywords below the table |
 | `live-picker!` | focused | `(live-picker! pane keymap #:source proc [#:prompt text] [#:query text] [#:debounce-ms ms] [#:truncate side] [#:render proc] [#:on-close thunk])`{.sig} Open a picker whose query runs `proc`, a function of the picker token and the query, on every keystroke, after `ms` milliseconds without typing (default 150). `keymap`, `#:truncate`, `#:render` and `#:on-close` as for `picker!`. Returns a token, or `#f` under `.` as `picker!` does |
 | `picker-command-source` |  | `(picker-command-source argv-for [#:cwd dir] [#:nul bool] [#:ok-exit-codes codes])`{.sig} A `#:source` for `live-picker!` that runs the subprocess `argv-for` names for the query |
 | `picker-push!` |  | `(picker-push! token items)`{.sig} Append a batch of `(display . payload)` items to an open picker. Returns `#t`, or `#f` for a stale token. A `live-picker!` source passes the token it was called with; once the user has typed on, that token stops feeding the picker |
@@ -602,6 +705,8 @@ Any plugin can drive a picker with these editor functions, opening one and pushi
 | `picker-source-stop!` |  | `(picker-source-stop! token)`{.sig} Kill a picker's still-running spawned source. Returns `#f` for a stale token |
 | `picker-move!` |  | `(picker-move! token count [#:by step])`{.sig} Move the selection of the picker `token` names by `count` rows, pages or half pages (`step`: `'row`, the default, `'page` or `'half-page`); a negative `count` moves up |
 | `picker-close!` |  | `(picker-close! token)`{.sig} Close the picker `token` names, calling its `#:on-close` |
+
+A key the `keymap` leaves unbound edits the query: a plain character types into it, `Backspace` deletes a character from it, `Ctrl-w` deletes a word and `Left` or `Right` moves the cursor in it.
 
 `picker!`'s keywords:
 
@@ -824,21 +929,7 @@ The standard procedures of `(scheme file)` open, test and delete files: `open-in
 | `data-file` | `(data-file dir name)`{.sig} The path of `name.scm` in `dir` when `dir` holds that file, else `#f`. Only a name spelled like one of `dir`'s files, letter case included, matches: `Rust` does not match `rust.scm` on any platform, and `../x` never reaches outside `dir` |
 | `data-file-names` | `(data-file-names dir)`{.sig} The names of `dir`'s `.scm` files without the suffix, sorted; `'()` when `dir` doesn't exist |
 
-`path-programs` calls `callback`, `(lambda (names done?) ...)`, as `PATH` is read, at most every 100 ms, with every name found so far, sorted, and a last time with `done?` `#t` as soon as the listing ends. A `callback` that raises stops the listing. On Windows a program is a file ending in one of `extensions` (`'(".exe")`), named without it.
-
-For `path->display`, a relative `path` or `dir` is taken against the working directory. A `..` in either is followed on disk, so it raises when the folder before it doesn't exist (on Windows a `..` just removes the folder before it). The paths are then compared as written, without following symbolic links.
-
-`read-data-file` reads with `read`, so text that doesn't parse raises. It adds the file's name to the error and checks that the file holds one value and nothing more.
-
-`path-absolute?` is `#t` for a path starting with `/` on macOS and Linux. On Windows it is `#t` for a drive path (`C:\x` or `C:/x`) or a network path (`\\server\share`), and `/x` is not absolute there.
-
-[Filesystem and processes](../writing-plugins/files-and-processes.md) shows how to read a plugin's own files.
-
-A lock from `try-lock-file!` lasts until `unlock-file!`, or until the run that took it ends, or until HUME exits, so no lock is left behind. A run is everything one event starts:
-
-- the command a key or the `:` prompt runs, along with every command it `call!`s;
-- one hook, timer or callback;
-- loading `init.scm` and its plugins at startup.
+### Paths
 
 HUME has one working directory: `(cwd)` reads it, and `(set-cwd! path)` and `:cd` move it. A path given to a HUME call is taken as written:
 
@@ -847,3 +938,25 @@ HUME has one working directory: `(cwd)` reads it, and `(set-cwd! path)` and `:cd
 - `..` resolves the way the operating system resolves it: after a symlink it leaves the link's target, and after a directory that doesn't exist it raises. Other links stay as typed.
 
 The standard file procedures, `load` and the programs HUME starts resolve a relative path against the same directory, since `set-cwd!` and `:cd` move the process's working directory too.
+
+`path-absolute?` is `#t` for a path starting with `/` on macOS and Linux. On Windows it is `#t` for a drive path (`C:\x` or `C:/x`) or a network path (`\\server\share`), and `/x` is not absolute there.
+
+For `path->display`, a relative `path` or `dir` is taken against the working directory. A `..` in either is followed on disk, so it raises when the folder before it doesn't exist (on Windows a `..` just removes the folder before it). The paths are then compared as written, without following symbolic links.
+
+### Listing programs
+
+`path-programs` calls `callback`, `(lambda (names done?) ...)`, as `PATH` is read, at most every 100 ms, with every name found so far, sorted, and a last time with `done?` `#t` as soon as the listing ends. A `callback` that raises stops the listing. On Windows a program is a file ending in one of `extensions` (`'(".exe")`), named without it.
+
+### Data files
+
+`read-data-file` reads with `read`, so text that doesn't parse raises. It adds the file's name to the error and checks that the file holds one value and nothing more.
+
+### File locks
+
+A lock from `try-lock-file!` lasts until `unlock-file!`, or until the run that took it ends, or until HUME exits, so no lock is left behind. A run is everything one event starts:
+
+- the command a key or the `:` prompt runs, along with every command it `call!`s;
+- one hook, timer or callback;
+- loading `init.scm` and its plugins at startup.
+
+[Filesystem and processes](../writing-plugins/files-and-processes.md) shows how to read a plugin's own files.

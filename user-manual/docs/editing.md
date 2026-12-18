@@ -246,7 +246,7 @@ For any other shell, `Tab` completes nothing and the message line says so the fi
 | `u` | Undo (accepts a count: `5u` undoes five steps) |
 | `U` / `Ctrl-r` | Redo (accepts a count: `5U` redoes five steps) |
 
-Undo history is a tree rather than a straight line. Redo follows the branch you last moved along: the newest edit, or the branch you jumped into with [`core:undotree`](core-plugins/undotree.md). The history lives in memory only and starts fresh each time you open a file.
+Undo history is a tree rather than a straight line. Redo follows the branch you last moved along: the newest edit, or the branch you jumped into with [`core:undotree`](core-plugins/undotree.md). The history lasts until HUME exits, unless the `undo-persist` option saves it with the file; see [Saved undo history](files-and-buffers.md#saved-undo-history).
 
 ## Repeat
 

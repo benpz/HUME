@@ -122,6 +122,56 @@ fn every_variant_has_a_name_and_matches_the_known_names_table() {
     );
 }
 
+/// The `(name, args)` rows of the table under `header` in `page`, `args`
+/// counted in the first form of the row's cell at `args_cell`.
+fn hook_table_rows(page: &str, header: &str, args_cell: usize) -> Vec<(String, usize)> {
+    page.lines()
+        .skip_while(|line| *line != header)
+        .skip(2)
+        .take_while(|line| line.starts_with('|'))
+        .map(|line| {
+            let cells: Vec<&str> = line.trim_matches('|').split(" | ").collect();
+            let name = cells[0].trim().trim_matches('`').to_owned();
+            let form = cells[args_cell]
+                .split('`')
+                .nth(1)
+                .unwrap_or_else(|| panic!("{name}: no code span in {:?}", cells[args_cell]));
+            let args = form.trim_matches(['(', ')']).split_whitespace().count();
+            (name, args)
+        })
+        .collect()
+}
+
+/// Each hook table of the manual lists every event once, with the arg
+/// count its handlers are called with.
+#[test]
+fn the_manual_hook_tables_list_every_event_with_its_args() {
+    let tables = [
+        (
+            "reference/plugin-api.md",
+            include_str!("../../../../user-manual/docs/reference/plugin-api.md"),
+            "| Hook | Arguments | Fires when |",
+            1,
+        ),
+        (
+            "writing-plugins/hooks.md",
+            include_str!("../../../../user-manual/docs/writing-plugins/hooks.md"),
+            "| Hook | Fires when | Lambda args |",
+            2,
+        ),
+    ];
+    let mut events: Vec<(String, usize)> = EVENT_SHAPES
+        .iter()
+        .map(|(name, shape)| ((*name).to_owned(), shape.args))
+        .collect();
+    events.sort();
+    for (path, page, header, args_cell) in tables {
+        let mut listed = hook_table_rows(page, header, args_cell);
+        listed.sort();
+        assert_eq!(listed, events, "{path}");
+    }
+}
+
 /// Every event's declared arg count is the one its own `into_script_args`
 /// produces, it is about a buffer when it names one and only then, and only
 /// the held event is marked held.

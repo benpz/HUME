@@ -38,7 +38,7 @@ In the marker column, `@` is the revision the buffer is on and `S` the revision 
  o-'     S 12m
 ```
 
-The history lives in memory only, so it starts fresh each time you open a file.
+The history lasts until HUME exits, unless the `undo-persist` option saves it with the file; see [Saved undo history](../files-and-buffers.md#saved-undo-history).
 
 ## Moving through history
 

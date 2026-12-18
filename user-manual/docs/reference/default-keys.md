@@ -100,6 +100,8 @@ Text objects (use the `m` prefix):
 | `m u` | `undo-selection-change` |  | Go back to the selections last built, then to earlier ones |
 | `m U` | `redo-selection-change` |  | Go forward through the selections `m u` stepped back over |
 
+In a Markdown buffer, [`core:markdown`](../core-plugins/markdown.md#commands) adds the table objects `m |`, `m i |` and `m a |`, and the style keys `M B`, `M I`, `M C` and `M S`.
+
 ### Editing
 
 | Key | Command | Kitty | Action |
@@ -115,8 +117,8 @@ Text objects (use the `m` prefix):
 | `&` | `align-selections` |  | Align selections into a column |
 | `>` | `indent` |  | Indent lines touched by a selection |
 | `<` | `unindent` |  | Unindent lines touched by a selection |
-| `Ctrl-a` | `increment` |  | Add the count to the number or date at each selection. See [Numbers and dates](../editing.md#numbers-and-dates) |
-| `Ctrl-s` | `decrement` |  | Subtract the count from the number or date at each selection |
+| `Ctrl-a` | `increment` |  | Add the count to the number, date or time at each selection. See [Numbers and dates](../editing.md#numbers-and-dates) |
+| `Ctrl-s` | `decrement` |  | Subtract the count from the number, date or time at each selection |
 | `u` | `undo` |  | Undo |
 | `U` / `Ctrl-r` | `redo` |  | Redo |
 | `.` | `repeat-last-action` |  | Repeat last editing action |
@@ -186,7 +188,7 @@ Press `g` then a second key. Each names a destination: a place in the buffer or,
 | `g v` / `g V` | `goto-next-value` / `goto-prev-value` |  | Next/previous array/tuple/struct value |
 | `g x` / `g X` | `goto-next-tag` / `goto-prev-tag` |  | Next/previous tag pair |
 
-The structural pairs need a grammar that supports them, except `g x`/`g X`, which fall back to a plain-text scan. See [Moving Around](../moving-around.md#structural-navigation). [`core:lsp`](../core-plugins/lsp.md#commands) adds more keys under `g`.
+The structural pairs need a grammar that supports them, except `g x`/`g X`, which fall back to a plain-text scan. See [Moving Around](../moving-around.md#structural-navigation). [`core:lsp`](../core-plugins/lsp.md#commands) adds more keys under `g`, and [`core:markdown`](../core-plugins/markdown.md#commands) makes `g d` follow a link in a Markdown buffer.
 
 ## Edit prefix (`G`)
 
@@ -198,10 +200,10 @@ Press `G` then a second key. `G` holds edits of the selected text, where `g` hol
 | `G U` | `make-text-uppercase` |  | Uppercase the selection |
 | `G C` | `make-text-capitalized` |  | Capitalize each word in the selection |
 | `G G` | `toggle-comment` |  | Comment or uncomment the lines of each selection |
-| `G A` | `increment-sequence` |  | Add the count to the first selection's number or date, twice the count to the second's, and so on |
+| `G A` | `increment-sequence` |  | Add the count to the first selection's number, date or time, twice the count to the second's, and so on |
 | `G S` | `decrement-sequence` |  | Subtract in the same way as `G A` |
 
-[`core:lsp`](../core-plugins/lsp.md#commands) adds `G R` (rename).
+[`core:lsp`](../core-plugins/lsp.md#commands) adds `G R` (rename), and [`core:markdown`](../core-plugins/markdown.md#commands) adds `G X`, `G H` and `G T` in a Markdown buffer.
 
 ## View prefix (`z`)
 
@@ -414,6 +416,9 @@ Any other key dismisses the question and then works as usual.
 
 ## Keys added by core plugins
 
-These keys exist once the plugin has loaded: `core:lsp`'s the first time a buffer gets a language, every other plugin's at startup. No core plugin loads unless your `init.scm` loads it. See [Core Plugins](../core-plugins.md).
+These keys exist once the plugin has loaded, and no core plugin loads unless your `init.scm` loads it. See [Core Plugins](../core-plugins.md). Each plugin's page lists its keys with its commands:
 
-Each plugin's page lists its keys with its commands: [`core:lsp`](../core-plugins/lsp.md#commands) and [`core:pickers`](../core-plugins/pickers.md#commands) add keys, and [`core:vim-keybind`](../core-plugins/vim-keybind.md#commands) and [`core:classic-paste`](../core-plugins/classic-paste.md#commands) change existing ones.
+- [`core:pickers`](../core-plugins/pickers.md#commands) and [`core:lsp`](../core-plugins/lsp.md#commands) add keys in every buffer: `core:pickers` at startup, `core:lsp` the first time a buffer gets a language.
+- [`core:markdown`](../core-plugins/markdown.md#commands) adds keys in Markdown buffers only.
+- [`core:help`](../core-plugins/help.md#commands) adds keys in the help buffer only.
+- [`core:vim-keybind`](../core-plugins/vim-keybind.md#commands) and [`core:classic-paste`](../core-plugins/classic-paste.md#commands) change existing keys, at startup.

@@ -4,12 +4,12 @@ HUME ships these plugins under the `core:` namespace:
 
 - [`core:plum`](core-plugins/plum.md): a plugin and grammar manager
 - [`core:help`](core-plugins/help.md): this manual, inside HUME
+- [`core:markdown`](core-plugins/markdown.md): Markdown drawn without its syntax, with help for links, lists and tables
 - [`core:lsp`](core-plugins/lsp.md): language server support
 - [`core:lsp-install`](core-plugins/lsp-install.md): an installer for the language servers
 - [`core:pickers`](core-plugins/pickers.md): fuzzy pickers
 - [`core:git-diff`](core-plugins/git-diff.md): live git diff
 - [`core:undotree`](core-plugins/undotree.md): an undo-history graph
-- [`core:markdown`](core-plugins/markdown.md): Markdown drawn without its syntax, with help for links, lists and tables
 - [`core:colorizer`](core-plugins/colorizer.md): color literals painted with their color
 - [`core:buffer-words`](core-plugins/buffer-words.md): completion from the words in a buffer
 - [`core:vim-keybind`](core-plugins/vim-keybind.md) and [`core:classic-paste`](core-plugins/classic-paste.md): keymap alternatives

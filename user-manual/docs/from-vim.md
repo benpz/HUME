@@ -135,6 +135,7 @@ Most `:` commands carry over:
 | `Ctrl-w +` / `-` / `>` / `<` / `=` | `Ctrl-p +` / `-` / `>` / `<` / `=` |
 | `Ctrl-w _` / `Ctrl-w \|` (maximize) | `Ctrl-p z` fills the tab with the focused pane, and `Ctrl-p z` again shows the split as it was |
 | `Ctrl-^` | `:b #`, or `Ctrl-6` with `core:vim-keybind` loaded |
+| `:help` | `:help`, with [`core:help`](core-plugins/help.md) loaded: it shows this manual's entry for a command, a setting or a key |
 | `:set` | `:set`, with different syntax: `:set global\|buffer\|pane key=value` |
 
 ## Key differences
@@ -304,7 +305,6 @@ The keys moved: `g t` / `g T` jump between classes or types (see [Muscle-memory 
 - Letter registers `a`–`z`, and `@@` to repeat the last macro
 - Searching the word under the cursor backward (`#`)
 - `:x` and `ZZ`
-- `:help`: `:tutor` opens the tutorial, and `:messages` shows the message log
 - A file explorer
 - Swap files
 - `:tabonly`, `:tabmove`, `:tabfirst` / `:tablast`, `:tabs`, `{count}gt` to jump straight to tab *N*, and the `:tab` command modifier (`:tab split`)

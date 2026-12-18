@@ -1,6 +1,6 @@
 # Standard Library
 
-`core:stdlib` gives plugin authors small helpers that many plugins need: selections, directories, downloads and archives, git, command arguments, reports, word splitting, config validation, a picker keymap and batches of language server requests. Each one is a [script function](../writing-plugins/commands.md#sharing-functions) reached through `call!`, never a plain Scheme procedure.
+`core:stdlib` gives plugin authors small helpers that many plugins need: selections, directories, downloads and archives, git, system apps, command arguments, reports, word splitting, config validation, a picker keymap and batches of language server requests. Each one is a [script function](../writing-plugins/commands.md#sharing-functions) reached through `call!`, never a plain Scheme procedure.
 
 For lists, strings and files, use the procedures every script already has: [SRFI 1](https://srfi.schemers.org/srfi-1/srfi-1.html)'s `find` and `concatenate`, [SRFI 152](https://srfi.schemers.org/srfi-152/srfi-152.html)'s string procedures, and the [filesystem calls](plugin-api.md#filesystem-directories) `write-file!`, `remove-dir!`, `remove-file!`, `dir-entries` and `path-absolute?`.
 
@@ -85,7 +85,7 @@ Use these for a typed command that lists things, since a list longer than one li
 | `stdlib/split-words` | `(call! "stdlib/split-words" pane str)`{.sig} Every word in `str`, split by `pane`'s buffer's own `word-chars` setting |
 | `stdlib/whitespace-words` | `(call! "stdlib/whitespace-words" str)`{.sig} Every run of non-whitespace characters in `str` |
 
-This is `(split-words str (get-buffer-option pane "word-chars"))`, so a word here is what the `w`/`b` motions and word text objects would select in that buffer.
+`stdlib/split-words` is `(split-words str (get-buffer-option pane "word-chars"))`, so a word here is what the `w`/`b` motions and word text objects would select in that buffer.
 
 Use it when `str` is that buffer's own content, typically one of its lines. Call `split-words` directly for text not tied to a buffer, or to split words differently from that buffer's setting.
 
