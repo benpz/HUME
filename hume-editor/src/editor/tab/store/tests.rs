@@ -151,6 +151,26 @@ fn adjacent_of_the_leftmost_tab_is_its_right_neighbour() {
 }
 
 #[test]
+fn the_survivor_is_the_first_kept_tab_from_current_else_the_last_kept_before_it() {
+    let (mut ev, _) = EngineView::new(Theme::default(), hume_grid::Rect::default());
+    let [l1, l2, l3, l4] = [(); 4].map(|()| make_layout(&mut ev));
+    let mut store = TabStore::new();
+    let t1 = store.current();
+    let t2 = store.open_after_current(l1);
+    let t3 = store.open_after_current(l2);
+    let t4 = store.open_after_current(l3);
+    store.take(t2);
+    store.switch(l4, t2);
+
+    let survivor = |kept: &[TabId]| store.survivor(|id| kept.contains(&id));
+    assert_eq!(survivor(&[t1, t2, t4]), Some(t2));
+    assert_eq!(survivor(&[t1, t4]), Some(t4));
+    assert_eq!(survivor(&[t1, t3]), Some(t3));
+    assert_eq!(survivor(&[t1]), Some(t1));
+    assert_eq!(survivor(&[]), None);
+}
+
+#[test]
 fn adjacent_refuses_the_last_tab() {
     let store = TabStore::new();
 

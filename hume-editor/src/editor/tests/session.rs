@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use super::*;
 use hume_engine::pipeline::LayoutTree;
+use hume_rope::line::ContentLine;
 use pretty_assertions::assert_eq;
 
 /// A project directory holding files, beside a state and a config
@@ -298,6 +299,20 @@ fn opens_no_file(ed: &Editor) -> bool {
     ed.state.buffers.iter().all(|(_, buf)| buf.file().is_none())
 }
 
+/// The focused pane's jump list, each entry as its buffer's name and line.
+fn focused_jumps(ed: &Editor) -> Vec<(String, ContentLine)> {
+    let (jumps, _) = ed.state.panes.entries[ed.view.focused_pane()]
+        .jumps
+        .history();
+    jumps
+        .iter()
+        .map(|j| {
+            let name = ed.state.buffers.get(j.buffer_id).display_name();
+            (name, j.primary_line)
+        })
+        .collect()
+}
+
 fn alternate(ed: &Editor) -> Option<String> {
     let bid = ed.state.buffers.second_most_recent()?;
     Some(ed.state.buffers.get(bid).display_name())
@@ -467,14 +482,10 @@ fn with_no_pane_showing_a_file_the_focused_pane_s_place_in_the_alternate_comes_b
     let top = ed.pane_viewport(ed.view.focused_pane()).top();
     ed.report(Severity::Warning, "logged");
     type_cmd(&mut ed, ":messages");
-    let jumps_in_a = |ed: &Editor| -> Vec<hume_rope::line::ContentLine> {
-        let (jumps, _) = ed.state.panes.entries[ed.view.focused_pane()]
-            .jumps
-            .history();
-        jumps
-            .iter()
-            .filter(|j| ed.state.buffers.get(j.buffer_id).display_name() == "a.txt")
-            .map(|j| j.primary_line)
+    let jumps_in_a = |ed: &Editor| -> Vec<_> {
+        focused_jumps(ed)
+            .into_iter()
+            .filter(|(name, _)| name == "a.txt")
             .collect()
     };
     let saved = jumps_in_a(&ed);
@@ -686,27 +697,18 @@ fn jumps_into_a_file_not_kept_are_left_out() {
     type_cmd(&mut ed, ":e b.txt");
     type_cmd(&mut ed, ":e c.txt");
     type_cmd(&mut ed, ":e a.txt");
-    let jumped_to = |ed: &Editor| -> Vec<String> {
-        let (jumps, _) = ed.state.panes.entries[ed.view.focused_pane()]
-            .jumps
-            .history();
-        jumps
-            .iter()
-            .map(|j| ed.state.buffers.get(j.buffer_id).display_name())
-            .collect()
-    };
-    let saved = jumped_to(&ed);
+    let saved = focused_jumps(&ed);
     assert!(
-        saved.iter().any(|name| name == "b.txt"),
+        saved.iter().any(|(name, _)| name == "b.txt"),
         "sanity: the list holds b.txt entries: {saved:?}"
     );
     let kept: Vec<_> = saved
         .into_iter()
-        .filter(|name| name == "a.txt" || name == "c.txt")
+        .filter(|(name, _)| name == "a.txt" || name == "c.txt")
         .collect();
 
     let again = restart(&project, ed);
-    assert_eq!(jumped_to(&again), kept);
+    assert_eq!(focused_jumps(&again), kept);
 }
 
 #[test]

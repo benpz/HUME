@@ -1,8 +1,8 @@
 //! Per-editor tab store: the display order of every open tab page and the
 //! stashed window layout of every inactive one.
 //!
-//! A "tab" here is Vim's sense: a saved window layout (its own
-//! [`FocusedLayout`]: a tree and its focused pane), not a per-buffer strip. Panes are
+//! A "tab" here is a saved window layout (its own [`FocusedLayout`]: a
+//! tree and its focused pane), not a per-buffer strip. Panes are
 //! never shared across tabs, but all live in the single global pool
 //! (`EngineView::panes`) regardless of which tab is active. Only which
 //! panes a tab's `LayoutTree` *reaches* differs.
@@ -137,8 +137,8 @@ impl TabStore {
 
     /// Stash `outgoing` as the current tab's (same as [`Self::switch`]),
     /// allocate a fresh id for the new tab whose layout `EngineView` now
-    /// holds, insert it into `order` right after `current` (Vim's `:tabnew`
-    /// placement), and make it current.
+    /// holds, insert it into `order` right after `current`, and make it
+    /// current.
     pub(in crate::editor::tab) fn open_after_current(&mut self, outgoing: FocusedLayout) -> TabId {
         let pos = self.current_pos() + 1;
         self.stash_current(outgoing);
@@ -162,19 +162,21 @@ impl TabStore {
         Ok(())
     }
 
-    /// The tab that should gain focus once `current` closes: its right
-    /// neighbour, or its left one when `current` is already the rightmost
-    /// tab (Vim's own `:tabclose` placement: adjacent, never a wrap to the
-    /// far end). Refused when `current` is the only tab.
+    /// The tab that should gain focus once `current` closes, by
+    /// [`Self::survivor`]'s rule. Refused when `current` is the only tab.
     pub(in crate::editor::tab) fn adjacent(&self) -> Result<TabId, SingleTab> {
-        self.refuse_close()?;
-        let pos = self.current_pos();
-        let neighbor = if pos + 1 < self.order.len() {
-            pos + 1
-        } else {
-            pos - 1
-        };
-        Ok(self.order[neighbor])
+        self.survivor(|id| id != self.current).ok_or(SingleTab)
+    }
+
+    /// The tab current once each tab `keeps` refuses has closed, one at a
+    /// time: the first kept tab from `current` on, else the last kept one
+    /// before it, never a wrap to the far end. `None` when it keeps none.
+    pub(in crate::editor) fn survivor(&self, keeps: impl Fn(TabId) -> bool) -> Option<TabId> {
+        let (before, from) = self.order.split_at(self.current_pos());
+        from.iter()
+            .chain(before.iter().rev())
+            .copied()
+            .find(|&id| keeps(id))
     }
 
     /// Remove `current` from the store and make `survivor`, the

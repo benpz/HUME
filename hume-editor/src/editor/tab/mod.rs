@@ -52,7 +52,7 @@ pub(in crate::editor) fn focus_pane_showing(
 }
 
 /// Make `layout` the live layout of a new tab inserted right after the
-/// current one (Vim's `:tabnew` placement), and switch to it.
+/// current one, and switch to it.
 pub(in crate::editor) fn open_tab(
     state: &mut EditorState,
     view: &mut EngineView,

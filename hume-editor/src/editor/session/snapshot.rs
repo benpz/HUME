@@ -31,8 +31,8 @@ pub(super) struct SessionSnapshot {
     /// left out. When that leaves none, the focused pane alone is kept on the
     /// most recent file, so there is no tab only when there is no buffer.
     pub(super) tabs: Vec<TabSnapshot>,
-    /// The current tab. When it is left out, the first tab after it, or else
-    /// the last one; 0 when there is none.
+    /// The current tab as closing the tabs left out would leave it; 0 when
+    /// there is none.
     pub(super) current_tab: usize,
     /// Each kept register's pieces: each one's text and shape.
     pub(super) registers: Vec<(char, Vec<(String, ShapeSnapshot)>)>,
@@ -156,20 +156,18 @@ impl SessionSnapshot {
             .iter()
             .filter_map(|&bid| index.get(bid).copied())
             .collect();
-        let shows_no_file = |pid| !index.contains_key(view.panes[pid].buffer_id());
-        let current = state.tabs.current_pos();
-        let (positions, mut tabs): (Vec<usize>, Vec<TabSnapshot>) = state
+        let shown_by = |pid: PaneId| index.get(view.panes[pid].buffer_id()).copied();
+        let (kept, mut tabs): (Vec<_>, Vec<_>) = state
             .tabs
             .layouts(view.focused_layout())
-            .enumerate()
-            .filter_map(|(pos, (_, layout))| {
-                let (tree, focus) = layout.without(shows_no_file)?;
+            .filter_map(|(id, layout)| {
+                let (tree, focus) = layout.without(|pid| shown_by(pid).is_none())?;
                 let mut splits = Vec::new();
                 let mut leaves = Vec::new();
                 grow(&tree, 0, &mut splits, &mut leaves);
                 leaves.sort_by_key(|&(n, _)| n);
                 Some((
-                    pos,
+                    id,
                     TabSnapshot {
                         focused: leaves
                             .iter()
@@ -178,9 +176,7 @@ impl SessionSnapshot {
                         panes: leaves
                             .iter()
                             .map(|&(_, pid)| {
-                                let shown = *index
-                                    .get(view.panes[pid].buffer_id())
-                                    .expect("a kept pane shows a kept file");
+                                let shown = shown_by(pid).expect("a kept pane shows a kept file");
                                 capture_pane(state, view, &index, pid, shown)
                             })
                             .collect(),
@@ -189,10 +185,14 @@ impl SessionSnapshot {
                 ))
             })
             .unzip();
-        let current_tab = positions
-            .iter()
-            .position(|&pos| pos >= current)
-            .unwrap_or(positions.len().saturating_sub(1));
+        let current_tab = state
+            .tabs
+            .survivor(|id| kept.contains(&id))
+            .map_or(0, |survivor| {
+                kept.iter()
+                    .position(|&id| id == survivor)
+                    .expect("the survivor is a kept tab")
+            });
         // Restore shows the most recent file in the pane it starts on, so the
         // focused pane's selections and jumps in it are kept for that pane.
         if tabs.is_empty()
