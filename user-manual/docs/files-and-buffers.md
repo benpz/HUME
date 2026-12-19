@@ -1,10 +1,10 @@
 # Files & Buffers
 
-Open several files, view one file in two places at once, and keep track of them all. This page covers how files, buffers, panes and tabs behave, plus what HUME does and doesn't guarantee about your data. The commands themselves are listed on the [Command mode](reference/command-mode.md) page.
+Open several files, view one file in two places at once, and keep track of them all. This page teaches the commands for files, buffers, panes and tabs and how each behaves, plus what HUME does and doesn't guarantee about your data. [Command mode](reference/command-mode.md) lists every command with all its forms.
 
 ## Opening files
 
-Open a file with `:e <path>`; `Tab` completes file paths. `:e` with no argument reloads the current file, and `:e!` discards unsaved changes first. See [Files](reference/command-mode.md#files).
+Open a file with `:edit <path>`, or `:e <path>` for short; `Tab` completes file paths. `:edit` with no argument reloads the current file, and `:edit!` discards unsaved changes first. See [Files](reference/command-mode.md#files).
 
 ### Opening at a position
 
@@ -14,7 +14,7 @@ A path that exists as typed, on disk or already open, always wins over splitting
 
 ### New files
 
-`:e filename` on a path that doesn't exist yet opens an empty buffer bound to it instead of failing. `:w` creates the file the first time you save, and `:wa` saves it along with any other modified buffer. Until then, `:e` with no argument does nothing on that buffer.
+`:edit filename` on a path that doesn't exist yet opens an empty buffer bound to it instead of failing. `:write` (`:w`) creates the file the first time you save, and `:write-all` (`:wa`) saves it along with any other modified buffer. Until then, `:edit` with no argument does nothing on that buffer.
 
 If something else creates a file at that path before you save, `:w` refuses to overwrite it. `:w!` saves anyway.
 
@@ -34,9 +34,16 @@ Either way, `:w` refuses to overwrite a file that changed since you last read or
 
 ## The buffer list
 
-A **buffer** is an open file (or scratch text). HUME can have several buffers open at once; `:ls`, `:b`, `:bn`, `:bp` and `:bd` manage them (see [Buffers](reference/command-mode.md#buffers)). When two open files share a name, `Tab` completion for `:b` shows their parent directories to tell them apart.
+A **buffer** is an open file (or scratch text). HUME can have several buffers open at once, and these commands move between them:
 
-`:ls` opens a list across the bottom of the screen, one row per buffer: its number, `%` for the buffer you are in, `#` for the alternate, `+` for unsaved changes, its name and its path. It works like the [language server lists](lsp.md#the-list-drawer):
+- `:list-buffers` (`:ls`) lists them; see below.
+- `:buffer <name>` (`:b`) switches to a buffer by its name, the start of its file name, its path or its number in the list. When two open files share a name, `Tab` completion shows their parent directories to tell them apart.
+- `:bnext` and `:bprev` (`:bn` and `:bp`) switch to the next and previous buffer, in the order you opened them.
+- `:buffer-delete` (`:bd`) closes the buffer, and each pane showing it goes back to the file it showed before. It refuses while the buffer has unsaved changes; `:buffer-delete!` discards them.
+
+To switch buffers from a key, bind the editor commands `buffer-goto-next`, `buffer-goto-prev` and `buffer-goto-alternate` in `init.scm`. [Buffers](reference/command-mode.md#buffers) lists every buffer command.
+
+`:list-buffers` opens a list across the bottom of the screen, one row per buffer: its number, `%` for the buffer you are in, `#` for the alternate, `+` for unsaved changes, its name and its path. It works like the [language server lists](lsp.md#the-list-drawer):
 
 - `Down`/`Up` move the highlight and `Ctrl-d`/`Ctrl-u` page it.
 - `Enter` switches the focused pane to the highlighted buffer and leaves the list open.
@@ -48,13 +55,23 @@ To fuzzy-search files and buffers by typing a few characters instead, see [Fuzzy
 
 ### Alternate buffer
 
-`:b #` switches back to the buffer you were in before this one. `:e #` does the same when that buffer has a file name, including a new file you haven't saved yet. For a scratch buffer or another buffer without a file name, use `:b #`.
+`:buffer #` switches back to the buffer you were in before this one. `:edit #` does the same when that buffer has a file name, including a new file you haven't saved yet. For a scratch buffer or another buffer without a file name, use `:buffer #`.
 
 ## Splits and panes
 
 A **pane** is a viewport onto a buffer. The buffer is the open file; a pane is where you view it. Two panes can show the same buffer at once, each with its own scroll position and, if pinned, its own wrap style.
 
-`:sp` and `:vsp` split the focused pane (see [Panes](reference/command-mode.md#panes)); without a path, the new pane views the same buffer as the focused one. The keys for splitting, focusing, closing and rotating panes are listed under [Pane prefix](reference/default-keys.md#pane-prefix-ctrl-p) in Default Keys.
+`:split` stacks a new pane below the focused one, and `:vsplit` puts one beside it (`:sp` and `:vsp` for short). Without a path, the new pane views the same buffer as the focused one; with a path, it opens that file.
+
+From the keyboard, panes use the `Ctrl-p` prefix: press `Ctrl-p`, then a second key.
+
+- `Ctrl-p s` and `Ctrl-p v` split, as `:split` and `:vsplit` do.
+- `Ctrl-p h`, `j`, `k` and `l` move focus to the pane on the left, below, above or on the right.
+- `Ctrl-p p` and `Ctrl-p P` step through the panes in turn, and so do `Tab` and `Shift-Tab` under the kitty keyboard protocol.
+- `Ctrl-p c` closes the focused pane. Its buffer stays open. `:quit` closes it too (see [Quitting](#quitting)).
+- `Ctrl-p r` and `Ctrl-p R` rotate the panes of the focused pane's row or column one place forward or back.
+
+[Pane prefix](reference/default-keys.md#pane-prefix-ctrl-p) in Default Keys lists every pane key, and [Panes](reference/command-mode.md#panes) the pane commands.
 
 HUME refuses to split, with a message, when a pane would end up too small. Until you resize one of them, panes sharing a split axis stay the same size. Three `:vsplit`s in a row give three equal columns, not one half and two quarters, and closing a pane shares its space equally among the rest.
 
@@ -70,35 +87,45 @@ Once a row or column has been resized, a split there halves the focused pane and
 
 A divider is drawn between panes (the `pane-dividers` option, on by default), and panes without focus are dimmed.
 
-Wrap follows the buffer/global setting unless you pin it for a pane: `:wrap` toggles it for the focused pane, and `:set pane wrap-mode=<value>` pins its style directly. Two panes on the same buffer then wrap independently. See [Text wrap](reference/settings.md#text-wrap).
+Wrap follows the buffer/global setting unless you pin it for a pane: `:toggle-soft-wrap` (`:wrap`) toggles it for the focused pane, and `:set pane wrap-mode=<value>` pins its style directly. Two panes on the same buffer then wrap independently. See [Text wrap](reference/settings.md#text-wrap).
 
 ## Tabs
 
-A **tab** is a saved window layout (its own splits and focused pane), not a per-buffer strip. Switching away from a tab and back restores its splits and focus where you left them. The `:tab*` commands are listed under [Tabs](reference/command-mode.md#tabs), and the keys for switching tabs under [Pane prefix](reference/default-keys.md#pane-prefix-ctrl-p).
+A **tab** is a saved window layout (its own splits and focused pane), not a per-buffer strip. Switching away from a tab and back restores its splits and focus where you left them.
 
-`:tabnext`/`:tabprev` also exist as editor commands, `tab-goto-next` and `tab-goto-prev`, for binding to a key, and so does `:tabnew` without a path, as `tab-new`.
+- `:tabnew` (`:tabe`) opens a new tab. Its pane shows the current buffer, or opens the path you give it.
+- `:tabnext` and `:tabprev` (`:tabn` and `:tabp`) switch to the next and previous tab, wrapping around. `Ctrl-p t` and `Ctrl-p T` do the same from the keyboard.
+- `:tabclose` (`:tabc`) closes the current tab and its panes.
+
+To bind keys of your own, the editor commands `tab-goto-next` and `tab-goto-prev` do what `:tabnext` and `:tabprev` do, and `tab-new` what `:tabnew` without a path does. [Tabs](reference/command-mode.md#tabs) lists every tab command.
 
 Click a tab in the tab bar to switch to it. The bar scrolls when tabs overflow the screen width. By default it appears only once more than one tab is open; the `tabline` option changes this (see [Global options](reference/settings.md#global-options)).
 
-Closing a tab, with `:tabclose` or with `:q` on its last pane, leaves its buffers open in the buffer list. `:tabclose` refuses to close the only tab.
+Closing a tab, with `:tabclose` or with `:quit` on its last pane, leaves its buffers open in the buffer list. `:tabclose` refuses to close the only tab.
 
 ## Saving
 
-`:w` saves; see [Quitting and saving](reference/command-mode.md#quitting-and-saving) for every form. A `[+]` in the statusline means the buffer has unsaved changes. CRLF line endings are preserved on save (see [Persistence and safety](#persistence-and-safety)).
+`:write` (`:w`) saves the buffer to its file, and `:write <path>` saves it to another file.
 
-HUME has one working directory, which `:pwd` shows and `:cd` changes. Relative paths in commands resolve against it, which isn't necessarily the shell's.
+- `:write-all` (`:wa`) saves every buffer with unsaved changes.
+- `:write-quit` (`:wq`) saves, then closes as [`:quit`](#quitting) does.
+- `:write!` saves even over a file that changed on disk since you last read or saved it, and retries with a permission change when the system refuses the first attempt.
+
+[Quitting and saving](reference/command-mode.md#quitting-and-saving) lists every form. A `[+]` in the statusline means the buffer has unsaved changes. CRLF line endings are preserved on save (see [Persistence and safety](#persistence-and-safety)).
+
+HUME has one working directory, which `:print-working-directory` (`:pwd`) shows and `:change-directory` (`:cd`) changes. Relative paths in commands resolve against it, which isn't necessarily the shell's.
 
 ## Quitting
 
-On a read-only view such as `[messages]`, or a scratch buffer you haven't edited, `:q` takes the pane back to the file or unsaved buffer it showed before, and keeps the pane and tab open. The view or scratch buffer closes once no pane shows it.
+On a read-only view such as `[messages]`, or a scratch buffer you haven't edited, `:quit` (`:q`) takes the pane back to the file or unsaved buffer it showed before, and keeps the pane and tab open. The view or scratch buffer closes once no pane shows it.
 
-On any other buffer, or when the pane showed no file or unsaved buffer before, `:q` closes the smallest thing that is open:
+On any other buffer, or when the pane showed no file or unsaved buffer before, `:quit` closes the smallest thing that is open:
 
 - With several panes in the tab, it closes the focused pane. The buffer stays open.
 - On a tab's last pane, with other tabs open, it closes the tab. Its buffers stay open.
 - On the last pane of the last tab, it closes the buffer and shows the file or unsaved buffer the pane showed before, or else the one you viewed last. When no other file, and no other buffer with unsaved changes, is open, it quits HUME instead.
 
-Unsaved changes block closing a buffer or quitting. So does a running shell command (started with `|`) that closing would stop. `:q!` discards the changes and stops the command. `:qa` quits everything at once. See [Quitting and saving](reference/command-mode.md#quitting-and-saving).
+Unsaved changes block closing a buffer or quitting. So does a running shell command (started with `|`) that closing would stop. `:quit!` discards the changes and stops the command. `:quit-all` (`:qa`) quits everything at once, and `:quit-all!` discards every unsaved change. See [Quitting and saving](reference/command-mode.md#quitting-and-saving).
 
 ## Scratch buffers
 
@@ -115,10 +142,12 @@ Some commands open read-only views for inspecting the editor's state:
 | `:messages` | `[messages]` | Message log |
 | `:plugin-status` | `[plugin-status]` | Plugin states |
 | `:lsp-status` (`core:lsp`) | `[lsp-status]` | Language server status |
+| `:lsp-catalog` (`core:lsp-install`) | `[lsp-catalog]` | Language servers HUME can install |
+| `:help` (`core:help`) | `[help]` | This manual |
 
 The statusline shows `[RO]` for them, and editing commands are refused with a warning. Otherwise they are regular buffers: you can scroll, search, and close them with `:q` or `:bd`.
 
-Any file or scratch buffer can be made read-only too: `:ro` turns it on, and `:ro` again turns it off. `:set buffer read-only=on` does the same. A read-only buffer refuses every edit and every write: `:w`, `:w!` and `:w <path>` all fail until you turn it off, and `:wa` names it among the buffers it skips. `:e!` still reloads it from disk, and it stays read-only. A buffer can't be made read-only while a shell command started with `|` is running in it. A view such as `[messages]` is always read-only and can't be made writable.
+Any file or scratch buffer can be made read-only too: `:read-only` (`:ro`) turns it on, and `:read-only` again turns it off. `:set buffer read-only=on` does the same. A read-only buffer refuses every edit and every write: `:w`, `:w!` and `:w <path>` all fail until you turn it off, and `:wa` names it among the buffers it skips. `:e!` still reloads it from disk, and it stays read-only. A buffer can't be made read-only while a shell command started with `|` is running in it. A view such as `[messages]` is always read-only and can't be made writable.
 
 In `[messages]`, each entry's `[warning]`/`[error]`/`[trace]` tag and message text are colored by severity, and themes can restyle these independently of everything else.
 
@@ -169,7 +198,7 @@ Nothing removes old history files. To forget a file's history, delete its `.undo
 
 With `session-persist` on, quitting HUME saves the session of its session root, by default the directory HUME started in. Starting `hume` with no files and the same root brings it back:
 
-- the files shown in a pane of any tab, and the last file you saw before the current one, so `:b#` still goes back to it;
+- the files shown in a pane of any tab, and the last file you saw before the current one, so `:buffer #` still goes back to it;
 - your tabs and splits, their sizes, and which pane had focus;
 - in each pane, the selections, scroll position and wrap setting of each of those files it showed, and its jumps within them;
 - the registers `q` and `0`–`9`, recorded macros included;

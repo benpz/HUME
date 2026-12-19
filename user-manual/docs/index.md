@@ -27,7 +27,7 @@ HUME follows the select-then-act model: first select what you want to change, th
 3. **Add your languages.** Open a file and run `:plum-install-grammar` for syntax highlighting and `:lsp-install` for a language server. Both act on the open file's language, once per language. Both need [the plugins from step 2](./core-plugins.md).
 4. **Learn the keys.** Type `:tutor` and press `Enter` for the interactive tutorial.
 
-The question every modal editor must answer up front: **to quit, press `Esc`, then type `:q` and press `Enter`.** Use `:q!` to quit without saving, `:wq` to save and quit.
+The question every modal editor must answer up front: **to quit, press `Esc`, then type `:quit` (or `:q`) and press `Enter`.** Use `:quit!` to quit without saving, `:write-quit` (`:wq`) to save and quit.
 
 ## Where to go next
 

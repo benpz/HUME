@@ -62,7 +62,7 @@ Inline rendering's background tint and word highlights need your theme to define
 |---------|-------------|
 | `"custom:git-branch"` | The focused buffer's git branch, written as `'branch-style` says. It updates when you switch to a buffer, when you save it and when HUME regains focus, and is empty for a buffer outside any repo |
 
-Add it to your own `configure-statusline!` call (see [Statusline → Custom elements](../reference/settings.md#custom-elements)).
+Add it to your own `configure-statusline!` call (see [Statusline](../configuration.md#statusline)).
 
 ## For plugin authors
 

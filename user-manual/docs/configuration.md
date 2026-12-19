@@ -205,7 +205,18 @@ Other rules:
 
 ### Falling back to a key's normal Insert-mode behaviour
 
-Binding an Insert-mode key replaces its behaviour outright. `insert-key!` (see [Plugin API](reference/plugin-api.md#editing-navigation), which also has a worked example) lets a command decide, per keypress, whether to override the key or fall back to what it would otherwise do.
+Binding an Insert-mode key replaces its behaviour outright. `insert-key!` lets a command decide, per keypress, whether to override the key or fall back to what it would otherwise do. It works only from a command bound to an Insert-mode key. This binds `Tab` to complete after a letter and to insert a tab everywhere else:
+
+```scheme
+(define-command! "tab-or-complete" "Complete after a letter, else insert a tab."
+  (lambda (pane)
+    (if (letter-before-cursor? pane)
+        (call! "completion-trigger" pane)
+        (insert-key! pane "tab"))))
+(bind-key! 'insert "tab" "tab-or-complete")
+```
+
+`letter-before-cursor?` is a helper you write yourself, not an editor function. See [Insert keys](reference/plugin-api.md#insert-keys) in the Plugin API.
 
 `.` runs an Insert-mode key's binding again at the new cursor. See [Dot-repeat](writing-plugins/commands.md#dot-repeat) for how it treats a binding that asks you for something.
 
@@ -257,6 +268,41 @@ In Scheme string literals `\` is the escape character, so to bind the `\` key wr
 
 The same applies to the double quote: bind `"` as `"\""`.
 :::
+
+## Statusline
+
+`configure-statusline!` chooses what the statusline shows. It takes three lists of element names, for its left, center and right sections. The default layout is:
+
+```scheme
+(configure-statusline!
+  '("Position" "FilePath" "Language" "ReadOnly" "DirtyIndicator")
+  '()
+  '("Pipe" "MacroRecording" "SearchMatches" "Diagnostics" "Zoom" "KittyProtocol" "Separator" "Mode"))
+```
+
+To change it, call it again in `init.scm` with the elements you want. This one shows the mode first, the file name rather than its full path, and the working directory on the right:
+
+```scheme
+(configure-statusline!
+  '("Mode" "Separator" "FileName" "DirtyIndicator")
+  '()
+  '("Diagnostics" "Position" "Cwd"))
+```
+
+An element you add yourself is named `"custom:<name>"`, and `set-statusline-text!` sets the text it shows, from a hook or a command:
+
+```scheme
+(configure-statusline! '("custom:line-count" "FilePath") '() '("Position" "Mode"))
+
+(define (refresh-line-count! pane)
+  (set-statusline-text! pane "line-count"
+    (string-append (number->string (buffer-line-count pane)) "L")))
+
+(register-hook! 'on-text-changed (lambda (pane changes) (refresh-line-count! pane)))
+(register-hook! 'on-buffer-enter refresh-line-count!)
+```
+
+[Statusline](reference/settings.md#statusline) in Settings lists every element and the rules for custom ones.
 
 ## File locations
 

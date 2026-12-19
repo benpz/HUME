@@ -30,7 +30,20 @@ Extend mode works like Normal mode, but every motion *extends* the current selec
 
 ## Command mode
 
-Command mode opens the `:` prompt at the bottom of the screen, where you type a command such as `:w`. See [Command mode](reference/command-mode.md) for the commands, and [Keys in the command line](configuration.md#keys-in-the-command-line) to bind keys there.
+Command mode opens the `:` prompt at the bottom of the screen, where you type a command such as `:write` and press `Enter`. The commands you'll use most:
+
+- `:write` (`:w`) saves, and `:quit` (`:q`) closes the pane, or quits HUME from the last one. See [Files & Buffers](files-and-buffers.md).
+- `:edit <path>` (`:e`) opens a file.
+- `:set global <option>=<value>` changes a setting. See [Setting options](configuration.md#setting-options).
+
+While you type:
+
+- `Tab` completes the command name or its argument, and pressing it again steps through the candidates. `Shift-Tab` steps back.
+- `Up` and `Down` recall earlier commands that start with what you've typed.
+- `Ctrl-w` deletes the word before the cursor, and `Ctrl-r` inserts a register or the current file's path.
+- `Backspace` on an empty line closes the prompt.
+
+[Command mode](reference/command-mode.md) lists every command, and [Keys in the command line](configuration.md#keys-in-the-command-line) shows how to bind keys there.
 
 **Enter:** `:`
 
@@ -60,12 +73,12 @@ Some Normal-mode keys wait for a second key before doing anything. Either they o
 
 | Prefix | Keys | Purpose |
 |--------|------|---------|
-| Goto | `g` + key | Jump to a position in the buffer, or to the next/previous instance of a structural kind. See [Default Keys](reference/default-keys.md) |
-| `G` | `G` + key | Change the selected text: case, comments, number sequences. See [Default Keys](reference/default-keys.md) |
+| Goto | `g` + key | Jump to a position in the buffer, or to the next/previous instance of a structural kind. See [Line movement](moving-around.md#line-movement) and [Structural navigation](moving-around.md#structural-navigation) |
+| `G` | `G` + key | Change the selected text: case, comments, number sequences. See [Changing case](editing.md#changing-case), [Comments](editing.md#comments) and [Numbers and dates](editing.md#numbers-and-dates) |
 | Match | `m` + key | Select text objects, or select and wrap surrounding delimiters. See [Text objects](selections.md#text-objects) and [Surround](editing.md#surround) |
 | Match WORD | `M M` | Select the WORD under the cursor. See [Selections](selections.md) |
 | View | `z` + key | Scroll the view to a position, open a fuzzy picker, or open a language-server list or menu. See [Moving Around](moving-around.md), [Fuzzy Finder](pickers.md) and [Language Servers](lsp.md#commands-and-keys) |
-| Pane | `Ctrl-p` + key | Manage panes and tabs: move focus, split, close, rotate, resize, switch tabs. See [Default Keys](reference/default-keys.md) |
+| Pane | `Ctrl-p` + key | Manage panes and tabs: move focus, split, close, rotate, resize, switch tabs. See [Splits and panes](files-and-buffers.md#splits-and-panes) |
 | Register | `"` + char | Target a specific register for yank, paste, or delete. See [Copy & Paste](copy-and-paste.md#register-prefix) |
 
 ### Keys that take a character

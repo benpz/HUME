@@ -211,7 +211,7 @@ You can also add custom elements written in Scheme; see [Statusline](reference/s
 
 ### Bufferline vs tab bar
 
-Helix's `bufferline` (`never` / `always` / `multiple`) is a strip of open buffers. HUME's bar lists tab pages instead: each tab holds its own pane layout. Buffers are shared across tabs, so you reach them with `:ls`, `:b`, `:bn` and `:bp`, not from the bar. See [Tabs](files-and-buffers.md#tabs).
+Helix's `bufferline` (`never` / `always` / `multiple`) is a strip of open buffers. HUME's bar lists tab pages instead: each tab holds its own pane layout. Buffers are shared across tabs, so you reach them with `:list-buffers`, `:buffer`, `:bnext` and `:bprev` (`:ls`, `:b`, `:bn` and `:bp`), not from the bar. See [Tabs](files-and-buffers.md#tabs).
 
 `:set global tabline=never/always/dynamic` controls visibility. `dynamic` (the default) is the analogue of Helix's `multiple`: the bar shows only once a second tab is open. A Helix theme colors it through `ui.bufferline`; see [Themes](#themes).
 

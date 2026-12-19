@@ -122,7 +122,7 @@ A recorded macro is text in its register, one line of the keys you pressed: a ch
 
 Recording and replay are ignored while a macro is already replaying, and replay while one is recording, so a macro can't record itself or nest. In a read-only buffer a macro still moves the selections, and each edit it makes is refused.
 
-While a macro is recording, the default statusline shows `[recording @q]` on its right, naming the register. It is the `"MacroRecording"` element; see [Statusline](reference/settings.md#statusline) to place it in a custom layout.
+While a macro is recording, the default statusline shows `[recording @q]` on its right, naming the register. It is the `"MacroRecording"` element; see [Statusline](configuration.md#statusline) to place it in a custom layout.
 
 ## Inserting a register while typing
 

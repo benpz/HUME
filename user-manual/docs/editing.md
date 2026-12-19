@@ -222,7 +222,7 @@ While the editor waits, `Ctrl-c` stops the commands and changes nothing, and oth
 
 ### The command prompt
 
-The prompt edits like the [`:` prompt](reference/default-keys.md#command-mode) and keeps its own history: `Up` and `Down` recall earlier commands. `Tab` completes the word under the cursor:
+The prompt edits like the [`:` prompt](modes.md#command-mode) and keeps its own history: `Up` and `Down` recall earlier commands. `Tab` completes the word under the cursor:
 
 - a program on your `PATH`, where a command's name goes (at the start of the line, or after `|`, `;`, `&` or `(`)
 - a file path anywhere else, or when the word contains a path separator
