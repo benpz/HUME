@@ -18,6 +18,7 @@ use crate::editor::input_stack::DrawerLayer;
 use crate::editor::registry::ArgError;
 use crate::editor::settings::{THEME, TableKey};
 use crate::editor::syntax::{SyntaxUse, ensure_syntax_current};
+use crate::editor::tab::{NoTabThere, TabPlace};
 use hume_ops::edit::{
     ReflowOpts, SortOpts, SortRefusal, reflow_comment_sites, reflow_lines, sort_lines,
 };
@@ -155,7 +156,7 @@ fn open_path_arg(
     Ok(bid)
 }
 
-// ── :tabnew / :tabclose / :tabnext / :tabprev / :tabmove ─────────────────────────────────
+// ── Tabs ──────────────────────────────────────────────────────────────────────
 
 /// `:tabnew [path]`: open a new tab. With no `path`, the new tab's pane
 /// views the same buffer as the source tab's focused pane; with `path`, it
@@ -227,8 +228,21 @@ pub(in crate::editor) fn typed_tabmove(
     _fp: FocusedPane,
     arg: &str,
 ) -> Result<(), ArgError> {
-    let place = super::TabPlace::parse(arg).ok_or(ArgError::Usage)?;
-    super::move_current_tab(&mut ed.state, place)?;
+    // A signed parse takes one sign only, so `+`, `-` and `+-1` are usage errors.
+    let place = match arg {
+        "^" => Some(TabPlace::First),
+        "$" => Some(TabPlace::Last),
+        _ if arg.starts_with(['+', '-']) => arg.parse().ok().map(TabPlace::By),
+        _ => arg.parse().ok().map(TabPlace::Nth),
+    }
+    .ok_or(ArgError::Usage)?;
+    ed.state.tabs.move_current(place).map_err(|refused| {
+        CommandError::transient(match refused {
+            NoTabThere::Position(n) => format!("no tab at position {n}"),
+            NoTabThere::PastLast => "cannot move the tab past the last one".to_owned(),
+            NoTabThere::BeforeFirst => "cannot move the tab before the first one".to_owned(),
+        })
+    })?;
     Ok(())
 }
 

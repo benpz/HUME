@@ -13,7 +13,7 @@
 
 pub(crate) mod store;
 pub(crate) use store::TabId;
-pub(in crate::editor) use store::{SingleTab, TabStore};
+pub(in crate::editor) use store::{NoTabThere, SingleTab, TabPlace, TabStore};
 
 use hume_core::BufferId;
 use hume_engine::pipeline::{DetachedPane, EngineView, FocusedLayout};

@@ -10,6 +10,8 @@
 //! in or out are private to `editor::tab`, whose functions pair each with
 //! the `EngineView` side of the exchange.
 
+use std::num::NonZeroUsize;
+
 use slotmap::{SecondaryMap, SlotMap, new_key_type};
 
 use hume_core::PaneId;
@@ -29,6 +31,25 @@ new_key_type! {
 /// Refusal of `tab::close_tab`: the current tab is the only one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::editor) struct SingleTab;
+
+/// Where [`TabStore::move_current`] puts the current tab.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::editor) enum TabPlace {
+    First,
+    Last,
+    /// A position counted from 1.
+    Nth(NonZeroUsize),
+    /// That many places right of the current tab, left when negative.
+    By(isize),
+}
+
+/// Refusal of [`TabStore::move_current`]: no tab is at the place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::editor) enum NoTabThere {
+    Position(NonZeroUsize),
+    PastLast,
+    BeforeFirst,
+}
 
 /// Display/cycle order for every open tab, and the layout of each one not
 /// on screen. The active tab's layout lives in `EngineView` instead, so
@@ -188,15 +209,32 @@ impl TabStore {
         self.current = survivor;
     }
 
-    /// Move `current` to `index` in display order, shifting the tabs between
-    /// its old and new place by one. Every layout stays where it is.
-    pub(in crate::editor) fn move_current_to(&mut self, index: usize) {
-        assert!(
-            index < self.order.len(),
-            "a tab moves to a position in the order"
-        );
-        let id = self.order.remove(self.current_pos());
+    /// Move `current` to `place` in display order, shifting the tabs between
+    /// its old and new place by one. Every layout stays where it is. Refused,
+    /// with nothing changed, when no tab is at `place`.
+    pub(in crate::editor) fn move_current(&mut self, place: TabPlace) -> Result<(), NoTabThere> {
+        let last = self.order.len() - 1;
+        let current = self.current_pos();
+        let index = match place {
+            TabPlace::First => 0,
+            TabPlace::Last => last,
+            TabPlace::Nth(n) => Some(n.get() - 1)
+                .filter(|&i| i <= last)
+                .ok_or(NoTabThere::Position(n))?,
+            TabPlace::By(n) => {
+                current
+                    .checked_add_signed(n)
+                    .filter(|&i| i <= last)
+                    .ok_or(if n < 0 {
+                        NoTabThere::BeforeFirst
+                    } else {
+                        NoTabThere::PastLast
+                    })?
+            }
+        };
+        let id = self.order.remove(current);
         self.order.insert(index, id);
+        Ok(())
     }
 
     /// The tab one step from the current one in display order, wrapping at

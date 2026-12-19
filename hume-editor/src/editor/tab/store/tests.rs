@@ -96,7 +96,7 @@ fn close_current_removes_from_order_and_promotes_survivor() {
 }
 
 #[test]
-fn move_current_to_reorders_only_the_current_tab() {
+fn move_current_reorders_only_the_current_tab() {
     let (mut ev, _) = EngineView::new(Theme::default(), hume_grid::Rect::default());
     let [l1, l2, l3] = [(); 3].map(|()| make_layout(&mut ev));
     let [p1, p3] = [&l1, &l3].map(FocusedLayout::focused);
@@ -107,22 +107,14 @@ fn move_current_to_reorders_only_the_current_tab() {
     let live = store.take(t2);
     store.switch(l3, t2);
 
-    store.move_current_to(0);
+    store.move_current(TabPlace::First).unwrap();
     assert_eq!(store.order(), &[t2, t1, t3]);
-    store.move_current_to(2);
+    store.move_current(TabPlace::Last).unwrap();
     assert_eq!(store.order(), &[t1, t3, t2]);
 
     assert_eq!(store.current(), t2);
     let stashed: Vec<_> = store.focused_panes(&live).collect();
     assert_eq!(stashed, vec![(t1, p1), (t3, p3), (t2, live.focused())]);
-}
-
-#[test]
-#[should_panic(expected = "a tab moves to a position in the order")]
-fn move_current_to_panics_past_the_end() {
-    let mut store = TabStore::new();
-
-    store.move_current_to(1);
 }
 
 #[test]

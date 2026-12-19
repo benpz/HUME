@@ -1,11 +1,11 @@
-// Tab pages: `:tabnew`/`:tabclose`/`:tabnext`/`:tabprev`/`:tabmove`, their mappable
-// `tab-goto-next`/`tab-goto-prev` siblings (`Ctrl-p t`/`Ctrl-p T`), and the
-// tabline's own visibility setting. See `editor::tab`'s module doc for the
+// Tab pages: `:tabnew`/`:tabclose`/`:tabnext`/`:tabprev`/`:tabmove`, their
+// mappable `tab-goto-next`/`tab-goto-prev` siblings (`Ctrl-p t`/`Ctrl-p T`),
+// and the tabline's own visibility setting. See `editor::tab`'s module doc for the
 // model: a tab is a saved window layout, not a per-buffer strip.
 
 use super::*;
 use crate::editor::error::CommandError;
-use crate::editor::tab::TabId;
+use crate::editor::tab::{TabId, switch_to_tab};
 use hume_engine::pipeline::LayoutTree;
 use hume_grid::Rect;
 use hume_platform::dirs::Dirs;
@@ -328,17 +328,21 @@ fn close_pane_is_refused_on_a_tab_s_last_pane_with_other_tabs_open() {
     assert_eq!(ed.state.status_msg.text(), Some("cannot close last pane"));
 }
 
+/// Three tabs opened in order, the last one current.
+fn three_tabs() -> (Editor, [TabId; 3]) {
+    let mut ed = editor_from("-[h]>ello\n");
+    let a = ed.state.tabs.current();
+    ed.execute_typed("tabnew", None).unwrap();
+    let b = ed.state.tabs.current();
+    ed.execute_typed("tabnew", None).unwrap();
+    let c = ed.state.tabs.current();
+    assert_eq!(ed.state.tabs.order(), &[a, b, c], "setup: opened in order");
+    (ed, [a, b, c])
+}
+
 #[test]
 fn tabclose_on_the_leftmost_tab_focuses_its_right_neighbour() {
-    let mut ed = editor_from("-[h]>ello\n");
-    let tab_a = ed.state.tabs.current();
-    ed.execute_typed("tabnew", None).unwrap();
-    let tab_b = ed.state.tabs.current();
-    ed.execute_typed("tabnew", None).unwrap();
-    assert_eq!(
-        ed.state.tabs.order(),
-        &[tab_a, tab_b, ed.state.tabs.current()]
-    );
+    let (mut ed, [tab_a, tab_b, _]) = three_tabs();
 
     ed.execute_typed("tabprev", None).unwrap();
     ed.execute_typed("tabprev", None).unwrap();
@@ -363,13 +367,7 @@ fn tabclose_on_the_leftmost_tab_focuses_its_right_neighbour() {
 /// its own default rather than opting into Vim 9.1's `'tabclose'=left`.
 #[test]
 fn tabclose_in_the_middle_focuses_its_right_neighbour() {
-    let mut ed = editor_from("-[h]>ello\n");
-    let tab_a = ed.state.tabs.current();
-    ed.execute_typed("tabnew", None).unwrap();
-    let tab_b = ed.state.tabs.current();
-    ed.execute_typed("tabnew", None).unwrap();
-    let tab_c = ed.state.tabs.current();
-    assert_eq!(ed.state.tabs.order(), &[tab_a, tab_b, tab_c]);
+    let (mut ed, [_, tab_b, tab_c]) = three_tabs();
 
     ed.execute_typed("tabprev", None).unwrap();
     assert_eq!(
@@ -433,12 +431,7 @@ fn splitting_inside_one_tab_never_touches_another_tab_s_layout() {
 
 #[test]
 fn tabnext_and_tabprev_wrap_around() {
-    let mut ed = editor_from("-[h]>ello\n");
-    let tab_a = ed.state.tabs.current();
-    ed.execute_typed("tabnew", None).unwrap();
-    let tab_b = ed.state.tabs.current();
-    ed.execute_typed("tabnew", None).unwrap();
-    let tab_c = ed.state.tabs.current();
+    let (mut ed, [tab_a, tab_b, tab_c]) = three_tabs();
 
     ed.execute_typed("tabnext", None).unwrap();
     assert_eq!(ed.state.tabs.current(), tab_a, "wraps from C to A");
@@ -461,18 +454,6 @@ fn tabnext_and_tabprev_aliases_work() {
     assert_eq!(ed.state.tabs.current(), tab_b);
 }
 
-/// Three tabs opened in order, the last one current.
-fn three_tabs() -> (Editor, [TabId; 3]) {
-    let mut ed = editor_from("-[h]>ello\n");
-    let a = ed.state.tabs.current();
-    ed.execute_typed("tabnew", None).unwrap();
-    let b = ed.state.tabs.current();
-    ed.execute_typed("tabnew", None).unwrap();
-    let c = ed.state.tabs.current();
-    assert_eq!(ed.state.tabs.order(), &[a, b, c], "setup: opened in order");
-    (ed, [a, b, c])
-}
-
 /// `:tabmove arg`'s resulting tab order. A move keeps the current tab and
 /// its focused pane whether or not it succeeds.
 fn tabmove(ed: &mut Editor, arg: &str) -> Result<Vec<TabId>, CommandError> {
@@ -485,44 +466,29 @@ fn tabmove(ed: &mut Editor, arg: &str) -> Result<Vec<TabId>, CommandError> {
 }
 
 #[test]
-fn tabmove_moves_the_last_tab_to_a_position_or_by_places() {
-    let cases: [(&str, fn([TabId; 3]) -> [TabId; 3]); 7] = [
-        ("1", |[a, b, c]| [c, a, b]),
-        ("2", |[a, b, c]| [a, c, b]),
-        ("3", |[a, b, c]| [a, b, c]),
-        ("^", |[a, b, c]| [c, a, b]),
-        ("$", |[a, b, c]| [a, b, c]),
-        ("-1", |[a, b, c]| [a, c, b]),
-        ("-2", |[a, b, c]| [c, a, b]),
+fn tabmove_moves_the_current_tab_to_a_position_or_by_places() {
+    let cases: &[(usize, &str, fn([TabId; 3]) -> [TabId; 3])] = &[
+        (2, "1", |[a, b, c]| [c, a, b]),
+        (2, "2", |[a, b, c]| [a, c, b]),
+        (2, "3", |[a, b, c]| [a, b, c]),
+        (2, "^", |[a, b, c]| [c, a, b]),
+        (2, "$", |[a, b, c]| [a, b, c]),
+        (2, "-1", |[a, b, c]| [a, c, b]),
+        (2, "-2", |[a, b, c]| [c, a, b]),
+        (0, "3", |[a, b, c]| [b, c, a]),
+        (0, "2", |[a, b, c]| [b, a, c]),
+        (0, "$", |[a, b, c]| [b, c, a]),
+        (0, "+1", |[a, b, c]| [b, a, c]),
+        (0, "+2", |[a, b, c]| [b, c, a]),
+        (0, "+0", |[a, b, c]| [a, b, c]),
     ];
-    for (arg, expected) in cases {
+    for &(start, arg, expected) in cases {
         let (mut ed, tabs) = three_tabs();
+        switch_to_tab(&mut ed.state, &mut ed.view, tabs[start]);
         assert_eq!(
             tabmove(&mut ed, arg).unwrap(),
             expected(tabs),
-            ":tabmove {arg}"
-        );
-    }
-}
-
-#[test]
-fn tabmove_moves_the_first_tab_to_a_position_or_by_places() {
-    let cases: [(&str, fn([TabId; 3]) -> [TabId; 3]); 6] = [
-        ("3", |[a, b, c]| [b, c, a]),
-        ("2", |[a, b, c]| [b, a, c]),
-        ("$", |[a, b, c]| [b, c, a]),
-        ("+1", |[a, b, c]| [b, a, c]),
-        ("+2", |[a, b, c]| [b, c, a]),
-        ("+0", |[a, b, c]| [a, b, c]),
-    ];
-    for (arg, expected) in cases {
-        let (mut ed, tabs) = three_tabs();
-        ed.execute_typed("tabnext", None).unwrap();
-        assert_eq!(ed.state.tabs.current(), tabs[0], "setup: on the first tab");
-        assert_eq!(
-            tabmove(&mut ed, arg).unwrap(),
-            expected(tabs),
-            ":tabmove {arg}"
+            ":tabmove {arg} from tab {start}"
         );
     }
 }
