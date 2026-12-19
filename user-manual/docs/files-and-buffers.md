@@ -55,7 +55,7 @@ To fuzzy-search files and buffers by typing a few characters instead, see [Fuzzy
 
 ### Alternate buffer
 
-`:buffer #` switches back to the buffer you were in before this one. `:edit #` does the same when that buffer has a file name, including a new file you haven't saved yet. For a scratch buffer or another buffer without a file name, use `:buffer #`.
+`:buffer #` (`:b#` for short) switches back to the buffer you were in before this one. `:edit #` does the same when that buffer has a file name, including a new file you haven't saved yet. For a scratch buffer or another buffer without a file name, use `:buffer #`.
 
 ## Splits and panes
 

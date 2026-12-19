@@ -206,4 +206,4 @@ HUME keeps a jump list of recent cursor positions.
 | `Ctrl-i` | Jump to next position |
 | `Tab` | Jump to next position (except under the kitty protocol, where `Tab` moves between panes) |
 
-To get back to the buffer you were last in, use `:buffer #` (`:b #`). `:edit #` does the same for a buffer that has a file name.
+To get back to the buffer you were last in, use `:buffer #` (`:b#` for short). `:edit #` does the same for a buffer that has a file name.

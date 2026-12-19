@@ -134,7 +134,7 @@ Most `:` commands carry over:
 | `Ctrl-w r` / `Ctrl-w R` | `Ctrl-p r` / `Ctrl-p R`. Panes split the other way inside the row or column move together instead of being refused |
 | `Ctrl-w +` / `-` / `>` / `<` / `=` | `Ctrl-p +` / `-` / `>` / `<` / `=` |
 | `Ctrl-w _` / `Ctrl-w \|` (maximize) | `Ctrl-p z` fills the tab with the focused pane, and `Ctrl-p z` again shows the split as it was |
-| `Ctrl-^` | `:buffer #` (`:b #`), or `Ctrl-6` with `core:vim-keybind` loaded |
+| `Ctrl-^` | `:buffer #` (`:b#`), or `Ctrl-6` with `core:vim-keybind` loaded |
 | `:help` | `:help`, with [`core:help`](core-plugins/help.md) loaded: it shows this manual's entry for a command, a setting or a key |
 | `:set` | `:set`, with different syntax: `:set global\|buffer\|pane key=value` |
 
