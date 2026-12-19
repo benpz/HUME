@@ -188,6 +188,17 @@ impl TabStore {
         self.current = survivor;
     }
 
+    /// Move `current` to `index` in display order, shifting the tabs between
+    /// its old and new place by one. Every layout stays where it is.
+    pub(in crate::editor) fn move_current_to(&mut self, index: usize) {
+        assert!(
+            index < self.order.len(),
+            "a tab moves to a position in the order"
+        );
+        let id = self.order.remove(self.current_pos());
+        self.order.insert(index, id);
+    }
+
     /// The tab one step from the current one in display order, wrapping at
     /// either end. Returns `current()` if only one tab is open.
     pub(in crate::editor) fn step(&self, cycle: Cycle) -> TabId {

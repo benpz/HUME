@@ -7,6 +7,7 @@ const TAKES_ARG: &[&str] = &[
     "split",
     "vsplit",
     "tabnew",
+    "tabmove",
     "theme",
     "change-directory",
     "buffer",
@@ -27,6 +28,7 @@ const REQUIRES_ARG: &[(&str, &str)] = &[
     ("get", "global|buffer|pane key"),
     ("buffer", "<name|#|index>"),
     ("goto", "<line>"),
+    ("tabmove", "<N|+N|-N|^|$>"),
 ];
 
 /// Every native typed command that reads `!`.
@@ -159,6 +161,11 @@ fn a_malformed_argument_is_refused_with_the_same_usage() {
         ("set", "global"),
         ("set", "global undo-persist"),
         ("get", "global"),
+        ("tabmove", "0"),
+        ("tabmove", "+"),
+        ("tabmove", "-"),
+        ("tabmove", "+-1"),
+        ("tabmove", "x"),
     ];
     for (name, arg) in cases {
         let usage = REQUIRES_ARG

@@ -46,6 +46,7 @@ fn every_builtin_typed_command_has_a_usage_line() {
     :sort [-r] [-i]
     :split [<path>]
     :tabclose[!]
+    :tabmove <N|+N|-N|^|$>
     :tabnew [<path>]
     :tabnext
     :tabprev

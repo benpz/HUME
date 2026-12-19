@@ -155,7 +155,7 @@ fn open_path_arg(
     Ok(bid)
 }
 
-// ── :tabnew / :tabclose / :tabnext / :tabprev ─────────────────────────────────
+// ── :tabnew / :tabclose / :tabnext / :tabprev / :tabmove ─────────────────────────────────
 
 /// `:tabnew [path]`: open a new tab. With no `path`, the new tab's pane
 /// views the same buffer as the source tab's focused pane; with `path`, it
@@ -216,6 +216,19 @@ pub(in crate::editor) fn typed_tabprev(
     _fp: FocusedPane,
 ) -> Result<(), CommandError> {
     super::goto_tab_in_order(&mut ed.state, &mut ed.view, Cycle::Prev);
+    Ok(())
+}
+
+/// `:tabmove` / `:tabm`: move the current tab to position `N`, counted
+/// from 1, `N` places right (`+N`) or left (`-N`), or first (`^`) or last
+/// (`$`). A place with no tab is refused rather than clamped or wrapped.
+pub(in crate::editor) fn typed_tabmove(
+    ed: &mut Editor,
+    _fp: FocusedPane,
+    arg: &str,
+) -> Result<(), ArgError> {
+    let place = super::TabPlace::parse(arg).ok_or(ArgError::Usage)?;
+    super::move_current_tab(&mut ed.state, place)?;
     Ok(())
 }
 

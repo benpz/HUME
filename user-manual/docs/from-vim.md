@@ -294,6 +294,8 @@ Vim's `0` / `$` / `^` are not bound by default; HUME uses the `g` keys above. To
 
 The tab commands [listed above](#what-s-the-same) behave as in Vim, including its placement rules: `:tabnew` opens right after the current tab, and `:tabclose` lands on the neighbor to the right (or the left, if there is none). `tabline` is HUME's `showtabline`, with `dynamic` / `always` / `never` standing in for `1` / `2` / `0`. See [Tabs](files-and-buffers.md#tabs).
 
+`:tabmove N` makes the current tab the *N*th, counting from 1, where Vim puts it after tab *N*. `:tabmove ^` makes it the first. `:tabmove` needs an argument: use `:tabmove $` to make it the last.
+
 The keys moved: `g t` / `g T` jump between classes or types (see [Muscle-memory traps](#muscle-memory-traps)). Cycle tabs with `Ctrl-p t` / `Ctrl-p T`; the commands to bind are `tab-goto-next` / `tab-goto-prev`.
 
 ## What Vim has that HUME doesn't
@@ -307,7 +309,7 @@ The keys moved: `g t` / `g T` jump between classes or types (see [Muscle-memory 
 - `:x` and `ZZ`
 - A file explorer
 - Swap files
-- `:tabonly`, `:tabmove`, `:tabfirst` / `:tablast`, `:tabs`, `{count}gt` to jump straight to tab *N*, and the `:tab` command modifier (`:tab split`)
+- `:tabonly`, `:tabfirst` / `:tablast`, `:tabs`, `{count}gt` to jump straight to tab *N*, and the `:tab` command modifier (`:tab split`)
 
 ## What HUME has that Vim doesn't
 

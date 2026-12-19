@@ -199,6 +199,13 @@ impl CommandRegistry {
         )
         .reg(self);
         typed(
+            "tabmove",
+            "Move the current tab to another position.",
+            &["tabm"],
+            NativeTyped::ArgRequired(typed_tabmove, NativeArg::new("<N|+N|-N|^|$>").verbatim()),
+        )
+        .reg(self);
+        typed(
             "theme",
             "Load a theme by name, or show the current one.",
             &[],

@@ -95,6 +95,7 @@ A **tab** is a saved window layout (its own splits and focused pane), not a per-
 
 - `:tabnew` (`:tabe`) opens a new tab. Its pane shows the current buffer, or opens the path you give it.
 - `:tabnext` and `:tabprev` (`:tabn` and `:tabp`) switch to the next and previous tab, wrapping around. `Ctrl-p t` and `Ctrl-p T` do the same from the keyboard.
+- `:tabmove` (`:tabm`) moves the current tab: `:tabmove 1` makes it the first tab, `:tabmove +1` moves it one place right, and `:tabmove $` makes it the last.
 - `:tabclose` (`:tabc`) closes the current tab and its panes.
 
 To bind keys of your own, the editor commands `tab-goto-next` and `tab-goto-prev` do what `:tabnext` and `:tabprev` do, and `tab-new` what `:tabnew` without a path does. [Tabs](reference/command-mode.md#tabs) lists every tab command.

@@ -1,6 +1,6 @@
-//! Tab-page commands: `:tabnew`/`:tabclose` cores (the typed `:` wrappers
-//! live in `typed_misc.rs`, next to `:split`/`:vsplit`, so they can share
-//! `open_path_arg`) and the mappable `tab-goto-next`/`tab-goto-prev`.
+//! Tab-page commands: `:tabnew`/`:tabclose`/`:tabmove` cores (the typed `:`
+//! wrappers live in `typed_misc.rs`, next to `:split`/`:vsplit`, so they can
+//! share `open_path_arg`) and the mappable `tab-goto-next`/`tab-goto-prev`.
 //!
 //! Each tab owns its own window layout (its own `LayoutTree` + focused
 //! pane); see `editor::tab`'s module doc for the full model. Panes are
@@ -15,6 +15,8 @@
 //! read *after* the switch, the same reason `pane-focus-next`/`-prev`/`-left`/
 //! `-right`/`-up`/`-down` (which also change the focused pane) carry no `.jump(..)`
 //! either, while buffer-switch commands (which keep the same pane) do.
+
+use std::num::NonZeroUsize;
 
 use hume_core::Count;
 use hume_engine::pipeline::{Cycle, EngineView};
@@ -63,6 +65,76 @@ pub(in crate::editor) fn close_tab(
 pub(super) fn goto_tab_in_order(state: &mut EditorState, view: &mut EngineView, cycle: Cycle) {
     let target = state.tabs.step(cycle);
     switch_to_tab(state, view, target);
+}
+
+/// Where `:tabmove` puts the current tab.
+pub(super) enum TabPlace {
+    /// `^`
+    First,
+    /// `$`
+    Last,
+    /// `N`, a 1-based position.
+    Nth(NonZeroUsize),
+    /// `+N`
+    Right(usize),
+    /// `-N`
+    Left(usize),
+}
+
+impl TabPlace {
+    /// `None` for anything not written as one of the variants' forms.
+    pub(super) fn parse(arg: &str) -> Option<Self> {
+        match arg {
+            "^" => Some(Self::First),
+            "$" => Some(Self::Last),
+            _ => {
+                if let Some(n) = arg.strip_prefix('+') {
+                    places(n).map(Self::Right)
+                } else if let Some(n) = arg.strip_prefix('-') {
+                    places(n).map(Self::Left)
+                } else {
+                    arg.parse().ok().map(Self::Nth)
+                }
+            }
+        }
+    }
+}
+
+/// The count after a `+`/`-`. `usize`'s own parse would take a second `+`.
+fn places(digits: &str) -> Option<usize> {
+    if digits.starts_with(|c: char| c.is_ascii_digit()) {
+        digits.parse().ok()
+    } else {
+        None
+    }
+}
+
+/// `:tabmove`'s core: move the current tab to `place` in display order.
+/// Refused, with nothing changed, when no tab is there.
+pub(super) fn move_current_tab(
+    state: &mut EditorState,
+    place: TabPlace,
+) -> Result<(), CommandError> {
+    let tabs = &mut state.tabs;
+    let last = tabs.len() - 1;
+    let current = tabs.current_pos();
+    let index = match place {
+        TabPlace::First => 0,
+        TabPlace::Last => last,
+        TabPlace::Nth(n) if n.get() <= tabs.len() => n.get() - 1,
+        TabPlace::Nth(n) => {
+            return Err(CommandError::transient(format!("no tab at position {n}")));
+        }
+        TabPlace::Right(n) => current
+            .checked_add(n)
+            .filter(|&i| i <= last)
+            .ok_or_else(|| CommandError::transient("cannot move the tab past the last one"))?,
+        TabPlace::Left(n) => current
+            .checked_sub(n)
+            .ok_or_else(|| CommandError::transient("cannot move the tab before the first one"))?,
+    };
+    tabs.move_current_to(index);
+    Ok(())
 }
 
 // ── Mappable commands ───────────────────────────────────────────────────────

@@ -88,6 +88,7 @@ Splitting a pane that is already too small is refused with a message. Focusing, 
 | `:tabc!` | Close the tab, stopping that shell command first |
 | `:tabn`, `:tabnext` | Switch to the next tab, wrapping around |
 | `:tabp`, `:tabprev` | Switch to the previous tab, wrapping around |
+| `:tabm <N\|+N\|-N\|^\|$>`, `:tabmove …` | Move the current tab to position `N` (the first tab is 1), `N` places right or left, or to the first (`^`) or last (`$`) place. Refused when no tab is there |
 
 `Ctrl-p t`/`Ctrl-p T` also cycle tabs. See [Tabs](../files-and-buffers.md#tabs) for how tabs behave.
 
