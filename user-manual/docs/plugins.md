@@ -28,7 +28,7 @@ Plugins are installed and updated by PLUM, a core plugin. See [core:plum](core-p
 [cvlmtg/grep.hume](https://github.com/cvlmtg/grep.hume) adds one `g /` keybind to open a picker with a live `rg` (or `grep`) search behind it, re-running the search as you type.
 :::
 
-grep.hume needs `core:stdlib`, which step 1 already loads. Not every plugin does: check each plugin's docs for what it requires.
+Check each plugin's docs for which dependencies it requires.
 
 See [How plugins are loaded](#how-plugins-are-loaded) for when a plugin's code runs.
 

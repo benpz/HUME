@@ -61,11 +61,9 @@ The idiomatic line movements live under the `g` prefix:
 |-----|----------|
 | `g g` | First line of file |
 | `g e` | Last line of file |
-| `g h` | Start of line |
-| `g l` | End of line (last character) |
+| `g h`/`Home` | Start of line |
+| `g l`/`End` | End of line |
 | `g s` | First non-whitespace character on the line |
-| `Home` | Start of line |
-| `End` | End of line (last character) |
 
 ## Matching pairs
 

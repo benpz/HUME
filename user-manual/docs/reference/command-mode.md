@@ -39,8 +39,8 @@ For running HUME from a shell instead, see [Command-line Flags](../cli.md).
 | `:q!` | Same, discarding unsaved changes |
 | `:qa`, `:quit-all` | Quit everything. Refuses if any buffer has unsaved changes, and shows the first one: in a pane or tab already showing it, or else in the focused pane |
 | `:qa!` | Quit everything, discarding unsaved changes |
-| `:w`, `:write` | Save |
-| `:w <path>` | Save as |
+| `:w`, `:write` | Save the current buffer to disk |
+| `:w <path>` | Save the current buffer under a different name/path |
 | `:w!` | Save, retrying with a permission change if the first attempt is refused; also overwrites a file changed on disk since it was last read or saved |
 | `:wa`, `:write-all` | Save every modified buffer, skipping read-only ones |
 | `:wa!` | Save every modified buffer as `:w!` does, including those whose file changed on disk |

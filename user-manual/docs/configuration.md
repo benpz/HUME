@@ -1,6 +1,8 @@
 # Configuration
 
-Options, key bindings, the statusline, plugins, and language servers are all configured in one language, in one file. There's no separate config format to learn: `init.scm` is a Scheme program, so anything you can compute you can configure. [Scripting Language](scripting.md) describes the Scheme it is written in.
+Options, key bindings, the statusline, plugins, and language servers are all configured in one language, in one file. There's no separate config format to learn: `init.scm` is a Scheme program, so anything you can compute you can configure.
+
+[Scripting Language](scripting.md) describes the Scheme it is written in. New to Scheme? [Scheme Crash Course](scripting/scheme-crash-course.md) covers what you need to read and write it.
 
 Use the `:set` command for changes during a session, and an `init.scm` file for persistent configuration loaded at startup.
 
@@ -35,24 +37,6 @@ What the plugins it loads give you:
 - `core:markdown`: draws Markdown without its syntax as you edit it. See [core:markdown](core-plugins/markdown.md).
 
 The commented-out lines are optional; [Core Plugins](core-plugins.md) describes each one.
-
-## Reading init.scm
-
-`init.scm` is written in Scheme. These are the forms this page uses:
-
-| Written | Means |
-|---------|-------|
-| `(set-option! "theme" "sand")` | A call: the function's name first, then its arguments, inside one pair of parentheses |
-| `"sand"`, `4` | A string and a number |
-| `#t`, `#f` | True and false |
-| `'normal` | A symbol: a fixed name, such as a mode |
-| `'("sh" "-c")` | A list |
-| `#:config` | A keyword: it names the optional argument that follows it |
-| `(hash 'inlay-hints #t)` | A table of names and values, which a plugin takes as its configuration |
-| `(lambda (pane) …)` | A function with no name, such as the one a hook runs |
-| `; text` | A comment, to the end of the line |
-
-The functions this page uses, such as `set-option!`, `bind-key!` and `register-hook!`, are available in `init.scm` with no import. [Scheme Crash Course](scripting/scheme-crash-course.md) teaches the rest of the language.
 
 ## Splitting init.scm into files
 

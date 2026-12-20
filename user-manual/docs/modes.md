@@ -113,5 +113,5 @@ After a key that starts a sequence, a box in the bottom-right corner lists the k
 
 | Prefix | Purpose |
 |--------|---------|
-| A number, such as `3` or `12` | Repeat the next command that many times. See [Numeric count](editing.md#numeric-count) |
+| A number bigger than zero | Repeat the next command that many times. See [Numeric count](editing.md#numeric-count) |
 
