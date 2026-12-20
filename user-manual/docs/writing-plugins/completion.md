@@ -89,7 +89,7 @@ If the user keeps typing or closes the menu before `git` answers, the request is
 ### Source options
 
 - **`#:target`** (required): `'buffer` or `'minibuf`. Each has its own token, which is what items are matched against and what accepting one replaces.
-  - `'buffer` serves Insert mode and calls `(proc id pane prefix)`, only in buffers of the languages a plugin declared with `#:languages` works in (see [Shipping a manifest](packaging.md#shipping-a-manifest)). Its token is the run of word characters before the cursor.
+  - `'buffer` serves Insert mode and calls `(proc id pane prefix)`, only in buffers of the languages a plugin declared with `#:languages` works in (see [Limiting a plugin to some languages](packaging.md#limiting-a-plugin-to-some-languages)). Its token is the run of word characters before the cursor.
   - `'minibuf` serves the `:` and `|` prompts and calls `(proc id input cursor)`, with `input` the whole line and `cursor` counted in characters. Its token is the whitespace-delimited argument the cursor is in, unless the answer names its own with `#:span`.
 - **`#:match`**: how items are scored against the token.
   - `'fuzzy` (default) keeps items containing the typed characters in order, not necessarily adjacent.
@@ -110,8 +110,11 @@ If the user keeps typing or closes the menu before `git` answers, the request is
   - The menu shows each part as it arrives, and in Insert mode reports that nothing was found only after the last part.
   - On the `:` prompt, the first `Tab`'s insert and the insert of a lone item wait for the last part, and a row the user picks stays picked while more parts arrive.
   - Send the last part even when the work fails, or the request stays open until the user moves on. An error in a source's callback also leaves the request open, so answer `'()` when the work fails.
-- **`#:span`** (`'minibuf` sources registered with `#:match 'delegated` only): a hashmap of `'start-char` and `'end-char`, the part of the line the answer completes, in characters, in place of the argument the cursor is in. It must hold the cursor. Use it when a word can contain spaces, like a quoted shell word.
-- **`#:prefix`** (`'minibuf` sources registered with `#:match 'delegated` only): what the first `Tab` inserts over the token when the answer has several items.
+
+Two more options are for a `'minibuf` source registered with `#:match 'delegated`, one that does its own matching, as the completion of the `|` prompt does:
+
+- **`#:span`**: a hashmap of `'start-char` and `'end-char`, the part of the line the answer completes, in characters, in place of the argument the cursor is in. It must hold the cursor. Use it when a word can contain spaces, like a quoted shell word.
+- **`#:prefix`**: what the first `Tab` inserts over the token when the answer has several items.
   - Without it, `Tab` inserts what the items' insert texts all start with, when that extends what is typed.
   - A string cannot be empty. It is inserted as given only when the cursor is at the end of the token, since the source did not read the text after the cursor.
   - `#f` inserts nothing, and the first `Tab` only opens the menu.
@@ -147,5 +150,16 @@ A word has two forms: what is on the line, like `"my dir/no` or `my\ dir/no`, an
 - **`#:write`**: `(write word name close?)` returns the string that replaces the word: usually `typed` as it is, then `name` written for the quote `open` names. `name` is a program or a directory entry, a directory's ending in `/`.
   - With `close?` true the name is complete, and the result closes any quote it is in, also after a directory.
   - With `close?` false the name is the start of several names and the user keeps typing, so a quote stays open.
+
+For the line `cat "my dir/no` with the cursor at its end, `shell/posix-parse` returns a word where:
+
+- `start` and `end` are `4` and `14`: the word is `"my dir/no`.
+- `command?` is `#f`: the word is an argument, not a program name.
+- `typed` is `"my dir/`, its opening quote included.
+- `dir` is `my dir/`, the directory to list.
+- `open` is `#\"`, the quote still open.
+- `prefix` is `no`.
+
+For that word, `shell/posix-write` returns `"my dir/notes.md"` given the name `notes.md` with `close?` true, and `"my dir/no` given the name `no` with `close?` false.
 
 The shipped procedures are `shell/posix-parse` and `shell/posix-write`, and the same two for the other dialects: `shell/fish-parse`, `shell/fish-write`, `shell/pwsh-parse`, `shell/pwsh-write`, `shell/cmd-parse` and `shell/cmd-write`. A `#:write` procedure reads its `word` with `shell-word-start`, `shell-word-end`, `shell-word-command?`, `shell-word-typed`, `shell-word-dir`, `shell-word-open` and `shell-word-prefix`, and `shell-word?` tells a word from any other value.

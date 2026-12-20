@@ -156,8 +156,8 @@ fn the_manual_hook_tables_list_every_event_with_its_args() {
         (
             "writing-plugins/hooks.md",
             include_str!("../../../../user-manual/docs/writing-plugins/hooks.md"),
-            "| Hook | Fires when | Lambda args |",
-            2,
+            "| Hook | Lambda args | Fires when |",
+            1,
         ),
     ];
     let mut events: Vec<(String, usize)> = EVENT_SHAPES

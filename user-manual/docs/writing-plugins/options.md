@@ -9,7 +9,12 @@ Setting `language` changes the buffer's language; `""` clears it.
 
 A value the user sets in `init.scm` or with `:set` wins over one your plugin's body sets, whichever comes first. So what a plugin sets while loading is a default the user can always override. A buffer override from your plugin still beats the user's global value.
 
-Outside the body, your code sets values on behalf of whoever made it run. A command the user runs from a key or the `:` prompt sets them as the user. A hook handler or callback sets them as whoever registered it.
+Outside the body, your code sets values on behalf of whoever made it run:
+
+- A command the user runs from a key or the `:` prompt sets them as the user, even when your plugin defined the command.
+- A hook handler or callback sets them as whoever registered it: as the plugin when your plugin's body did, as the user when a command the user ran did.
+
+So `set-option!` in a typed command of yours changes an option as `:set` would, while the same call in a hook your plugin's body registered gives way to a value the user set.
 
 ## Reading options from Scheme
 
@@ -23,7 +28,10 @@ Outside the body, your code sets values on behalf of whoever made it run. A comm
 Pass the pane you were given (an `on-language-set` handler receives one) rather than assuming the buffer you care about is the focused one. A named value comes back as a string, like `indent-style`'s `"soft"`. Both raise for an unknown option name.
 
 - A global-only option, such as `theme`, has no buffer value, so `get-buffer-option` and `set-buffer-option!` raise for it.
-- `language`, `line-ending` and `read-only` are per-buffer, with no global value, so `get-option` and `set-option!` raise for them. `(get-buffer-option pane "language")` returns the buffer's language name, or `""` if it has none. `(get-buffer-option pane "line-ending")` returns `"lf"` or `"crlf"`. `(get-buffer-option pane "read-only")` returns `#t` or `#f`, and `set-buffer-option!` raises when it tries to make a view writable, or to make a buffer read-only while a `|` is running in it.
+- `language`, `line-ending` and `read-only` are per-buffer, with no global value, so `get-option` and `set-option!` raise for them:
+  - `(get-buffer-option pane "language")` returns the buffer's language name, or `""` if it has none.
+  - `(get-buffer-option pane "line-ending")` returns `"lf"` or `"crlf"`.
+  - `(get-buffer-option pane "read-only")` returns `#t` or `#f`, and `set-buffer-option!` raises when it tries to make a view writable, or to make a buffer read-only while a `|` is running in it.
 - `(get-option "shell")` returns a list of strings, the program and its first arguments: `'("sh" "-c")`.
 - For `wrap-mode`, `get-buffer-option` reads the buffer and global levels only: a pane pinned with `:set pane wrap-mode=…` can show a different style than it reports.
 
