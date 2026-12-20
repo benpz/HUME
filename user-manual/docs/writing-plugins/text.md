@@ -63,9 +63,9 @@ Returns the buffer's lines as a list, line endings stripped: all of them, or wit
 
 - `(buffer-line-count pane)` returns the number of lines `buffer-lines` returns, without fetching them.
 - `(buffer-char-count pane)` returns the buffer's length in characters, the final line break included.
-- `(line->char-offset pane line)` returns the character offset where a 0-based line starts. Use it for the functions that take offsets when all you have is a line number, like [`set-extra-highlights!`](../reference/plugin-api.md#diagnostics-decorations), which highlights ranges of a buffer's text.
+- `(line->char-offset pane line)` returns the character offset where a 0-based line starts. Use it for the functions that take offsets when all you have is a line number, like [`set-extra-highlights!`](../reference/plugin-api/decorations.md), which highlights ranges of a buffer's text.
 
-[Buffers, panes & selections](../reference/plugin-api.md#buffers-panes-selections) has the exact rules and errors for each.
+[Buffers, panes & selections](../reference/plugin-api/buffers.md) has the exact rules and errors for each.
 
 ## Editing text
 
@@ -78,7 +78,7 @@ When each selection needs its own change, compute the edits and apply them with 
 - The whole list is one edit that one `u` undoes.
 - The selections in every pane showing the buffer follow the text.
 
-[Editing & navigation](../reference/plugin-api.md#editing-navigation) has the full rules.
+[Editing & navigation](../reference/plugin-api/editing.md#editing-navigation) has the full rules.
 
 ### Example: Markdown headings
 
@@ -153,4 +153,4 @@ It returns the hunks where they differ, which is what a git-status indicator or 
 
 `(diff-words old-text new-text)` compares two short texts word by word, such as the two sides of one changed line, to highlight the words that differ rather than the whole line. For long texts, compare lines with `diff-lines` first.
 
-[Diffing](../reference/plugin-api.md#diffing) has the exact shape of each result. To draw hunks the way `core:git-diff` draws its own, see [core:git-diff](../core-plugins/git-diff.md).
+[Diffing](../reference/plugin-api/editing.md#diffing) has the exact shape of each result. To draw hunks the way `core:git-diff` draws its own, see [core:git-diff](../core-plugins/git-diff.md).

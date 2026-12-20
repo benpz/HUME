@@ -466,7 +466,7 @@ editor_event_names! {
 
 impl EditorEvent {
     /// The single definition of every event's script arg shape: the SSOT
-    /// the hook tables of `user-manual/docs/reference/plugin-api.md` and
+    /// the hook tables of `user-manual/docs/reference/plugin-api/hooks.md` and
     /// `user-manual/docs/writing-plugins/hooks.md` mirror.
     /// Called at drain, after the `has_hook_handlers` early-exit, so an
     /// event nobody subscribes to never builds its args.

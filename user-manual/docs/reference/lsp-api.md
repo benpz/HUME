@@ -4,9 +4,9 @@ The editor functions a plugin uses to register, configure and talk to language s
 
 The rest of what a language server plugin calls is on the Plugin API page:
 
-- the hooks `on-lsp-attach`, `on-lsp-detach`, `on-lsp-notification`, `on-inlay-hints-refresh` and `on-diagnostics-changed`, under [Hooks](plugin-api.md#hooks);
-- `diagnostics-for-buffer`, `diagnostic-counts` and `set-inlay-hints!`, under [Diagnostics & decorations](plugin-api.md#diagnostics-decorations);
-- `apply-text-edits!` and `goto-location!`, under [Editing & navigation](plugin-api.md#editing-navigation).
+- the hooks `on-lsp-attach`, `on-lsp-detach`, `on-lsp-notification`, `on-inlay-hints-refresh` and `on-diagnostics-changed`, under [Hooks](plugin-api/hooks.md#hooks);
+- `diagnostics-for-buffer`, `diagnostic-counts` and `set-inlay-hints!`, under [Diagnostics & decorations](plugin-api/decorations.md);
+- `apply-text-edits!` and `goto-location!`, under [Editing & navigation](plugin-api/editing.md#editing-navigation).
 
 ## Registrations and server lists
 
@@ -45,7 +45,7 @@ When several lists are set for a language:
 - A `set-default-language-servers!` list applies only while nobody has set a `set-language-servers!` list.
 - `#f` clears only the caller's own list, so the next lower one applies again.
 
-Registrations and lists apply once the code that made them finishes, but `lsp-server-registered?` and `lsp-language-servers` already see the ones made earlier in the same run. A run is everything one event starts: see [File locks](plugin-api.md#file-locks).
+Registrations and lists apply once the code that made them finishes, but `lsp-server-registered?` and `lsp-language-servers` already see the ones made earlier in the same run. A run is everything one event starts: see [File locks](plugin-api/files-and-processes.md#file-locks).
 
 ## Running servers
 
@@ -202,16 +202,16 @@ Two servers naming one place give two entries. `lsp-locations->merged-places` ke
 |------|--------|
 | `apply-workspace-edit!` | `(apply-workspace-edit! pane wsedit [#:expect-generation gen])`{.sig} Apply an LSP `WorkspaceEdit` to every buffer it touches, and return how many buffers changed. See [Workspace edits](#workspace-edits) |
 
-`apply-workspace-edit!` takes a JSON handle onto a `WorkspaceEdit`, such as an `lsp-request!` response. The edit for `pane`'s buffer is made as `apply-text-edits!` makes it. Every other buffer is edited without a pane, as [Text edits](plugin-api.md#text-edits) describes. A file with no edits is left alone, not opened.
+`apply-workspace-edit!` takes a JSON handle onto a `WorkspaceEdit`, such as an `lsp-request!` response. The edit for `pane`'s buffer is made as `apply-text-edits!` makes it. Every other buffer is edited without a pane, as [Text edits](plugin-api/editing.md#text-edits) describes. A file with no edits is left alone, not opened.
 
-The number of buffers changed also shows on the statusline unless none did. `#:expect-generation` works as for [`apply-text-edits!`](plugin-api.md#editing-navigation).
+The number of buffers changed also shows on the statusline unless none did. `#:expect-generation` works as for [`apply-text-edits!`](plugin-api/editing.md#editing-navigation).
 
 ## Attachment triggers
 
 | Call | Effect |
 |------|--------|
-| `set-attachment-hook-triggers!` | `(set-attachment-hook-triggers! pane source server feature chars)`{.sig} Set the characters, a list of chars, that fire the `on-trigger-char` hook, tagged `source`, when typed in `pane`'s buffer while `server` handles `feature`, a symbol such as `'signature-help`, for it. The one-buffer form of [`set-hook-triggers!`](plugin-api.md#completion). See [Attachment triggers](#attachment-triggers) |
-| `set-attachment-completion-triggers!` | `(set-attachment-completion-triggers! pane source server feature chars)`{.sig} The same for the characters that invoke `'buffer` completion source `source`: the one-buffer form of [`set-completion-triggers!`](plugin-api.md#completion) |
+| `set-attachment-hook-triggers!` | `(set-attachment-hook-triggers! pane source server feature chars)`{.sig} Set the characters, a list of chars, that fire the `on-trigger-char` hook, tagged `source`, when typed in `pane`'s buffer while `server` handles `feature`, a symbol such as `'signature-help`, for it. The one-buffer form of [`set-hook-triggers!`](plugin-api/completion.md). See [Attachment triggers](#attachment-triggers) |
+| `set-attachment-completion-triggers!` | `(set-attachment-completion-triggers! pane source server feature chars)`{.sig} The same for the characters that invoke `'buffer` completion source `source`: the one-buffer form of [`set-completion-triggers!`](plugin-api/completion.md) |
 
 `set-attachment-hook-triggers!` and `set-attachment-completion-triggers!` take `server` as `on-lsp-attach` passes it. Nothing is set unless the language's server list lets `server` handle `feature` for the buffer and `server` supports it, so `on-lsp-attach` can call them for every server. They do nothing when the buffer is not attached to `server`.
 

@@ -63,7 +63,7 @@ A list closes with the kind of bracket that opened it. `{` and `}` are reserved.
 
 ## Errors
 
-Raise an error with `error` or `raise`, and catch one with `guard` or `with-exception-handler`; [Errors](scripting/scheme-crash-course.md#errors) in the crash course shows how a `guard` is written. [`error-text`](reference/plugin-api.md#logging) gives the text HUME reports for a raised value.
+Raise an error with `error` or `raise`, and catch one with `guard` or `with-exception-handler`; [Errors](scripting/scheme-crash-course.md#errors) in the crash course shows how a `guard` is written. [`error-text`](reference/plugin-api/settings.md#logging) gives the text HUME reports for a raised value.
 
 ```scheme
 (guard (e (#t (log! 'warning "could not read the notes:" (error-text e))))
@@ -74,7 +74,7 @@ A file that can't be read, written, created, renamed or deleted raises an error 
 
 An error that nothing catches is reported in `:messages`, with the file, line and column it was raised at and that line of code. In `init.scm` it stops the rest of the file; in a plugin it stops that plugin and the rest of `init.scm` goes on (see [Recovering from a failed plugin](plugins.md#recovering-from-a-failed-plugin)).
 
-A script that runs longer than its time budget is stopped where it is, and none of its error handlers run (see [Async & subprocesses](reference/plugin-api.md#async-subprocesses)).
+A script that runs longer than its time budget is stopped where it is, and none of its error handlers run (see [Async & subprocesses](reference/plugin-api/files-and-processes.md#async-subprocesses)).
 
 ## Output
 
@@ -87,7 +87,7 @@ Inside a command defined with `#:inline-output #t`, both go to the terminal inst
 
 There is nothing to read: reading from the current input port raises.
 
-To tell the user something, use [`log!`](reference/plugin-api.md#logging), which shows a message in the statusline, `:messages` or both, and takes the values to show after the message: `(log! 'info "saved" (buffer-name pane))`.
+To tell the user something, use [`log!`](reference/plugin-api/settings.md#logging), which shows a message in the statusline, `:messages` or both, and takes the values to show after the message: `(log! 'info "saved" (buffer-name pane))`.
 
 ## Splitting code into files
 
@@ -157,11 +157,11 @@ HUME's libraries:
 | `(hume text)` | Regular expressions, word splitting, text fitted to terminal cells, diffs and JSON |
 | `(hume prelude)` | `bind-keys!`, `bind-keys-extend!`, `unbind-keys!` and `configure-statusline!` |
 | `(hume shells)` | The [shell dialects](writing-plugins/completion.md#shell-dialects) of the `\|` prompt: `register-shell-dialect!`, the `shell-word` record and the shipped dialects' procedures |
-| `(hume grammars)` | Where installed grammars live, and the steps that install one: see [Installed grammars](reference/plugin-api.md#installed-grammars) |
+| `(hume grammars)` | Where installed grammars live, and the steps that install one: see [Installed grammars](reference/plugin-api/languages.md#installed-grammars) |
 
 The last three are read from the runtime directory (see [File locations](configuration.md#file-locations)). Without one, HUME runs without them.
 
-[`command-exists?`](reference/plugin-api.md#commands) lets a plugin check for an editor function that newer releases add (see [Supporting several HUME versions](reference/plugin-api.md#supporting-several-hume-versions)).
+[`command-exists?`](reference/plugin-api/commands.md#commands) lets a plugin check for an editor function that newer releases add (see [Supporting several HUME versions](reference/plugin-api/plugins.md#supporting-several-hume-versions)).
 
 ## Where it differs from the report
 

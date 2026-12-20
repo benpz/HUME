@@ -1,6 +1,6 @@
 ;;; core:help — lib/index.scm: the blocks of the manual's pages, and the names they define. See README.md's "Lookup".
 
-(define help/folders '("reference" "core-plugins"))
+(define help/folders '("reference" "reference/plugin-api" "core-plugins"))
 
 (define-record-type <help/place>
   (help/make-place page title line)

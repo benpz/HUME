@@ -148,8 +148,8 @@ fn hook_table_rows(page: &str, header: &str, args_cell: usize) -> Vec<(String, u
 fn the_manual_hook_tables_list_every_event_with_its_args() {
     let tables = [
         (
-            "reference/plugin-api.md",
-            include_str!("../../../../user-manual/docs/reference/plugin-api.md"),
+            "reference/plugin-api/hooks.md",
+            include_str!("../../../../user-manual/docs/reference/plugin-api/hooks.md"),
             "| Hook | Arguments | Fires when |",
             1,
         ),

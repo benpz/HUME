@@ -33,7 +33,7 @@ Every `pane` below is a [pane value](../writing-plugins.md#pane-values), as a co
 | `on-lsp-detach` | `(pane server)` | A language server stops serving a buffer that stays open: it was stopped or restarted, or the server list or the buffer's language changed so it doesn't include it |
 | `on-lsp-notification` | `(server method params)`: the sending server, the method name, and `params` as a JSON handle | A language server sends a notification HUME doesn't handle itself |
 | `on-viewport-change` | `(pane range headers)`: `range` is the value `viewport-range` returns; `headers` lists the lines the pane's scope headers show | The lines a pane shows change, the lines its scope headers show included |
-| `on-trigger-char` | `(pane char source)`: `char` is a Scheme char, like `#\.`, and `source` the name it was registered under | A character registered with [`set-hook-triggers!`](../reference/plugin-api.md#completion) is typed |
+| `on-trigger-char` | `(pane char source)`: `char` is a Scheme char, like `#\.`, and `source` the name it was registered under | A character registered with [`set-hook-triggers!`](../reference/plugin-api/completion.md) is typed |
 | `on-completion-accept` | `(pane item)` | A completion entry is accepted |
 | `on-paste` | `(pane pasted previous)`: return the text to paste instead, or `#f`; see [Rewriting a paste](#rewriting-a-paste) | Text is about to be pasted into a buffer, by `p`, `P`, `[`, `]`, the terminal or `paste-text!` |
 | `on-option-change` | `(key value)`: `key` is a string, `value` the option's new value as `get-option` returns it | A global setting is changed (`:set global`, `set-option!`, `:theme`) |
@@ -81,7 +81,7 @@ A plugin declared with `#:languages` (see [Limiting a plugin to some languages](
 
 So `on-buffer-open` and `on-buffer-close` still come as a pair for each plugin.
 
-A buffer whose language moved outside the list is still open, though, and keeps whatever the plugin drew in it with the [decoration calls](../reference/plugin-api.md#diagnostics-decorations): signs, end-of-line text, inlay hints, virtual lines, highlights, line backgrounds, conceals and statusline text. HUME clears none of them.
+A buffer whose language moved outside the list is still open, though, and keeps whatever the plugin drew in it with the [decoration calls](../reference/plugin-api/decorations.md): signs, end-of-line text, inlay hints, virtual lines, highlights, line backgrounds, conceals and statusline text. HUME clears none of them.
 
 So an `on-buffer-close` handler clears what its plugin drew when `(buffer-live? pane)` is `#t`. Each decoration call replaces what one source drew in a buffer, so an empty list clears it: `set-eol-text!` does that for end-of-line text. `unregister-sign-source!` removes a source's signs and gives back the gutter slot reserved for them:
 
@@ -135,7 +135,7 @@ A debounced handler runs once for several fires and sees only the last one's `ch
 - The buffer may have closed by the time the debounced call runs, hence the `buffer-live?` check.
 - `buffer-changes-since` gives `#f` when HUME can't say what changed, as `changes` does, and the first call for a buffer has no generation to compare with. Both rebuild.
 
-[Timers](../reference/plugin-api.md#timers) has `debounce`, `debounce-by` and `after!`.
+[Timers](../reference/plugin-api/hooks.md#timers) has `debounce`, `debounce-by` and `after!`.
 
 `on-undo-history-changed` also fires once per command, but only when the undo history moves or a write changes the saved revision. So an insert session fires it once, when the session ends. It also fires for an undo whose net change to the text is nothing (undoing an insert together with its later delete), which `on-text-changed` does not.
 

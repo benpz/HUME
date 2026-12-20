@@ -70,7 +70,7 @@ The modal fuzzy-finder panel behind [Fuzzy Finder](../pickers.md) is a generic w
 The handler gets two arguments:
 
 - The selected item's payload, or `#f` when nothing matches.
-- `place`, a procedure that shows a buffer where the key asks: the current pane for `Enter`, a new tab for `Ctrl-t`, a split for `Ctrl-v` and `Ctrl-s`. `(place target)` shows the buffer of `target`, a pane value such as one `(buffers)` lists or `open-buffer!` returns, and returns the pane value showing it. `(place target #:at loc)` also moves to `loc`, a location in any form [`goto-location!`](../reference/plugin-api.md#going-to-a-location) takes.
+- `place`, a procedure that shows a buffer where the key asks: the current pane for `Enter`, a new tab for `Ctrl-t`, a split for `Ctrl-v` and `Ctrl-s`. `(place target)` shows the buffer of `target`, a pane value such as one `(buffers)` lists or `open-buffer!` returns, and returns the pane value showing it. `(place target #:at loc)` also moves to `loc`, a location in any form [`goto-location!`](../reference/plugin-api/editing.md#going-to-a-location) takes.
 
 A handler that shows no buffer leaves `place` alone. In the examples below, `open-item!` and `copy-path!` stand for procedures of your own:
 
@@ -182,7 +182,7 @@ To show rows differently from the text the query matches, pass `#:render`, a pro
 - `budget`: how many terminal cells one row gets.
 - `query`: the query the rows answer, to highlight what they matched.
 
-It returns one [row display](../reference/plugin-api.md#row-display) per item, a string or a hashmap with spans, which can change the text as well as style it. Streamed rows go through it too, so a row can show a status letter in color or a path with its directory dimmed without parsing every line up front.
+It returns one [row display](../reference/plugin-api/ui.md#row-display) per item, a string or a hashmap with spans, which can change the text as well as style it. Streamed rows go through it too, so a row can show a status letter in color or a path with its directory dimmed without parsing every line up front.
 
 The query still matches each item's display, `.` repeats a pick by it, and a binding still gets the payload.
 
@@ -264,10 +264,10 @@ The token `live-picker!` returns, which is also the one a binding gets, is for `
 
 When `.` repeats a `#:repeatable` command that asked the user to pick something, it hands the command the same pick without asking (see [Dot-repeat](commands.md#dot-repeat)):
 
-- A `picker!` pick, or a choice in a [`show-menu!`](../reference/plugin-api.md#other-ui-widgets) selection menu, is matched by its text in the list the command builds this time, so the second of two "foo" items stays the second. A `live-picker!` pick, or one from a `picker!` that got items after it opened (`#:pending`, `picker-push!`, `picker-source-spawn!`), reuses its original payload, which a configuration reload forgets.
+- A `picker!` pick, or a choice in a [`show-menu!`](../reference/plugin-api/ui.md#other-ui-widgets) selection menu, is matched by its text in the list the command builds this time, so the second of two "foo" items stays the second. A `live-picker!` pick, or one from a `picker!` that got items after it opened (`#:pending`, `picker-push!`, `picker-source-spawn!`), reuses its original payload, which a configuration reload forgets.
 - A picker is repeated through the binding of the key that closed it, called with the item it got the first time, without opening the picker.
   - Bindings that left the picker open (moving the selection, say) are not repeated.
   - The closing binding runs again in full, including whatever it did before its `picker-close!`, so call `picker-close!` before anything else.
   - A picker closed by anything but one of its bindings repeats only its `#:on-close`.
-- A pick in the list drawer of [`show-drawer-list!`](../reference/plugin-api.md#the-drawer) is never recorded, and its callback is not part of the change.
+- A pick in the list drawer of [`show-drawer-list!`](../reference/plugin-api/ui.md#the-drawer) is never recorded, and its callback is not part of the change.
 - `.` raises an error when the re-run can't find the picked item or a forgotten payload, or opens a picker whose keymap doesn't bind the key that closed it the first time.

@@ -2,7 +2,7 @@
 
 `core:stdlib` gives plugin authors small helpers that many plugins need: selections, directories, downloads and archives, git, system apps, command arguments, reports, word splitting, config validation, a picker keymap, buffers shown in a new tab or split, and batches of language server requests. Each one is a [script function](../writing-plugins/commands.md#sharing-functions) reached through `call!`, never a plain Scheme procedure. A script function may take an optional argument by position, where an editor function takes a keyword: each signature shows which.
 
-For lists, strings and files, use the procedures every script already has: [SRFI 1](https://srfi.schemers.org/srfi-1/srfi-1.html)'s `find` and `concatenate`, [SRFI 152](https://srfi.schemers.org/srfi-152/srfi-152.html)'s string procedures, and the [filesystem calls](plugin-api.md#filesystem-directories) `write-file!`, `remove-dir!`, `remove-file!`, `dir-entries` and `path-absolute?`.
+For lists, strings and files, use the procedures every script already has: [SRFI 1](https://srfi.schemers.org/srfi-1/srfi-1.html)'s `find` and `concatenate`, [SRFI 152](https://srfi.schemers.org/srfi-152/srfi-152.html)'s string procedures, and the [filesystem calls](plugin-api/files-and-processes.md#filesystem-directories) `write-file!`, `remove-dir!`, `remove-file!`, `dir-entries` and `path-absolute?`.
 
 ## Setup
 
@@ -21,7 +21,7 @@ For lists, strings and files, use the procedures every script already has: [SRFI
 | `stdlib/cursor-char-offset` | `(call! "stdlib/cursor-char-offset" sels)`{.sig} The char offset of the primary selection's cursor in `sels`, or `#f` |
 | `stdlib/primary-selection` | `(call! "stdlib/primary-selection" sels)`{.sig} The primary selection in `sels`, or `#f` |
 
-`sels` is the list of selections `(buffer-selections pane)` returns; read one selection with the [`selection-*` calls](plugin-api.md#buffers-panes-selections). All four return `#f` when `sels` is `#f`.
+`sels` is the list of selections `(buffer-selections pane)` returns; read one selection with the [`selection-*` calls](plugin-api/buffers.md). All four return `#f` when `sels` is `#f`.
 
 ## Directories
 
@@ -40,7 +40,7 @@ For lists, strings and files, use the procedures every script already has: [SRFI
 | `stdlib/find-extractor` | `(call! "stdlib/find-extractor" format)`{.sig} The program `stdlib/extract-archive!` runs for `format`, `"tar"` or `"zip"`, or `#f` when none is installed. Raises for any other format |
 | `stdlib/extract-archive!` | `(call! "stdlib/extract-archive!" format archive dir)`{.sig} Extract `archive`, a `"tar"` or `"zip"` archive, into `dir` (created if missing), and return the paths of the regular files under `dir`, each starting with `dir`. Raises if the archive holds a symlink pointing outside `dir` |
 
-`stdlib/download!` and `stdlib/extract-archive!` run their program in the terminal, so call them only from a command or function defined with `#:inline-output #t` (see [Commands](plugin-api.md#commands)). Anywhere else they raise. `verify-sha256!` and `find-extractor` work anywhere.
+`stdlib/download!` and `stdlib/extract-archive!` run their program in the terminal, so call them only from a command or function defined with `#:inline-output #t` (see [Commands](plugin-api/commands.md#commands)). Anywhere else they raise. `verify-sha256!` and `find-extractor` work anywhere.
 
 The digest and the archives use the platform's own tools: `shasum` on macOS, `sha256sum` on Linux and `certutil` on Windows, and `tar` or `unzip`. `tar` reads gzip-compressed archives too. On Windows, both kinds of archive are extracted with Windows' own `tar`.
 
@@ -130,7 +130,7 @@ The keymap's keys:
 What `place` does:
 
 - `(place target)` shows the buffer of `target`, a pane value, and returns the pane value showing it.
-- `(place target #:at loc)` also moves to `loc`, a location in that buffer in any form [`goto-location!`](plugin-api.md#going-to-a-location) takes.
+- `(place target #:at loc)` also moves to `loc`, a location in that buffer in any form [`goto-location!`](plugin-api/editing.md#going-to-a-location) takes.
 - It returns `#f` when it shows nothing: the pane is too small to split, or `loc`'s line has gone from its file.
 
 `picker-keymap` returns a hashmap, so a plugin changes or adds a key with `hashmap-set` (see [Custom pickers](../writing-plugins/input.md#custom-pickers)).
@@ -145,7 +145,7 @@ What `place` does:
 
 These are what `place` does for `Ctrl-t`, `Ctrl-v` and `Ctrl-s` in [`stdlib/picker-keymap`](#picker-keymap), for a command of your own that shows a buffer the same way.
 
-- With `#:at loc`, each also moves to `loc`, a location in that buffer in any form [`goto-location!`](plugin-api.md#going-to-a-location) takes, and returns `#f` when `loc`'s line has gone from its file.
+- With `#:at loc`, each also moves to `loc`, a location in that buffer in any form [`goto-location!`](plugin-api/editing.md#going-to-a-location) takes, and returns `#f` when `loc`'s line has gone from its file.
 - A split or tab opens on the buffer itself, so `:q` there on a read-only buffer closes the split or tab.
 
 ## Language server request batches

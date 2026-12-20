@@ -113,7 +113,7 @@ Use `(call! ...)` to run other commands from a plugin:
 
 `call!` runs any editor command, built in or defined by a script, and any [script function](#sharing-functions). The exceptions are `repeat-last-action` and `pipe`, which run only from a key. It activates the target's plugin on demand.
 
-To run a command the way pressing its key does, use [`run-command-as-key!`](../reference/plugin-api.md#commands) instead. It runs `repeat-last-action` and `pipe` too, and a command that takes a character or a pattern asks the user for it. The command runs once your code has returned, not during the call.
+To run a command the way pressing its key does, use [`run-command-as-key!`](../reference/plugin-api/commands.md#commands) instead. It runs `repeat-last-action` and `pipe` too, and a command that takes a character or a pattern asks the user for it. The command runs once your code has returned, not during the call.
 
 A built-in command needs a pane to run on, so `call!` of one raises while `init.scm` and the plugins loaded at startup run. Call it from a key binding, a hook or a command.
 
@@ -205,7 +205,7 @@ To make the following `(call! …)`s in a command body target a register, call `
 
 The prefix persists for the rest of the command body. The command passes its `count` on, so a count typed before its key repeats the paste.
 
-A register the user types before the command's key, as in `"5` and then the key, goes to the first `call!` that yanks, deletes, changes or pastes, whether the command body makes it or a callback of a question the command asks (see [Asking the User](input.md)): that of an `on-next-char!`, a `prompt!` or a [`show-menu!`](../reference/plugin-api.md#other-ui-widgets) selection menu, or a picker's `#:on-close`.
+A register the user types before the command's key, as in `"5` and then the key, goes to the first `call!` that yanks, deletes, changes or pastes, whether the command body makes it or a callback of a question the command asks (see [Asking the User](input.md)): that of an `on-next-char!`, a `prompt!` or a [`show-menu!`](../reference/plugin-api/ui.md#other-ui-widgets) selection menu, or a picker's `#:on-close`.
 
 The black hole register (`"b"`) discards a selection without touching the kill ring or clipboard, for a command that throws text away as a side effect:
 
@@ -231,7 +231,7 @@ An editor command that `.` should repeat takes `#:repeatable #t`. `define-typed-
 
 `.` repeats a `#:repeatable` command with its first run's `count`, `0` included, unless you type a count before `.`.
 
-When the command asks the user for something, `.` hands it the same answer instead of asking, and the command decides again what to do with it. The questions are those of [Asking the User](input.md) (`on-next-char!`, `prompt!`, `picker!`, `live-picker!`) and the selection menu of [`show-menu!`](../reference/plugin-api.md#other-ui-widgets). This covers questions its callbacks ask, and a `#:repeatable` command bound to an Insert-mode key.
+When the command asks the user for something, `.` hands it the same answer instead of asking, and the command decides again what to do with it. The questions are those of [Asking the User](input.md) (`on-next-char!`, `prompt!`, `picker!`, `live-picker!`) and the selection menu of [`show-menu!`](../reference/plugin-api/ui.md#other-ui-widgets). This covers questions its callbacks ask, and a `#:repeatable` command bound to an Insert-mode key.
 
 - Anything else that asks the user while a change is recorded (a non-repeatable command bound in Insert mode, a hook, a timer) ends the change there: `.` repeats only what came before.
 - `.` raises an error when the re-run asks for something different or more than the first run did.

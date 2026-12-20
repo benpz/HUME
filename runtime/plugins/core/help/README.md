@@ -70,8 +70,8 @@ span in the label.
 ### Lookup
 
 The index is built on the first lookup and kept for the session. It reads the pages of
-`manual/reference/` and `manual/core-plugins/`; guide pages repeat names in their own
-tables and stay out. These are the rules a manual page follows for its names to be found:
+`manual/reference/`, `manual/reference/plugin-api/` and `manual/core-plugins/`; guide pages
+repeat names in their own tables and stay out. These are the rules a manual page follows for its names to be found:
 
 1. **A name is defined by a table row:** a code span in the row's first cell, which is
    the block's marker. A row may define several: aliases share the cell separated by

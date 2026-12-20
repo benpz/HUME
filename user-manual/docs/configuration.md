@@ -212,7 +212,7 @@ Binding an Insert-mode key replaces its behaviour outright. `insert-key!` lets a
 (bind-key! 'insert "tab" "tab-or-complete")
 ```
 
-`letter-before-cursor?` is a helper you write yourself, not an editor function. See [Insert keys](reference/plugin-api.md#insert-keys) in the Plugin API.
+`letter-before-cursor?` is a helper you write yourself, not an editor function. See [Insert keys](reference/plugin-api/editing.md#insert-keys) in the Plugin API.
 
 `.` runs an Insert-mode key's binding again at the new cursor. See [Dot-repeat](writing-plugins/commands.md#dot-repeat) for how it treats a binding that asks you for something.
 

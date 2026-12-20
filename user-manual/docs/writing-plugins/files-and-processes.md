@@ -27,7 +27,7 @@ Install or overwrite files only under `(data-dir)`, unless you have a specific r
   (write-file! (notes-file) text))
 ```
 
-A file that can't be read or written raises an error (see [Errors](../scripting.md#errors)). [Filesystem & directories](../reference/plugin-api.md#filesystem-directories) lists every call.
+A file that can't be read or written raises an error (see [Errors](../scripting.md#errors)). [Filesystem & directories](../reference/plugin-api/files-and-processes.md#filesystem-directories) lists every call.
 
 Before writing a helper of your own, check [Standard Library](../reference/standard-library.md): its directory and git commands cover what plugins need most often (sorted subdirectory listing, git work-tree detection and repo-root resolution).
 
@@ -75,4 +75,4 @@ These four are the only way to run a program, and none of them writes to a progr
 
 A command that fails to start or exits non-zero still calls `callback` instead of raising, so there's one place to handle the outcome.
 
-`spawn-async!` returns a job: `(cancel-async! job)` kills the command and discards its callback. That helps when a newer run supersedes an older one still running, such as a debounced action from a hook that fires on every keystroke. [Async & subprocesses](../reference/plugin-api.md#async-subprocesses) has the result's keys and the output limits.
+`spawn-async!` returns a job: `(cancel-async! job)` kills the command and discards its callback. That helps when a newer run supersedes an older one still running, such as a debounced action from a hook that fires on every keystroke. [Async & subprocesses](../reference/plugin-api/files-and-processes.md#async-subprocesses) has the result's keys and the output limits.

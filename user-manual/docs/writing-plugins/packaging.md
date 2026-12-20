@@ -76,7 +76,7 @@ The user's `#:config` belongs to the plugin as a whole, and `(plugin-config)` re
 
 ## Configuring a plugin
 
-Configuration comes only from the user's `load-plugin!`, as `#:config`: a manifest or `declare-plugin!` takes none. `(plugin-config)` returns that hashmap, with symbol keys such as `'disable-binding`, or an empty one if nothing was passed. It works in your plugin's code: its body, and every command, hook and callback it defines ([Plugin lifecycle](../reference/plugin-api.md#plugin-lifecycle)).
+Configuration comes only from the user's `load-plugin!`, as `#:config`: a manifest or `declare-plugin!` takes none. `(plugin-config)` returns that hashmap, with symbol keys such as `'disable-binding`, or an empty one if nothing was passed. It works in your plugin's code: its body, and every command, hook and callback it defines ([Plugin lifecycle](../reference/plugin-api/plugins.md#plugin-lifecycle)).
 
 Read it with `core:stdlib`'s config helpers rather than raw `hashmap-contains?` and `hashmap-ref`. They default a missing key, and raise an error naming your plugin and the offending key if the value has the wrong type:
 
@@ -106,4 +106,4 @@ This check fails at load time (startup or `:reload-config`) and names what's mis
 
 `(declared-plugins)` includes a plugin that is named but not installed, which `:plugin-status` shows as `absent`. A dependency declared with a narrower list than its own manifest may not provide the command you call, and the `call!` then raises the same way.
 
-Don't check `(loaded-plugins)` for this: it lists a plugin only once its `plugin.scm` has loaded, so a dependency with a manifest is missing from it until something wakes it ([Plugin lifecycle](../reference/plugin-api.md#plugin-lifecycle)).
+Don't check `(loaded-plugins)` for this: it lists a plugin only once its `plugin.scm` has loaded, so a dependency with a manifest is missing from it until something wakes it ([Plugin lifecycle](../reference/plugin-api/plugins.md#plugin-lifecycle)).

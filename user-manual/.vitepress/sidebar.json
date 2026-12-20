@@ -235,7 +235,54 @@
       },
       {
         "text": "Plugin API",
-        "link": "/reference/plugin-api"
+        "link": "/reference/plugin-api",
+        "collapsed": false,
+        "items": [
+          {
+            "text": "Plugins & Versions",
+            "link": "/reference/plugin-api/plugins"
+          },
+          {
+            "text": "Commands & Keys",
+            "link": "/reference/plugin-api/commands"
+          },
+          {
+            "text": "Hooks & Timers",
+            "link": "/reference/plugin-api/hooks"
+          },
+          {
+            "text": "Settings & Messages",
+            "link": "/reference/plugin-api/settings"
+          },
+          {
+            "text": "Buffers, Panes & Selections",
+            "link": "/reference/plugin-api/buffers"
+          },
+          {
+            "text": "Editing & Text",
+            "link": "/reference/plugin-api/editing"
+          },
+          {
+            "text": "Languages & Syntax",
+            "link": "/reference/plugin-api/languages"
+          },
+          {
+            "text": "Diagnostics & Decorations",
+            "link": "/reference/plugin-api/decorations"
+          },
+          {
+            "text": "Completion",
+            "link": "/reference/plugin-api/completion"
+          },
+          {
+            "text": "Pickers & Widgets",
+            "link": "/reference/plugin-api/ui"
+          },
+          {
+            "text": "Files & Processes",
+            "link": "/reference/plugin-api/files-and-processes"
+          }
+        ]
       },
       {
         "text": "Language Server API",

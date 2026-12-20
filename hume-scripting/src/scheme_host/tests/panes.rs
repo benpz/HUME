@@ -61,6 +61,17 @@ fn the_manual_marks_every_procedure_that_needs_a_shown_or_focused_pane() {
 
     let pages = [
         include_str!("../../../../user-manual/docs/reference/plugin-api.md"),
+        include_str!("../../../../user-manual/docs/reference/plugin-api/plugins.md"),
+        include_str!("../../../../user-manual/docs/reference/plugin-api/commands.md"),
+        include_str!("../../../../user-manual/docs/reference/plugin-api/hooks.md"),
+        include_str!("../../../../user-manual/docs/reference/plugin-api/settings.md"),
+        include_str!("../../../../user-manual/docs/reference/plugin-api/buffers.md"),
+        include_str!("../../../../user-manual/docs/reference/plugin-api/editing.md"),
+        include_str!("../../../../user-manual/docs/reference/plugin-api/languages.md"),
+        include_str!("../../../../user-manual/docs/reference/plugin-api/decorations.md"),
+        include_str!("../../../../user-manual/docs/reference/plugin-api/completion.md"),
+        include_str!("../../../../user-manual/docs/reference/plugin-api/ui.md"),
+        include_str!("../../../../user-manual/docs/reference/plugin-api/files-and-processes.md"),
         include_str!("../../../../user-manual/docs/reference/lsp-api.md"),
     ];
     let mut marked = BTreeMap::new();

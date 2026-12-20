@@ -161,8 +161,17 @@ The current revision
 Move the rows down
 ";
 
+const BUFFERS: &str = "# Buffers, Panes & Selections
+
+## Buffer text
+
+#### `buffer-text`
+
+The buffer's text
+";
+
 /// Every name the fixture defines, each place counted once.
-const NAMES: usize = 24;
+const NAMES: usize = 25;
 
 struct Help {
     ed: Editor,
@@ -195,6 +204,7 @@ fn help_editor_on(mut ed: Editor, cols: u16, rows: u16, manual: bool) -> Help {
             ("reference/default-keys.md", DEFAULT_KEYS),
             ("reference/editor-commands.md", EDITOR_COMMANDS),
             ("core-plugins/demo.md", DEMO),
+            ("reference/plugin-api/buffers.md", BUFFERS),
         ] {
             let path = root.join(path);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -272,6 +282,16 @@ fn a_name_and_its_alias_land_on_the_same_row() {
     );
     assert_eq!(shown(&h.ed), COMMAND_MODE);
     assert_eq!(cursor_line(&h.ed), row);
+}
+
+#[test]
+fn a_name_on_a_plugin_api_page_is_found() {
+    let mut h = help_editor("-[a]>bc\n", 200, 61, true);
+
+    help(&mut h.ed, ":help buffer-text");
+
+    assert_eq!(shown(&h.ed), BUFFERS, "{:?}", error_log(&h.ed));
+    assert_eq!(cursor_line(&h.ed), line_of(BUFFERS, "#### `buffer-text`"));
 }
 
 #[test]
