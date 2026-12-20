@@ -262,9 +262,10 @@ impl Editor {
     ) -> Option<Result<CompletionOverlays, NoBox>> {
         // The menu anchor is ranked against one text and reads as absent
         // once the text moves, until the next settle-time
-        // `reconcile_completion` pass re-ranks (`event/pump.rs`). A pane
-        // switch can leave the session on a buffer that isn't the one on
-        // screen in that same window; the buffer check below covers it.
+        // `reconcile_completion` pass re-ranks (`event/pump.rs`). The
+        // session's buffer is the focused pane's, so the anchor places in
+        // that pane: every focus move or buffer switch ends the session
+        // (`focus.rs`).
         let (_, bid) = self.state.input.completion_owner()?;
         let session = self.state.input.buffer_completion()?;
         let anchor = session.menu_anchor(self.state.buffers.get(bid).text())?;
