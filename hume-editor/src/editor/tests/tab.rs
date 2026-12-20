@@ -467,7 +467,9 @@ fn tabmove(ed: &mut Editor, arg: &str) -> Result<Vec<TabId>, CommandError> {
 
 #[test]
 fn tabmove_moves_the_current_tab_to_a_position_or_by_places() {
-    let cases: &[(usize, &str, fn([TabId; 3]) -> [TabId; 3])] = &[
+    /// The tab order `:tabmove` leaves, from the order before it.
+    type Reorder = fn([TabId; 3]) -> [TabId; 3];
+    let cases: &[(usize, &str, Reorder)] = &[
         (2, "1", |[a, b, c]| [c, a, b]),
         (2, "2", |[a, b, c]| [a, c, b]),
         (2, "3", |[a, b, c]| [a, b, c]),
