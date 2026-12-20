@@ -385,7 +385,7 @@ impl CursorHost for NullHost {
     fn buffer_selections(&self, _pane: ShownHandle) -> Result<Vec<SelectionInfo>, String> {
         Err("NullHost: buffer_selections not available".into())
     }
-    fn symbol_under_cursor(&self, _pane: ShownHandle) -> Result<String, String> {
+    fn symbol_under_cursor(&self, _pane: ShownHandle) -> Result<Option<String>, String> {
         Err("NullHost: symbol_under_cursor not available".into())
     }
     fn selections_linewise(&self, _pane: ShownHandle) -> Result<bool, String> {

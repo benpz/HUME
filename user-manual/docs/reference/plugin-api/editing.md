@@ -119,11 +119,11 @@ Reading a register nothing was written to answers `#f`.
 
 | Call | Effect |
 |------|--------|
-| `diff-lines` | `(diff-lines old-text new-text)`{.sig} A hashmap whose `'hunks` are the line-level hunks where `old-text` and `new-text` differ. See [Line hunks](#line-hunks) |
+| `diff-lines` | `(diff-lines old-text new-text)`{.sig} The line-level hunks where `old-text` and `new-text` differ, as a list. See [Line hunks](#line-hunks) |
 | `diff-buffer-lines` | `(diff-buffer-lines buffer ref-text)`{.sig} Same, with `ref-text` as the old side and the buffer's current unsaved content as the new side, faster than passing `(buffer-text buffer)` to `diff-lines` |
-| `buffer-revision-diff` | `(buffer-revision-diff buffer id)`{.sig} A hashmap whose `'hunks` are those between revision `id` of the buffer's undo history (a number from `buffer-undo-tree`), as the old side, and the buffer's current content. Raises when the buffer has no such revision |
-| `buffer-changes-since` | `(buffer-changes-since buffer generation)`{.sig} The hunks from the buffer's text when `generation` (a `buffer-generation` value of the same buffer) was read, as the old side, to its current text, as a bare list of hunks; `#f` when HUME can't say what changed. Raises for another buffer's value |
-| `diff-words` | `(diff-words old-text new-text)`{.sig} A hashmap whose `'hunks` are the word-level hunks within a single changed line. See [Word hunks](#word-hunks) |
+| `buffer-revision-diff` | `(buffer-revision-diff buffer id)`{.sig} The line hunks between revision `id` of the buffer's undo history (a number from `buffer-undo-tree`), as the old side, and the buffer's current content. Raises when the buffer has no such revision |
+| `buffer-changes-since` | `(buffer-changes-since buffer generation)`{.sig} The hunks from the buffer's text when `generation` (a `buffer-generation` value of the same buffer) was read, as the old side, to its current text; `#f` when HUME can't say what changed. Raises for another buffer's value |
+| `diff-words` | `(diff-words old-text new-text)`{.sig} The word-level hunks within a single changed line, as a list. See [Word hunks](#word-hunks) |
 
 ### Line hunks
 

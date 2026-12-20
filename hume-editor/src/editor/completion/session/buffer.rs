@@ -634,7 +634,7 @@ impl BufferSession {
         &self,
         n: usize,
         sources: &SourceRegistry,
-    ) -> Vec<serde_json::Value> {
+    ) -> Vec<hume_scripting::host::RankedCompletion> {
         self.core.top(n, sources)
     }
 

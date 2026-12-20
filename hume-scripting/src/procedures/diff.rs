@@ -8,7 +8,6 @@ use crate::ScriptValue;
 use crate::host::BufferReads;
 use crate::ids::BufferGeneration;
 use crate::procedures::buffers::live_text;
-use crate::procedures::text::hunks_value;
 use crate::run_state::RunState;
 
 /// The hunks that turn `ref_text` into `bid`'s live text, as every
@@ -19,7 +18,7 @@ pub(crate) fn diff_buffer_lines(
     ref_text: &str,
 ) -> Result<ScriptValue, String> {
     let live = live_text(buffers, bid)?;
-    Ok(hunks_value(text_hunks(
+    Ok(ScriptValue::Hunks(text_hunks(
         &BufferContent::from(ref_text),
         &live.content(),
     )))
@@ -33,7 +32,7 @@ pub(crate) fn buffer_revision_diff(
     revision: usize,
 ) -> Result<ScriptValue, String> {
     let hunks = run.host.live()?.diff()?.revision_diff(bid, revision)?;
-    Ok(hunks_value(hunks))
+    Ok(ScriptValue::Hunks(hunks))
 }
 
 /// The hunks that turn the text of `generation` into `bid`'s live text, `#f`

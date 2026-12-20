@@ -329,14 +329,13 @@ fn a_string_is_fitted_at_the_named_end_and_a_bad_end_is_refused() {
 }
 
 #[test]
-fn a_line_diff_is_a_hashmap_of_hunks_with_hand_counted_lines() {
+fn a_line_diff_is_a_list_of_hunks_with_hand_counted_lines() {
     let mut host = libraries_host();
     holds(
         &mut host,
-        r#"(let* ((result (diff-lines "a\nlet x = 1;\nc\n" "a\nlet y = 1;\nc\n"))
-                  (hunks (hashmap-ref result 'hunks))
+        r#"(let* ((hunks (diff-lines "a\nlet x = 1;\nc\n" "a\nlet y = 1;\nc\n"))
                   (hunk (car hunks)))
-             (and (hashmap? result)
+             (and (list? hunks)
                   (= (length hunks) 1)
                   (= (hashmap-ref hunk 'old-start-line) 1)
                   (= (hashmap-ref hunk 'old-end-line) 2)
@@ -362,7 +361,7 @@ fn a_word_diff_lists_the_changed_words_with_char_offsets_and_texts() {
     let mut host = libraries_host();
     holds(
         &mut host,
-        r#"(let* ((hunks (hashmap-ref (diff-words "a b c" "a x c") 'hunks))
+        r#"(let* ((hunks (diff-words "a b c" "a x c"))
                   (hunk (car hunks)))
              (and (= (length hunks) 1)
                   (= (hashmap-ref hunk 'old-start-char) 2)
@@ -374,7 +373,7 @@ fn a_word_diff_lists_the_changed_words_with_char_offsets_and_texts() {
     );
     holds(
         &mut host,
-        r#"(let ((hunk (car (hashmap-ref (diff-words "a c" "a b c") 'hunks))))
+        r#"(let ((hunk (car (diff-words "a c" "a b c"))))
              (and (= (hashmap-ref hunk 'old-start-char) 2)
                   (= (hashmap-ref hunk 'old-end-char) 2)
                   (= (hashmap-ref hunk 'new-end-char) 4)
@@ -384,7 +383,7 @@ fn a_word_diff_lists_the_changed_words_with_char_offsets_and_texts() {
     // A pure deletion: the new side is empty.
     holds(
         &mut host,
-        r#"(let ((hunk (car (hashmap-ref (diff-words "a big c" "a c") 'hunks))))
+        r#"(let ((hunk (car (diff-words "a big c" "a c"))))
              (and (= (hashmap-ref hunk 'old-start-char) 2)
                   (= (hashmap-ref hunk 'old-end-char) 6)
                   (= (hashmap-ref hunk 'new-start-char) 2)
@@ -392,10 +391,7 @@ fn a_word_diff_lists_the_changed_words_with_char_offsets_and_texts() {
                   (string=? (hashmap-ref hunk 'old-text) "big ")
                   (string=? (hashmap-ref hunk 'new-text) "")))"#,
     );
-    holds(
-        &mut host,
-        r#"(null? (hashmap-ref (diff-words "a b" "a b") 'hunks))"#,
-    );
+    holds(&mut host, r#"(null? (diff-words "a b" "a b"))"#);
 }
 
 #[test]

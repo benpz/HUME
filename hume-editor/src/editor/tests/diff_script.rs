@@ -18,7 +18,7 @@ fn diff_lines_returns_zero_based_hunk_hashmaps() {
         &mut ed,
         bare_host(&Dirs::none()),
         tmp.path(),
-        r#"(equal? (hashmap-ref (diff-lines "a\nb\nc\n" "a\nB\nc\n") 'hunks)
+        r#"(equal? (diff-lines "a\nb\nc\n" "a\nB\nc\n")
                    (list (hashmap (make-default-comparator) 'old-start-line 1 'old-end-line 2 'new-start-line 1 'new-end-line 2
                               'old-lines (list "b") 'new-lines (list "B")
                               'words (hashmap (make-default-comparator) 'old (list) 'new (list)))))"#,
@@ -40,7 +40,7 @@ fn diff_buffer_lines_diffs_the_live_buffer_against_the_ref() {
         &mut ed,
         bare_host(&Dirs::none()),
         tmp.path(),
-        r#"(equal? (hashmap-ref (diff-buffer-lines bid "a\nB\nc\n") 'hunks)
+        r#"(equal? (diff-buffer-lines bid "a\nB\nc\n")
                    (list (hashmap (make-default-comparator) 'old-start-line 1 'old-end-line 2 'new-start-line 1 'new-end-line 2
                               'old-lines (list "B") 'new-lines (list "b")
                               'words (hashmap (make-default-comparator) 'old (list) 'new (list)))))"#,
@@ -76,7 +76,7 @@ fn diff_buffer_lines_on_a_stale_bid_raises_invalid_buffer_id() {
             r#"(define-typed-command! "probe" "" (lambda ()
                  (define b (open-buffer! {scratch_str}))
                  (close-buffer! b)
-                 (hashmap-ref (diff-buffer-lines b "a\nb\n") 'hunks)))"#
+                 (diff-buffer-lines b "a\nb\n")))"#
         ),
         tmp.path(),
     );
@@ -109,7 +109,7 @@ fn buffer_revision_diff_returns_hunks_with_word_spans() {
         &mut ed,
         bare_host(&Dirs::none()),
         tmp.path(),
-        r#"(equal? (hashmap-ref (buffer-revision-diff bid 0) 'hunks)
+        r#"(equal? (buffer-revision-diff bid 0)
                    (list (hashmap (make-default-comparator) 'old-start-line 0 'old-end-line 1 'new-start-line 0 'new-end-line 1
                               'old-lines (list "abc") 'new-lines (list "bc")
                               'words (hashmap (make-default-comparator) 'old (list (hashmap (make-default-comparator) 'line 0 'start-char-col 0 'end-char-col 1))
@@ -133,7 +133,7 @@ fn buffer_revision_diff_keeps_words_when_a_span_covers_its_line() {
     let verdict = log_probe(
         &mut ed,
         tmp.path(),
-        r#"(if (equal? (hashmap-ref (buffer-revision-diff bid 0) 'hunks)
+        r#"(if (equal? (buffer-revision-diff bid 0)
                        (list (hashmap (make-default-comparator) 'old-start-line 0 'old-end-line 1 'new-start-line 0 'new-end-line 1
                                   'old-lines (list "a") 'new-lines (list "")
                                   'words (hashmap (make-default-comparator) 'old (list) 'new (list)))))
@@ -154,7 +154,7 @@ fn buffer_revision_diff_on_an_unknown_revision_raises() {
     install_source(
         &mut ed,
         bare_host(&Dirs::none()),
-        r#"(define-typed-command! "probe" "" (lambda (bid) (hashmap-ref (buffer-revision-diff bid 99) 'hunks)))"#,
+        r#"(define-typed-command! "probe" "" (lambda (bid) (buffer-revision-diff bid 99)))"#,
         tmp.path(),
     );
     type_cmd(&mut ed, ":probe");
@@ -253,15 +253,15 @@ fn buffer_changes_since_with_another_buffers_generation_raises() {
     );
 }
 
-/// `diff-words` returns a hashmap of `'hunks`, each hunk a hashmap of char
-/// offsets and texts.
+/// `diff-words` returns a list of hunks, each a hashmap of char offsets and
+/// texts.
 ///
 /// This is the one test of the whole shape registered at the Scheme
 /// boundary. Offsets worked out by hand from `split_word_bounds()`'s
 /// tokenization of "foo bar" (`"foo"`, `" "`, `"bar"`/`"baz"`: offsets
 /// `0,3,4,7`).
 #[test]
-fn diff_words_returns_a_hunks_hashmap() {
+fn diff_words_returns_a_list_of_hunks() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[a]>\n");
 
@@ -270,8 +270,8 @@ fn diff_words_returns_a_hunks_hashmap() {
         bare_host(&Dirs::none()),
         tmp.path(),
         r#"(equal? (diff-words "foo bar" "foo baz")
-                   (hashmap (make-default-comparator) 'hunks (list (hashmap (make-default-comparator) 'old-start-char 4 'old-end-char 7 'new-start-char 4 'new-end-char 7
-                                        'old-text "bar" 'new-text "baz"))))"#,
+                   (list (hashmap (make-default-comparator) 'old-start-char 4 'old-end-char 7 'new-start-char 4 'new-end-char 7
+                                 'old-text "bar" 'new-text "baz")))"#,
     );
     assert!(fired, "diff-words must return the expected hunk/pair shape");
 }
@@ -289,7 +289,7 @@ fn diff_lines_words_follow_the_edit_across_uneven_sides() {
         &mut ed,
         bare_host(&Dirs::none()),
         tmp.path(),
-        r##"(equal? (hashmap-ref (car (hashmap-ref (diff-lines "# h\n\nkeep one two\n" "keep two\n") 'hunks)) 'words)
+        r##"(equal? (hashmap-ref (car (diff-lines "# h\n\nkeep one two\n" "keep two\n")) 'words)
                    (hashmap (make-default-comparator) 'old (list (hashmap (make-default-comparator) 'line 2 'start-char-col 5 'end-char-col 9)) 'new (list)))"##,
     );
     assert!(
@@ -311,7 +311,7 @@ fn diff_buffer_lines_words_are_absolute_lines_and_new_text_offsets() {
         &mut ed,
         bare_host(&Dirs::none()),
         tmp.path(),
-        r#"(equal? (hashmap-ref (car (hashmap-ref (diff-buffer-lines bid "a\nfoo baz\n") 'hunks)) 'words)
+        r#"(equal? (hashmap-ref (car (diff-buffer-lines bid "a\nfoo baz\n")) 'words)
                    (hashmap (make-default-comparator) 'old (list (hashmap (make-default-comparator) 'line 1 'start-char-col 4 'end-char-col 7))
                          'new (list (hashmap (make-default-comparator) 'start-char 6 'end-char 9))))"#,
     );

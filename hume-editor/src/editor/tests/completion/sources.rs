@@ -911,7 +911,7 @@ fn top_carries_the_contributing_source_name() {
             "{}\n{}",
             completion_source("test-source", &completion_labels(&["x"]), ""),
             r#"(define-command! "src" "" (lambda ()
-                 (log! 'info (hashmap-ref (car (completion-top 1)) "source"))))"#
+                 (log! 'info (hashmap-ref (car (completion-top 1)) 'source))))"#
         ),
     );
     ed.execute_keymap_command("src", Count::UNTYPED, false);

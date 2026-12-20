@@ -31,7 +31,7 @@ Each `diagnostics-for-buffer` entry is a hashmap with:
 - `'start-line`, and `'end-line`, one past the last line the diagnostic touches;
 - `'grapheme-col`: the 0-based column, counted in characters as you see them;
 - `'severity` (`'error`, `'warning`, `'info`, or `'hint`) and `'severity-rank`, a number from `0` for an error to `3` for a hint;
-- `'message`, a string, and `'code` and `'source`, each a string, or the symbol `null` when the diagnostic has none;
+- `'message`, a string, and `'code` and `'source`, each a string, or `#f` when the diagnostic has none;
 - `'raw`, a JSON handle onto the diagnostic as the server sent it, and `'server`, the server that published it.
 
 [Hooks](../../writing-plugins/hooks.md) shows `diagnostics-for-buffer` and the hook that feeds it.

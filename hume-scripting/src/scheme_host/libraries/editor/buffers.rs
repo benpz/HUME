@@ -625,7 +625,7 @@ fn symbol_under_cursor(
     let pane = decode::shown_pane(heap, ctx, arguments[0], "pane")?;
     let symbol = buffers::symbol_under_cursor(ctx.host.live().map_err(raise)?.cursor(), pane)
         .map_err(raise)?;
-    Ok(convert::string(heap, symbol))
+    Ok(string_or_absent(heap, symbol))
 }
 
 /// `(buffer-undo-tree buffer)`: see [`buffers::buffer_undo_tree`].

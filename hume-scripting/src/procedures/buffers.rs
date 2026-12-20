@@ -436,11 +436,12 @@ pub(crate) fn selections_charwise(
     cursor.selections_charwise(pane)
 }
 
-/// The symbol under the primary cursor of `pane`'s pane.
+/// The symbol under the primary cursor of `pane`'s pane, `None` when the
+/// cursor is on no word character.
 pub(crate) fn symbol_under_cursor(
     cursor: &mut dyn CursorHost,
     pane: ShownHandle,
-) -> Result<String, String> {
+) -> Result<Option<String>, String> {
     cursor.symbol_under_cursor(pane)
 }
 

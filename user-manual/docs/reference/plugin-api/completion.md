@@ -26,7 +26,7 @@ All answers are ranked together in one menu, each against its own source's token
 | `shell/fish-parse`<br>`shell/fish-write`<br>`shell/pwsh-parse`<br>`shell/pwsh-write`<br>`shell/cmd-parse`<br>`shell/cmd-write` | The same two procedures for the shipped fish, PowerShell and `cmd` dialects |
 | `set-completion-triggers!` | `(set-completion-triggers! language source chars)`{.sig} Characters, a list of chars like `'(#\.)`, that invoke `'buffer` source `source` when typed in a `language` buffer. Replaces the previous set; `'()` removes it. An unknown `source` is reported in the message log |
 | `set-hook-triggers!` | `(set-hook-triggers! language source chars)`{.sig} Characters that fire the `on-trigger-char` hook, tagged `source`, when typed in a `language` buffer, for features other than completion such as signature help. Replaces the previous set; `'()` removes it |
-| `completion-top` | `(completion-top n)`{.sig} The top `n` ranked items of the open menu, each carrying its `source` |
+| `completion-top` | `(completion-top n)`{.sig} The top `n` ranked items of the open menu, each a hashmap of `'label`, `'kind`, `'detail` and `'source`, the name of the source that offered it. `'kind` and `'detail` are `#f` for an item with none |
 | `completion-accept!` | `(completion-accept! idx)`{.sig} Accept item `idx` in `completion-top`'s ranked order, firing the `on-completion-accept` hook. Raises when no Insert-mode completion menu is open |
 | `completion-dismiss!` | `(completion-dismiss!)`{.sig} Close the open menu; a no-op if none is open |
 
@@ -50,7 +50,7 @@ All answers are ranked together in one menu, each against its own source's token
 A source answers request `id` by calling `completion-emit!` with it, at once or later from a callback. Each of `items` is one of:
 
 - a string, an item with only a label;
-- a hashmap with the keys of an LSP `CompletionItem` as symbols: `'label`, which is required, and any of `'detail`, `'insertText`, `'filterText`, `'sortText`, `'kind` and `'documentation`;
+- a hashmap with the fields of an LSP `CompletionItem` as string keys: `"label"`, which is required, and any of `"detail"`, `"insertText"`, `"filterText"`, `"sortText"`, `"kind"` and `"documentation"`;
 - a server's whole `textDocument/completion` response, as `lsp-request!` or `lsp-request-all!` delivered it.
 
 `completion-emit!` takes:

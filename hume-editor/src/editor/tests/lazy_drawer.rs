@@ -555,7 +555,7 @@ fn a_render_proc_can_diff_a_buffer() {
         tmp.path(),
         "(iota 2)",
         r#"(lambda (rows budget)
-             (let ([hunks (hashmap-ref (diff-buffer-lines (focused-pane) "xbc\n") 'hunks)])
+             (let ([hunks (diff-buffer-lines (focused-pane) "xbc\n")])
                (map (lambda (k) (string-append "hunks " (number->string (length hunks))))
                     rows)))"#,
     );

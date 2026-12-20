@@ -68,7 +68,6 @@ pub(super) fn script_value(heap: &mut Heap, value: ScriptValue) -> Value {
         ScriptValue::Doc(DocSpan::Pos(pos)) => heap.alloc_opaque(pos),
         ScriptValue::Doc(DocSpan::Range(range)) => heap.alloc_opaque(range),
         ScriptValue::Json { value, origin } => crossing(heap, cross_root(&value, origin)),
-        ScriptValue::Null => Value::Symbol(heap.intern("null")),
         ScriptValue::Token(token) => Value::Fixnum(token.raw() as i64),
         ScriptValue::LspErr {
             kind,

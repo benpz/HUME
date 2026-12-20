@@ -13,21 +13,21 @@ A plugin can feed the completion menu by registering a *source*: a procedure the
 
 Press `Ctrl-Space` after typing `FI` and `FIXME` is offered alongside every other source's answers. The source can ignore `prefix`, the word being typed: the editor filters and ranks the items against it, and replaces it with the item you accept. An empty list means the source has nothing to offer.
 
-A bare string is shorthand for an item with only a label. For more control, pass a hashmap whose keys are those of an LSP `CompletionItem`, as symbols:
+A bare string is shorthand for an item with only a label. For more control, pass a hashmap whose keys are the field names of an LSP `CompletionItem`, as strings:
 
 - `label`: required.
 - `detail`, such as a type or signature: shown in the documentation box described below.
 - `insertText`: what accepting the item inserts (default: the label).
 - `filterText` and `sortText`: change what the typed text is matched and tie-broken against.
 - `kind`: an LSP `CompletionItemKind` number.
-- `documentation`: a string, or a hashmap of `'kind` and `'value` such as `(hash 'kind "markdown" 'value text)`, shown below `detail` in a box beside the menu while the item is highlighted. `'kind "plaintext"` shows it as plain text.
+- `documentation`: a string, or a hashmap of `"kind"` and `"value"` such as `(hash "kind" "markdown" "value" text)`, shown below `detail` in a box beside the menu while the item is highlighted. `"kind" "plaintext"` shows it as plain text.
 
 ```scheme
 (register-completion-source! "todo-markers"
   (lambda (id pane prefix)
     (completion-emit! id
-      (list (hash 'label "TODO" 'detail "work left to do" 'insertText "TODO: ")
-            (hash 'label "FIXME" 'detail "known bug" 'insertText "FIXME: "))))
+      (list (hash "label" "TODO" "detail" "work left to do" "insertText" "TODO: ")
+            (hash "label" "FIXME" "detail" "known bug" "insertText" "FIXME: "))))
   #:target 'buffer)
 ```
 
@@ -39,15 +39,15 @@ Give each item its documentation with the rest of the item: only a language serv
 (register-completion-source! "todo-markers"
   (lambda (id pane prefix)
     (completion-emit! id
-      (list (hash 'label "TODO"
-                  'detail "work left to do"
-                  'insertText "TODO: "
-                  'documentation (hash 'kind "markdown"
-                                       'value "Marks *unfinished* work.\n\nSearch for it before a release."))
-            (hash 'label "NOTE"
-                  'detail "remark for readers"
-                  'insertText "NOTE: "
-                  'documentation "Explains something the code alone does not."))))
+      (list (hash "label" "TODO"
+                  "detail" "work left to do"
+                  "insertText" "TODO: "
+                  "documentation" (hash "kind" "markdown"
+                                        "value" "Marks *unfinished* work.\n\nSearch for it before a release."))
+            (hash "label" "NOTE"
+                  "detail" "remark for readers"
+                  "insertText" "NOTE: "
+                  "documentation" "Explains something the code alone does not."))))
   #:target 'buffer)
 ```
 
@@ -120,7 +120,7 @@ Two more options are for a `'minibuf` source registered with `#:match 'delegated
   - `#f` inserts nothing, and the first `Tab` only opens the menu.
   - Name the text, or send `#f`, when the insert texts have a syntax of their own, like quoted shell words, whose shared start is not something to put on the line.
 
-The `items` list can also hold a server's whole `textDocument/completion` response, as [`lsp-request!` or `lsp-request-all!`](../reference/lsp-api.md#requests) delivered it; its items join the others. Any entry that is not a string, a hashmap with a `'label`, or such a response is an error.
+The `items` list can also hold a server's whole `textDocument/completion` response, as [`lsp-request!` or `lsp-request-all!`](../reference/lsp-api.md#requests) delivered it; its items join the others. Any entry that is not a string, a hashmap with a `"label"`, or such a response is an error.
 
 ## Shell dialects
 

@@ -28,7 +28,7 @@
 (define (undotree/draw-diff! pane node)
   (let ([parent (hashmap-ref node 'parent)])
     (call! undotree/diff-command pane undotree/*source*
-           (if parent (hashmap-ref (buffer-revision-diff pane parent) 'hunks) '()))))
+           (if parent (buffer-revision-diff pane parent) '()))))
 
 (define (undotree/clear-diff! session)
   (let ([pane (undotree/session-pane session)])

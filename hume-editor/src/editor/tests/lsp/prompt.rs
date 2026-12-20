@@ -366,30 +366,30 @@ fn symbol_under_cursor_on_a_word_ending_in_a_combining_mark_returns_the_whole_wo
 }
 
 #[test]
-fn symbol_under_cursor_on_whitespace_returns_empty() {
+fn symbol_under_cursor_on_whitespace_is_false() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("foo-[ ]>bar\n");
     assert_eq!(
         log_probe(
             &mut ed,
             tmp.path(),
-            r#"(text-of "[" (symbol-under-cursor bid) "]")"#
+            r#"(if (eq? (symbol-under-cursor bid) #f) "none" "some")"#
         ),
-        "[  ]"
+        "none"
     );
 }
 
 #[test]
-fn symbol_under_cursor_on_punctuation_returns_empty() {
+fn symbol_under_cursor_on_punctuation_is_false() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("foo-[.]>bar\n");
     assert_eq!(
         log_probe(
             &mut ed,
             tmp.path(),
-            r#"(text-of "[" (symbol-under-cursor bid) "]")"#
+            r#"(if (eq? (symbol-under-cursor bid) #f) "none" "some")"#
         ),
-        "[  ]"
+        "none"
     );
 }
 

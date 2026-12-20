@@ -121,7 +121,7 @@ fn ranked_labels(session: &BufferSession, reg: &SourceRegistry) -> Vec<String> {
     session
         .top(10, reg)
         .iter()
-        .map(|v| v["label"].as_str().unwrap().to_string())
+        .map(|v| v.label.clone())
         .collect()
 }
 
@@ -248,7 +248,7 @@ fn ranked_sources(session: &BufferSession, reg: &SourceRegistry) -> Vec<String> 
     session
         .top(10, reg)
         .iter()
-        .map(|v| v["source"].as_str().unwrap().to_string())
+        .map(|v| v.source.clone())
         .collect()
 }
 

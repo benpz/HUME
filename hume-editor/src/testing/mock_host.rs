@@ -537,7 +537,7 @@ impl CursorHost for MockHost {
     fn buffer_selections(&self, _pane: ShownHandle) -> Result<Vec<SelectionInfo>, String> {
         Err("MockHost: buffer_selections not available".into())
     }
-    fn symbol_under_cursor(&self, _pane: ShownHandle) -> Result<String, String> {
+    fn symbol_under_cursor(&self, _pane: ShownHandle) -> Result<Option<String>, String> {
         Err("MockHost: symbol_under_cursor not available".into())
     }
     fn selections_linewise(&self, _pane: ShownHandle) -> Result<bool, String> {

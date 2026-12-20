@@ -5,7 +5,6 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use hume_editing::diff::{WordHunkKind, diff_words};
-use hume_editing::hunk::ChangeHunk;
 use hume_editing::text::BufferText;
 use hume_editing::word::{WordChars, word_runs};
 use hume_ops::search::{compile_search_input, find_all_str_matches};
@@ -88,16 +87,10 @@ pub(crate) fn common_prefix(strings: &[String]) -> &str {
     })
 }
 
-/// The hashmap `diff-lines` and every other whole-text diff return: `hunks`
-/// holds the changed hunks, oldest side first.
-pub(crate) fn hunks_value(hunks: Vec<ChangeHunk>) -> ScriptValue {
-    ScriptValue::Hash(vec![("hunks", ScriptValue::Hunks(hunks))])
-}
-
 /// The word-level changes from `old` to `new`, in order, with the runs both
-/// share dropped, as the hashmap `diff-words` returns: `hunks` lists one
-/// hashmap per change, with the char offsets it covers in each text and its
-/// text there, which is empty on the side that has none.
+/// share dropped, as the list `diff-words` returns: one hashmap per change,
+/// with the char offsets it covers in each text and its text there, which
+/// is empty on the side that has none.
 pub(crate) fn word_diff(old: &str, new: &str) -> ScriptValue {
     let offset = |n: usize| ScriptValue::Int(n as i64);
     let hunks = diff_words(old, new)
@@ -119,7 +112,7 @@ pub(crate) fn word_diff(old: &str, new: &str) -> ScriptValue {
             ]))
         })
         .collect();
-    ScriptValue::Hash(vec![("hunks", ScriptValue::List(hunks))])
+    ScriptValue::List(hunks)
 }
 
 /// Every match of `regex` in `text`, in order, as char ranges into `text`.

@@ -67,7 +67,7 @@ A key the `keymap` leaves unbound edits the query: a plain character types into 
 | `show-drawer-list!` | `(show-drawer-list! pane items callback [#:selected row] [#:truncate side] [#:render proc])`{.sig} Show a list in the bottom drawer, replacing any drawer already open. Returns a token, or `#f`. See [The drawer](#the-drawer). `pane` must be the focused pane |
 | `close-drawer!` | `(close-drawer! token)`{.sig} Close the drawer `token` names |
 | `update-drawer-list!` | `(update-drawer-list! token items callback selected [#:render proc])`{.sig} Replace the open drawer's rows in place, selecting row `selected`. Returns `#t` when applied, `#f` for a stale token. See [The drawer](#the-drawer) |
-| `drawer-selection` | `(drawer-selection token)`{.sig} The open drawer's selected row as `(item . index)`, or `#f` for a stale token |
+| `drawer-selection` | `(drawer-selection token)`{.sig} The open drawer's selected row as `(payload . index)`, or `#f` for a stale token |
 
 ### Popups
 

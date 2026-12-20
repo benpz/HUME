@@ -70,7 +70,7 @@ impl crate::editor::Editor {
 }
 
 impl<'a> CompletionReads for EditorHostImpl<'a> {
-    fn completion_top(&self, n: usize) -> Vec<serde_json::Value> {
+    fn completion_top(&self, n: usize) -> Vec<hume_scripting::host::RankedCompletion> {
         let sources = &self.state.config.completion_sources;
         self.state
             .input

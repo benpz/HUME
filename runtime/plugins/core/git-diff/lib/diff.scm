@@ -47,7 +47,7 @@
   (let ([exit-code (hashmap-ref result 'exit)]
         [stdout (hashmap-ref result 'stdout)])
     (if (equal? exit-code 0)
-        (let ([hunks (hashmap-ref (diff-buffer-lines pane stdout) 'hunks)])
+        (let ([hunks (diff-buffer-lines pane stdout)])
           (git-diff/entry-set! pane set-git-diff/entry-ref-text! stdout)
           (git-diff/apply-hunks! pane hunks))
         (begin
@@ -67,7 +67,7 @@
       (let ([ref-text (git-diff/entry-get pane git-diff/entry-ref-text)])
         (cond
           [(string? ref-text)
-           (git-diff/apply-hunks! pane (hashmap-ref (diff-buffer-lines pane ref-text) 'hunks))]
+           (git-diff/apply-hunks! pane (diff-buffer-lines pane ref-text))]
           [(and (not ref-text) (not (git-diff/slot-job pane "diff")))
            (git-diff/entry-set! pane set-git-diff/entry-ref-path! path)
            (git-diff/spawn-job! pane "diff" "git"

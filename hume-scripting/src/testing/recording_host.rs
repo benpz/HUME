@@ -526,7 +526,7 @@ pub(crate) struct RecordingHost {
     /// The lines a fold starts on.
     pub(crate) folds: Vec<ContentLine>,
     /// The items the ranked view of the completion session holds.
-    pub(crate) completion_items: Vec<serde_json::Value>,
+    pub(crate) completion_items: Vec<crate::host::RankedCompletion>,
     /// What an open buffer's diagnostics are, for the reads that name one.
     pub(crate) diagnostics: Vec<DiagnosticEntry>,
     /// What an open buffer's diagnostics count as, for a read that names one.
@@ -921,7 +921,7 @@ impl TimerHost for RecordingHost {
 }
 
 impl CompletionReads for RecordingHost {
-    fn completion_top(&self, n: usize) -> Vec<serde_json::Value> {
+    fn completion_top(&self, n: usize) -> Vec<crate::host::RankedCompletion> {
         self.completion_items.iter().take(n).cloned().collect()
     }
 }
@@ -1027,9 +1027,9 @@ impl CursorHost for RecordingHost {
         self.shown(pane)?;
         Ok(self.selections.clone())
     }
-    fn symbol_under_cursor(&self, pane: ShownHandle) -> Result<String, String> {
+    fn symbol_under_cursor(&self, pane: ShownHandle) -> Result<Option<String>, String> {
         self.shown(pane)?;
-        Ok(self.symbol.clone())
+        Ok(Some(self.symbol.clone()).filter(|symbol| !symbol.is_empty()))
     }
     fn selections_linewise(&self, pane: ShownHandle) -> Result<bool, String> {
         self.shown(pane)?;

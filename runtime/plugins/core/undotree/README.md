@@ -178,7 +178,7 @@ While the drawer is open the buffer shows what separates the current revision fr
 parent, drawn inline under the decoration source `"undotree"`: the parent's lines as
 deleted lines, word highlights and a line tint. The source is the plugin's own, so a draw
 or a clear leaves `core:git-diff`'s decorations alone. The hunks come from
-`(buffer-revision-diff pane parent-id)`'s `'hunks`, so the parent's text is the old side and
+`(buffer-revision-diff pane parent-id)`, so the parent's text is the old side and
 the buffer's text the new, and `core:git-diff` draws them through its `git-diff/render-diff`
 script function (see its
 [Rendering another plugin's hunks](../git-diff/docs/rendering.md#rendering-another-plugins-hunks)).

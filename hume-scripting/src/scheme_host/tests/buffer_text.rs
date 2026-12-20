@@ -553,8 +553,8 @@ fn diff_buffer_lines_is_the_diff_from_the_reference_text_to_the_live_text() {
         &mut host,
         &mut editor,
         &format!(
-            r#"(and ({ONE_HUNK} (hashmap-ref (diff-buffer-lines (open-pane) "a\nb\n") 'hunks))
-                    (null? (hashmap-ref (diff-buffer-lines (open-pane) "a\nc\n") 'hunks)))"#
+            r#"(and ({ONE_HUNK} (diff-buffer-lines (open-pane) "a\nb\n"))
+                    (null? (diff-buffer-lines (open-pane) "a\nc\n")))"#
         ),
     );
     assert_eq!(
@@ -570,7 +570,7 @@ fn buffer_revision_diff_is_the_diff_from_the_revision_to_the_live_text() {
     holds_on(
         &mut host,
         &mut editor,
-        &format!("({ONE_HUNK} (hashmap-ref (buffer-revision-diff (open-pane) 0) 'hunks))"),
+        &format!("({ONE_HUNK} (buffer-revision-diff (open-pane) 0))"),
     );
     assert_eq!(
         refusal_on(

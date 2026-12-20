@@ -32,8 +32,8 @@ pub trait CursorHost {
     fn buffer_selections(&self, pane: ShownHandle) -> Result<Vec<SelectionInfo>, String>;
 
     /// `(symbol-under-cursor pane)`: the word at the primary cursor head in
-    /// `pane`'s pane, `""` on whitespace/punctuation.
-    fn symbol_under_cursor(&self, pane: ShownHandle) -> Result<String, String>;
+    /// `pane`'s pane, `None` on whitespace or punctuation.
+    fn symbol_under_cursor(&self, pane: ShownHandle) -> Result<Option<String>, String>;
 
     /// `(selections-linewise? pane)`: every *unambiguous* selection in
     /// `pane`'s pane is linewise (spans whole lines, anchor to trailing

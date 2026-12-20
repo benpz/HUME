@@ -165,11 +165,7 @@ fn completion_top(
 ) -> Result<Value, Error> {
     let n = decode::non_negative(arguments[0], "n")?;
     let items = completion::completion_top(ctx, n).map_err(raise)?;
-    let items: Vec<Value> = items
-        .iter()
-        .map(|item| convert::json_value(heap, item))
-        .collect();
-    Ok(heap.alloc_list(&items))
+    Ok(convert::script_value(heap, items))
 }
 
 /// `(completion-accept! idx)`: see [`completion::completion_accept`].

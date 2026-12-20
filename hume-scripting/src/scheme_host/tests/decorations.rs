@@ -883,7 +883,7 @@ fn diagnostics_for_buffer_answers_hashmaps_with_symbol_keys() {
                   (= (hashmap-ref d 'severity-rank) 1)
                   (equal? (hashmap-ref d 'message) "boom")
                   (equal? (hashmap-ref d 'code) "E0308")
-                  (eq? (hashmap-ref d 'source) 'null)
+                  (eq? (hashmap-ref d 'source) #f)
                   (equal? (json-ref (hashmap-ref d 'raw) "message") "boom")
                   (= (json-ref (hashmap-ref d 'raw) "data") 7)
                   (equal? (hashmap-ref d 'server) (open-server))

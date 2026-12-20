@@ -914,7 +914,7 @@ fn menu_labels(ed: &Editor) -> Vec<String> {
         .map(|s| {
             s.top(20, &ed.state.config.completion_sources)
                 .iter()
-                .map(|v| v["label"].as_str().unwrap().to_string())
+                .map(|v| v.label.clone())
                 .collect()
         })
         .unwrap_or_default()

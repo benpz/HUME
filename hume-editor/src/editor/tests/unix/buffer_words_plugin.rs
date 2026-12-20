@@ -1233,7 +1233,7 @@ fn a_plain_item_lsp_and_buffer_words_both_answer_is_shown_once_as_the_higher_pri
         .expect("session open")
         .top(20, &ed.state.config.completion_sources);
     assert_eq!(
-        top[0]["source"], "lsp",
+        top[0].source, "lsp",
         "core:lsp's #:priority 10 beats buffer-words' default 0, so its own \
          (surviving) item is the one shown: {top:?}"
     );

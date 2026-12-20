@@ -68,7 +68,7 @@ The `range` of `buffer-text` and `buffer-lines` is end-exclusive, and raises ins
 | `selection-start-char`<br>`selection-end-char` | `(selection-start-char sel)`{.sig} `(selection-end-char sel)`{.sig} The first char offset `sel` covers, and the one past the last |
 | `selection-primary?` | `(selection-primary? sel)`{.sig} `#t` if `sel` is the primary selection |
 | `buffer-cursor-line` | `(buffer-cursor-line pane)`{.sig} The line of the primary cursor in `pane`; never the empty line after the final line break |
-| `symbol-under-cursor` | `(symbol-under-cursor pane)`{.sig} The identifier under the primary cursor in `pane`, as a string; `""` when the cursor is not on a word character |
+| `symbol-under-cursor` | `(symbol-under-cursor pane)`{.sig} The identifier under the primary cursor in `pane`, as a string; `#f` when the cursor is not on a word character |
 | `selections-linewise?` | `(selections-linewise? pane)`{.sig} `#t` if every selection in `pane` covers whole lines, cursors on empty lines aside |
 | `selections-charwise?` | `(selections-charwise? pane)`{.sig} `#t` if no selection in `pane` covers whole lines, cursors on empty lines aside |
 

@@ -38,8 +38,7 @@
 
 ;; The tool the server names on the diagnostic, else the server's own name.
 (define (lsp/diag-origin d)
-  (let ((source (hashmap-ref d 'source)))
-    (if (eq? source 'null) (lsp-server-name (hashmap-ref d 'server)) source)))
+  (or (hashmap-ref d 'source) (lsp-server-name (hashmap-ref d 'server))))
 
 (define (lsp/diag-row d)
   (string-append (diagnostic-glyph (hashmap-ref d 'severity)) " "

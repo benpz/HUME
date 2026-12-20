@@ -374,7 +374,7 @@
                                 'new-start-line 0 'new-end-line (length new-lines))))]
         [else
          (filter (lambda (e) (pair? (md-lists/edited-cols e)))
-                 (map part-edit (hashmap-ref (diff-lines (side-text old-lines) (side-text new-lines)) 'hunks)))])))
+                 (map part-edit (diff-lines (side-text old-lines) (side-text new-lines))))])))
   (append-map edited hunks))
 
 ;;; The `(start . end)` line ranges the lists `edited` renumbers lie on. See docs/lists.md's "Which lists".

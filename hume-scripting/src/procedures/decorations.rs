@@ -475,7 +475,7 @@ pub(crate) fn diagnostics_for_buffer(
 
 fn diagnostic_value(entry: DiagnosticEntry) -> ScriptValue {
     let optional_string =
-        |text: Option<String>| text.map_or(ScriptValue::Null, ScriptValue::String);
+        |text: Option<String>| text.map_or(ScriptValue::ABSENT, ScriptValue::String);
     ScriptValue::Hash(vec![
         (START_CHAR, ScriptValue::Int(entry.start_char as i64)),
         (END_CHAR, ScriptValue::Int(entry.end_char as i64)),

@@ -590,12 +590,16 @@ impl<Id: SourceId, S> SlotSet<Id, S> {
         self.take_cancels(sources)
     }
 
-    pub(super) fn top(&self, n: usize, sources: &SourceRegistry) -> Vec<serde_json::Value> {
+    pub(super) fn top(
+        &self,
+        n: usize,
+        sources: &SourceRegistry,
+    ) -> Vec<hume_scripting::host::RankedCompletion> {
         (0..n.min(self.ranked.len()))
             .filter_map(|idx| {
                 let (s, i) = self.ranked_indices(idx)?;
                 let slot = &self.slots[s as usize];
-                Some(slot.item(i as usize).to_json(slot.source.name(sources)))
+                Some(slot.item(i as usize).ranked(slot.source.name(sources)))
             })
             .collect()
     }

@@ -68,11 +68,23 @@ pub struct EmittedWord {
     pub prefix: FirstTab,
 }
 
+/// One ranked item of the open completion session, as `completion-top`
+/// lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RankedCompletion {
+    pub label: String,
+    /// The item's LSP `CompletionItemKind` number, if it has a kind.
+    pub kind: Option<i64>,
+    pub detail: Option<String>,
+    /// The name of the source that answered the item.
+    pub source: String,
+}
+
 /// The ranked items of the open completion session.
 pub trait CompletionReads {
-    /// `(completion-top n)`: up to `n` ranked items as hashmaps, `[]` with
-    /// no open session.
-    fn completion_top(&self, n: usize) -> Vec<serde_json::Value>;
+    /// `(completion-top n)`: up to `n` ranked items, none with no open
+    /// session.
+    fn completion_top(&self, n: usize) -> Vec<RankedCompletion>;
 }
 
 /// The answers emitted into the completion session, and its acceptance or

@@ -48,8 +48,6 @@ pub enum ScriptValue {
         value: Arc<serde_json::Value>,
         origin: WireOrigin,
     },
-    /// A JSON `null`, the symbol `null` to a script.
-    Null,
     /// A token for an object the editor keeps, as the integer a script holds.
     Token(HostToken),
     /// An LSP request's `err`: a hashmap `'kind k 'message m`, with `'code`

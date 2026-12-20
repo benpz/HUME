@@ -88,18 +88,19 @@ Compare two values of one kind with `equal?`. Two pane values on the same buffer
 
 ### Values
 
-A structured value you pass in or get back (a decoration entry, a diagnostic, a request error, a plugin's `#:config`) is a [SRFI 146](https://srfi.schemers.org/srfi-146/srfi-146.html) hashmap with symbol keys. `hash` builds one from keys and values in turn, with the default comparator: `(hash 'line 0 'text "!" 'scope "error")`. Read one with `(hashmap-ref d 'message)`.
+A value with named or optional fields that you pass in or get back (a decoration entry, a diagnostic, a request error, a plugin's `#:config`) is a [SRFI 146](https://srfi.schemers.org/srfi-146/srfi-146.html) hashmap with symbol keys. `hash` builds one from keys and values in turn, with the default comparator: `(hash 'line 0 'text "!" 'scope "error")`. Read one with `(hashmap-ref d 'message)`.
 
 | Call | Effect |
 |------|--------|
 | `hash` | `(hash key value ...)`{.sig} A hashmap of the keys and values given in turn, with the default comparator |
 
-The exceptions:
+A value with no field of that kind is `#f`, as is a call's result when there is nothing to return.
 
-- Values decoded from a language server's JSON are JSON handles (see [JSON handles](lsp-api.md#json-handles)).
-- The `lsp-*-params` results (`(hashmap-ref (lsp-position-params pane) "position")`) and the items `completion-top` returns (source: `(hashmap-ref item "source")`) have string keys, as in the server's JSON.
-- Picker items `(display . payload)` and `register-lsp-server!`'s `#:env` `("KEY" . "VALUE")` are pairs, not records. A picker's keymap is a hashmap with key-spec string keys.
-- A selection from `buffer-selections` is not a record either: read it with the `selection-*` calls.
+Three kinds of value take another shape, and each entry says which it uses:
+
+- A fixed pair or short list, read in order, where the parts need no names: a picker item `(display . payload)`, a `string-matches` match `(start . end)`, a `syntax-captures` entry `(name start-char end-char)`, an `#:env` pair `("KEY" . "VALUE")`.
+- JSON for a language server keeps the protocol's own field names, as strings. A server's answer is a JSON handle (see [JSON handles](lsp-api.md#json-handles)), where JSON `null` reads as the symbol `null`. What you build for a server is a hashmap with string keys: the `lsp-*-params` results (`(hashmap-ref (lsp-position-params pane) "position")`) and a completion item (`"insertText"`).
+- A selection from `buffer-selections` is read with the `selection-*` calls. A picker's keymap is a hashmap with key-spec string keys.
 
 A value from a fixed set of names (a mode, a hook name, a log level) is a symbol, like `'insert`. A symbol the editor hands you is `eq?` to the same one you wrote.
 

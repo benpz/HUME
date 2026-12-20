@@ -8,7 +8,7 @@ use hume_scheme::{Arity, Error, Heap, Value};
 use super::{raise, string_list};
 use crate::json::JsonHandle;
 use crate::procedures::text::{
-    self as procedures, ScriptRegex, common_prefix, hunks_value, split_words, word_diff,
+    self as procedures, ScriptRegex, common_prefix, split_words, word_diff,
 };
 use crate::scheme_host::HostNative;
 use crate::scheme_host::{ScriptCtx, convert, decode};
@@ -107,17 +107,20 @@ fn string_fit(_: &mut ScriptCtx<'_>, heap: &mut Heap, arguments: &[Value]) -> Re
     Ok(convert::string(heap, fitted))
 }
 
-/// `(diff-lines old-text new-text)`: a hashmap `hunks` of the changed
-/// hunks of the two texts read as buffer content.
+/// `(diff-lines old-text new-text)`: the changed hunks of the two texts
+/// read as buffer content.
 fn diff_lines(_: &mut ScriptCtx<'_>, heap: &mut Heap, arguments: &[Value]) -> Result<Value, Error> {
     let old = decode::string(heap, arguments[0], "old-text")?;
     let new = decode::string(heap, arguments[1], "new-text")?;
     let hunks = text_hunks(&BufferContent::from(&*old), &BufferContent::from(&*new));
-    Ok(convert::script_value(heap, hunks_value(hunks)))
+    Ok(convert::script_value(
+        heap,
+        crate::ScriptValue::Hunks(hunks),
+    ))
 }
 
-/// `(diff-words old-text new-text)`: a hashmap `hunks` of the word changes
-/// from `old-text` to `new-text`.
+/// `(diff-words old-text new-text)`: the word changes from `old-text` to
+/// `new-text`.
 fn diff_words(_: &mut ScriptCtx<'_>, heap: &mut Heap, arguments: &[Value]) -> Result<Value, Error> {
     let old = decode::string(heap, arguments[0], "old-text")?;
     let new = decode::string(heap, arguments[1], "new-text")?;
