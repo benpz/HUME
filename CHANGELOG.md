@@ -27,7 +27,8 @@
 - `:q` closes a split or tab a picker opened on a read-only buffer, rather than showing the file the picker was opened over.
 - A saved session leaves out a pane showing a scratch buffer or a read-only view, such as `:help`'s, instead of reopening that pane on another file.
 - New `core:help` plugin: `:help write`, `:help g d`, or `:help` on selected text, shows the user manual's entry for a command, function, setting or key inside HUME, and its links can be followed. Every help page links to a list of the manual's pages. See [core:help](user-manual/docs/core-plugins/help.md).
-- Completion menus and popups no longer cover the line being typed: in a short pane they open over the pane beside it, and on a small terminal they shrink to fit. A menu or popup that cannot be drawn beside the text it belongs to, for lack of room or because that text is scrolled out of view, closes as if dismissed instead of taking keys unseen.
+- Completion menus and popups no longer cover the line being typed: in a short pane they open over the pane beside it, and on a small terminal they shrink to fit. A menu or popup that cannot be drawn beside the text it belongs to, for lack of room or because that text is scrolled out of view, closes as if dismissed instead of taking keys unseen. At the `:` prompt, Tab still cycles through the completions in the line itself.
+- A hover popup arriving while the `:` prompt is open no longer hides the prompt or closes its completion menu.
 
 ### Plugins & scripting
 - `define-typed-command!` takes `#:usage`, shown in the command's help at the `:` prompt.

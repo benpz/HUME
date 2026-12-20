@@ -9,7 +9,7 @@
 //!   space below is smaller than the content and the space above is larger.
 //!   The box shrinks to the room on the side it takes and never covers the
 //!   anchor row. When neither side has room for a frame around one row,
-//!   there is no box ([`NoRoom`]) and the caller closes what it shows.
+//!   there is no box ([`NoRoom`]), and the caller draws none.
 //! - Clamp horizontally to the right edge of `bounds`.
 //! - Max width `min(120, pane_width - 4)`, max height a third of `bounds`.
 //!   Taller content scrolls; [`fits_cursor_box`] tells a caller when to dock
@@ -590,7 +590,7 @@ pub(crate) fn horizontal_slot(width: u16, anchor_x: u16, bounds: Rect) -> (u16, 
 
 /// A cursor-anchored box has no room: neither side of its anchor row holds
 /// a frame around one row. The anchor row is never covered, so the caller
-/// closes the box instead of drawing it.
+/// draws no box.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NoRoom;
 

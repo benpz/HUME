@@ -547,27 +547,30 @@ impl InputStack {
             .find_map(|(_, layer)| layer.minibuf_mut())
     }
 
-    /// Index of the top-most layer that is not a completion layer: a
-    /// completion layer draws above the command line without replacing it.
-    fn top_past_completion(&self) -> Option<usize> {
+    /// Index of the top-most layer that is not drawn over the command line
+    /// without taking it: a completion layer draws above it, and a popup
+    /// passes it every key but Ctrl-d/u.
+    fn top_past_line_overlays(&self) -> Option<usize> {
         self.layers.iter().rposition(|(_, layer)| {
-            !layer.is::<BufferCompletionLayer>() && !layer.is::<MinibufCompletionLayer>()
+            !layer.is::<BufferCompletionLayer>()
+                && !layer.is::<MinibufCompletionLayer>()
+                && !layer.is::<PopupLayer>()
         })
     }
 
     /// [`Self::top_minibuf_mut`], to read.
     #[cfg(test)]
     pub(in crate::editor) fn top_minibuf(&self) -> Option<&MiniBuffer> {
-        self.layers[self.top_past_completion()?].1.minibuf()
+        self.layers[self.top_past_line_overlays()?].1.minibuf()
     }
 
-    /// The minibuffer owned by `top()`, skipping completion layers: the one
-    /// the statusline row and the terminal cursor show. `None` when a
-    /// minibuf-mode layer is buried under a picker or menu: a buried layer
-    /// reads no keys, so showing it would show a dead prompt. A layer's own
-    /// handler can use [`Self::minibuf`], since it runs only while on top.
+    /// The minibuffer owned by `top()`, skipping completion and popup
+    /// layers: the one the statusline row and the terminal cursor show.
+    /// `None` when a minibuf-mode layer is buried under a picker: a buried
+    /// layer reads no keys, so showing it would show a dead prompt. A layer's
+    /// own handler can use [`Self::minibuf`], since it runs only while on top.
     pub(in crate::editor) fn top_minibuf_mut(&mut self) -> Option<&mut MiniBuffer> {
-        let i = self.top_past_completion()?;
+        let i = self.top_past_line_overlays()?;
         self.layers[i].1.minibuf_mut()
     }
 

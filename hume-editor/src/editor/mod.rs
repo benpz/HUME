@@ -530,8 +530,9 @@ impl EditorState {
         self.input.mode()
     }
 
-    /// The minibuf the statusline row shows now: `Some` only when its layer
-    /// is `top()` (see `InputStack::top_minibuf_mut`).
+    /// The minibuf the statusline row shows now: `Some` only when no layer
+    /// but a completion or popup layer is above its own (see
+    /// `InputStack::top_minibuf_mut`).
     #[cfg(test)]
     pub(in crate::editor) fn minibuf(&self) -> Option<&MiniBuffer> {
         self.input.top_minibuf()

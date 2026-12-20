@@ -72,10 +72,59 @@ fn completion_menu_with_no_room_beside_the_cursor_row_closes() {
     assert!(ed.state.views.completion_menu.read().is_none());
 }
 
-/// Two rows above the statusline have no room for the `:` line's menu: the
-/// session closes as Esc closes it.
+/// Two rows above the statusline have no room for the `:` line's menu. The
+/// session stays open undrawn, so each Tab writes the next candidate into
+/// the line, where it can be seen.
 #[test]
-fn command_line_menu_with_no_room_above_the_statusline_closes() {
+fn command_line_completion_with_no_room_above_the_statusline_cycles_in_the_line() {
+    let mut ed = open_headless(None);
+    command_line(&mut ed, "w");
+    ed.handle_key(key_tab());
+    assert_eq!(minibuf_input(&ed), "write", "sanity: the first candidate");
+
+    frame(&mut ed, 40, 3);
+
+    assert!(ed.state.input.minibuf_completion().is_some());
+    assert!(ed.state.views.minibuf_completion.read().is_none());
+    ed.handle_key(key_tab());
+    assert_eq!(minibuf_input(&ed), "write-all");
+}
+
+/// Opens a `'scrollable` popup at the cursor the way a late hover response
+/// does: straight through the host, with no key that would close it.
+fn land_scrollable_popup(ed: &mut Editor) {
+    use crate::editor::host_impl::EditorHostImpl;
+    use hume_scripting::host::UiWrites;
+
+    let pane = focused_pane(ed);
+    let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
+    host.show_popup(
+        hume_scripting::host::FocusedHandle::for_test(pane),
+        "hi".to_string(),
+        hume_scripting::host::PopupKind::Scrollable,
+        hume_core::PopupLayout::Cursor,
+        None,
+    )
+    .unwrap();
+    assert!(ed.state.input.popup().is_some(), "sanity: the popup landed");
+}
+
+/// A popup passes every key but Ctrl-d/u to the `:` prompt under it, so the
+/// prompt stays shown.
+#[test]
+fn a_popup_over_the_command_line_keeps_the_prompt_shown() {
+    let mut ed = open_headless(None);
+    command_line(&mut ed, "w");
+
+    land_scrollable_popup(&mut ed);
+
+    assert!(ed.state.minibuf().is_some());
+}
+
+/// A popup landing over the `:` prompt leaves its completion menu open and
+/// drawn.
+#[test]
+fn a_popup_over_the_command_line_keeps_its_completion_open() {
     let mut ed = open_headless(None);
     ed.state.settings.command_completion = CommandCompletion::FirstCandidate;
     command_line(&mut ed, "w");
@@ -85,10 +134,11 @@ fn command_line_menu_with_no_room_above_the_statusline_closes() {
         "sanity: open"
     );
 
-    frame(&mut ed, 40, 3);
+    land_scrollable_popup(&mut ed);
+    frame(&mut ed, 80, 24);
 
-    assert!(ed.state.input.minibuf_completion().is_none());
-    assert!(ed.state.views.minibuf_completion.read().is_none());
+    assert!(ed.state.input.minibuf_completion().is_some());
+    assert!(ed.state.views.minibuf_completion.read().is_some());
 }
 
 /// In the lower of two stacked panes, a menu with no room in its own pane
