@@ -8,20 +8,27 @@ Plugins are installed and updated by PLUM, a core plugin. See [core:plum](core-p
 
 ## Installing a plugin
 
-Add a `load-plugin!` call to your [`init.scm`](configuration.md).
+1. Load PLUM in your [`init.scm`](configuration.md). The [starter config](configuration.md#example-init-scm) already does:
 
-```scheme
-(load-plugin! "core:stdlib")
-(load-plugin! "cvlmtg/grep.hume")
-```
+   ```scheme
+   (load-plugin! "core:stdlib")
+   (load-plugin! "core:plum")
+   ```
+
+2. Add a `load-plugin!` call naming the plugin:
+
+   ```scheme
+   (load-plugin! "cvlmtg/grep.hume")
+   ```
+
+3. Run `:reload-config`, so HUME reads the new line, then `:plum-install-plugins` to clone the plugin from GitHub. PLUM never installs anything on its own.
+4. Run `:reload-config` again to load the plugin.
 
 ::: info
 [cvlmtg/grep.hume](https://github.com/cvlmtg/grep.hume) adds one `g /` keybind to open a picker with a live `rg` (or `grep`) search behind it, re-running the search as you type.
 :::
 
-Run `:plum-install-plugins` to clone the plugin from GitHub, then `:reload-config` to load it. PLUM never installs anything on its own.
-
-`core:stdlib` is grep.hume's own dependency, not something every plugin needs; check each plugin's docs for what it requires.
+grep.hume needs `core:stdlib`, which step 1 already loads. Not every plugin does: check each plugin's docs for what it requires.
 
 See [How plugins are loaded](#how-plugins-are-loaded) for when a plugin's code runs.
 
@@ -85,7 +92,7 @@ A failing plugin from a git repository (rather than one you're editing yourself)
 | a `manifest.scm` | **Lazy**: code deferred until first use |
 | only a `plugin.scm` | **Eager**: code runs during startup |
 
-**Lazy plugins** ship a *manifest* listing what the plugin offers (commands, typed commands, events, languages). `load-plugin!` registers those entries and doesn't run the plugin's code until the first one is used.
+**Lazy plugins** ship a *manifest* listing what the plugin offers (commands, typed commands, events, languages). `load-plugin!` registers those triggers and doesn't run the plugin's code until the first one is used.
 
 **Eager plugins** have no manifest, so `plugin.scm` runs during startup. A plugin that only adds keys, options or hooks works this way.
 
@@ -93,7 +100,7 @@ A directory with neither `manifest.scm` nor `plugin.scm` is an error. A missing 
 
 ### Choosing your own triggers
 
-`declare-plugin!` lists the entries that wake a lazy plugin. Declare an installed plugin before its `load-plugin!` line to use your triggers instead of its manifest's:
+`declare-plugin!` lists the triggers that wake a lazy plugin. Declare an installed plugin before its `load-plugin!` line to use your triggers instead of its manifest's:
 
 - **`#:commands`**: editor-command names the plugin provides. The names work in key bindings and `call!` right away; the first use loads the plugin, then runs the command. So you can bind a lazy plugin's commands before it loads, even though the plugin's own bindings aren't in place yet:
 

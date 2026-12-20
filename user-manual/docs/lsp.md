@@ -12,11 +12,13 @@ Load `core:lsp` and `core:lsp-install` from your [`init.scm`](configuration.md) 
 (load-plugin! "core:lsp-install")  ; :lsp-install and friends; leave it out to manage servers yourself
 ```
 
+Then three steps get a language working:
+
+1. Open a file in that language.
+2. Run `:lsp-install`. It downloads a server for the language and starts it. See [Installing servers](#installing-servers).
+3. Use the keys under [Commands and keys](#commands-and-keys): `K` shows the docs of the symbol under the cursor, `g d` jumps to its definition, and `g n` to the next error or warning.
+
 Neither plugin loads at startup. Each loads the first time a buffer gets a language, or when you run one of its commands. To start `core:lsp` only for some languages, or only from some commands, see [Choosing your own triggers](plugins.md#choosing-your-own-triggers).
-
-A language uses the servers its [server list](#choosing-which-server-a-language-uses) names. Opening a file attaches every server on its language's list, starting each one once per project root.
-
-[`:lsp-install`](#installing-servers) installs a server, registers it and puts it on the list, so it is usually all you need. To manage a server yourself, [register it by hand](#registering-a-language-server) instead.
 
 ## Installing servers
 
@@ -111,86 +113,6 @@ For the last three, install the server yourself and [register it by hand](#regis
 
 **A server on your `$PATH` isn't the one HUME runs.** `:lsp-install` always runs the managed copy, even when the same command name is also on your `$PATH`. A note after installing says so. To run your `$PATH` copy instead, [register it by hand](#registering-a-language-server) under the same name.
 
-## Registering a language server
-
-Register a server by hand when you don't install it with [`:lsp-install`](#installing-servers). That covers a locally built server, a version HUME's catalog doesn't carry, or a `$PATH` copy you want instead of a managed install.
-
-`register-lsp-server!` itself doesn't need `core:lsp`, but the [commands that inspect, stop or restart servers](#managing-servers) come from `core:lsp`.
-
-A registration says how to start a server. A language uses it once the language's [server list](#choosing-which-server-a-language-uses) names it. The project root comes from the language's own root markers (`Cargo.toml` for Rust, `go.mod` for Go, and so on), which the bundled languages already carry.
-
-```scheme
-(register-lsp-server! "pyright" #:command "pyright-langserver" #:args '("--stdio"))
-(set-language-servers! "python" '("pyright"))
-```
-
-`register-lsp-server!` takes:
-
-| Argument | Meaning |
-|----------|---------|
-| name | The server's name, with no spaces. `:lsp-stop`/`:lsp-restart` take it, and registering the same name again replaces its registration |
-| `#:command` | The executable to run |
-| `#:args` | Extra command-line arguments, if the server needs them |
-| `#:init-options` | Server configuration, sent once at startup; see [Server configuration](#server-configuration-init-options-and-settings) |
-| `#:settings` | Server configuration, available to the server while it runs; see [Server configuration](#server-configuration-init-options-and-settings) |
-| `#:env` | Extra environment variables for the server process, as a list of `("NAME" . "value")` pairs, added to HUME's own environment |
-
-A server you register under the same name as one installed with `:lsp-install` takes its place, wherever the call sits in your `init.scm`. `core:lsp-install` registers only names nobody has registered. Running `:lsp-install` for that name replaces your registration until the next start, when yours applies again. To keep both, register yours under a name of its own.
-
-### Choosing which server a language uses
-
-A language uses the servers its list names, and a buffer attaches to all of them, in list order. With `core:lsp-install` loaded, every language it knows starts with a list of its own. Any other language has no list until you set one, so a server you register yourself serves nothing until a list names it.
-
-With several servers attached:
-
-- diagnostics from every server show together
-- completion lists every server's items
-- code actions list every server's actions, with the server's name beside each when several offer some
-- goto and references combine every server's locations
-- document and workspace symbols list every server's symbols
-- inlay hints come from all of them
-- hover, signature help, rename and formatting use the first server in the list that is running and supports the feature
-
-Give the names in the order you want:
-
-```scheme
-(set-language-servers! "python" '("pyright" "ruff"))
-```
-
-A list names the only servers a language uses, so adding a server means restating the whole list. `:lsp-status` shows which languages each running server serves. A name that isn't registered yet takes its place in the list once it registers.
-
-An entry can also limit a server to some features, with `only-features` or `except-features` (give one, not both):
-
-```scheme
-(set-language-servers! "python"
-  (list "pyright" (hash 'name "ruff" 'only-features '(format diagnostics))))
-```
-
-A server limited this way contributes only those features: here, ruff's diagnostics and formatting are used and its other answers are not. The feature names are:
-
-- navigation: `goto-declaration`, `goto-definition`, `goto-type-definition`, `goto-implementation`, `goto-reference`, `document-symbols`, `workspace-symbols`, `call-hierarchy`, `document-links`
-- information: `hover`, `signature-help`, `document-highlight`, `inlay-hints`, `document-colors`
-- editing: `completion`, `code-action`, `rename-symbol`, `format`, `workspace-command`
-- diagnostics: `diagnostics`, `pull-diagnostics`
-
-A list you set, in your `init.scm` or from a command you run, beats one a plugin sets, whichever comes first. Plugins ship their own with `set-default-language-servers!`, which takes the same arguments and applies only while no `set-language-servers!` list is set. Passing `#f` instead of a list clears what you set, and the plugin's list applies again.
-
-### Server configuration (`#:init-options` and `#:settings`)
-
-Each language server has its own configuration options, named and shaped by its own documentation. Check your server's docs for the option names.
-
-`#:init-options` is sent once, when the server starts. Most servers read their configuration this way:
-
-```scheme
-(register-lsp-server! "gopls" #:command "gopls"
-  #:init-options (hash "usePlaceholders" #t
-                       "hints" (hash "parameterNames" #t)))
-```
-
-`#:settings` is sent right after the server is ready, and HUME also answers from it when the server later asks for a piece of its configuration by name. A piece your hashmap doesn't have gets an empty answer. Some servers read only one of the two, so when your server's docs show a settings file, pass the same hashmap as both.
-
-Changing either and running `:reload-config` updates what HUME has stored. A running server keeps the configuration it started with until it restarts, and HUME says so once in the message log. Run `:lsp-restart` (or reinstall the server) to apply the change.
-
 ## Commands and keys
 
 | Key | Command | Effect |
@@ -208,7 +130,7 @@ Changing either and running `:reload-config` updates what HUME has stored. A run
 | `g n` | `lsp/goto-next-diagnostic` | Jump to the next error or warning after the cursor (wraps) |
 | `g p` | `lsp/goto-prev-diagnostic` | Jump to the previous error or warning before the cursor (wraps) |
 | — | `:diagnostics` | List every diagnostic in the buffer, each with the tool that reported it |
-| — | `:format-source` | Format the selected lines if every selection spans whole lines, the whole buffer if none does, and nothing (with a message) if it's a mix of the two |
+| — | `:format-source` | Format the whole buffer, or only the selected lines when every selection covers whole lines. A mix of whole-line and other selections formats nothing, with a message |
 | — | `lsp/format-source` | The same as `:format-source`, as an editor command you can bind to a key |
 | — | `:toggle-inlay-hints` | Show or hide inlay hints in the current buffer |
 | `Ctrl-Space` (Insert) | `completion-trigger` | Show completions at the cursor |
@@ -304,3 +226,85 @@ A server stops by itself once no open buffer uses it: after you close its last b
 A server's errors and warnings show in `:messages`. The rest of its output is logged at trace level, which `:messages` shows when `messages-min-severity` is `trace`.
 
 A plugin can also send a server requests of its own, such as a server extension `core:lsp` doesn't use. See [Sending a custom request](reference/lsp-api.md#sending-a-custom-request).
+
+## Registering a language server
+
+A language uses the servers its [server list](#choosing-which-server-a-language-uses) names. Opening a file attaches every server on its language's list, starting each one once per project root. [`:lsp-install`](#installing-servers) installs a server, registers it and puts it on the list, so it is usually all you need.
+
+Register a server by hand when you don't install it with [`:lsp-install`](#installing-servers). That covers a locally built server, a version HUME's catalog doesn't carry, or a `$PATH` copy you want instead of a managed install.
+
+`register-lsp-server!` itself doesn't need `core:lsp`, but the [commands that inspect, stop or restart servers](#managing-servers) come from `core:lsp`.
+
+A registration says how to start a server. A language uses it once the language's [server list](#choosing-which-server-a-language-uses) names it. The project root comes from the language's own root markers (`Cargo.toml` for Rust, `go.mod` for Go, and so on), which the bundled languages already carry.
+
+```scheme
+(register-lsp-server! "pyright" #:command "pyright-langserver" #:args '("--stdio"))
+(set-language-servers! "python" '("pyright"))
+```
+
+`register-lsp-server!` takes:
+
+| Argument | Meaning |
+|----------|---------|
+| name | The server's name, with no spaces. `:lsp-stop`/`:lsp-restart` take it, and registering the same name again replaces its registration |
+| `#:command` | The executable to run |
+| `#:args` | Extra command-line arguments, if the server needs them |
+| `#:init-options` | Server configuration, sent once at startup; see [Server configuration](#server-configuration-init-options-and-settings) |
+| `#:settings` | Server configuration, available to the server while it runs; see [Server configuration](#server-configuration-init-options-and-settings) |
+| `#:env` | Extra environment variables for the server process, as a list of `("NAME" . "value")` pairs, added to HUME's own environment |
+
+A server you register under the same name as one installed with `:lsp-install` takes its place, wherever the call sits in your `init.scm`. `core:lsp-install` registers only names nobody has registered. Running `:lsp-install` for that name replaces your registration until the next start, when yours applies again. To keep both, register yours under a name of its own.
+
+### Choosing which server a language uses
+
+A language uses the servers its list names, and a buffer attaches to all of them, in list order. With `core:lsp-install` loaded, every language it knows starts with a list of its own. Any other language has no list until you set one, so a server you register yourself serves nothing until a list names it.
+
+With several servers attached:
+
+- diagnostics from every server show together
+- completion lists every server's items
+- code actions list every server's actions, with the server's name beside each when several offer some
+- goto and references combine every server's locations
+- document and workspace symbols list every server's symbols
+- inlay hints come from all of them
+- hover, signature help, rename and formatting use the first server in the list that is running and supports the feature
+
+Give the names in the order you want:
+
+```scheme
+(set-language-servers! "python" '("pyright" "ruff"))
+```
+
+A list names the only servers a language uses, so adding a server means restating the whole list. `:lsp-status` shows which languages each running server serves. A name that isn't registered yet takes its place in the list once it registers.
+
+An entry can also limit a server to some features, with `only-features` or `except-features` (give one, not both):
+
+```scheme
+(set-language-servers! "python"
+  (list "pyright" (hash 'name "ruff" 'only-features '(format diagnostics))))
+```
+
+A server limited this way contributes only those features: here, ruff's diagnostics and formatting are used and its other answers are not. The feature names are:
+
+- navigation: `goto-declaration`, `goto-definition`, `goto-type-definition`, `goto-implementation`, `goto-reference`, `document-symbols`, `workspace-symbols`, `call-hierarchy`, `document-links`
+- information: `hover`, `signature-help`, `document-highlight`, `inlay-hints`, `document-colors`
+- editing: `completion`, `code-action`, `rename-symbol`, `format`, `workspace-command`
+- diagnostics: `diagnostics`, `pull-diagnostics`
+
+A list you set, in your `init.scm` or from a command you run, beats one a plugin sets, whichever comes first. Plugins ship their own with `set-default-language-servers!`, which takes the same arguments and applies only while no `set-language-servers!` list is set. Passing `#f` instead of a list clears what you set, and the plugin's list applies again.
+
+### Server configuration (`#:init-options` and `#:settings`)
+
+Each language server has its own configuration options, named and shaped by its own documentation. Check your server's docs for the option names.
+
+`#:init-options` is sent once, when the server starts. Most servers read their configuration this way:
+
+```scheme
+(register-lsp-server! "gopls" #:command "gopls"
+  #:init-options (hash "usePlaceholders" #t
+                       "hints" (hash "parameterNames" #t)))
+```
+
+`#:settings` is sent right after the server is ready, and HUME also answers from it when the server later asks for a piece of its configuration by name. A piece your hashmap doesn't have gets an empty answer. Some servers read only one of the two, so when your server's docs show a settings file, pass the same hashmap as both.
+
+Changing either and running `:reload-config` updates what HUME has stored. A running server keeps the configuration it started with until it restarts, and HUME says so once in the message log. Run `:lsp-restart` (or reinstall the server) to apply the change.

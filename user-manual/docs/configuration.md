@@ -36,7 +36,23 @@ What the plugins it loads give you:
 
 The commented-out lines are optional; [Core Plugins](core-plugins.md) describes each one.
 
-The functions this page uses, such as `bind-keys!`, `define-language!` and `configure-language!`, and HUME's built-in language definitions are available in `init.scm` with no import. `bind-keys!` and its siblings come from the runtime directory (see [What a script can call](scripting.md#what-a-script-can-call)).
+## Reading init.scm
+
+`init.scm` is written in Scheme. These are the forms this page uses:
+
+| Written | Means |
+|---------|-------|
+| `(set-option! "theme" "sand")` | A call: the function's name first, then its arguments, inside one pair of parentheses |
+| `"sand"`, `4` | A string and a number |
+| `#t`, `#f` | True and false |
+| `'normal` | A symbol: a fixed name, such as a mode |
+| `'("sh" "-c")` | A list |
+| `#:config` | A keyword: it names the optional argument that follows it |
+| `(hash 'inlay-hints #t)` | A table of names and values, which a plugin takes as its configuration |
+| `(lambda (pane) …)` | A function with no name, such as the one a hook runs |
+| `; text` | A comment, to the end of the line |
+
+The functions this page uses, such as `set-option!`, `bind-key!` and `register-hook!`, are available in `init.scm` with no import. [Scheme Crash Course](scripting/scheme-crash-course.md) teaches the rest of the language.
 
 ## Splitting init.scm into files
 
@@ -89,10 +105,11 @@ For a buffer option (see [Buffer options](reference/settings.md#buffer-options))
 ### From `init.scm`
 
 ```scheme
-(set-option! "option-name" value)
+(set-option! "gutter-line-numbers" "absolute")
+(set-option! "indent-width" 2)
 ```
 
-Sets the global default. `set-option!` works anywhere Scheme code runs: `init.scm`, a plugin body, or a command or hook body.
+`(set-option! "option-name" value)` sets the global default. It works anywhere Scheme code runs: `init.scm`, a plugin body, or a command or hook body.
 
 The value has the type `get-option` returns for that option, and any other type raises an error:
 
@@ -100,16 +117,11 @@ The value has the type `get-option` returns for that option, and any other type 
 - a string for a named value, such as `"soft"` or `"word:80"`
 - a list of strings for a word-list option such as `shell`: `'("sh" "-c")`
 
-When you and a plugin set the same option:
-
+::: details When you and a plugin set the same option
 - A value you set, in your `init.scm`, a hook it registers or with `:set`, beats the plugin's, whichever comes first. A plugin's later `set-option!` is ignored and noted at trace level, which `:messages` shows when `messages-min-severity` is `trace`.
 - Per-buffer overrides rank the same way among themselves.
 - A buffer override beats the global value, whoever set either.
-
-```scheme
-(set-option! "gutter-line-numbers" "absolute")
-(set-option! "indent-width" 2)
-```
+:::
 
 `init.scm` can also react to what's being opened. The most common case is an option per file type. Register an `on-language-set` handler that calls `(set-buffer-option! pane "option" value)` to override the option for that buffer (see [Hooks](writing-plugins/hooks.md) for the full hook API):
 

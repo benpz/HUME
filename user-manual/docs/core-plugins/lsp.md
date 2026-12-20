@@ -30,7 +30,7 @@ See [Language Servers](../lsp.md) for setup and how the commands below behave.
 | `lsp/goto-next-diagnostic` | `g n` | Jump to the next error or warning after the cursor (wraps) |
 | `lsp/goto-prev-diagnostic` | `g p` | Jump to the previous error or warning before the cursor (wraps) |
 | `:diagnostics` | | List every diagnostic in the buffer, each with the tool that reported it |
-| `:format-source` | | Format the selected lines if every selection spans whole lines, the whole buffer if none does, and nothing (with a message) if it's a mix of the two |
+| `:format-source` | | Format the whole buffer, or only the selected lines when every selection covers whole lines. A mix of whole-line and other selections formats nothing, with a message |
 | `lsp/format-source` | | The same as `:format-source`, as an editor command you can bind to a key |
 | `:toggle-inlay-hints` | | Show or hide inlay hints in the current buffer |
 | `:lsp-status` | | Show every running server and its state, each buffer's servers, and the servers you stopped |
