@@ -4,7 +4,26 @@ Every editing command acts on the current selection. There is no cursor without 
 
 ## How selections work
 
-A selection has two ends: the **anchor** and the **head**. The head is the moving end; the anchor stays fixed until you reset the selection.
+You select first, then act. A motion or a selection command changes what is selected, and you see it on screen before `d`, `c`, `y` or any other editing key touches it.
+
+A selection has two ends: the **anchor** and the **head**. The head is the moving end, the one motions move. The anchor stays fixed until you reset the selection. A plain cursor is a selection whose anchor and head sit on the same character.
+
+<div class="key-demo">
+<strong>Cursor on the first character, press <code>w</code>: the anchor is on the space, the head on <code>m</code></strong><br>
+Lorem<span class="sel">&nbsp;ipsu<span class="head">m</span></span> dolor sit<br>
+<br>
+<strong>Press <code>Ctrl-e</code>: the same text, with the head on the space and the anchor on <code>m</code></strong><br>
+Lorem<span class="sel"><span class="head">&nbsp;</span>ipsum</span> dolor sit<br>
+<br>
+<strong>Press <code>;</code>: a plain cursor where the head was</strong><br>
+Lorem<span class="head">&nbsp;</span>ipsum dolor sit
+</div>
+
+Three things follow from this model:
+
+- **A motion replaces the selection.** `w` selects the next word and drops what was selected before. To grow a selection instead, use [Extend mode](#extend-mode).
+- **`;` gives a plain cursor back.** It collapses the selection to its head. See [Flipping and collapsing the selection](#flipping-and-collapsing-the-selection).
+- **There can be several selections.** Every editing command then acts on all of them at once. See [Multiple selections](#multiple-selections).
 
 ## Building a selection
 
@@ -78,31 +97,6 @@ Text objects select structured regions in one step. They use the `m` prefix: `m 
 | `m i v` / `m a v` | Inside an array/tuple/struct value / the value plus its separator comma |
 | `m i x` / `m a x` | Between a pair of tags / the tags and everything between them |
 
-Closing brackets work as well as opening ones: `m i )` is the same as `m i (`, and likewise for `]`, `}`, and `>`.
-
-Inside a string the language's grammar recognizes, the quote objects select that string by its own quotes: the whole run of quotes on each side when it opens with several, across lines when it spans them, and whatever it holds between them. Elsewhere quotes pair on the cursor's line, and a quote escaped with `\` is part of the text, not one of the pair: `m a '` in `'it\'s'` selects the whole string.
-
-A text object with nothing to select, such as `m i (` outside any parentheses or `m i p` on an empty line, shows "no match" and leaves the selections as they were. The word and line objects stay silent when they have nothing to select.
-
-`m i a` / `m a a` and the last six rows above (`f`, `t`, `c`, `u`, `v`, `x`) are structure-aware. When the language's grammar supports it (see [Syntax Highlighting](syntax-highlighting.md)), they select the actual function, class, comment, unit test, value, or tag pair.
-
-- Wherever the grammar doesn't cover the cursor (a syntax error, a buffer with no grammar at all), `a` and `x` fall back to a lexical scan.
-- Without a grammar, `f`/`t`/`c`/`u`/`v` select nothing and show "no syntax tree for this buffer". With a grammar that doesn't describe the kind, they show "this buffer's grammar defines no such object".
-- Where the grammar covers it, a nested list, tuple, or struct literal passed as a call argument is itself the argument; use `m i v` / `m a v` for its members.
-
-`m i x` selects the content without its surrounding whitespace. With the cursor on a tag itself, it selects the content of the enclosing pair.
-
-Under the `g` prefix, each of `f`/`t`/`a`/`c`/`u`/`v`/`x` also jumps to the next or previous instance of its kind (lowercase forward, uppercase backward, e.g. `g f`/`g F`). See [Moving Around](moving-around.md#structural-navigation).
-
-Two shortcuts select the word under the cursor directly:
-
-| Key | Effect |
-|-----|--------|
-| `m m` | Word under the cursor, same as `m a w` by default (see below) |
-| `M M` | WORD under the cursor, same as `m a W` |
-
-By default `m m` takes one adjacent whitespace run, by the same rule as `w`/`b`. Set `word-selects-whitespace` to `off` to get `m i w` instead (see [Buffer options](reference/settings.md#buffer-options)).
-
 How `m i` and `m a` differ on a word and on brackets:
 
 <div class="key-demo">
@@ -117,6 +111,32 @@ call(<span class="sel">one, tw<span class="head">o</span></span>)<br>
 call<span class="sel">(one, two<span class="head">)</span></span>
 </div>
 
+Closing brackets work as well as opening ones: `m i )` is the same as `m i (`, and likewise for `]`, `}`, and `>`.
+
+The function, class, comment, unit test and value objects (`f`, `t`, `c`, `u`, `v`) need the language's grammar (see [Syntax Highlighting](syntax-highlighting.md)). The argument and tag objects (`a`, `x`) use it when there is one, and work without it.
+
+A text object with nothing to select, such as `m i (` outside any parentheses or `m i p` on an empty line, shows "no match" and leaves the selections as they were. The word and line objects stay silent when they have nothing to select.
+
+::: details Quotes, grammars and fallbacks
+- Inside a string the language's grammar recognizes, the quote objects select that string by its own quotes: the whole run of quotes on each side when it opens with several, across lines when it spans them, and whatever it holds between them.
+- Elsewhere quotes pair on the cursor's line, and a quote escaped with `\` is part of the text, not one of the pair: `m a '` in `'it\'s'` selects the whole string.
+- Wherever the grammar doesn't cover the cursor (a syntax error, a buffer with no grammar at all), `a` and `x` fall back to a lexical scan.
+- Without a grammar, `f`/`t`/`c`/`u`/`v` select nothing and show "no syntax tree for this buffer". With a grammar that doesn't describe the kind, they show "this buffer's grammar defines no such object".
+- Where the grammar covers it, a nested list, tuple, or struct literal passed as a call argument is itself the argument; use `m i v` / `m a v` for its members.
+- `m i x` selects the content without its surrounding whitespace. With the cursor on a tag itself, it selects the content of the enclosing pair.
+:::
+
+Under the `g` prefix, each of `f`/`t`/`a`/`c`/`u`/`v`/`x` also jumps to the next or previous instance of its kind (lowercase forward, uppercase backward, e.g. `g f`/`g F`). See [Moving Around](moving-around.md#structural-navigation).
+
+Two shortcuts select the word under the cursor directly:
+
+| Key | Effect |
+|-----|--------|
+| `m m` | Word under the cursor, same as `m a w` by default (see below) |
+| `M M` | WORD under the cursor, same as `m a W` |
+
+By default `m m` takes one adjacent whitespace run, by the same rule as `w`/`b`. Set `word-selects-whitespace` to `off` to get `m i w` instead (see [Buffer options](reference/settings.md#buffer-options)).
+
 `m i i` selects the text you most recently typed before leaving Insert mode, however you entered it (`i`, `a`, `o`, `O`, `A`, `I`, `c`), so you can act on what you wrote. It follows the inserted text through later edits, and stops working once that text is deleted or the buffer's text is replaced. There is no `m a i`.
 
 ## Select all
@@ -126,43 +146,25 @@ call<span class="sel">(one, two<span class="head">)</span></span>
 | `%` | Select entire buffer |
 | `m /` | Turn every search match in the buffer into a selection. See [Moving Around](moving-around.md#search-navigation) |
 
-## Flipping and collapsing the selection
-
-| Key | Effect |
-|-----|--------|
-| `;` | Collapse selection to head and exit Extend mode |
-| `Ctrl-;` | Collapse selection to anchor and exit Extend mode (kitty only) |
-| `Ctrl-e` | Swap anchor and head of each selection (Normal and Extend mode, any terminal) |
-
-## Undoing a selection change
-
-| Key | Effect |
-|-----|--------|
-| `m u` | Go back to the selections you last built, then to earlier ones |
-| `m U` | Go forward again through the selections `m u` stepped back over |
-
-`m u` brings back selections you built and then lost to a later change: a set of lines, several cursors, a text object, a drag. It restores every selection, not just the primary one.
-
-- **Selection commands**, such as `x`, `%`, `C`, `,`, `s`, `*` or a text object, save the selections they leave.
-- **Extending**, in Extend mode or with a `Ctrl` key, updates the selections it started from. A run of extensions is saved once, and so is a mouse drag.
-- **Moving around** saves nothing: a motion such as `j`, `w` or `f`, a search with `/`, `?` or `n`, a click, scrolling or the jump list.
-
-An edit keeps two selections in the undo history:
-
-- The ones you made it with.
-- The ones it left, such as the text a paste or `r` wrote, or the text you typed in Insert mode.
-
-`i` and `a` keep the selection you pressed them on. Once you edit, `m u` goes back through these, newest edit first, so `d` then `u` brings back what you deleted even after you collapse it. Selections you built but did not edit with are dropped at your next edit. A single cursor is never a step.
-
-After you move away, the first `m u` returns to the selections you last saved, and each further one steps back. A count steps back that many (`3 m u`). Saving new selections after stepping back drops the ones `m U` would have returned to.
-
-Each pane keeps its own selections for each buffer and offers only the edits it made. Edits from another pane move them along with the text.
-
-In a read-only buffer, `m u` goes back only as far as your last edit, as `u` cannot run there.
-
 ## Multiple selections
 
-HUME can hold several selections at once. Editing commands act on all of them, each independently.
+HUME can hold several selections at once. Editing commands act on all of them, each independently: `c` changes every one to what you type, `d` deletes them all, `i` and `a` type at each.
+
+The everyday ways to get several, and to get back to one:
+
+- **Every match in the buffer:** search with `/`, or press `*` on a word, then `m /`.
+- **Every match inside a region:** select the region (`x` for a line, `m i p` for a paragraph, `%` for the buffer), then press `s` and type a pattern. See [Sift within](#sift-within-s).
+- **One per line:** select several lines, then `S`.
+- **A column of cursors:** `C` adds a copy of each selection on the line below. Press it again, or give it a count, for more lines.
+- **Back to one:** `,` keeps the primary selection and drops the others.
+
+<div class="key-demo">
+<strong>Line selected with <code>x</code></strong><br>
+<span class="sel">alpha, beta, gamm<span class="head">a</span></span><br>
+<br>
+<strong>Press <code>s</code>, type <code>\w+</code>, press <code>Enter</code>: one selection per word</strong><br>
+<span class="sel">alph<span class="head">a</span></span>, <span class="sel">bet<span class="head">a</span></span>, <span class="sel">gamm<span class="head">a</span></span>
+</div>
 
 | Action | Key | Effect |
 |--------|-----|--------|
@@ -176,6 +178,15 @@ HUME can hold several selections at once. Editing commands act on all of them, e
 | Cycle primary backward | `(` | Make the previous selection the primary |
 
 Each copy `C` adds sits one selection-height below the last: a one-line selection copies to the next line, a three-line one three lines further down. A count (`3C`) adds that many copies at once, stopping where the buffer ends. Pressing `C` repeatedly stacks cursors line by line for column editing. HUME has no rectangular (block) selection.
+
+### The primary selection
+
+One of the selections is always the **primary**. With a single selection, it is that one.
+
+- The view scrolls to keep the primary on screen, and a theme can color it apart from the others and tint its line.
+- `(` and `)` make the previous or the next selection the primary, so you can look at each in turn.
+- `,` keeps only the primary, and `Ctrl-,` (kitty only) removes it and keeps the rest. Together with `(` and `)`, they drop the selections you don't want before an edit.
+- Where one selection has to decide for all, the primary does: `&` aligns to its line, `G G` comments or uncomments as its lines need, and `Ctrl-/` searches for its text.
 
 ### Sift within (`s`)
 
@@ -205,3 +216,41 @@ For example, select a line with `x`, then `s` `!/,\s*` selects each item of a co
 They combine with the `v` flag of [search](moving-around.md#flags), in any order: `kv/.rs` keeps the selections that contain a literal `.rs`.
 
 Narrowing and splitting need at least one selection wider than a single character; on bare single-character cursors, `Enter` reports it and changes nothing. `k/` and `k!/` test single-character selections too. While the pattern doesn't parse, as when it ends in `\` or has an unclosed `(`, the preview keeps what the pattern before it selected. Pressing `Enter` on an invalid pattern, or one that would leave no selection, reports it and leaves the selections as they were. See [Regex syntax](moving-around.md#regex-syntax) for the pattern flavor and case-sensitivity rules.
+
+## Flipping and collapsing the selection
+
+| Key | Effect |
+|-----|--------|
+| `;` | Collapse selection to head and exit Extend mode |
+| `Ctrl-;` | Collapse selection to anchor and exit Extend mode (kitty only) |
+| `Ctrl-e` | Swap anchor and head of each selection (Normal and Extend mode, any terminal) |
+
+Flip a selection to grow it from its other end: after `Ctrl-e` the head is where the anchor was, so in [Extend mode](#extend-mode) the next motion moves that end. Collapse it when you want a plain cursor again, at the head with `;` or at the anchor with `Ctrl-;`.
+
+## Undoing a selection change
+
+| Key | Effect |
+|-----|--------|
+| `m u` | Go back to the selections you last built, then to earlier ones |
+| `m U` | Go forward again through the selections `m u` stepped back over |
+
+`m u` brings back selections you built and then lost to a later change: a set of lines, several cursors, a text object, a drag. It restores every selection, not just the primary one.
+
+- **Selection commands**, such as `x`, `%`, `C`, `,`, `s`, `*` or a text object, save the selections they leave.
+- **Extending**, in Extend mode or with a `Ctrl` key, updates the selections it started from. A run of extensions is saved once, and so is a mouse drag.
+- **Moving around** saves nothing: a motion such as `j`, `w` or `f`, a search with `/`, `?` or `n`, a click, scrolling or the jump list.
+
+After you move away, the first `m u` returns to the selections you last saved, and each further one steps back. A count steps back that many (`3 m u`). Saving new selections after stepping back drops the ones `m U` would have returned to.
+
+::: details Edits, panes and read-only buffers
+An edit keeps two selections in the undo history:
+
+- The ones you made it with.
+- The ones it left, such as the text a paste or `r` wrote, or the text you typed in Insert mode.
+
+`i` and `a` keep the selection you pressed them on. Once you edit, `m u` goes back through these, newest edit first, so `d` then `u` brings back what you deleted even after you collapse it. Selections you built but did not edit with are dropped at your next edit. A single cursor is never a step.
+
+Each pane keeps its own selections for each buffer and offers only the edits it made. Edits from another pane move them along with the text.
+
+In a read-only buffer, `m u` goes back only as far as your last edit, as `u` cannot run there.
+:::

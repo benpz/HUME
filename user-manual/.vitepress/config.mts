@@ -91,9 +91,9 @@ export default defineConfig({
         text: 'Editing',
         items: [
           { text: 'Moving Around', link: '/moving-around' },
+          { text: 'Selections', link: '/selections' },
           { text: 'Editing', link: '/editing' },
           { text: 'Copy & Paste', link: '/copy-and-paste' },
-          { text: 'Selections', link: '/selections' },
         ],
       },
       {

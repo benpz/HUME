@@ -46,7 +46,7 @@ In the key stream every character is one keystroke, a space included, and a line
 
 ## Environment
 
-`HUME_RUNTIME` points HUME at a different runtime directory (see [Configuration](configuration.md#file-locations)). HUME has no flags for the log level or the theme. Logging is in memory only. Read it with `:messages` (see [Files & Buffers](files-and-buffers.md#persistence-and-safety)).
+`HUME_RUNTIME` points HUME at a different runtime directory (see [Configuration](configuration.md#file-locations)). HUME has no flags for the log level or the theme. Logging is in memory only. Read it with `:messages` (see [Messages](files-and-buffers.md#messages)).
 
 ## Examples
 
