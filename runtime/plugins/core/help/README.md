@@ -45,6 +45,10 @@ The keys are bound in the `help` keymap, which only the help buffer attaches.
 archive gets them from `scripts/stage.sh`, a build from a checkout from
 `hume-editor/build.rs`. `:help` raises when the folder is missing.
 
+Every page opens with a link to `contents.md`, which the compiler writes from the website's
+sidebar: every page of the manual, in reading order. It is how a reader reaches the guide
+pages, which the lookup below leaves out.
+
 The compiler writes each row of a page's tables as a block (`scripts/README.md`):
 
 ```

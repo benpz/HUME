@@ -1,6 +1,6 @@
 //! Compiles the user manual into `runtime/manual/`, which `:help` reads, so a
 //! build run from a checkout has the manual its release archive would carry.
-//! Cargo reruns this only when a page or the compiler changes.
+//! Cargo reruns this only when a page, the sidebar or the compiler changes.
 
 use std::path::Path;
 use std::process::Command;
@@ -11,8 +11,10 @@ fn main() {
         .parent()
         .expect("manifest dir has a parent");
     let docs = workspace.join("user-manual/docs");
+    let sidebar = workspace.join("user-manual/.vitepress/sidebar.json");
     let compiler = workspace.join("scripts/compile-manual.py");
     println!("cargo:rerun-if-changed={}", docs.display());
+    println!("cargo:rerun-if-changed={}", sidebar.display());
     println!("cargo:rerun-if-changed={}", compiler.display());
 
     // The new manual is built beside the old one and swapped in whole, so
@@ -24,6 +26,7 @@ fn main() {
         .arg(&compiler)
         .arg(&docs)
         .arg(&fresh)
+        .arg(&sidebar)
         .status()
         .expect("run scripts/compile-manual.py");
     if !status.success() {

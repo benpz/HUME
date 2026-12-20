@@ -61,12 +61,18 @@ bump) to re-hash everything and catch a re-pushed tag.
 
 # Manual compiler
 
-`compile-manual.py <docs-dir> <dest-dir>` turns the user manual's pages into plain Markdown
-for `:help`. `stage.sh` runs it on `user-manual/docs`, writing into the staged runtime's
+`compile-manual.py <docs-dir> <dest-dir> <sidebar-json>` turns the user manual's pages into
+plain Markdown for `:help`. `stage.sh` runs it on `user-manual/docs`, writing into the staged runtime's
 `manual/`, so every release archive carries the manual of its own version.
 `hume-editor/build.rs` runs it too, into the checkout's git-ignored `runtime/manual/`,
-whenever a page or the script changes, so a build from a checkout has the manual as well. Each page keeps its relative path, so the links between pages still
+whenever a page, the sidebar or the script changes, so a build from a checkout has the manual as well. Each page keeps its relative path, so the links between pages still
 resolve.
+
+The third argument is the website's sidebar, `user-manual/.vitepress/sidebar.json`, which
+`user-manual/.vitepress/config.mts` imports. A help buffer has no sidebar, so the compiler
+writes that list as `contents.md`, a heading for each group and a link for each page, and
+opens every other page with a `[Contents]` link to it. A page the sidebar does not list
+stops it, and so does a sidebar entry that names no page.
 
 It rewrites the VitePress-only markup the manual uses:
 

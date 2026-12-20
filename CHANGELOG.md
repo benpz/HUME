@@ -26,7 +26,7 @@
 - `core:pickers` adds `H`, a picker over the editor commands with their keys and descriptions. `Enter` runs the selected one as its key would.
 - `:q` closes a split or tab a picker opened on a read-only buffer, rather than showing the file the picker was opened over.
 - A saved session leaves out a pane showing a scratch buffer or a read-only view, such as `:help`'s, instead of reopening that pane on another file.
-- New `core:help` plugin: `:help write`, `:help g d`, or `:help` on selected text, shows the user manual's entry for a command, function, setting or key inside HUME, and its links can be followed. See [core:help](user-manual/docs/core-plugins/help.md).
+- New `core:help` plugin: `:help write`, `:help g d`, or `:help` on selected text, shows the user manual's entry for a command, function, setting or key inside HUME, and its links can be followed. Every help page links to a list of the manual's pages. See [core:help](user-manual/docs/core-plugins/help.md).
 
 ### Plugins & scripting
 - `define-typed-command!` takes `#:usage`, shown in the command's help at the `:` prompt.
