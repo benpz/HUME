@@ -730,7 +730,7 @@ fn loading_the_plugin_registers_no_save_hook() {
 // ── lsp/format-document, as format-on-save drives it ────────────────────────────
 
 const FORMAT_ON_SAVE: &str = r#"(register-hook! 'on-before-buffer-save
-  (lambda (pane done) (call! "lsp/format-document" pane done)))"#;
+  (lambda (buffer done) (call! "lsp/format-document" buffer done)))"#;
 
 const FORMATTED: &str = "formatted1\nformatted2\nformatted3\n";
 
@@ -838,7 +838,7 @@ fn format_on_save_with_no_ranges_finishes_without_waiting_for_the_timeout() {
     );
     rig.eval(
         r#"(register-hook! 'on-before-buffer-save
-             (lambda (pane done) (call! "lsp/format-document" pane done (list))))"#,
+             (lambda (buffer done) (call! "lsp/format-document" buffer done (list))))"#,
     );
     type_cmd(&mut rig.ed, ":set global hook-before-save-timeout-ms=60000");
     rig.ed.handle_key(key('i'));

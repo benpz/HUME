@@ -168,7 +168,7 @@ fn a_manifest_declares_the_lazy_command_and_the_entry_loads_on_call() {
         "the entry and the file it loads share the definitions: {demo}"
     );
     assert!(
-        demo.ends_with("pane: expected a pane 5"),
+        demo.ends_with("buffer: expected a buffer or a pane 5"),
         "buffer-text is bound and called with no import: {demo}"
     );
     holds_on(

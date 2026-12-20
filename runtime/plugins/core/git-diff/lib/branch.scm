@@ -38,4 +38,4 @@
 
 ;;; `debounce-by`, keyed per buffer, at 150ms — see docs/pipeline.md.
 (define git-diff/schedule-branch-refresh!
-  (debounce-by 150 git-diff/refresh-branch! #:key (lambda (p . _) (buffer-key p))))
+  (debounce-by 150 git-diff/refresh-branch! #:key (lambda (p . _) (pane-buffer p))))

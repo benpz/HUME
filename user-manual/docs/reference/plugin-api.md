@@ -2,7 +2,7 @@
 
 Reference for the editor functions a plugin or `init.scm` can call, the procedures of HUME's libraries. The editor commands keys run are on [Editor Commands](editor-commands.md); [Commands and functions](#commands-and-functions) explains the difference. This surface has three layers:
 
-- **Editor functions**: always available, called by name as plain Scheme: `(buffer-text pane)`, `(get-option "indent-width")`.
+- **Editor functions**: always available, called by name as plain Scheme: `(buffer-text buffer)`, `(get-option "indent-width")`.
 - **[Language Server API](lsp-api.md)**: the editor functions for registering, configuring, and sending requests to language servers.
 - **[Standard Library](standard-library.md)**: `core:stdlib`, an optional core plugin. Reach its script functions through `call!`, like any plugin's: `(call! "stdlib/git-toplevel")`.
 
@@ -50,23 +50,28 @@ The standard procedures, the SRFIs' and your own `define`s are plain Scheme proc
 ### Names and signatures
 
 - A function whose call changes something (editor state, a registration, a process, a file) ends in `!`. Reads, and functions that only build a value like `debounce`, don't.
-- A call on a pane takes the pane first; one on a whole language takes the language first, then what it names there: `(set-signs! pane source signs)`, `(set-hook-triggers! language source chars)`.
+- A call on a buffer or a pane takes it first; one on a whole language takes the language first, then what it names there: `(set-signs! buffer source signs)`, `(set-hook-triggers! language source chars)`.
 - In a signature, `[#:kw value]` is an optional keyword argument, and its entry, or the section the entry links to, gives the default. A keyword that takes `#t` or `#f` defaults to `#f`. A keyword shown without brackets is required. Optional values are keywords, never a positional `#f` placeholder. The exception is `define-language!`, whose extensions, globs, and shebangs are positional lists you can drop from the end. The brackets belong to the notation: in code, `[` and `]` read as parentheses.
 - A keyword shown with a literal value, such as `[#:in-scope #t]`, takes that value or its default, which leaving the keyword out gives.
 - An entry that names no result returns nothing to rely on.
 
-### Pane values
+### Buffer and pane values
 
-Almost every call of the Plugin API takes a **pane** value: an opaque handle naming a buffer and, where relevant, the pane it's associated with. You get one as a command's or hook's leading argument, from `(focused-pane)`, or from `(buffers)`/`(panes)`/`(buffer-panes pane)`; see [Buffers, panes & selections](plugin-api/buffers.md). Compare two pane values with `equal?`.
+Two opaque values name what a call acts on:
 
-A pane value that carries no pane (most hook arguments, and every entry `(buffers)` returns) still works for anything that only needs the buffer (`buffer-text`, `buffer-path`, the decoration setters, and so on).
+- A **buffer value** names a buffer. You get one from `(buffers)`, `open-buffer!` and `(pane-buffer pane)`, and as the argument of a hook about a buffer.
+- A **pane value** names a pane, together with the buffer it showed when the value was made. You get one as a command's leading argument, from `(focused-pane)`, `(panes)` and `(buffer-panes buffer)`, and as the argument of a hook about a pane.
 
-The **Pane** column of the tables of the Plugin API and the [Language Server API](lsp-api.md) marks the calls that need the pane itself:
+[Buffers, panes & selections](plugin-api/buffers.md) lists the calls that give and read them.
 
-- *shown*: raises if the value carries no pane, if that pane has closed, or if it has moved to another buffer.
-- *focused*: also raises when that pane isn't the focused one.
+In a signature, the parameter's name says which one a call takes:
 
-A malformed argument is reported before either refusal. A call with no mark works with any pane value, including one that carries no pane.
+- `buffer` takes a buffer value, or a pane value, which stands for its buffer. A command passes its `pane` straight to `buffer-text`.
+- `pane` takes a pane value only, and the call acts through that pane. It raises if the pane has closed or has moved to another buffer. Where an entry says `pane` must be the focused pane, it also raises when it isn't.
+
+A malformed argument is reported before either refusal.
+
+Compare two values of one kind with `equal?`. Two pane values on the same buffer are not equal, so compare buffers, and key a hashmap of per-buffer state, by buffer value: `(pane-buffer pane)` gives a pane's.
 
 ### Positions
 

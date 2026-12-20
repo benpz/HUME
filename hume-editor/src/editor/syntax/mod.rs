@@ -63,7 +63,7 @@ impl Editor {
     /// A user or script `language` option value from `by`: `None` clears the
     /// language, and a name no `define-language!` registered is reported but
     /// still applied (a grammar or plugin may register it later). The one
-    /// parser `:set buffer language=` and `(set-buffer-option! pane
+    /// parser `:set buffer language=` and `(set-buffer-option! buffer
     /// "language" …)` share.
     pub(super) fn set_buffer_language_by_name(
         &mut self,

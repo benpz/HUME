@@ -1,4 +1,4 @@
-use hume_core::{BufferId, PaneHandle};
+use hume_core::{BufferId, BufferTarget, PaneRef};
 use hume_scripting::{ScriptValue, ServerRef};
 
 use super::*;
@@ -9,7 +9,7 @@ use super::*;
 fn all_variants() -> Vec<EditorEvent> {
     let buffer = BufferId::default();
     let [pane] = hume_core::fresh_ids();
-    let target = PaneHandle::with_pane(buffer, pane);
+    let target = PaneRef::new(buffer, pane);
     vec![
         EditorEvent::OnBufferOpen { buffer },
         EditorEvent::OnBufferClose {
@@ -91,7 +91,7 @@ fn sample_server() -> ServerRef {
 #[test]
 fn every_variant_has_a_name_and_matches_the_known_names_table() {
     let held = HeldEvent::OnBeforeBufferSave {
-        target: PaneHandle::buffer_only(BufferId::default()),
+        target: BufferTarget::buffer_only(BufferId::default()),
     };
     let names: Vec<&str> = all_variants()
         .iter()
@@ -195,7 +195,7 @@ fn every_event_declares_the_args_it_passes_and_its_subject() {
         );
     }
     let held = HeldEvent::OnBeforeBufferSave {
-        target: PaneHandle::buffer_only(BufferId::default()),
+        target: BufferTarget::buffer_only(BufferId::default()),
     };
     let name = held.name();
     let args = held.into_script_args().len();
@@ -242,13 +242,13 @@ fn buffer_only_events_carry_one_pane_less_handle_arg() {
         let label = format!("{event:?}");
         assert_eq!(
             event.into_script_args(),
-            vec![ScriptValue::Pane(PaneHandle::buffer_only(buffer))],
+            vec![ScriptValue::Buffer(buffer)],
             "{label} must carry exactly its buffer's handle"
         );
     }
 }
 
-/// `OnTextChanged` carries its pane-less handle, then the hunks, or `None`
+/// `OnTextChanged` carries its buffer, then the hunks, or `None`
 /// when the buffer could not say what changed.
 #[test]
 fn text_changed_carries_a_pane_less_handle_and_its_hunks() {
@@ -267,10 +267,7 @@ fn text_changed_carries_a_pane_less_handle_and_its_hunks() {
     .into_script_args();
     assert_eq!(
         args,
-        vec![
-            ScriptValue::Pane(PaneHandle::buffer_only(buffer)),
-            ScriptValue::Hunks(vec![hunk]),
-        ]
+        vec![ScriptValue::Buffer(buffer), ScriptValue::Hunks(vec![hunk]),]
     );
 
     let args = EditorEvent::OnTextChanged {
@@ -278,13 +275,7 @@ fn text_changed_carries_a_pane_less_handle_and_its_hunks() {
         changes: None,
     }
     .into_script_args();
-    assert_eq!(
-        args,
-        vec![
-            ScriptValue::Pane(PaneHandle::buffer_only(buffer)),
-            ScriptValue::ABSENT
-        ]
-    );
+    assert_eq!(args, vec![ScriptValue::Buffer(buffer), ScriptValue::ABSENT]);
 }
 
 /// `OnBufferEnter` carries a pane too, always `Some`, since a buffer only
@@ -294,24 +285,33 @@ fn text_changed_carries_a_pane_less_handle_and_its_hunks() {
 fn on_buffer_enter_carries_its_pane() {
     let buffer = BufferId::default();
     let [pane_id] = hume_core::fresh_ids();
-    let target = PaneHandle::with_pane(buffer, pane_id);
+    let target = PaneRef::new(buffer, pane_id);
     let event = EditorEvent::OnBufferEnter { target };
     assert_eq!(event.into_script_args(), vec![ScriptValue::Pane(target)]);
 }
 
-/// `OnBeforeBufferSave` carries the pane that asked for the write, or no
-/// pane when the write was not asked for through a pane showing the buffer.
+/// `OnBeforeBufferSave` passes the pane that asked for the write as a pane
+/// value, or the buffer value when the write was not asked for through a
+/// pane showing the buffer.
 #[test]
-fn on_before_buffer_save_passes_its_target_through() {
+fn on_before_buffer_save_passes_its_pane_or_else_its_buffer() {
     let buffer = BufferId::default();
     let [pane_id] = hume_core::fresh_ids();
-    for target in [
-        PaneHandle::with_pane(buffer, pane_id),
-        PaneHandle::buffer_only(buffer),
-    ] {
-        let args = HeldEvent::OnBeforeBufferSave { target }.into_script_args();
-        assert_eq!(args, vec![ScriptValue::Pane(target)]);
-    }
+    let pane = PaneRef::new(buffer, pane_id);
+    let through_pane = HeldEvent::OnBeforeBufferSave {
+        target: pane.into(),
+    };
+    assert_eq!(
+        through_pane.into_script_args(),
+        vec![ScriptValue::Pane(pane)]
+    );
+    let through_none = HeldEvent::OnBeforeBufferSave {
+        target: BufferTarget::buffer_only(buffer),
+    };
+    assert_eq!(
+        through_none.into_script_args(),
+        vec![ScriptValue::Buffer(buffer)]
+    );
 }
 
 #[test]
@@ -345,7 +345,7 @@ fn on_language_set_carries_buffer_and_language_name() {
     assert_eq!(
         event.into_script_args(),
         vec![
-            ScriptValue::Pane(PaneHandle::buffer_only(buffer)),
+            ScriptValue::Buffer(buffer),
             ScriptValue::String("python".to_owned())
         ]
     );
@@ -363,7 +363,7 @@ fn on_language_set_with_no_language_sends_empty_string() {
     assert_eq!(
         event.into_script_args(),
         vec![
-            ScriptValue::Pane(PaneHandle::buffer_only(buffer)),
+            ScriptValue::Buffer(buffer),
             ScriptValue::String(String::new())
         ]
     );
@@ -385,7 +385,7 @@ fn on_lsp_attach_and_detach_carry_buffer_and_server() {
         assert_eq!(
             event.into_script_args(),
             vec![
-                ScriptValue::Pane(PaneHandle::buffer_only(buffer)),
+                ScriptValue::Buffer(buffer),
                 ScriptValue::Server(sample_server())
             ]
         );
@@ -397,7 +397,7 @@ fn on_lsp_attach_and_detach_carry_buffer_and_server() {
 fn on_viewport_change_carries_pane_line_range_and_header_lines() {
     let buffer = BufferId::default();
     let [pane_id] = hume_core::fresh_ids();
-    let target = PaneHandle::with_pane(buffer, pane_id);
+    let target = PaneRef::new(buffer, pane_id);
     let visible = hume_rope::offset::ExclusiveRange::new(
         hume_rope::line::ContentLine::new(3),
         hume_rope::line::ContentLine::new(42),
@@ -425,7 +425,7 @@ fn on_viewport_change_carries_pane_line_range_and_header_lines() {
 fn on_trigger_char_sends_a_char() {
     let buffer = BufferId::default();
     let [pane_id] = hume_core::fresh_ids();
-    let target = PaneHandle::with_pane(buffer, pane_id);
+    let target = PaneRef::new(buffer, pane_id);
     let event = EditorEvent::OnTriggerChar {
         target,
         ch: '.',
@@ -447,7 +447,7 @@ fn on_trigger_char_sends_a_char() {
 fn on_completion_accept_item_crosses_as_a_json_handle() {
     let buffer = BufferId::default();
     let [pane_id] = hume_core::fresh_ids();
-    let target = PaneHandle::with_pane(buffer, pane_id);
+    let target = PaneRef::new(buffer, pane_id);
     let item =
         hume_scripting::json::JsonHandle::new(serde_json::json!({"label": "foo", "kind": 3}));
     let event = EditorEvent::OnCompletionAccept {

@@ -4,7 +4,7 @@
 
 use std::rc::Rc;
 
-use hume_core::{BufferId, HostToken, PaneHandle};
+use hume_core::{BufferId, HostToken, PaneRef};
 use hume_scripting::ScriptCall;
 use hume_scripting::host::JobHandle;
 
@@ -49,7 +49,7 @@ pub(in crate::editor) enum PendingWork {
     /// `run-command-as-key!`'s command, run by `Editor::run_command_as_key`
     /// once the script call that queued it has returned, so it runs outside
     /// that call's recording scope, as a key press would.
-    CommandAsKey { pane: PaneHandle, name: Rc<str> },
+    CommandAsKey { pane: PaneRef, name: Rc<str> },
 }
 
 /// The condition a queued [`PendingWork::Call`] runs under. Each variant is
@@ -231,7 +231,7 @@ impl Editor {
         let lines = crate::editor::geometry::shown_lines(&mut self.state, &mut self.view, pane_id);
         let bid = self.view.panes[pane_id].buffer_id();
         self.state.queue_event(EditorEvent::OnViewportChange {
-            target: PaneHandle::with_pane(bid, pane_id),
+            target: PaneRef::new(bid, pane_id),
             lines,
         });
     }

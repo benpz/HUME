@@ -31,10 +31,10 @@
   (bw/state #f #f #f #f #f #f))
 
 (define (bw/entry pane)
-  (hashmap-ref/default (unbox bw/*buffers*) (buffer-key pane) #f))
+  (hashmap-ref/default (unbox bw/*buffers*) (pane-buffer pane) #f))
 
 (define (bw/install! pane entry)
-  (set-box! bw/*buffers* (hashmap-set (unbox bw/*buffers*) (buffer-key pane) entry)))
+  (set-box! bw/*buffers* (hashmap-set (unbox bw/*buffers*) (pane-buffer pane) entry)))
 
 ;;; Cancels `entry`'s pending tick, if any — see README.md's "Staleness".
 (define (bw/cancel-timer! entry)
@@ -44,7 +44,7 @@
 (define (bw/forget! pane)
   (let ([entry (bw/entry pane)])
     (when entry (bw/cancel-timer! entry)))
-  (set-box! bw/*buffers* (hashmap-delete (unbox bw/*buffers*) (buffer-key pane))))
+  (set-box! bw/*buffers* (hashmap-delete (unbox bw/*buffers*) (pane-buffer pane))))
 
 ;; ── Scanning ──────────────────────────────────────────────────────────────────
 
@@ -222,19 +222,19 @@
 ;; ── Lifecycle ─────────────────────────────────────────────────────────────────
 
 (register-hook! 'on-buffer-open
-  (lambda (pane)
-    (bw/forget! pane)
-    (bw/reindex! pane)))
+  (lambda (buffer)
+    (bw/forget! buffer)
+    (bw/reindex! buffer)))
 
 ;;; See README.md's "Updating after an edit" for the keying.
 (define bw/schedule-refresh!
-  (debounce-by 150 bw/refresh! #:key (lambda (p . _) (buffer-key p))))
+  (debounce-by 150 bw/refresh! #:key (lambda (p . _) (pane-buffer p))))
 
 (register-hook! 'on-text-changed
-  (lambda (pane changes) (bw/schedule-refresh! pane)))
+  (lambda (buffer changes) (bw/schedule-refresh! buffer)))
 
 (register-hook! 'on-buffer-close
-  (lambda (pane) (bw/forget! pane)))
+  (lambda (buffer) (bw/forget! buffer)))
 
 ;;; Reindexes every open buffer on a global `word-chars` change — see README.md's "`word-chars` invalidation".
 (register-hook! 'on-option-change

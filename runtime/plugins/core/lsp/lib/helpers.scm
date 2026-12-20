@@ -47,9 +47,9 @@
         (set-attachment-hook-triggers! pane source-name server feature chars)
         (set-attachment-completion-triggers! pane source-name server feature chars)))
   (register-hook! 'on-lsp-attach
-    (lambda (pane server)
+    (lambda (buffer server)
       (let ((tc (lsp/cap-field (lsp-capability server #:feature feature) "triggerCharacters" #f)))
-        (set-chars! pane server
+        (set-chars! buffer server
                     (append extra-chars (if tc (lsp/trigger-chars (json-list tc)) (list)))))))
   (when on-trigger
     (register-hook! 'on-trigger-char

@@ -9,7 +9,7 @@ use hume_rope::offset::{CharOffset, ExclusiveRange};
 
 use super::*;
 use crate::json::{JsonHandle, WireOrigin};
-use crate::testing::test_support::{default_pane, default_pane_with_pane, exit_status};
+use crate::testing::test_support::{default_bid, default_pane, exit_status};
 use crate::types::LspErrKind;
 
 fn json(value: serde_json::Value) -> ScriptValue {
@@ -137,8 +137,8 @@ fn equal_handles_are_equal_and_not_the_same_object() {
             ScriptValue::Pane(default_pane()),
         ],
         [
-            ScriptValue::Pane(default_pane_with_pane()),
-            ScriptValue::Pane(default_pane_with_pane()),
+            ScriptValue::Buffer(default_bid()),
+            ScriptValue::Buffer(default_bid()),
         ],
         [ScriptValue::Server(server()), ScriptValue::Server(server())],
         [

@@ -96,27 +96,27 @@ instead of re-explaining it.
 
 ### Per-buffer state
 
-A plugin tracking state per buffer keeps one box holding a hashmap, keyed by
-`(buffer-key pane)`, never by a raw pane value. A command's own pane and a hook's pane-less
-value for the same buffer must resolve to the same table entry, and only `buffer-key`
-guarantees that. A hashmap is persistent (`hashmap-set` returns a new map rather than
+A plugin tracking state per buffer keeps one box holding a hashmap, keyed by the buffer
+value, never by a pane value. A command's own pane and a hook's buffer value for the same
+buffer must resolve to the same table entry, so a helper that may be handed either keys by
+`(pane-buffer x)`, which gives a pane's buffer value and returns a buffer value as it is.
+A hashmap is persistent (`hashmap-set` returns a new map rather than
 changing the one it is given), so adding or dropping a buffer means read-modify-write the
 whole box. Each entry is a record: one whose fields have setters changes in place, and one
 without is replaced in the box.
 
 `git-diff` and `buffer-words` use this shape with records that change in place.
 
-### Pane values vs. pane-less values
+### Pane values vs. buffer values
 
 Some hooks (`on-buffer-open`, `on-text-changed`, `on-buffer-close`, `on-diagnostics-changed`,
 `on-inlay-hints-refresh`)
-hand their callback a pane-less value that identifies a buffer but names no pane showing
-it. A procedure that needs a pane (to read the cursor, the viewport, or the live selection
-set) raises on a pane-less value. `apply-text-edits!`, `lsp-document-params`,
-`buffer-generation`, `get-buffer-option` and `lsp-request!` need only the buffer and work
-on one.
+hand their callback a buffer value, which names a buffer and no pane showing it. A
+procedure that needs a pane (to read the cursor, the viewport, or the live selection set)
+refuses a buffer value. `apply-text-edits!`, `lsp-document-params`, `buffer-generation`,
+`get-buffer-option` and `lsp-request!` need only the buffer and take either.
 
-The standard resolution is `(buffer-panes pane)`: `car` of the result if some pane shows
+The standard resolution is `(buffer-panes buffer)`: `car` of the result if some pane shows
 the buffer, otherwise a documented fallback (line 0, or skip the operation) if it isn't
 shown anywhere. A caller that already holds a live pane (a command's own leading
 argument, a hook that does carry one) uses it directly: re-resolving can pick a different
@@ -142,7 +142,7 @@ after the state it was scheduled against has moved on:
 ### Debouncing
 
 Work that keeps per-buffer state uses `debounce-by` (keyed) rather than plain `debounce`
-(global), keyed by `buffer-key` as under [Per-buffer state](#per-buffer-state), so one
+(global), keyed by buffer as under [Per-buffer state](#per-buffer-state), so one
 buffer's edits never cancel another buffer's pending refresh. `git-diff`, `buffer-words`,
 and `lsp`'s inlay hints do this. Work that feeds a single editor-wide slot, such as
 `lsp`'s signature-help popup or locations drawer, uses plain `debounce`: a keyed timer per

@@ -65,11 +65,11 @@ selecting one surfaces an error when the picker tries to open it.
 `pickers/buffers` shows `buffer-display-path`, falling back to the buffer's name
 (`*scratch*`, etc.) for a pathless one; see the manual's
 [Picking buffers](https://cvlmtg.github.io/HUME/pickers.html#picking-buffers). Each item's
-payload is the [pane-less pane value](../README.md#pane-values-vs-pane-less-values)
-`(buffers)` hands, which the handler switches to directly.
+payload is the [buffer value](../README.md#pane-values-vs-buffer-values) `(buffers)`
+hands, which the handler switches to directly.
 
 Rows take `:ls`'s scopes through the picker's `#:render`: an unsaved buffer takes the
-warning scopes, otherwise the buffer the picker opened from, matched by `buffer-key`, is
+warning scopes, otherwise the buffer the picker opened from is
 bold. A buffer closed while the picker is open (`buffer-live?` is `#f`) keeps a plain row,
 since `buffer-dirty?` raises for it.
 

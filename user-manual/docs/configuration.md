@@ -112,17 +112,17 @@ The value has the type `get-option` returns for that option, and any other type 
 ```scheme
 ; 2-space indentation and word wrap for Markdown, source code unwrapped
 (register-hook! 'on-language-set
-  (lambda (pane lang)
+  (lambda (buffer lang)
     (when (equal? lang "markdown")
-      (set-buffer-option! pane "indent-width" 2)
-      (set-buffer-option! pane "wrap-mode" "word"))))
+      (set-buffer-option! buffer "indent-width" 2)
+      (set-buffer-option! buffer "wrap-mode" "word"))))
 
 ; treat '-' as a word character in CSS-family buffers, so `w`/`b`/`mm`/`*`
 ; see "foo-bar" as one word instead of three
 (register-hook! 'on-language-set
-  (lambda (pane lang)
+  (lambda (buffer lang)
     (when (member lang '("css" "scss" "less"))
-      (set-buffer-option! pane "word-chars" "-"))))
+      (set-buffer-option! buffer "word-chars" "-"))))
 ```
 
 The same hook can give a file type keys of its own; see [Keys for one buffer](#keys-for-one-buffer).
@@ -176,10 +176,10 @@ A keymap does nothing until you attach it to a buffer with `attach-keymap!`. `de
   ("ctrl-k" "goto-prev-paragraph"))
 
 (register-hook! 'on-language-set
-  (lambda (pane lang)
+  (lambda (buffer lang)
     (if (equal? lang "markdown")
-        (attach-keymap! pane "markdown-keys")
-        (detach-keymap! pane "markdown-keys"))))
+        (attach-keymap! buffer "markdown-keys")
+        (detach-keymap! buffer "markdown-keys"))))
 ```
 
 The hook detaches the keymap when a buffer's language changes away from Markdown. Detaching removes only that keymap, so other keymaps attached to the buffer, a plugin's for instance, keep working.
@@ -290,11 +290,11 @@ An element you add yourself is named `"custom:<name>"`, and `set-statusline-text
 ```scheme
 (configure-statusline! '("custom:line-count" "FilePath") '() '("Position" "Mode"))
 
-(define (refresh-line-count! pane)
-  (set-statusline-text! pane "line-count"
-    (string-append (number->string (buffer-line-count pane)) "L")))
+(define (refresh-line-count! buffer)
+  (set-statusline-text! buffer "line-count"
+    (string-append (number->string (buffer-line-count buffer)) "L")))
 
-(register-hook! 'on-text-changed (lambda (pane changes) (refresh-line-count! pane)))
+(register-hook! 'on-text-changed (lambda (buffer changes) (refresh-line-count! buffer)))
 (register-hook! 'on-buffer-enter refresh-line-count!)
 ```
 

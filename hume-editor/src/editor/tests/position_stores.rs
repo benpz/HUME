@@ -4,7 +4,7 @@
 // store is out of view, then reads the store back.
 
 use super::*;
-use hume_core::PaneHandle;
+use hume_core::BufferTarget;
 
 /// A pane that showed a buffer and moved to another one keeps its selections
 /// for the buffer. A reload while it is away carries them to the new text,
@@ -93,7 +93,7 @@ fn sift_cancel_after_an_out_of_band_edit_restores_the_carried_selection() {
     crate::editor::lsp::edits::apply_text_edits(
         &mut ed.state,
         &ed.view.panes,
-        PaneHandle::with_pane(bid, pid),
+        BufferTarget::with_pane(bid, pid),
         &hume_core::NonEmpty::new(vec![(
             hume_lsp::position::from_lsp_range(&delete_prefix.range),
             delete_prefix.new_text.as_str(),
@@ -209,7 +209,7 @@ fn a_tracked_position_follows_an_insertion_above_it() {
     crate::editor::lsp::edits::apply_text_edits(
         &mut ed.state,
         &ed.view.panes,
-        PaneHandle::with_pane(bid, pid),
+        BufferTarget::with_pane(bid, pid),
         &hume_core::NonEmpty::new(vec![(
             hume_lsp::position::from_lsp_range(&insert_line.range),
             insert_line.new_text.as_str(),

@@ -4,42 +4,42 @@ A plugin reacts to editor events by registering a hook handler with `register-ho
 
 ```scheme
 (register-hook! 'on-buffer-save
-  (lambda (pane)
-    (log! 'info (string-append "saved " (buffer-name pane)))))
+  (lambda (buffer)
+    (log! 'info (string-append "saved " (buffer-name buffer)))))
 ```
 
 `register-hook!` raises for a lambda that can't take its hook's arguments.
 
-Every `pane` below is a [pane value](../writing-plugins.md#pane-values), as a command's leading parameter is: pass it straight to any editor function that takes one. Which pane it names depends on the hook:
+Every `buffer` below is a buffer value and every `pane` a pane value (see [Buffer and pane values](../writing-plugins.md#buffer-and-pane-values)): pass it straight to any editor function that takes one.
 
-- `on-buffer-enter`, `on-viewport-change`, `on-trigger-char` and `on-completion-accept`: the pane the event happened in.
-- `on-paste`: the pane the text is pasted into.
-- `on-before-buffer-save`: the pane the save was asked from (see below).
-- Every other hook is about a buffer with no pane of its own: its value names the buffer and carries no pane.
+- `on-buffer-enter`, `on-viewport-change`, `on-trigger-char` and `on-completion-accept` get the pane the event happened in.
+- `on-paste` gets the pane the text is pasted into.
+- `on-before-buffer-save` gets the pane the save was asked from when there is one, and the buffer otherwise (see below).
+- Every other hook is about a buffer, whatever pane shows it, and gets the buffer.
 
 | Hook | Lambda args | Fires when |
 |------|-------------|------------|
-| `on-buffer-open` | `(pane)` | A buffer is opened |
-| `on-buffer-close` | `(pane)` | A buffer is about to close |
-| `on-before-buffer-save` | `(pane)` or `(pane done)` | A buffer is about to be written to its file |
-| `on-buffer-save` | `(pane)` | A buffer has been written to its file |
+| `on-buffer-open` | `(buffer)` | A buffer is opened |
+| `on-buffer-close` | `(buffer)` | A buffer is about to close |
+| `on-before-buffer-save` | `(buffer)` or `(buffer done)` | A buffer is about to be written to its file |
+| `on-buffer-save` | `(buffer)` | A buffer has been written to its file |
 | `on-buffer-enter` | `(pane)` | The focused buffer changes |
 | `on-focus-gained` | `()` | The terminal regains focus |
 | `on-mode-change` | `(old new)`: mode symbols (`'normal`, `'insert`, `'extend`, `'command`, `'search`, `'sift`); compare with `eq?` | The editor mode changes |
-| `on-language-set` | `(pane lang)`: `lang` is the language name, or `""` when the buffer has none | A buffer's language is detected or changed |
-| `on-diagnostics-changed` | `(pane)`: pull details with `diagnostics-for-buffer` | A buffer's LSP diagnostics change |
-| `on-lsp-attach` | `(pane server)`: `server` is the server value, the same one each time for one running server | A language server is ready for a buffer, once per server on that buffer |
-| `on-inlay-hints-refresh` | `(pane server)`: `server` is the asking server's value | A language server asks for fresh inlay hints, once per buffer it gives hints to |
-| `on-lsp-detach` | `(pane server)` | A language server stops serving a buffer that stays open: it was stopped or restarted, or the server list or the buffer's language changed so it doesn't include it |
+| `on-language-set` | `(buffer lang)`: `lang` is the language name, or `""` when the buffer has none | A buffer's language is detected or changed |
+| `on-diagnostics-changed` | `(buffer)`: pull details with `diagnostics-for-buffer` | A buffer's LSP diagnostics change |
+| `on-lsp-attach` | `(buffer server)`: `server` is the server value, the same one each time for one running server | A language server is ready for a buffer, once per server on that buffer |
+| `on-inlay-hints-refresh` | `(buffer server)`: `server` is the asking server's value | A language server asks for fresh inlay hints, once per buffer it gives hints to |
+| `on-lsp-detach` | `(buffer server)` | A language server stops serving a buffer that stays open: it was stopped or restarted, or the server list or the buffer's language changed so it doesn't include it |
 | `on-lsp-notification` | `(server method params)`: the sending server, the method name, and `params` as a JSON handle | A language server sends a notification HUME doesn't handle itself |
 | `on-viewport-change` | `(pane range headers)`: `range` is the value `viewport-range` returns; `headers` lists the lines the pane's scope headers show | The lines a pane shows change, the lines its scope headers show included |
 | `on-trigger-char` | `(pane char source)`: `char` is a Scheme char, like `#\.`, and `source` the name it was registered under | A character registered with [`set-hook-triggers!`](../reference/plugin-api/completion.md) is typed |
 | `on-completion-accept` | `(pane item)` | A completion entry is accepted |
 | `on-paste` | `(pane pasted previous)`: return the text to paste instead, or `#f`; see [Rewriting a paste](#rewriting-a-paste) | Text is about to be pasted into a buffer, by `p`, `P`, `[`, `]`, the terminal or `paste-text!` |
 | `on-option-change` | `(key value)`: `key` is a string, `value` the option's new value as `get-option` returns it | A global setting is changed (`:set global`, `set-option!`, `:theme`) |
-| `on-text-changed` | `(pane changes)`: `changes` lists what changed since the previous `on-text-changed`, or is `#f`; see [Text and undo changes](#text-and-undo-changes) | A buffer's text changes |
-| `on-undo-history-changed` | `(pane)`: pull the tree with `buffer-undo-tree` | A buffer's undo history changes: an edit is recorded, an undo, redo or jump moves to another revision, or a write changes which revision is saved |
-| `on-syntax-changed` | `(pane)` | A buffer's syntax tree is parsed or reparsed, or the buffer loses its tree |
+| `on-text-changed` | `(buffer changes)`: `changes` lists what changed since the previous `on-text-changed`, or is `#f`; see [Text and undo changes](#text-and-undo-changes) | A buffer's text changes |
+| `on-undo-history-changed` | `(buffer)`: pull the tree with `buffer-undo-tree` | A buffer's undo history changes: an edit is recorded, an undo, redo or jump moves to another revision, or a write changes which revision is saved |
+| `on-syntax-changed` | `(buffer)` | A buffer's syntax tree is parsed or reparsed, or the buffer loses its tree |
 
 - `on-lsp-notification`: HUME handles `window/logMessage`, `window/showMessage`, `$/progress`, and `publishDiagnostics` itself. To handle only some methods, use `register-lsp-notification-hook!`.
 - `on-viewport-change`: `range` is 0-based and end-exclusive. `headers` holds one range of the same shape per header row, top row first, `'()` with none.
@@ -49,8 +49,8 @@ A handler can pull details when it fires. This one logs how many errors a buffer
 
 ```scheme
 (register-hook! 'on-diagnostics-changed
-  (lambda (pane)
-    (let ((errs (diagnostics-for-buffer pane #:severity 'error)))
+  (lambda (buffer)
+    (let ((errs (diagnostics-for-buffer buffer #:severity 'error)))
       (log! 'info "errors:" (length errs)))))
 ```
 
@@ -58,14 +58,14 @@ A handler can pull details when it fires. This one logs how many errors a buffer
 
 `on-before-buffer-save` fires for `:w`, `:wq` and `:wa`, but not for a write that doesn't reach the buffer's own file (a read-only buffer, a buffer with no path). The file is written once every handler has finished:
 
-- A `(pane)` handler finishes when it returns.
-- A `(pane done)` handler finishes when it calls `(done)`, so it can wait for a later reply, such as a language server's. Call `done` on every path, failures included.
+- A `(buffer)` handler finishes when it returns.
+- A `(buffer done)` handler finishes when it calls `(done)`, so it can wait for a later reply, such as a language server's. Call `done` on every path, failures included.
 - A handler that raises an error is reported and counts as finished.
 - If a handler hasn't finished after `hook-before-save-timeout-ms`, the file is written anyway and a warning says so.
 
 Closing the buffer while its save waits drops the save; `:reload-config` lets it go ahead. `:wa` reports what it saved and skipped once all its saves are done, and a failed save stops the ones still waiting.
 
-`pane` is the pane the save was asked from if it shows the buffer when the handlers run, otherwise a value with no pane (`:wa` on a hidden buffer, or a pane that has switched buffers). [Format on save](../lsp.md#format-on-save) is an example.
+`buffer` is a pane value, for the pane the save was asked from, if that pane shows the buffer when the handlers run. Otherwise it is the buffer value (`:wa` on a hidden buffer, or a pane that has switched buffers). [Format on save](../lsp.md#format-on-save) is an example.
 
 ## Opening and closing buffers
 
@@ -83,14 +83,14 @@ So `on-buffer-open` and `on-buffer-close` still come as a pair for each plugin.
 
 A buffer whose language moved outside the list is still open, though, and keeps whatever the plugin drew in it with the [decoration calls](../reference/plugin-api/decorations.md): signs, end-of-line text, inlay hints, virtual lines, highlights, line backgrounds, conceals and statusline text. HUME clears none of them.
 
-So an `on-buffer-close` handler clears what its plugin drew when `(buffer-live? pane)` is `#t`. Each decoration call replaces what one source drew in a buffer, so an empty list clears it: `set-eol-text!` does that for end-of-line text. `unregister-sign-source!` removes a source's signs and gives back the gutter slot reserved for them:
+So an `on-buffer-close` handler clears what its plugin drew when `(buffer-live? buffer)` is `#t`. Each decoration call replaces what one source drew in a buffer, so an empty list clears it: `set-eol-text!` does that for end-of-line text. `unregister-sign-source!` removes a source's signs and gives back the gutter slot reserved for them:
 
 ```scheme
 (register-hook! 'on-buffer-close
-  (lambda (pane)
-    (when (buffer-live? pane)
-      (set-eol-text! pane "my-plugin" '())
-      (unregister-sign-source! pane "my-plugin"))))
+  (lambda (buffer)
+    (when (buffer-live? buffer)
+      (set-eol-text! buffer "my-plugin" '())
+      (unregister-sign-source! buffer "my-plugin"))))
 ```
 
 ## Text and undo changes
@@ -106,32 +106,30 @@ All changes one command makes (a multi-cursor edit, a macro, a paste) fire it on
 
 Treat `#f` as "anything may have changed" and rebuild from the whole buffer.
 
-A debounced handler runs once for several fires and sees only the last one's `changes`. To get everything, keep the `(buffer-generation pane)` value from when you last caught up and pass it to `buffer-changes-since`. Here `apply-changes!` and `rebuild!` stand for procedures of your own:
+A debounced handler runs once for several fires and sees only the last one's `changes`. To get everything, keep the `(buffer-generation buffer)` value from when you last caught up and pass it to `buffer-changes-since`. Here `apply-changes!` and `rebuild!` stand for procedures of your own:
 
 ```scheme
-(define seen (hash))    ; buffer key → the generation last caught up with
+(define seen (hash))    ; buffer → the generation last caught up with
 
-(define (catch-up! pane)
-  (when (buffer-live? pane)
-    (let* ((key (buffer-key pane))
-           (since (hashmap-ref/default seen key #f))
-           (changes (and since (buffer-changes-since pane since))))
-      (set! seen (hashmap-set seen key (buffer-generation pane)))
+(define (catch-up! buffer)
+  (when (buffer-live? buffer)
+    (let* ((since (hashmap-ref/default seen buffer #f))
+           (changes (and since (buffer-changes-since buffer since))))
+      (set! seen (hashmap-set seen buffer (buffer-generation buffer)))
       (if changes
-          (apply-changes! pane changes)
-          (rebuild! pane)))))
+          (apply-changes! buffer changes)
+          (rebuild! buffer)))))
 
-(define catch-up-soon!
-  (debounce-by 300 catch-up! #:key (lambda (pane . _) (buffer-key pane))))
+(define catch-up-soon! (debounce-by 300 catch-up!))
 
 (register-hook! 'on-text-changed
-  (lambda (pane changes) (catch-up-soon! pane)))
+  (lambda (buffer changes) (catch-up-soon! buffer)))
 
 (register-hook! 'on-buffer-close
-  (lambda (pane) (set! seen (hashmap-delete seen (buffer-key pane)))))
+  (lambda (buffer) (set! seen (hashmap-delete seen buffer))))
 ```
 
-- `buffer-key` names a buffer whatever pane value it came with, so it keys both the debounce and the table of generations.
+- The hook hands over a buffer value, which keys both the debounce and the table of generations. From a pane, `(pane-buffer pane)` gives the same value.
 - The buffer may have closed by the time the debounced call runs, hence the `buffer-live?` check.
 - `buffer-changes-since` gives `#f` when HUME can't say what changed, as `changes` does, and the first call for a buffer has no generation to compare with. Both rebuild.
 

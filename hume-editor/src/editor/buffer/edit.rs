@@ -67,7 +67,7 @@ impl Buffer {
     /// the revision records, and every pane's stored selections are carried.
     pub(crate) fn apply_edit(
         &mut self,
-        target: PaneHandle,
+        target: BufferTarget,
         stores: &mut PositionStores<'_>,
         sels: SelectionSet,
         cmd: impl FnOnce(EditState) -> Edited,
@@ -112,7 +112,7 @@ impl Buffer {
             return (new_sels, cs);
         }
         self.install(
-            PaneHandle::with_pane(id, acting),
+            BufferTarget::with_pane(id, acting),
             stores,
             new_text,
             Change::Edit(&cs),
@@ -156,7 +156,7 @@ impl Buffer {
         let (post_text, post_sels) = post.into_parts();
         if post_text.version() != self.text.version() {
             self.install(
-                PaneHandle::with_pane(id, acting),
+                BufferTarget::with_pane(id, acting),
                 stores,
                 post_text,
                 Change::Edit(&cs),
@@ -257,7 +257,7 @@ impl Buffer {
         let (new_text, new_sels) = landed.into_parts();
         if new_text.version() != self.text.version() {
             self.install(
-                PaneHandle::with_pane(id, acting),
+                BufferTarget::with_pane(id, acting),
                 stores,
                 new_text,
                 Change::Edit(&cs),

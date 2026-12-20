@@ -1,6 +1,6 @@
 # Language Server API
 
-The editor functions a plugin uses to register, configure and talk to language servers, rather than writing its own protocol client. Conventions (0-based positions, `!` suffix, pane values, symbols, [JSON handles](#json-handles)) follow the [Plugin API](plugin-api.md#conventions). To set up and use language servers, see [Language Servers](../lsp.md).
+The editor functions a plugin uses to register, configure and talk to language servers, rather than writing its own protocol client. Conventions (0-based positions, `!` suffix, buffer and pane values, symbols, [JSON handles](#json-handles)) follow the [Plugin API](plugin-api.md#conventions). To set up and use language servers, see [Language Servers](../lsp.md).
 
 The rest of what a language server plugin calls is on the Plugin API page:
 
@@ -51,26 +51,26 @@ Registrations and lists apply once the code that made them finishes, but `lsp-se
 
 A **server value** is an opaque value naming one server instance. `lsp-servers`, the `on-lsp-attach` hook and each `lsp-request-all!` result hand one out, and `#:to`, `lsp-server-name`, `lsp-capabilities` and `lsp-stop!` take one.
 
-| Call | Pane | Effect |
-|------|------|--------|
-| `lsp-servers` |  | `(lsp-servers pane)`{.sig} Every server attached to `pane`'s buffer, as server values, running or not, in order |
-| `lsp-server-name` |  | `(lsp-server-name server)`{.sig} The name `server` was registered under |
-| `lsp-server-status` |  | `(lsp-server-status)`{.sig} A list with one hashmap per server instance, in any state, with keys `'name`, a string, `'languages`, a list of language names, `'root`, the path of its project root, `'state` (`'starting`, `'running`, `'crashed` or `'dead`) and `'pending`, the number of requests awaiting an answer |
-| `lsp-capabilities` |  | `(lsp-capabilities server)`{.sig} A JSON handle onto `server`'s `ServerCapabilities`, or `#f` while it is starting or after `lsp-stop!`. A crashed server keeps its last capabilities |
-| `lsp-capability` |  | `(lsp-capability server #:feature f)`{.sig} `(lsp-capability server #:method m)`{.sig} What `server` advertises for the feature, or for the capability the method needs: `#t`, a JSON handle onto the provider's options (its `"triggerCharacters"`, say), or `#f`, under the same conditions as `lsp-capabilities`. Give one of the two keywords |
-| `lsp-stop!`<br>`lsp-restart!` |  | `(lsp-stop! target)`{.sig} `(lsp-restart! target)`{.sig} Queue stopping, or stopping then restarting, a server. `target` is a server value (that running server), a pane value (every server attached to that buffer) or a server-name string (every running copy of it) |
-| `lsp-show-status!` | focused | `(lsp-show-status! pane)`{.sig} Open the `[lsp-status]` read-only view on `pane` once the call returns, if `pane` is still the one you're looking at; otherwise report an error in `:messages` |
+| Call | Effect |
+|------|--------|
+| `lsp-servers` | `(lsp-servers buffer)`{.sig} Every server attached to `buffer`, as server values, running or not, in order |
+| `lsp-server-name` | `(lsp-server-name server)`{.sig} The name `server` was registered under |
+| `lsp-server-status` | `(lsp-server-status)`{.sig} A list with one hashmap per server instance, in any state, with keys `'name`, a string, `'languages`, a list of language names, `'root`, the path of its project root, `'state` (`'starting`, `'running`, `'crashed` or `'dead`) and `'pending`, the number of requests awaiting an answer |
+| `lsp-capabilities` | `(lsp-capabilities server)`{.sig} A JSON handle onto `server`'s `ServerCapabilities`, or `#f` while it is starting or after `lsp-stop!`. A crashed server keeps its last capabilities |
+| `lsp-capability` | `(lsp-capability server #:feature f)`{.sig} `(lsp-capability server #:method m)`{.sig} What `server` advertises for the feature, or for the capability the method needs: `#t`, a JSON handle onto the provider's options (its `"triggerCharacters"`, say), or `#f`, under the same conditions as `lsp-capabilities`. Give one of the two keywords |
+| `lsp-stop!`<br>`lsp-restart!` | `(lsp-stop! target)`{.sig} `(lsp-restart! target)`{.sig} Queue stopping, or stopping then restarting, a server. `target` is a server value (that running server), a buffer or pane value (every server attached to that buffer) or a server-name string (every running copy of it) |
+| `lsp-show-status!` | `(lsp-show-status! pane)`{.sig} Open the `[lsp-status]` read-only view on `pane` once the call returns, if `pane` is still the one you're looking at; otherwise report an error in `:messages`. `pane` must be the focused pane |
 
 ## Requests
 
 | Call | Effect |
 |------|--------|
-| `lsp-request!` | `(lsp-request! pane method params callback [#:feature f] [#:to server] [#:unavailable 'empty] [#:allow-stale #t] [#:supersede key] [#:require-focus #t] [#:tracked token])`{.sig} Send a request to the first running server attached to `pane`'s buffer that can take it, and call `callback` as `(lambda (err result) ...)`. See [Sending a custom request](#sending-a-custom-request) |
-| `lsp-request-all!` | `(lsp-request-all! pane method params callback [#:feature f] [#:unavailable 'empty] [#:allow-stale #t] [#:supersede key] [#:require-focus #t] [#:tracked token])`{.sig} Send the request to every server that can take it, and call `callback` once, as `(lambda (err results) ...)`, when all have answered. See [Asking every server](#asking-every-server) |
+| `lsp-request!` | `(lsp-request! buffer method params callback [#:feature f] [#:to server] [#:unavailable 'empty] [#:allow-stale #t] [#:supersede key] [#:require-focus #t] [#:tracked token])`{.sig} Send a request to the first running server attached to `buffer` that can take it, and call `callback` as `(lambda (err result) ...)`. See [Sending a custom request](#sending-a-custom-request) |
+| `lsp-request-all!` | `(lsp-request-all! buffer method params callback [#:feature f] [#:unavailable 'empty] [#:allow-stale #t] [#:supersede key] [#:require-focus #t] [#:tracked token])`{.sig} Send the request to every server that can take it, and call `callback` once, as `(lambda (err results) ...)`, when all have answered. See [Asking every server](#asking-every-server) |
 | `lsp-supersede-key` | `(lsp-supersede-key)`{.sig} A new key for `#:supersede`, equal only to itself. Works from `init.scm` and a plugin's top level too |
-| `lsp-cancel!` | `(lsp-cancel! pane key)`{.sig} Cancel the pending request filed under `key` for `pane`'s buffer, as a new request under `key` would, without sending one. Does nothing when none is pending |
-| `lsp-notify!` | `(lsp-notify! pane method params [#:feature f] [#:to server])`{.sig} Send a notification, with no callback, to every running server attached to `pane`'s buffer that the method (a standard one is tied to its feature), `#:feature` and `#:to` allow |
-| `lsp-route` | `(lsp-route pane [#:feature f] [#:method m])`{.sig} Where a request of that feature or method would go now, as a hashmap of `'servers` and `'err`. That is either the servers it would reach, with `'err` `#f`, or no servers and the `'unavailable` error the request would get. Give at least one keyword. Like a request, it raises when `#:feature` comes with a standard method |
+| `lsp-cancel!` | `(lsp-cancel! buffer key)`{.sig} Cancel the pending request filed under `key` for `buffer`, as a new request under `key` would, without sending one. Does nothing when none is pending |
+| `lsp-notify!` | `(lsp-notify! buffer method params [#:feature f] [#:to server])`{.sig} Send a notification, with no callback, to every running server attached to `buffer` that the method (a standard one is tied to its feature), `#:feature` and `#:to` allow |
+| `lsp-route` | `(lsp-route buffer [#:feature f] [#:method m])`{.sig} Where a request of that feature or method would go now, as a hashmap of `'servers` and `'err`. That is either the servers it would reach, with `'err` `#f`, or no servers and the `'unavailable` error the request would get. Give at least one keyword. Like a request, it raises when `#:feature` comes with a standard method |
 | `register-lsp-notification-hook!` | `(register-lsp-notification-hook! methods proc)`{.sig} Call `proc` as `(lambda (server method params) ...)` for server notifications whose method is `methods` (a string) or one of `methods` (a list of strings). Other methods are logged as unhandled unless a plain `register-hook!` handler takes them. As with `register-hook!`, call it at init or plugin load only. It is removed if your plugin fails to load |
 
 ### Sending a custom request
@@ -152,25 +152,25 @@ Each `(lsp-supersede-key)` call returns a new key that no other plugin's request
 
 Such an answer's positions describe the text the request was sent for, but `lsp-position->char-offset`/`lsp-range->char-range` read the buffer as it is now. After an edit they may land on different text. Before using one, compare `buffer-generation` (with `equal?`) against the value you read when sending, and resend if it moved.
 
-`#:require-focus #t` drops the callback unless `pane` is still the pane you're looking at, showing the same buffer, when the answer arrives. `pane` must carry a pane, not only a buffer.
+`#:require-focus #t` drops the callback unless `pane` is still the pane you're looking at, showing the same buffer, when the answer arrives. It needs a pane value, and raises for a buffer value.
 
 `#:tracked token` takes a `track-position!` token for the position the request asked about. The token follows edits while the request is pending. It is forgotten once the callback has run (even if it raised) or the request ends without calling it, unless the callback calls `keep-tracked-position!`.
 
 ## Positions
 
-| Call | Pane | Effect |
-|------|------|--------|
-| `lsp-document-params` |  | `(lsp-document-params pane)`{.sig} `{"textDocument" {"uri"}}` for the buffer `pane` names. Needs no pane, so a value from `(buffers)` works. See [Positions](#positions) |
-| `lsp-position-params` | shown | `(lsp-position-params pane)`{.sig} `{"textDocument" {"uri"} "position" p}` for the primary cursor in `pane`'s own pane. Pass it to `lsp-request!` before the buffer changes: a position taken before an edit is refused with an `'unsent` error. See [Positions](#positions) |
-| `lsp-primary-range-params` | shown | `(lsp-primary-range-params pane)`{.sig} `{"textDocument" {"uri"} "range" r}` for the primary selection alone in `pane`'s own pane. |
-| `lsp-linewise-ranges-params` | shown | `(lsp-linewise-ranges-params pane)`{.sig} `{"textDocument" {"uri"} "ranges" [...]}`: one range per linewise selection in `pane`'s own pane (a run of touching selections becomes one). `"ranges"` is empty if none are linewise |
-| `track-position!` | shown | `(track-position! pane)`{.sig} Remember the primary cursor in `pane`'s own pane through every edit, and return a token for it |
-| `tracked-position-params` |  | `(tracked-position-params token)`{.sig} The `lsp-position-params` shape for where the remembered position is now. `#f` when `token` is `#f` or released, or when its buffer closed or was replaced |
-| `untrack-position!` |  | `(untrack-position! token)`{.sig} Forget the position; a released token is a no-op |
-| `keep-tracked-position!` |  | `(keep-tracked-position! token)`{.sig} Keep a position handed to `lsp-request!` with `#:tracked` after its callback; forget it later with `untrack-position!`. A released token is a no-op |
-| `lsp-position->char-offset` |  | `(lsp-position->char-offset pane position)`{.sig} The buffer's char offset for a `{"line" "character"}` position from a server's answer, or `#f` when the position is on the empty line after the buffer's final line break, or on a line past it. As the end of a range that place is valid: see `lsp-range->char-range` |
-| `lsp-range->char-range` |  | `(lsp-range->char-range pane range)`{.sig} A hashmap of `'start-char` and `'end-char` for a `{"start" ... "end" ...}` range from a server's answer. A column past the end of its line clamps to it, and an end may sit at the end of the buffer, `(line count, 0)`. `#f` when a position is on a line past the end of the buffer |
-| `lsp-label-offsets->text` |  | `(lsp-label-offsets->text label offsets)`{.sig} The slice of `label` that a `ParameterInformation`-style `(start end)` offset pair from a server's answer names |
+| Call | Effect |
+|------|--------|
+| `lsp-document-params` | `(lsp-document-params buffer)`{.sig} `{"textDocument" {"uri"}}` for `buffer`. See [Positions](#positions) |
+| `lsp-position-params` | `(lsp-position-params pane)`{.sig} `{"textDocument" {"uri"} "position" p}` for the primary cursor in `pane`. Pass it to `lsp-request!` before the buffer changes: a position taken before an edit is refused with an `'unsent` error. See [Positions](#positions) |
+| `lsp-primary-range-params` | `(lsp-primary-range-params pane)`{.sig} `{"textDocument" {"uri"} "range" r}` for the primary selection alone in `pane`. |
+| `lsp-linewise-ranges-params` | `(lsp-linewise-ranges-params pane)`{.sig} `{"textDocument" {"uri"} "ranges" [...]}`: one range per linewise selection in `pane` (a run of touching selections becomes one). `"ranges"` is empty if none are linewise |
+| `track-position!` | `(track-position! pane)`{.sig} Remember the primary cursor in `pane` through every edit, and return a token for it |
+| `tracked-position-params` | `(tracked-position-params token)`{.sig} The `lsp-position-params` shape for where the remembered position is now. `#f` when `token` is `#f` or released, or when its buffer closed or was replaced |
+| `untrack-position!` | `(untrack-position! token)`{.sig} Forget the position; a released token is a no-op |
+| `keep-tracked-position!` | `(keep-tracked-position! token)`{.sig} Keep a position handed to `lsp-request!` with `#:tracked` after its callback; forget it later with `untrack-position!`. A released token is a no-op |
+| `lsp-position->char-offset` | `(lsp-position->char-offset buffer position)`{.sig} The buffer's char offset for a `{"line" "character"}` position from a server's answer, or `#f` when the position is on the empty line after the buffer's final line break, or on a line past it. As the end of a range that place is valid: see `lsp-range->char-range` |
+| `lsp-range->char-range` | `(lsp-range->char-range buffer range)`{.sig} A hashmap of `'start-char` and `'end-char` for a `{"start" ... "end" ...}` range from a server's answer. A column past the end of its line clamps to it, and an end may sit at the end of the buffer, `(line count, 0)`. `#f` when a position is on a line past the end of the buffer |
+| `lsp-label-offsets->text` | `(lsp-label-offsets->text label offsets)`{.sig} The slice of `label` that a `ParameterInformation`-style `(start end)` offset pair from a server's answer names |
 
 Servers count columns in different units, so a position in a server's answer means something only to the server that sent it. HUME keeps track of which server sent each position:
 
@@ -200,9 +200,9 @@ Two servers naming one place give two entries. `lsp-locations->merged-places` ke
 
 | Call | Effect |
 |------|--------|
-| `apply-workspace-edit!` | `(apply-workspace-edit! pane wsedit [#:expect-generation gen])`{.sig} Apply an LSP `WorkspaceEdit` to every buffer it touches, and return how many buffers changed. See [Workspace edits](#workspace-edits) |
+| `apply-workspace-edit!` | `(apply-workspace-edit! buffer wsedit [#:expect-generation gen])`{.sig} Apply an LSP `WorkspaceEdit` to every buffer it touches, and return how many buffers changed. See [Workspace edits](#workspace-edits) |
 
-`apply-workspace-edit!` takes a JSON handle onto a `WorkspaceEdit`, such as an `lsp-request!` response. The edit for `pane`'s buffer is made as `apply-text-edits!` makes it. Every other buffer is edited without a pane, as [Text edits](plugin-api/editing.md#text-edits) describes. A file with no edits is left alone, not opened.
+`apply-workspace-edit!` takes a JSON handle onto a `WorkspaceEdit`, such as an `lsp-request!` response. The edit for `buffer` is made as `apply-text-edits!` makes it. Every other buffer is edited without a pane, as [Text edits](plugin-api/editing.md#text-edits) describes. A file with no edits is left alone, not opened.
 
 The number of buffers changed also shows on the statusline unless none did. `#:expect-generation` works as for [`apply-text-edits!`](plugin-api/editing.md#editing-navigation).
 
@@ -210,8 +210,8 @@ The number of buffers changed also shows on the statusline unless none did. `#:e
 
 | Call | Effect |
 |------|--------|
-| `set-attachment-hook-triggers!` | `(set-attachment-hook-triggers! pane source server feature chars)`{.sig} Set the characters, a list of chars, that fire the `on-trigger-char` hook, tagged `source`, when typed in `pane`'s buffer while `server` handles `feature`, a symbol such as `'signature-help`, for it. The one-buffer form of [`set-hook-triggers!`](plugin-api/completion.md). See [Attachment triggers](#attachment-triggers) |
-| `set-attachment-completion-triggers!` | `(set-attachment-completion-triggers! pane source server feature chars)`{.sig} The same for the characters that invoke `'buffer` completion source `source`: the one-buffer form of [`set-completion-triggers!`](plugin-api/completion.md) |
+| `set-attachment-hook-triggers!` | `(set-attachment-hook-triggers! buffer source server feature chars)`{.sig} Set the characters, a list of chars, that fire the `on-trigger-char` hook, tagged `source`, when typed in `buffer` while `server` handles `feature`, a symbol such as `'signature-help`, for it. The one-buffer form of [`set-hook-triggers!`](plugin-api/completion.md). See [Attachment triggers](#attachment-triggers) |
+| `set-attachment-completion-triggers!` | `(set-attachment-completion-triggers! buffer source server feature chars)`{.sig} The same for the characters that invoke `'buffer` completion source `source`: the one-buffer form of [`set-completion-triggers!`](plugin-api/completion.md) |
 
 `set-attachment-hook-triggers!` and `set-attachment-completion-triggers!` take `server` as `on-lsp-attach` passes it. Nothing is set unless the language's server list lets `server` handle `feature` for the buffer and `server` supports it, so `on-lsp-attach` can call them for every server. They do nothing when the buffer is not attached to `server`.
 

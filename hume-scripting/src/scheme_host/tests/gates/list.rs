@@ -34,6 +34,7 @@ pub(in crate::scheme_host::tests) const CALLS: &[(&str, &str)] = &[
     ("after!", "(after! 1 (lambda () 1))"),
     ("cancel-timer!", "(cancel-timer! (after! 1 (lambda () 1)))"),
     ("pane?", "(pane? p)"),
+    ("buffer?", "(buffer? p)"),
     ("selection-anchor", "(selection-anchor (list 0 0 1 1 #t))"),
     ("selection-head", "(selection-head (list 0 0 1 1 #t))"),
     (
@@ -55,7 +56,7 @@ pub(in crate::scheme_host::tests) const CALLS: &[(&str, &str)] = &[
     ("buffers", "(buffers)"),
     ("panes", "(panes)"),
     ("buffer-panes", "(buffer-panes p)"),
-    ("buffer-key", "(buffer-key p)"),
+    ("pane-buffer", "(pane-buffer p)"),
     ("buffer-path", "(buffer-path p)"),
     ("buffer-display-path", "(buffer-display-path p)"),
     ("buffer-name", "(buffer-name p)"),

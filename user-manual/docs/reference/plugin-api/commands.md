@@ -4,17 +4,17 @@ Every call here follows the Plugin API's [Conventions](../plugin-api.md#conventi
 
 ## Commands
 
-| Call | Pane | Effect |
-|------|------|--------|
-| `define-command!` |  | `(define-command! name doc proc [#:repeatable bool] [#:inline-output bool])`{.sig} Register `name` as an editor command that runs `proc`. `#:repeatable #t` lets `.` repeat it, and `#:inline-output #t` lets it write to the terminal. See [Command definitions](#command-definitions) |
-| `define-function!` |  | `(define-function! name doc proc [#:inline-output bool])`{.sig} Register `name` as a script function, which `call!` runs with the arguments it is given. `#:inline-output` works as `define-command!`'s. See [Command definitions](#command-definitions) |
-| `define-typed-command!` |  | `(define-typed-command! name doc proc [#:inline-output bool] [#:complete source] [#:usage text])`{.sig} Register `name` as a typed command, reachable as `:name`, that runs `proc`. `#:complete` names a completion source for its argument, and `#:usage` says how its argument is written. See [Command definitions](#command-definitions) |
-| `call!` |  | `(call! name args ...)`{.sig} Run an editor command (built-in or Scheme-defined) or a script function, activating its plugin on demand, and return its result. See [Calling a command](#calling-a-command) |
-| `run-command-as-key!` | focused | `(run-command-as-key! pane name)`{.sig} Run editor command `name` on `pane` as pressing a key bound to it would, once your code has returned. See [Running a command as a key](#running-a-command-as-a-key) |
-| `on-next-char!` |  | `(on-next-char! callback)`{.sig} Call `callback` with the next key typed as a character, or with `#f` when that key isn't one |
-| `command-plugin` |  | `(command-plugin name)`{.sig} The id string of the plugin that registered editor command or script function `name`, loaded or not. `"user"` when the top level of `init.scm` defined it. `"hume"` for a built-in command, for one HUME's runtime files define, and for a name that is neither a command nor a script function |
-| `command-exists?` |  | `(command-exists? name)`{.sig} `#t` if your code can use `name`, `#f` otherwise. See [Checking a name](#checking-a-name) |
-| `key-commands` |  | `(key-commands pane)`{.sig} The editor commands a key can run in `pane`'s buffer, in the current mode, as a list of hashmaps of `'name`, `'keys` and `'doc`. See [Listing commands](#listing-commands) |
+| Call | Effect |
+|------|--------|
+| `define-command!` | `(define-command! name doc proc [#:repeatable bool] [#:inline-output bool])`{.sig} Register `name` as an editor command that runs `proc`. `#:repeatable #t` lets `.` repeat it, and `#:inline-output #t` lets it write to the terminal. See [Command definitions](#command-definitions) |
+| `define-function!` | `(define-function! name doc proc [#:inline-output bool])`{.sig} Register `name` as a script function, which `call!` runs with the arguments it is given. `#:inline-output` works as `define-command!`'s. See [Command definitions](#command-definitions) |
+| `define-typed-command!` | `(define-typed-command! name doc proc [#:inline-output bool] [#:complete source] [#:usage text])`{.sig} Register `name` as a typed command, reachable as `:name`, that runs `proc`. `#:complete` names a completion source for its argument, and `#:usage` says how its argument is written. See [Command definitions](#command-definitions) |
+| `call!` | `(call! name args ...)`{.sig} Run an editor command (built-in or Scheme-defined) or a script function, activating its plugin on demand, and return its result. See [Calling a command](#calling-a-command) |
+| `run-command-as-key!` | `(run-command-as-key! pane name)`{.sig} Run editor command `name` on `pane` as pressing a key bound to it would, once your code has returned. See [Running a command as a key](#running-a-command-as-a-key). `pane` must be the focused pane |
+| `on-next-char!` | `(on-next-char! callback)`{.sig} Call `callback` with the next key typed as a character, or with `#f` when that key isn't one |
+| `command-plugin` | `(command-plugin name)`{.sig} The id string of the plugin that registered editor command or script function `name`, loaded or not. `"user"` when the top level of `init.scm` defined it. `"hume"` for a built-in command, for one HUME's runtime files define, and for a name that is neither a command nor a script function |
+| `command-exists?` | `(command-exists? name)`{.sig} `#t` if your code can use `name`, `#f` otherwise. See [Checking a name](#checking-a-name) |
+| `key-commands` | `(key-commands buffer)`{.sig} The editor commands a key can run in `buffer`, in the current mode, as a list of hashmaps of `'name`, `'keys` and `'doc`. See [Listing commands](#listing-commands) |
 
 [Defining commands](../../writing-plugins/commands.md#defining-commands), [Sharing functions](../../writing-plugins/commands.md#sharing-functions), [Calling other commands](../../writing-plugins/commands.md#calling-other-commands), and [Reading characters](../../writing-plugins/input.md#reading-characters) show `define-command!`, `define-typed-command!`, `define-function!`, `call!`, and `on-next-char!` with examples.
 
@@ -88,7 +88,7 @@ The commands keys run come first, ordered by their first key; then each editor c
 | `bind-key-extend!` | `(bind-key-extend! mode key cmd [#:keymap name])`{.sig} Same, but the binding always extends the selection; `'normal` only |
 | `unbind-key!` | `(unbind-key! mode key [#:keymap name])`{.sig} Unbind `key` for the calling code and everything ranked below it: a plugin's unbind removes HUME's binding but leaves the user's, and the user's keeps any plugin from binding it again |
 | `bind-keys!`<br>`bind-keys-extend!`<br>`unbind-keys!` | `(bind-keys! mode [#:keymap name] (key cmd) ...)`{.sig} `(bind-keys-extend! mode [#:keymap name] (key cmd) ...)`{.sig} `(unbind-keys! mode [#:keymap name] key ...)`{.sig} Batched forms of the three above |
-| `attach-keymap!` | `(attach-keymap! pane name)`{.sig} Turn on keymap `name` in `pane`'s buffer, ahead of the keymaps attached before it (an already attached one keeps its place). A name with nothing bound into it logs a warning and does nothing |
-| `detach-keymap!` | `(detach-keymap! pane name)`{.sig} Turn off keymap `name` in `pane`'s buffer; a name with nothing bound into it logs a warning |
+| `attach-keymap!` | `(attach-keymap! buffer name)`{.sig} Turn on keymap `name` in `buffer`, ahead of the keymaps attached before it (an already attached one keeps its place). A name with nothing bound into it logs a warning and does nothing |
+| `detach-keymap!` | `(detach-keymap! buffer name)`{.sig} Turn off keymap `name` in `buffer`; a name with nothing bound into it logs a warning |
 
 See [Key bindings](../../configuration.md#key-bindings) for the key-string grammar and full examples, and [Keys for one buffer](../../configuration.md#keys-for-one-buffer) for keymaps.

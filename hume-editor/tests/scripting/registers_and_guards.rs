@@ -188,7 +188,10 @@ fn bind_pane(h: &mut SchemeHost, mock: &mut MockHost) {
         mock,
     )
     .expect("the command defines");
-    let pane = ScriptValue::Pane(PaneHandle::buffer_only(BufferId::default()));
+    let pane = ScriptValue::Pane(hume_core::PaneRef::new(
+        BufferId::default(),
+        hume_core::PaneId::default(),
+    ));
     h.call_script_cmd_by_name("keep-pane", vec![pane], mock)
         .expect("the command runs");
 }
@@ -230,7 +233,10 @@ fn switch_to_buffer_errors_in_init_mode() {
 fn language_builtins_error_on_stale_buffer_id() {
     let mut h = host();
     let mut mock = MockHost::new();
-    let bid = ScriptValue::Pane(PaneHandle::buffer_only(BufferId::default()));
+    let bid = ScriptValue::Pane(hume_core::PaneRef::new(
+        BufferId::default(),
+        hume_core::PaneId::default(),
+    ));
 
     let source = r#"(define-command! "q-lang" "" (lambda (bid) (get-buffer-option bid "language")))
            (define-command! "set-lang" "" (lambda (bid) (set-buffer-option! bid "language" "rust")))"#;
@@ -239,7 +245,7 @@ fn language_builtins_error_on_stale_buffer_id() {
     let refused_at = |line_number: usize, call: &str| {
         let line = source.lines().nth(line_number - 1).expect("the line");
         let column = line.find(call).expect("the line holds the call") + 1;
-        format!("pane: invalid buffer id BufferId(null)\nsource:{line_number}:{column}\n{line}")
+        format!("buffer: invalid buffer id BufferId(null)\nsource:{line_number}:{column}\n{line}")
     };
 
     let err = h

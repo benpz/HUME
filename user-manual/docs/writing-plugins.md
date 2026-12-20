@@ -41,15 +41,18 @@ Published as the GitHub repository `you/hello`, the plugin installs for anyone w
 
 The code at the top level of a plugin's files is its *body*. It runs once, when the plugin loads, and registers what the plugin offers: commands, hooks, key bindings, completion sources. The procedures it registers run later, when a key, an event or a callback calls them.
 
-### Pane values
+### Buffer and pane values
 
-Almost every editor function takes a *pane value* first, written `pane` in these pages. It is an opaque value naming a buffer and, where there is one, the pane showing it.
+Almost every editor function takes a buffer or a pane first, as one of two opaque values:
 
-- You get one as the first argument of a command or of a hook handler, or from `(focused-pane)`.
-- Pass on the one you were given rather than asking for the focused pane: a hook can fire for a buffer that isn't focused.
-- A pane value that carries no pane, as most hooks hand over, still works for every call that only needs the buffer, such as `buffer-text`. A call that needs the pane itself, such as opening a picker, raises for it.
+- A *pane value*, written `pane` in these pages, names a pane and the buffer it shows. A command gets one as its first argument, and `(focused-pane)` returns one.
+- A *buffer value*, written `buffer`, names a buffer. Most hooks hand their handler one, since a buffer can change while no pane shows it.
 
-[Pane values](reference/plugin-api.md#pane-values) in the Plugin API has the full rules.
+A call that reads or changes a buffer, such as `buffer-text`, takes either: a pane value stands for its buffer. A call that acts through a pane, such as opening a picker, takes a pane value only.
+
+Pass on the value you were given rather than asking for the focused pane: a hook can fire for a buffer that isn't focused.
+
+[Buffer and pane values](reference/plugin-api.md#buffer-and-pane-values) in the Plugin API has the full rules.
 
 ### Where a call may run
 

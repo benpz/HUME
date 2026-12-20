@@ -1017,7 +1017,7 @@ fn an_edit_leaves_the_acting_panes_selections_to_its_caller() {
     let before = stores.selections(pane, id);
 
     d.buf_mut().apply_edit(
-        PaneHandle::with_pane(id, pane),
+        BufferTarget::with_pane(id, pane),
         &mut stores.stores(),
         sels,
         |s| insert_char(s, 'x'),
@@ -1033,7 +1033,7 @@ fn an_edit_carries_the_selections_of_every_other_pane() {
     let (mut stores, pane, id) = DetachedStores::with_pane(d.buf_mut(), sels.clone());
 
     d.buf_mut().apply_edit(
-        PaneHandle::with_pane(id, PaneId::default()),
+        BufferTarget::with_pane(id, PaneId::default()),
         &mut stores.stores(),
         sels,
         |s| insert_char(s, 'x'),

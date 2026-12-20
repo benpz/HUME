@@ -678,7 +678,7 @@ fn apply_workspace_edit_one_invalid_file_aborts_the_whole_edit() {
 /// to issue the edit from.
 #[test]
 fn apply_workspace_edit_conflicting_session_on_another_pane_leaves_earlier_files_untouched() {
-    use hume_core::PaneHandle;
+    use hume_core::BufferTarget;
     use hume_editing::text::BufferText;
     use hume_engine::pipeline::Direction;
     use hume_scripting::host::EditWrites;
@@ -726,7 +726,7 @@ fn apply_workspace_edit_conflicting_session_on_another_pane_leaves_earlier_files
                      "newText": "Z"}]},
     ]});
 
-    let pane_b = PaneHandle::with_pane(other_bid, pid_b);
+    let pane_b = BufferTarget::with_pane(other_bid, pid_b);
     let result = live_host!(ed).apply_workspace_edit(
         pane_b,
         &wsedit,
@@ -759,7 +759,7 @@ fn apply_workspace_edit_conflicting_session_on_another_pane_leaves_earlier_files
 /// with nothing to apply a stale generation refuses nothing.
 #[test]
 fn apply_workspace_edit_skips_a_file_with_no_edits() {
-    use hume_core::PaneHandle;
+    use hume_core::BufferTarget;
     use hume_scripting::host::EditWrites;
 
     let tmp = tempfile::tempdir().unwrap();
@@ -773,7 +773,7 @@ fn apply_workspace_edit_skips_a_file_with_no_edits() {
     let mut ed = editor_from("-[x]>\n");
     let bid = ed.focused_buffer_id();
     let stale_gen = ed.state.buffers.get(bid).text().generation() + 1;
-    let pane = PaneHandle::with_pane(bid, ed.view.focused_pane());
+    let pane = BufferTarget::with_pane(bid, ed.view.focused_pane());
     let modified = live_host!(ed)
         .apply_workspace_edit(
             pane,
@@ -790,7 +790,7 @@ fn apply_workspace_edit_skips_a_file_with_no_edits() {
 /// file's changeset is committed.
 #[test]
 fn apply_workspace_edit_busy_file_leaves_earlier_files_untouched() {
-    use hume_core::PaneHandle;
+    use hume_core::BufferTarget;
     use hume_scripting::host::EditWrites;
 
     let tmp = tempfile::tempdir().unwrap();
@@ -817,7 +817,7 @@ fn apply_workspace_edit_busy_file_leaves_earlier_files_untouched() {
          "edits": [wire_edit((0, 0), (0, 1), "Z")]},
     ]});
 
-    let pane = PaneHandle::with_pane(busy_bid, ed.view.focused_pane());
+    let pane = BufferTarget::with_pane(busy_bid, ed.view.focused_pane());
     let err = live_host!(ed)
         .apply_workspace_edit(
             pane,

@@ -9,7 +9,7 @@
 //! it shares the edit-application path with `apply-workspace-edit!` and
 //! belongs next to it.
 
-use hume_core::{BufferId, NonEmpty, OnUnsaved, PaneHandle, Severity};
+use hume_core::{BufferId, BufferTarget, NonEmpty, OnUnsaved, PaneRef, Severity};
 use hume_editing::changeset::{ChangeSet, ChangeSetBuilder};
 use hume_editing::edit::apply_keeping_final_break;
 use hume_editing::text::BufferText;
@@ -174,21 +174,21 @@ fn build_changeset_from_char_edits(
 /// queued LSP `didChange`, all for free).
 fn commit_changeset(
     state: &mut EditorState,
-    target: PaneHandle,
+    target: BufferTarget,
     cs: ChangeSet,
 ) -> Result<(), String> {
     let (buffers, mut stores) = state.edit_parts();
     doc_ops::apply_changes(buffers, &mut stores, target, cs).map_err(|e| e.to_string())
 }
 
-/// `(apply-text-edits! pane edits #:expect-generation gen)`. `encoding` is
+/// `(apply-text-edits! buffer edits #:expect-generation gen)`. `encoding` is
 /// the host layer's own resolve: every entry in `edits` decoded from its
 /// own tagged `JsonHandle`, checked there to all agree. The edit goes
 /// through `requester`'s pane only while that pane shows its buffer.
 pub(in crate::editor) fn apply_text_edits(
     state: &mut EditorState,
     panes: &PanePool,
-    requester: PaneHandle,
+    requester: BufferTarget,
     edits: &NonEmpty<(ExclusiveRange<WirePos>, &str)>,
     expect_gen: Option<u64>,
     encoding: PositionEncoding,
@@ -264,7 +264,7 @@ pub(in crate::editor) fn build_edits_from_earlier_document<'a>(
 pub(in crate::editor) fn commit_char_edits(
     state: &mut EditorState,
     panes: &PanePool,
-    requester: PaneHandle,
+    requester: BufferTarget,
     char_edits: Vec<(ExclusiveRange<CharOffset>, &str)>,
 ) -> Result<Option<ChangeSet>, String> {
     if char_edits.is_empty() {
@@ -318,7 +318,7 @@ fn resolve_or_open(
 pub(in crate::editor) fn apply_workspace_edit(
     state: &mut EditorState,
     view: &mut EngineView,
-    requester: PaneHandle,
+    requester: BufferTarget,
     we: lsp_types::WorkspaceEdit,
     encoding: PositionEncoding,
     expect_gen: Option<u64>,
@@ -337,7 +337,7 @@ pub(in crate::editor) fn apply_workspace_edit(
     if expect_gen.is_some() {
         checked_buffer(state, requester.buffer(), expect_gen)?;
     }
-    let mut planned: Vec<(PaneHandle, ChangeSet)> = Vec::with_capacity(entries.len());
+    let mut planned: Vec<(BufferTarget, ChangeSet)> = Vec::with_capacity(entries.len());
     for hume_lsp::workspace_edit::FileEdits {
         uri,
         edits,
@@ -509,7 +509,7 @@ pub(in crate::editor) fn goto_location(
     view: &mut EngineView,
     t: crate::editor::commands::CommandPane,
     target: GotoTarget,
-) -> Result<Option<PaneHandle>, String> {
+) -> Result<Option<PaneRef>, String> {
     Ok(resolve_goto_target(state, view, target)?.map(|(bid, pos)| land(state, view, t, bid, pos)))
 }
 
@@ -523,7 +523,7 @@ pub(in crate::editor) fn goto_buffer_offset(
     t: crate::editor::commands::CommandPane,
     bid: BufferId,
     char_offset: usize,
-) -> Result<PaneHandle, String> {
+) -> Result<PaneRef, String> {
     let text = state
         .buffers
         .try_get(bid)
@@ -542,12 +542,12 @@ fn land(
     t: crate::editor::commands::CommandPane,
     bid: BufferId,
     pos: ClusterStart,
-) -> PaneHandle {
+) -> PaneRef {
     let pid = t.pid();
     with_jump(state, view, t, JumpRule::Selections, |state, view| {
         crate::editor::commands::land_pane_at(state, view, t, bid, pos);
     });
-    PaneHandle::with_pane(bid, pid)
+    PaneRef::new(bid, pid)
 }
 
 /// Answers a server-initiated `workspace/applyEdit` request by actually
@@ -587,7 +587,7 @@ pub(in crate::editor) fn apply_edit_request_response(
     };
     // Server-initiated, no script invocation pane: the focused pane edits the
     // file it shows and every other file is edited for no pane.
-    let requester = FocusedPane::current(view).handle(view);
+    let requester = FocusedPane::current(view).handle(view).into();
     // No request-time buffer to check staleness against: this answers a
     // server-initiated request, not a script round-trip with its own
     // captured generation.

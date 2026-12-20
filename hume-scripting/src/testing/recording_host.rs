@@ -14,10 +14,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use hume_core::{
-    AnswerEnd, BufferId, BufferOptionWrite, Claim, ConfigOrigin, DiagSeverity, GrammarSource,
-    HostToken, LanguageLists, LanguageOptionText, LspFeature, NonEmpty, OnUnsaved, OptionInput,
-    OptionValue, OptionalQuery, PaneHandle, PaneId, PopupLayout, ScopeStyleInput, ServerName,
-    ServerRegistrationTie, Side, TimerId, TimerIds, TruncateEnd,
+    AnswerEnd, BufferId, BufferOptionWrite, BufferTarget, Claim, ConfigOrigin, DiagSeverity,
+    GrammarSource, HostToken, LanguageLists, LanguageOptionText, LspFeature, NonEmpty, OnUnsaved,
+    OptionInput, OptionValue, OptionalQuery, PaneId, PaneRef, PopupLayout, ScopeStyleInput,
+    ServerName, ServerRegistrationTie, Side, TimerId, TimerIds, TruncateEnd,
 };
 use hume_editing::hunk::{ChangeHunk, text_hunks};
 use hume_editing::text::BufferText;
@@ -90,7 +90,7 @@ pub(crate) enum Call {
         on_unsaved: OnUnsaved,
     },
     SwitchToBuffer {
-        pane: PaneHandle,
+        pane: PaneRef,
         target: BufferId,
     },
     ReadOnlyBuffer {
@@ -98,7 +98,7 @@ pub(crate) enum Call {
         text: String,
     },
     SplitPane {
-        pane: PaneHandle,
+        pane: PaneRef,
         target: BufferId,
         split: PaneSplit,
     },
@@ -106,7 +106,7 @@ pub(crate) enum Call {
         target: BufferId,
     },
     FocusPane {
-        pane: PaneHandle,
+        pane: PaneRef,
     },
     CompletionEmit {
         id: HostToken,
@@ -116,51 +116,51 @@ pub(crate) enum Call {
         word: EmittedWord,
     },
     ApplyTextEdits {
-        pane: PaneHandle,
+        target: BufferTarget,
         edits: Vec<WireTextEdit>,
         expect_generation: Option<u64>,
     },
     ApplyWorkspaceEdit {
-        pane: PaneHandle,
+        target: BufferTarget,
         edit: serde_json::Value,
         encoding: PositionEncoding,
         expect_generation: Option<u64>,
     },
     EditText {
-        pane: PaneHandle,
+        target: BufferTarget,
         edits: Vec<CharTextEdit>,
         expect_generation: Option<u64>,
     },
     GotoLocationValue {
-        pane: PaneHandle,
+        pane: PaneRef,
         loc: serde_json::Value,
         encoding: PositionEncoding,
     },
     GotoLocationPath {
-        pane: PaneHandle,
+        pane: PaneRef,
         path: AbsolutePath,
         line: usize,
         char_col: usize,
     },
     GotoLocationBuffer {
-        pane: PaneHandle,
+        pane: PaneRef,
         target: BufferId,
         char_offset: usize,
     },
     GotoRevision {
-        pane: PaneHandle,
+        pane: PaneRef,
         revision: usize,
     },
     RunCommandAsKey {
-        pane: PaneHandle,
+        pane: PaneRef,
         name: String,
     },
     InsertKey {
-        pane: PaneHandle,
+        pane: PaneRef,
         key: KeyEvent,
     },
     PasteText {
-        pane: PaneHandle,
+        pane: PaneRef,
         values: Vec<String>,
     },
     ApplyPaste(Vec<Option<String>>),
@@ -183,7 +183,7 @@ pub(crate) enum Call {
         query: String,
     },
     FoldStart {
-        pane: PaneHandle,
+        pane: PaneRef,
         line: ContentLine,
     },
     CompletionAccept(usize),
@@ -257,10 +257,10 @@ pub(crate) enum Call {
         feature: Option<LspFeature>,
         method: Option<String>,
     },
-    LspPositionParams(PaneHandle),
-    LspPrimaryRangeParams(PaneHandle),
-    LspLinewiseRangesParams(PaneHandle),
-    TrackPosition(PaneHandle),
+    LspPositionParams(PaneRef),
+    LspPrimaryRangeParams(PaneRef),
+    LspLinewiseRangesParams(PaneRef),
+    TrackPosition(PaneRef),
     TrackedPositionParams(HostToken),
     KeepTrackedPosition(HostToken),
     UntrackPosition(HostToken),
@@ -282,13 +282,13 @@ pub(crate) enum Call {
     PickerSourceStop(HostToken),
     Cwd,
     Prompt {
-        pane: PaneHandle,
+        pane: PaneRef,
         label: String,
         prefill: String,
     },
     OnNextChar,
     ShowPopup {
-        pane: PaneHandle,
+        pane: PaneRef,
         text: String,
         kind: PopupKind,
         layout: PopupLayout,
@@ -296,12 +296,12 @@ pub(crate) enum Call {
     },
     ClosePopup(HostToken),
     ShowMenu {
-        pane: PaneHandle,
+        pane: PaneRef,
         items: Vec<RowDisplay>,
     },
     CloseMenu(HostToken),
     ShowDrawerList {
-        pane: PaneHandle,
+        pane: PaneRef,
         items: DrawerShown,
         selected: usize,
         truncate: TruncateEnd,
@@ -314,14 +314,14 @@ pub(crate) enum Call {
     },
     DrawerSelection(HostToken),
     OpenPicker {
-        pane: PaneHandle,
+        pane: PaneRef,
         items: Vec<String>,
         keymap: Vec<String>,
         shown: PickerShown,
         pending: bool,
     },
     OpenLivePicker {
-        pane: PaneHandle,
+        pane: PaneRef,
         keymap: Vec<String>,
         shown: PickerShown,
     },
@@ -436,7 +436,7 @@ impl GrammarFiles {
 #[derive(Clone)]
 pub(crate) struct ParkedPaste {
     /// The pane the paste lands in.
-    pub(crate) pane: PaneHandle,
+    pub(crate) pane: PaneRef,
     /// The text to paste and the text it replaces, per selection.
     pub(crate) requests: Vec<(String, Option<String>)>,
 }
@@ -480,7 +480,7 @@ pub(crate) struct RecordingHost {
     /// The open panes, each showing its own buffer. The first is the focused
     /// pane, and a buffer's panes are listed in this order. [`Self::new`]
     /// opens one on the first buffer.
-    pub(crate) panes: Vec<PaneHandle>,
+    pub(crate) panes: Vec<PaneRef>,
     /// The selections of every pane.
     pub(crate) selections: Vec<SelectionInfo>,
     /// The line of every pane's primary cursor.
@@ -665,8 +665,8 @@ impl RecordingHost {
     }
 
     /// Opens a pane that shows `buffer`, after the panes open now.
-    pub(crate) fn open_pane(&mut self, buffer: BufferId) -> PaneHandle {
-        let pane = PaneHandle::with_pane(buffer, self.pane_ids.insert(()));
+    pub(crate) fn open_pane(&mut self, buffer: BufferId) -> PaneRef {
+        let pane = PaneRef::new(buffer, self.pane_ids.insert(()));
         self.panes.push(pane);
         pane
     }
@@ -683,7 +683,7 @@ impl RecordingHost {
     }
 
     /// The focused pane.
-    pub(crate) fn pane(&self) -> PaneHandle {
+    pub(crate) fn pane(&self) -> PaneRef {
         self.panes[0]
     }
 
@@ -693,14 +693,14 @@ impl RecordingHost {
 
     /// `pane`'s handle when it is one of the open panes, as the editor checks
     /// a pane a method acts through.
-    fn shown(&self, pane: ShownHandle) -> Result<PaneHandle, String> {
+    fn shown(&self, pane: ShownHandle) -> Result<PaneRef, String> {
         #[allow(clippy::disallowed_methods)]
         let pane = pane.handle();
         self.showing(pane)
     }
 
-    fn showing(&self, pane: PaneHandle) -> Result<PaneHandle, String> {
-        if pane.pane().is_some() && self.panes.contains(&pane) {
+    fn showing(&self, pane: PaneRef) -> Result<PaneRef, String> {
+        if self.panes.contains(&pane) {
             Ok(pane)
         } else {
             Err("the pane does not show the buffer".to_owned())
@@ -709,7 +709,7 @@ impl RecordingHost {
 
     /// `pane`'s handle when it is the focused pane, as the editor checks a
     /// pane a method acts through while the focused pane owns the state.
-    fn focused(&self, pane: FocusedHandle) -> Result<PaneHandle, String> {
+    fn focused(&self, pane: FocusedHandle) -> Result<PaneRef, String> {
         #[allow(clippy::disallowed_methods)]
         let pane = pane.handle();
         self.showing(pane)?;
@@ -1061,21 +1061,21 @@ impl BufferReads for RecordingHost {
     fn buffer_ids(&self) -> Vec<BufferId> {
         self.buffers.iter().map(|buffer| buffer.id).collect()
     }
-    fn panes(&self) -> Vec<PaneHandle> {
+    fn panes(&self) -> Vec<PaneRef> {
         self.panes.clone()
     }
-    fn focused_pane(&self) -> PaneHandle {
+    fn focused_pane(&self) -> PaneRef {
         self.pane()
     }
-    fn buffer_panes(&self, id: BufferId, _tabs: crate::host::TabScope) -> Vec<PaneHandle> {
+    fn buffer_panes(&self, id: BufferId, _tabs: crate::host::TabScope) -> Vec<PaneRef> {
         self.panes
             .iter()
             .copied()
             .filter(|pane| pane.buffer() == id)
             .collect()
     }
-    fn pane_live(&self, pane: PaneHandle) -> bool {
-        pane.pane().is_some() && self.panes.contains(&pane)
+    fn pane_live(&self, pane: PaneRef) -> bool {
+        self.panes.contains(&pane)
     }
     fn buffer_exists(&self, id: BufferId) -> bool {
         self.canned(id).is_some()
@@ -1161,11 +1161,7 @@ impl BufferWrites for RecordingHost {
         });
         Ok(())
     }
-    fn switch_to_buffer(
-        &mut self,
-        pane: ShownHandle,
-        target: BufferId,
-    ) -> Result<PaneHandle, String> {
+    fn switch_to_buffer(&mut self, pane: ShownHandle, target: BufferId) -> Result<PaneRef, String> {
         let pane = self.shown(pane)?;
         self.calls.push(Call::SwitchToBuffer { pane, target });
         Ok(pane)
@@ -1182,7 +1178,7 @@ impl BufferWrites for RecordingHost {
         pane: FocusedHandle,
         target: BufferId,
         split: PaneSplit,
-    ) -> Result<Option<PaneHandle>, String> {
+    ) -> Result<Option<PaneRef>, String> {
         let pane = self.focused(pane)?;
         self.calls.push(Call::SplitPane {
             pane,
@@ -1191,9 +1187,9 @@ impl BufferWrites for RecordingHost {
         });
         Ok(None)
     }
-    fn open_tab(&mut self, target: BufferId) -> Result<PaneHandle, String> {
+    fn open_tab(&mut self, target: BufferId) -> Result<PaneRef, String> {
         self.calls.push(Call::OpenTab { target });
-        Ok(PaneHandle::buffer_only(target))
+        Ok(self.open_pane(target))
     }
     fn focus_pane(&mut self, pane: ShownHandle) -> Result<(), String> {
         let pane = self.shown(pane)?;
@@ -1282,7 +1278,7 @@ impl CommandDispatch for RecordingHost {
     fn run_command_sync(
         &mut self,
         name: &str,
-        pane: PaneHandle,
+        pane: PaneRef,
         call: crate::host::NativeCall,
     ) -> Result<bool, String> {
         let ran = self.commands.run_command_sync(name, pane, call)?;
@@ -1329,12 +1325,12 @@ impl PasteReads for RecordingHost {
 impl EditWrites for RecordingHost {
     fn apply_text_edits(
         &mut self,
-        pane: PaneHandle,
+        target: BufferTarget,
         edits: Vec<WireTextEdit>,
         expect_gen: Option<u64>,
     ) -> Result<(), String> {
         self.calls.push(Call::ApplyTextEdits {
-            pane,
+            target,
             edits,
             expect_generation: expect_gen,
         });
@@ -1343,13 +1339,13 @@ impl EditWrites for RecordingHost {
 
     fn apply_workspace_edit(
         &mut self,
-        pane: PaneHandle,
+        target: BufferTarget,
         edit: &serde_json::Value,
         encoding: PositionEncoding,
         expect_gen: Option<u64>,
     ) -> Result<usize, String> {
         self.calls.push(Call::ApplyWorkspaceEdit {
-            pane,
+            target,
             edit: edit.clone(),
             encoding,
             expect_generation: expect_gen,
@@ -1362,7 +1358,7 @@ impl EditWrites for RecordingHost {
         pane: ShownHandle,
         loc: &serde_json::Value,
         encoding: PositionEncoding,
-    ) -> Result<Option<PaneHandle>, String> {
+    ) -> Result<Option<PaneRef>, String> {
         let pane = self.shown(pane)?;
         self.calls.push(Call::GotoLocationValue {
             pane,
@@ -1378,7 +1374,7 @@ impl EditWrites for RecordingHost {
         path: AbsolutePath,
         line: usize,
         char_col: usize,
-    ) -> Result<Option<PaneHandle>, String> {
+    ) -> Result<Option<PaneRef>, String> {
         let pane = self.shown(pane)?;
         self.calls.push(Call::GotoLocationPath {
             pane,
@@ -1394,7 +1390,7 @@ impl EditWrites for RecordingHost {
         pane: ShownHandle,
         target: BufferId,
         char_offset: usize,
-    ) -> Result<PaneHandle, String> {
+    ) -> Result<PaneRef, String> {
         let pane = self.shown(pane)?;
         self.calls.push(Call::GotoLocationBuffer {
             pane,
@@ -1442,12 +1438,12 @@ impl EditWrites for RecordingHost {
 
     fn edit_text(
         &mut self,
-        pane: PaneHandle,
+        target: BufferTarget,
         edits: Vec<CharTextEdit>,
         expect_gen: Option<u64>,
     ) -> Result<(), String> {
         self.calls.push(Call::EditText {
-            pane,
+            target,
             edits,
             expect_generation: expect_gen,
         });

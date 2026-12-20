@@ -1,7 +1,7 @@
 //! The pane a native command or pane-taking builtin acts through, and the
 //! focused pane as a type of its own.
 
-use hume_core::{BufferId, PaneHandle, PaneId};
+use hume_core::{BufferId, BufferTarget, PaneId, PaneRef};
 use hume_engine::pipeline::{EngineView, PanePool};
 use hume_scripting::host::{FocusedHandle, ShownHandle};
 
@@ -24,19 +24,19 @@ pub(in crate::editor) struct CommandPane(PaneId);
 
 impl CommandPane {
     /// Resolve `handle` to its pane, requiring the buffer to be live, the
-    /// handle to carry a pane, that pane to still exist, and it to still
-    /// show the handle's buffer. A handle with a pane is a claim about a
-    /// view, and a view that no longer shows its buffer is stale.
+    /// pane to still exist, and it to still show the handle's buffer. A
+    /// pane value is a claim about a view, and a view that no longer shows
+    /// its buffer is stale.
     pub(in crate::editor) fn resolve(
         state: &EditorState,
         view: &EngineView,
-        handle: PaneHandle,
+        handle: PaneRef,
     ) -> Result<Self, TargetError> {
         let bid = handle.buffer();
         if state.buffers.try_get(bid).is_none() {
             return Err(TargetError::Closed);
         }
-        let pid = handle.pane().ok_or(TargetError::NoPane)?;
+        let pid = handle.pane();
         let Some(pane) = view.panes.get(pid) else {
             return Err(TargetError::PaneClosed);
         };
@@ -98,10 +98,10 @@ pub(in crate::editor) fn shown_through(
     panes: &PanePool,
     requester: Option<PaneId>,
     buffer: BufferId,
-) -> PaneHandle {
+) -> BufferTarget {
     match requester.filter(|&pid| panes.get(pid).is_some_and(|p| p.buffer_id() == buffer)) {
-        Some(pid) => PaneHandle::with_pane(buffer, pid),
-        None => PaneHandle::buffer_only(buffer),
+        Some(pid) => BufferTarget::with_pane(buffer, pid),
+        None => BufferTarget::buffer_only(buffer),
     }
 }
 
@@ -144,7 +144,7 @@ impl FocusedPane {
     pub(in crate::editor) fn resolve(
         state: &EditorState,
         view: &EngineView,
-        handle: PaneHandle,
+        handle: PaneRef,
     ) -> Result<Self, TargetError> {
         let target = CommandPane::resolve(state, view, handle)?;
         Self::of(target, view).ok_or(TargetError::NotFocused)
@@ -178,27 +178,24 @@ impl FocusedPane {
         self.0.bid(view)
     }
 
-    /// This pane as the `pane` half of a value handed back to Scheme (a hook
-    /// argument, a completion source's own pane). The tuple always carries
-    /// the focused pid, never bare focus state a callee would have to
-    /// re-derive.
-    pub(in crate::editor) fn handle(self, view: &EngineView) -> PaneHandle {
-        PaneHandle::with_pane(self.bid(view), self.pid())
+    /// This pane with the buffer it shows, as the pane value handed to
+    /// Scheme (a command's pane, a hook argument, a completion source's own
+    /// pane).
+    pub(in crate::editor) fn handle(self, view: &EngineView) -> PaneRef {
+        PaneRef::new(self.bid(view), self.pid())
     }
 }
 
-/// Why a [`PaneHandle`] could not resolve to a [`CommandPane`] or
+/// Why a [`PaneRef`] could not resolve to a [`CommandPane`] or
 /// [`FocusedPane`]. `Display`ed by `EditorHostImpl::run_command_sync` and
 /// by `EditorHostImpl::shown`/`focused`, the places these reach a user (via
 /// `%call-native!`'s `Err`, or a builtin acting through its pane). Checked in
-/// declaration order: a closed buffer reports `Closed` even when the handle
-/// also carries no pane.
+/// declaration order: a closed buffer reports `Closed` even when the pane
+/// has closed too.
 #[derive(Debug, Clone, Copy)]
 pub(in crate::editor) enum TargetError {
     /// The handle's buffer names no live buffer.
     Closed,
-    /// The command/builtin needs a pane, and the handle carried none.
-    NoPane,
     /// The handle's pane no longer exists.
     PaneClosed,
     /// The handle's pane exists but no longer shows its buffer.
@@ -212,7 +209,6 @@ impl std::fmt::Display for TargetError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Closed => write!(f, "invalid buffer id"),
-            Self::NoPane => write!(f, "needs a pane, but was given none"),
             Self::PaneClosed => write!(f, "pane has been closed"),
             Self::PaneShowsOther => write!(f, "pane no longer shows this buffer"),
             Self::NotFocused => write!(f, "acts on the focused pane, which this pane isn't"),

@@ -94,25 +94,25 @@ fn unbind_key(
     Ok(Value::Unspecified)
 }
 
-/// `(attach-keymap! pane name)`: see [`keys::attach_keymap`].
+/// `(attach-keymap! buffer name)`: see [`keys::attach_keymap`].
 fn attach_keymap(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     arguments: &[Value],
 ) -> Result<Value, Error> {
-    let buffer = decode::live_pane_buffer(heap, ctx, arguments[0], "pane")?;
+    let buffer = decode::live_buffer(heap, ctx, arguments[0], "buffer")?;
     let name = decode::string(heap, arguments[1], "name")?.into_owned();
     keys::attach_keymap(ctx, buffer, name).map_err(raise)?;
     Ok(Value::Unspecified)
 }
 
-/// `(detach-keymap! pane name)`: see [`keys::detach_keymap`].
+/// `(detach-keymap! buffer name)`: see [`keys::detach_keymap`].
 fn detach_keymap(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     arguments: &[Value],
 ) -> Result<Value, Error> {
-    let buffer = decode::live_pane_buffer(heap, ctx, arguments[0], "pane")?;
+    let buffer = decode::live_buffer(heap, ctx, arguments[0], "buffer")?;
     let name = decode::string(heap, arguments[1], "name")?.into_owned();
     keys::detach_keymap(ctx, buffer, name).map_err(raise)?;
     Ok(Value::Unspecified)

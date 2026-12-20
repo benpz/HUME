@@ -16,7 +16,7 @@
 
 use std::rc::Rc;
 
-use hume_core::{BufferId, PaneHandle, PaneId};
+use hume_core::{BufferId, PaneId, PaneRef};
 use hume_editing::selection::{EditView, SelectionSet};
 use hume_editing::text::{BufferText, TextVersion};
 use hume_engine::pipeline::EngineView;
@@ -136,7 +136,7 @@ impl PastePlan {
             PasteApply::Selections(values) => values.iter().cloned().collect(),
         };
         PasteQuestion {
-            pane: PaneHandle::with_pane(self.buffer, self.pane),
+            pane: PaneRef::new(self.buffer, self.pane),
             requests: texts.into_iter().zip(self.replaced.texts()).collect(),
         }
     }

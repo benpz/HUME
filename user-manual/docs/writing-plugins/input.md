@@ -70,7 +70,7 @@ The modal fuzzy-finder panel behind [Fuzzy Finder](../pickers.md) is a generic w
 The handler gets two arguments:
 
 - The selected item's payload, or `#f` when nothing matches.
-- `place`, a procedure that shows a buffer where the key asks: the current pane for `Enter`, a new tab for `Ctrl-t`, a split for `Ctrl-v` and `Ctrl-s`. `(place target)` shows the buffer of `target`, a pane value such as one `(buffers)` lists or `open-buffer!` returns, and returns the pane value showing it. `(place target #:at loc)` also moves to `loc`, a location in any form [`goto-location!`](../reference/plugin-api/editing.md#going-to-a-location) takes.
+- `place`, a procedure that shows a buffer where the key asks: the current pane for `Enter`, a new tab for `Ctrl-t`, a split for `Ctrl-v` and `Ctrl-s`. `(place target)` shows the buffer `target` names, a buffer value such as one `(buffers)` lists or `open-buffer!` returns, or a pane value, and returns the pane value showing it. `(place target #:at loc)` also moves to `loc`, a location in any form [`goto-location!`](../reference/plugin-api/editing.md#going-to-a-location) takes.
 
 A handler that shows no buffer leaves `place` alone. In the examples below, `open-item!` and `copy-path!` stand for procedures of your own:
 

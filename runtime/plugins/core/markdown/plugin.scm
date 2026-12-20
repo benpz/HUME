@@ -38,7 +38,7 @@
   (md-preview/render-buffer! pane md-preview/rule-width))
 
 (define md-preview/render-soon!
-  (debounce-by 50 md-preview/render! #:key (lambda (p . _) (buffer-key p))))
+  (debounce-by 50 md-preview/render! #:key (lambda (p . _) (pane-buffer p))))
 
 (define (md-preview/warn-missing-grammars!)
   (for-each
@@ -54,26 +54,26 @@
 (define md-preview/keymap "markdown")
 
 (register-hook! 'on-buffer-open
-  (lambda (pane)
+  (lambda (buffer)
     (md-preview/warn-missing-grammars!)
-    (attach-keymap! pane md-preview/keymap)))
+    (attach-keymap! buffer md-preview/keymap)))
 
 (register-hook! 'on-viewport-change
   (lambda (pane range headers) (md-preview/render! pane)))
 
 (register-hook! 'on-syntax-changed
-  (lambda (pane)
-    (md-preview/track! pane)
-    (md-preview/note-tree! pane)
-    (md-links/follow-waiting! pane)
-    (md-preview/render-soon! pane)))
+  (lambda (buffer)
+    (md-preview/track! buffer)
+    (md-preview/note-tree! buffer)
+    (md-links/follow-waiting! buffer)
+    (md-preview/render-soon! buffer)))
 
 (register-hook! 'on-buffer-close
-  (lambda (pane)
-    (md-preview/remove-buffer! pane)
-    (when (buffer-live? pane)
-      (md-preview/clear! pane)
-      (detach-keymap! pane md-preview/keymap))))
+  (lambda (buffer)
+    (md-preview/remove-buffer! buffer)
+    (when (buffer-live? buffer)
+      (md-preview/clear! buffer)
+      (detach-keymap! buffer md-preview/keymap))))
 
 ;; ── Links ─────────────────────────────────────────────────────────────────────
 
@@ -199,7 +199,7 @@
 
 (when md-lists/enabled
   (register-hook! 'on-text-changed
-    (lambda (pane changes) (md-lists/renumber-edited! pane changes)))
+    (lambda (buffer changes) (md-lists/renumber-edited! buffer changes)))
   (bind-key! 'insert "enter" "markdown/enter" #:keymap md-preview/keymap)
   (bind-key! 'normal "o" "markdown/open-below" #:keymap md-preview/keymap)
   (bind-key! 'normal "O" "markdown/open-above" #:keymap md-preview/keymap))

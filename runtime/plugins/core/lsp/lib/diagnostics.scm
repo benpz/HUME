@@ -68,7 +68,7 @@
           (let ((token (show-drawer-list! pane (lsp/payload-rows lsp/diag-row diags)
                                           (lsp/diag-select-callback pane))))
             (when token
-              (set! lsp/*diag-drawer* (lsp/diag-drawer (buffer-key pane) token))))))))
+              (set! lsp/*diag-drawer* (lsp/diag-drawer (pane-buffer pane) token))))))))
 
 (define (lsp/diag-best-match old new-diags)
   (let ((old-msg (hashmap-ref old 'message))
@@ -87,7 +87,7 @@
 
 (define (lsp/refresh-diagnostics-drawer! pane diags)
   (let ((drawer lsp/*diag-drawer*))
-    (when (and drawer (equal? (buffer-key pane) (lsp/diag-drawer-key drawer)))
+    (when (and drawer (equal? (pane-buffer pane) (lsp/diag-drawer-key drawer)))
       (let ((token (lsp/diag-drawer-token drawer)))
         (cond
           ((null? diags) (close-drawer! token) (set! lsp/*diag-drawer* #f))
@@ -185,8 +185,8 @@
 
 ;; A buffer that stays open after its close — see docs/decorations.md's "Refresh path".
 (register-hook! 'on-buffer-close
-  (lambda (pane)
-    (when (buffer-live? pane)
-      (set-eol-text! pane lsp/diagnostics-source '())
-      (unregister-sign-source! pane lsp/diagnostics-source)
-      (lsp/refresh-diagnostics-drawer! pane '()))))
+  (lambda (buffer)
+    (when (buffer-live? buffer)
+      (set-eol-text! buffer lsp/diagnostics-source '())
+      (unregister-sign-source! buffer lsp/diagnostics-source)
+      (lsp/refresh-diagnostics-drawer! buffer '()))))

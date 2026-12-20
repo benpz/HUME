@@ -70,9 +70,9 @@ takes the whole lines that fit in the budget, and at least one line.
 
 #### Anchor line
 
-The anchor is the cursor's line, read through `(buffer-panes pane)` (see the index's
-[Pane values vs. pane-less values](../README.md#pane-values-vs-pane-less-values)), since
-`on-buffer-open` and `on-text-changed` hand over a pane-less value. A buffer no pane
+The anchor is the cursor's line, read through `(buffer-panes buffer)` (see the index's
+[Pane values vs. buffer values](../README.md#pane-values-vs-buffer-values)), since
+`on-buffer-open` and `on-text-changed` hand over a buffer value. A buffer no pane
 shows has no cursor to anchor to and walks from the top. The forward side scans the anchor
 line from its start, and the backward side starts at the line before it.
 
@@ -90,7 +90,7 @@ gives everything since as hunks, which two places apply with the same update
   position inside a hunk moves to that hunk's end (forward side) or start (backward side),
   since the update already added the hunk's new lines.
 - **A finished index.** `on-text-changed` schedules `bw/refresh!`, debounced 150ms with
-  `debounce-by` keyed by `buffer-key` (the index's [Debouncing](../README.md#debouncing)).
+  `debounce-by` keyed by buffer (the index's [Debouncing](../README.md#debouncing)).
   A debounced call sees only the last of several fires, so it ignores the hook's hunks and
   asks for everything since `seen`. While a walk runs, the refresh does nothing, since
   the walk's next tick catches up.

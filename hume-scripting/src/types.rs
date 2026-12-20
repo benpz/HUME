@@ -261,7 +261,7 @@ pub struct ScopedSpans {
 pub enum Effect {
     LanguageReg(PendingLanguageReg),
     LspServerOp(PendingLspServerOp),
-    /// `(set-buffer-option! pane "language" name)`: `None` clears the
+    /// `(set-buffer-option! buffer "language" name)`: `None` clears the
     /// language. The editor resolves the name when the effect applies, and
     /// drops it when a higher origin asserted the buffer's language.
     SetBufferLanguage {
@@ -276,7 +276,7 @@ pub enum Effect {
     GrammarSweep(String),
     LspRequest(PendingLspRequest),
     LspNotify(PendingLspNotify),
-    /// `(lsp-cancel! pane key)`: queued with the requests, so it cancels a
+    /// `(lsp-cancel! buffer key)`: queued with the requests, so it cancels a
     /// request the same evaluation queued before it.
     LspCancel {
         bid: BufferId,
@@ -309,13 +309,13 @@ pub enum Effect {
         keymap: crate::host::KeymapTarget,
         origin: ConfigOrigin,
     },
-    /// `(attach-keymap! pane name)`: the named keymap applies in `buffer`.
+    /// `(attach-keymap! buffer name)`: the named keymap applies in `buffer`.
     /// Queued so a same-eval bind-then-attach applies in order.
     AttachKeymap {
         buffer: BufferId,
         name: String,
     },
-    /// `(detach-keymap! pane name)`.
+    /// `(detach-keymap! buffer name)`.
     DetachKeymap {
         buffer: BufferId,
         name: String,

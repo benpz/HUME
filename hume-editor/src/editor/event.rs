@@ -5,7 +5,7 @@
 //! produced here (see `hume_scripting::host::EventHost`).
 
 use hume_core::OptionValue;
-use hume_core::{BufferId, PaneHandle};
+use hume_core::{BufferId, BufferTarget, PaneRef};
 use hume_editing::hunk::ChangeHunk;
 use hume_scripting::host::{EventShape, EventSubject};
 use hume_scripting::json::JsonHandle;
@@ -50,7 +50,7 @@ pub(in crate::editor) enum EditorEvent {
     /// pane is the focused pane at raise time; a buffer only "enters" by
     /// way of some pane showing it.
     OnBufferEnter {
-        target: PaneHandle,
+        target: PaneRef,
     },
     /// Fires when the terminal regains focus, or the editor otherwise regains
     /// control of it (return from an inline shell command): every open
@@ -119,7 +119,7 @@ pub(in crate::editor) enum EditorEvent {
     /// `target`'s pane is the pane whose viewport actually scrolled, not
     /// necessarily the focused one.
     OnViewportChange {
-        target: PaneHandle,
+        target: PaneRef,
         lines: super::geometry::ShownLines,
     },
     /// Fires in Insert mode after a registered trigger char (see
@@ -129,7 +129,7 @@ pub(in crate::editor) enum EditorEvent {
     /// is the focused pane at raise time (Insert mode only ever types into
     /// it).
     OnTriggerChar {
-        target: PaneHandle,
+        target: PaneRef,
         ch: char,
         source: String,
     },
@@ -146,7 +146,7 @@ pub(in crate::editor) enum EditorEvent {
     /// completion session's own pane, not necessarily the focused one at
     /// fire time.
     OnCompletionAccept {
-        target: PaneHandle,
+        target: PaneRef,
         item: JsonHandle,
     },
     /// Fires for a server notification HUME doesn't handle itself (it
@@ -250,14 +250,17 @@ pub(in crate::editor) enum HeldEvent {
     /// the buffer's own file. `target` carries the pane that asked for the
     /// write when it still shows the buffer as the event is raised, and no
     /// pane otherwise (`:wa` on a buffer it is not showing).
-    OnBeforeBufferSave { target: PaneHandle },
+    OnBeforeBufferSave { target: BufferTarget },
 }
 
 impl HeldEvent {
     /// The args each handler gets ahead of `done`.
     pub(in crate::editor) fn into_script_args(self) -> Vec<ScriptValue> {
         match self {
-            HeldEvent::OnBeforeBufferSave { target } => vec![ScriptValue::Pane(target)],
+            HeldEvent::OnBeforeBufferSave { target } => vec![match target.pane() {
+                Some(pane) => ScriptValue::Pane(PaneRef::new(target.buffer(), pane)),
+                None => ScriptValue::Buffer(target.buffer()),
+            }],
         }
     }
 }
@@ -266,7 +269,7 @@ impl EditorEvent {
     /// The buffer (and, where the variant carries one, pane) this event
     /// concerns, if any: `None` for a buffer-less event (`OnFocusGained`,
     /// `OnModeChange`, `OnOptionChange`). A buffer-only variant wraps its
-    /// `buffer` in [`PaneHandle::buffer_only`] rather than exposing it bare,
+    /// `buffer` in [`BufferTarget::buffer_only`] rather than exposing it bare,
     /// so every caller checking event staleness (`Editor::run_pending_batch`)
     /// runs the same liveness check regardless of which shape a given
     /// variant happens to carry. Exhaustive match, no `_` arm: a future
@@ -274,7 +277,7 @@ impl EditorEvent {
     /// discipline `Editor::react_to_event`'s own match uses, for the same
     /// reason (a forgotten variant should be a compile error, not a silent
     /// `None`).
-    pub(in crate::editor) fn handle(&self) -> Option<PaneHandle> {
+    pub(in crate::editor) fn handle(&self) -> Option<BufferTarget> {
         match self {
             EditorEvent::OnBufferOpen { buffer }
             | EditorEvent::OnBufferClose { buffer, .. }
@@ -286,11 +289,11 @@ impl EditorEvent {
             | EditorEvent::OnInlayHintsRefresh { buffer, .. }
             | EditorEvent::OnTextChanged { buffer, .. }
             | EditorEvent::OnUndoHistoryChanged { buffer }
-            | EditorEvent::OnSyntaxChanged { buffer } => Some(PaneHandle::buffer_only(*buffer)),
+            | EditorEvent::OnSyntaxChanged { buffer } => Some(BufferTarget::buffer_only(*buffer)),
             EditorEvent::OnBufferEnter { target }
             | EditorEvent::OnViewportChange { target, .. }
             | EditorEvent::OnTriggerChar { target, .. }
-            | EditorEvent::OnCompletionAccept { target, .. } => Some(*target),
+            | EditorEvent::OnCompletionAccept { target, .. } => Some((*target).into()),
             EditorEvent::OnFocusGained
             | EditorEvent::OnModeChange { .. }
             | EditorEvent::OnOptionChange { .. }
@@ -478,11 +481,11 @@ impl EditorEvent {
             | EditorEvent::OnDiagnosticsChanged { buffer }
             | EditorEvent::OnUndoHistoryChanged { buffer }
             | EditorEvent::OnSyntaxChanged { buffer } => {
-                vec![ScriptValue::Pane(PaneHandle::buffer_only(buffer))]
+                vec![ScriptValue::Buffer(buffer)]
             }
             EditorEvent::OnTextChanged { buffer, changes } => {
                 vec![
-                    ScriptValue::Pane(PaneHandle::buffer_only(buffer)),
+                    ScriptValue::Buffer(buffer),
                     changes.map_or(ScriptValue::ABSENT, ScriptValue::Hunks),
                 ]
             }
@@ -496,17 +499,14 @@ impl EditorEvent {
             }
             EditorEvent::OnLanguageSet { buffer, language } => {
                 vec![
-                    ScriptValue::Pane(PaneHandle::buffer_only(buffer)),
+                    ScriptValue::Buffer(buffer),
                     ScriptValue::String(language.as_deref().unwrap_or("").to_owned()),
                 ]
             }
             EditorEvent::OnLspAttach { buffer, server }
             | EditorEvent::OnLspDetach { buffer, server }
             | EditorEvent::OnInlayHintsRefresh { buffer, server } => {
-                vec![
-                    ScriptValue::Pane(PaneHandle::buffer_only(buffer)),
-                    ScriptValue::Server(server),
-                ]
+                vec![ScriptValue::Buffer(buffer), ScriptValue::Server(server)]
             }
             EditorEvent::OnViewportChange { target, lines } => {
                 vec![

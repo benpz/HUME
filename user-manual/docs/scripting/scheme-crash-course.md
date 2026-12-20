@@ -104,9 +104,9 @@ Only `#f` is false. Every other value counts as true, `0`, `""` and `'()` includ
 
 ```scheme
 (register-hook! 'on-language-set
-  (lambda (pane lang)
+  (lambda (buffer lang)
     (when (equal? lang "go")
-      (set-buffer-option! pane "indent-style" "hard"))))
+      (set-buffer-option! buffer "indent-style" "hard"))))
 ```
 
 `and` returns its first false value, or its last value when none is false. `or` returns its first true value, or `#f`. So they do more than combine tests:
@@ -358,7 +358,7 @@ Positions and lengths count characters, not bytes, and start at 0. `substring` t
 (define saves 0)
 
 (register-hook! 'on-buffer-save
-  (lambda (pane)
+  (lambda (buffer)
     (set! saves (+ saves 1))
     (log! 'info "saves this session:" saves)))
 ```
@@ -432,7 +432,7 @@ To keep a hashmap that grows over time, keep it in a variable and `set!` the var
 (define opened (hash))
 
 (register-hook! 'on-language-set
-  (lambda (pane lang)
+  (lambda (buffer lang)
     (set! opened (hashmap-update/default opened lang (lambda (n) (+ n 1)) 0))))
 ```
 

@@ -105,7 +105,7 @@ pub fn each_entry<S, T>(
 
 /// A buffer's diagnostics.
 pub trait DecorationReads {
-    /// `(diagnostics-for-buffer pane #:severity floor #:range range)`, `range`
+    /// `(diagnostics-for-buffer buffer #:severity floor #:range range)`, `range`
     /// a hashmap `'start-char s 'end-char e`:
     /// one [`DiagnosticEntry`] per diagnostic, filtered then capped at 1000.
     /// A read the cap cuts is traced in `:messages`.
@@ -121,7 +121,7 @@ pub trait DecorationReads {
         range: Option<DiagnosticRange>,
     ) -> Result<Vec<DiagnosticEntry>, String>;
 
-    /// `(diagnostic-counts pane #:severity floor)`: `bid`'s diagnostics
+    /// `(diagnostic-counts buffer #:severity floor)`: `bid`'s diagnostics
     /// counted per severity, those below `floor` (default
     /// `lsp-diagnostics-min-severity`) as none.
     fn diagnostic_counts(&self, bid: BufferId, floor: Option<DiagSeverity>) -> DiagnosticCounts;
@@ -129,7 +129,7 @@ pub trait DecorationReads {
 
 /// The decorations a source sets on a buffer.
 pub trait DecorationWrites {
-    /// `(set-inlay-hints! pane source hints)`: replaces `source`'s inlay
+    /// `(set-inlay-hints! buffer source hints)`: replaces `source`'s inlay
     /// hints for `bid` wholesale. Each entry is `(offset, text, side)`,
     /// `offset` already a char offset. The builtin accepts char offsets
     /// only (see `lsp-position->char-offset` to convert an LSP wire position).
@@ -140,7 +140,7 @@ pub trait DecorationWrites {
         hints: Vec<(usize, String, Side)>,
     ) -> Result<(), SetError>;
 
-    /// `(register-sign-source! pane source priority)`: declares `source` a
+    /// `(register-sign-source! buffer source priority)`: declares `source` a
     /// sign channel at `priority` *for `bid`*, replacing any prior
     /// registration under that source in that buffer (last wins, matching
     /// `register-lsp-server!`). Its gutter slot is its rank among every
@@ -157,13 +157,13 @@ pub trait DecorationWrites {
         priority: i64,
     ) -> Result<(), String>;
 
-    /// `(unregister-sign-source! pane source)`: withdraws `source`'s
+    /// `(unregister-sign-source! buffer source)`: withdraws `source`'s
     /// registration for `bid` and drops its signs there, so the sources
     /// ranked after it move up a slot. A no-op for a source not registered
     /// for `bid`.
     fn unregister_sign_source(&mut self, source: &str, bid: BufferId);
 
-    /// `(set-signs! pane source signs)`: replaces `source`'s signs for `bid`
+    /// `(set-signs! buffer source signs)`: replaces `source`'s signs for `bid`
     /// wholesale. Each entry is `(lines, text, scope)`, one sign on each of
     /// `lines`; a line two entries share goes to the first. Every line is
     /// caller-validated against the buffer's content line count. `Err`,
@@ -175,7 +175,7 @@ pub trait DecorationWrites {
         signs: Vec<(MarkedLines, String, String)>,
     ) -> Result<(), SetError>;
 
-    /// `(set-virtual-lines! pane source lines)`: replaces `source`'s virtual
+    /// `(set-virtual-lines! buffer source lines)`: replaces `source`'s virtual
     /// lines for `bid` wholesale, each entry the line it is anchored to,
     /// caller-validated against the buffer's content line count, and its
     /// spec.
@@ -186,7 +186,7 @@ pub trait DecorationWrites {
         lines: Vec<(ContentLine, VirtualLineSpec)>,
     ) -> Result<(), SetError>;
 
-    /// `(set-extra-highlights! pane source spans)`: replaces `source`'s
+    /// `(set-extra-highlights! buffer source spans)`: replaces `source`'s
     /// extra highlights for `bid` wholesale, char offsets. `Err` if a range
     /// is empty or out of bounds, or a scope is refused.
     fn set_extra_highlights(
@@ -196,7 +196,7 @@ pub trait DecorationWrites {
         spans: crate::ScopedSpans,
     ) -> Result<(), SetError>;
 
-    /// `(set-conceals! pane source entries #:overlaps o)`: replaces
+    /// `(set-conceals! buffer source entries #:overlaps o)`: replaces
     /// `source`'s conceals for `bid` wholesale. Char offsets are checked
     /// against the buffer and widened to whole clusters; `Err` names the
     /// first entry that is out of range, crosses a line break, covers a
@@ -211,7 +211,7 @@ pub trait DecorationWrites {
         overlaps: ConcealOverlaps,
     ) -> Result<(), SetError>;
 
-    /// `(set-eol-text! pane source lines)`: replaces `source`'s EOL text for
+    /// `(set-eol-text! buffer source lines)`: replaces `source`'s EOL text for
     /// `bid` wholesale. Each entry is `(line, text, scope)`; `text` is
     /// spliced in at the end of `line`, which is caller-validated against
     /// the buffer's content line count. A line two entries share goes to the
@@ -227,7 +227,7 @@ pub trait DecorationWrites {
         hide_on_insert_line: bool,
     ) -> Result<(), SetError>;
 
-    /// `(set-line-backgrounds! pane source entries)`: replaces `source`'s
+    /// `(set-line-backgrounds! buffer source entries)`: replaces `source`'s
     /// line backgrounds for `bid` wholesale. Each entry is `(lines, scope)`,
     /// a background on each of `lines`; a line two entries share goes to the
     /// first. Every line is caller-validated against
@@ -239,7 +239,7 @@ pub trait DecorationWrites {
         entries: Vec<(MarkedLines, String)>,
     ) -> Result<(), SetError>;
 
-    /// `(set-statusline-text! pane source text)`: replaces `source`'s
+    /// `(set-statusline-text! buffer source text)`: replaces `source`'s
     /// statusline text for `bid` wholesale; an empty `text` clears it.
     /// Rendered by the `custom:<source>` statusline element, reading only the
     /// focused buffer's entry. A `bid` that isn't focused simply isn't

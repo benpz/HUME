@@ -24,7 +24,7 @@ Start an editor command's name with your plugin's prefix and `/`, as the example
 
 A command's lambda declares the leading arguments it wants, `pane` always first:
 
-- An editor command takes `()`, `(pane)`, `(pane count)` or `(pane count extend)`. `pane` is the pane the command was invoked through, as a [pane value](../writing-plugins.md#pane-values), `count` the key press's count prefix (`0` means no count was typed), and `extend` whether Extend mode is active.
+- An editor command takes `()`, `(pane)`, `(pane count)` or `(pane count extend)`. `pane` is the pane the command was invoked through, as a [pane value](../writing-plugins.md#buffer-and-pane-values), `count` the key press's count prefix (`0` means no count was typed), and `extend` whether Extend mode is active.
 - A typed command takes `()`, `(pane)`, `(pane arg)` or `(pane arg force)`. `arg` is the text typed after the command name (a string, or `#f` if none), and `force` whether `!` was appended. Without `arg`, the command rejects an argument; without `force`, it rejects `!`. A lambda with a rest parameter receives both.
 
 Declare only as many leading arguments as the command uses: one that only touches selections takes `(pane)`, not `(pane count extend)`.

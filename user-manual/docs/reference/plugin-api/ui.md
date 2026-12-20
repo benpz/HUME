@@ -6,17 +6,17 @@ Every call here follows the Plugin API's [Conventions](../plugin-api.md#conventi
 
 Any plugin can drive a picker with these editor functions, opening one and pushing items into it instead of building its own fuzzy finder. [Custom pickers](../../writing-plugins/input.md#custom-pickers) and [Live requery (live grep)](../../writing-plugins/input.md#live-requery-live-grep) have full walkthroughs.
 
-| Call | Pane | Effect |
-|------|------|--------|
-| `picker!` | focused | `(picker! pane items keymap [#:prompt text] [#:pending bool] [#:query text] [#:truncate side] [#:render proc] [#:on-close thunk])`{.sig} Open a fuzzy-finder panel over a fixed `items` list of `(display . payload)` pairs. `keymap` is a hashmap from each key the picker answers, a string, to a `(lambda (payload token) ...)`. Returns a token, or `#f` when a `#:repeatable` command's `.` answers the picker without opening it. See [Picker keys](#picker-keys) and [Picker options](#picker-options) |
-| `live-picker!` | focused | `(live-picker! pane keymap #:source proc [#:prompt text] [#:query text] [#:debounce-ms ms] [#:truncate side] [#:render proc] [#:on-close thunk])`{.sig} Open a picker whose query runs `proc`, a function of the picker token and the query, on every keystroke, after `ms` milliseconds without typing (default 150). `keymap`, `#:truncate`, `#:render` and `#:on-close` as for `picker!`. Returns a token, or `#f` under `.` as `picker!` does. See [Picker options](#picker-options) |
-| `picker-command-source` |  | `(picker-command-source argv-for [#:cwd dir] [#:nul bool] [#:ok-exit-codes codes])`{.sig} A `#:source` for `live-picker!` that runs the program `argv-for`, a procedure, names for the query. See [Picker options](#picker-options) |
-| `picker-push!` |  | `(picker-push! token items)`{.sig} Append a batch of `(display . payload)` items to an open picker. Returns `#t`, or `#f` for a stale token. A `live-picker!` source passes the token it was called with; once the user has typed on, that token stops feeding the picker |
-| `picker-replace!` |  | `(picker-replace! token items)`{.sig} Replace an open picker's items. Returns `#t`, or `#f` for a stale token |
-| `picker-source-spawn!` |  | `(picker-source-spawn! token cmd args [#:cwd dir] [#:nul bool] [#:ok-exit-codes codes])`{.sig} Stream a subprocess's stdout lines into an open picker as items. Returns `#t`, or `#f` for a stale token, starting nothing; raises when the program can't be started. See [Picker options](#picker-options) |
-| `picker-source-stop!` |  | `(picker-source-stop! token)`{.sig} Kill a picker's still-running spawned source. Returns `#f` for a stale token |
-| `picker-move!` |  | `(picker-move! token count [#:by step])`{.sig} Move the selection of the picker `token` names by `count` rows, pages or half pages (`step`: `'row`, the default, `'page` or `'half-page`); a negative `count` moves up |
-| `picker-close!` |  | `(picker-close! token)`{.sig} Close the picker `token` names, calling its `#:on-close` |
+| Call | Effect |
+|------|--------|
+| `picker!` | `(picker! pane items keymap [#:prompt text] [#:pending bool] [#:query text] [#:truncate side] [#:render proc] [#:on-close thunk])`{.sig} Open a fuzzy-finder panel over a fixed `items` list of `(display . payload)` pairs. `keymap` is a hashmap from each key the picker answers, a string, to a `(lambda (payload token) ...)`. Returns a token, or `#f` when a `#:repeatable` command's `.` answers the picker without opening it. See [Picker keys](#picker-keys) and [Picker options](#picker-options). `pane` must be the focused pane |
+| `live-picker!` | `(live-picker! pane keymap #:source proc [#:prompt text] [#:query text] [#:debounce-ms ms] [#:truncate side] [#:render proc] [#:on-close thunk])`{.sig} Open a picker whose query runs `proc`, a function of the picker token and the query, on every keystroke, after `ms` milliseconds without typing (default 150). `keymap`, `#:truncate`, `#:render` and `#:on-close` as for `picker!`. Returns a token, or `#f` under `.` as `picker!` does. See [Picker options](#picker-options). `pane` must be the focused pane |
+| `picker-command-source` | `(picker-command-source argv-for [#:cwd dir] [#:nul bool] [#:ok-exit-codes codes])`{.sig} A `#:source` for `live-picker!` that runs the program `argv-for`, a procedure, names for the query. See [Picker options](#picker-options) |
+| `picker-push!` | `(picker-push! token items)`{.sig} Append a batch of `(display . payload)` items to an open picker. Returns `#t`, or `#f` for a stale token. A `live-picker!` source passes the token it was called with; once the user has typed on, that token stops feeding the picker |
+| `picker-replace!` | `(picker-replace! token items)`{.sig} Replace an open picker's items. Returns `#t`, or `#f` for a stale token |
+| `picker-source-spawn!` | `(picker-source-spawn! token cmd args [#:cwd dir] [#:nul bool] [#:ok-exit-codes codes])`{.sig} Stream a subprocess's stdout lines into an open picker as items. Returns `#t`, or `#f` for a stale token, starting nothing; raises when the program can't be started. See [Picker options](#picker-options) |
+| `picker-source-stop!` | `(picker-source-stop! token)`{.sig} Kill a picker's still-running spawned source. Returns `#f` for a stale token |
+| `picker-move!` | `(picker-move! token count [#:by step])`{.sig} Move the selection of the picker `token` names by `count` rows, pages or half pages (`step`: `'row`, the default, `'page` or `'half-page`); a negative `count` moves up |
+| `picker-close!` | `(picker-close! token)`{.sig} Close the picker `token` names, calling its `#:on-close` |
 
 ### Picker keys
 
@@ -57,17 +57,17 @@ A key the `keymap` leaves unbound edits the query: a plain character types into 
 
 ## Other UI widgets
 
-| Call | Pane | Effect |
-|------|------|--------|
-| `prompt!` | focused | `(prompt! pane label callback [#:prefill text])`{.sig} Open a text prompt; `callback` fires once, later, with the confirmed text, or `#f` on cancel. Raises when another `prompt!` prompt is already open. When a `#:repeatable` command opened it, `.` repeats the answer without opening it; see [Dot-repeat](../../writing-plugins/commands.md#dot-repeat) |
-| `show-popup!` | focused | `(show-popup! pane text [#:anchor anchor] [#:kind kind] [#:lang language])`{.sig} Show a text popup, replacing any popup already showing. `#:lang` sets syntax highlighting, and the language's text formatter, when one is defined, draws the text; see [Formatting popup text](#formatting-popup-text). Returns a token for `close-popup!`, or `#f` if the popup didn't open. See [Popups](#popups) |
-| `close-popup!` |  | `(close-popup! token)`{.sig} Close the popup `token` names |
-| `show-menu!` | focused | `(show-menu! pane items callback)`{.sig} Show a selection menu over `items`, a non-empty list of `(display . payload)` pairs, each display a [row display](#row-display). `callback` gets the chosen row's payload, or `#f` when the menu is dismissed. Returns a token for `close-menu!`, or `#f` if the menu didn't open. See [Menus](#menus) |
-| `close-menu!` |  | `(close-menu! token)`{.sig} Close the menu `token` names without calling its `callback` |
-| `show-drawer-list!` | focused | `(show-drawer-list! pane items callback [#:selected row] [#:truncate side] [#:render proc])`{.sig} Show a list in the bottom drawer, replacing any drawer already open. Returns a token, or `#f`. See [The drawer](#the-drawer) |
-| `close-drawer!` |  | `(close-drawer! token)`{.sig} Close the drawer `token` names |
-| `update-drawer-list!` |  | `(update-drawer-list! token items callback selected [#:render proc])`{.sig} Replace the open drawer's rows in place, selecting row `selected`. Returns `#t` when applied, `#f` for a stale token. See [The drawer](#the-drawer) |
-| `drawer-selection` |  | `(drawer-selection token)`{.sig} The open drawer's selected row as `(item . index)`, or `#f` for a stale token |
+| Call | Effect |
+|------|--------|
+| `prompt!` | `(prompt! pane label callback [#:prefill text])`{.sig} Open a text prompt; `callback` fires once, later, with the confirmed text, or `#f` on cancel. Raises when another `prompt!` prompt is already open. When a `#:repeatable` command opened it, `.` repeats the answer without opening it; see [Dot-repeat](../../writing-plugins/commands.md#dot-repeat). `pane` must be the focused pane |
+| `show-popup!` | `(show-popup! pane text [#:anchor anchor] [#:kind kind] [#:lang language])`{.sig} Show a text popup, replacing any popup already showing. `#:lang` sets syntax highlighting, and the language's text formatter, when one is defined, draws the text; see [Formatting popup text](#formatting-popup-text). Returns a token for `close-popup!`, or `#f` if the popup didn't open. See [Popups](#popups). `pane` must be the focused pane |
+| `close-popup!` | `(close-popup! token)`{.sig} Close the popup `token` names |
+| `show-menu!` | `(show-menu! pane items callback)`{.sig} Show a selection menu over `items`, a non-empty list of `(display . payload)` pairs, each display a [row display](#row-display). `callback` gets the chosen row's payload, or `#f` when the menu is dismissed. Returns a token for `close-menu!`, or `#f` if the menu didn't open. See [Menus](#menus). `pane` must be the focused pane |
+| `close-menu!` | `(close-menu! token)`{.sig} Close the menu `token` names without calling its `callback` |
+| `show-drawer-list!` | `(show-drawer-list! pane items callback [#:selected row] [#:truncate side] [#:render proc])`{.sig} Show a list in the bottom drawer, replacing any drawer already open. Returns a token, or `#f`. See [The drawer](#the-drawer). `pane` must be the focused pane |
+| `close-drawer!` | `(close-drawer! token)`{.sig} Close the drawer `token` names |
+| `update-drawer-list!` | `(update-drawer-list! token items callback selected [#:render proc])`{.sig} Replace the open drawer's rows in place, selecting row `selected`. Returns `#t` when applied, `#f` for a stale token. See [The drawer](#the-drawer) |
+| `drawer-selection` | `(drawer-selection token)`{.sig} The open drawer's selected row as `(item . index)`, or `#f` for a stale token |
 
 ### Popups
 

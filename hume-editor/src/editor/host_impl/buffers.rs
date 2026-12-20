@@ -1,7 +1,7 @@
 //! `EditorHostImpl`'s buffer/pane enumeration, reads, lifecycle, and
 //! viewport geometry.
 
-use hume_core::{BufferId, OnUnsaved, PaneHandle};
+use hume_core::{BufferId, OnUnsaved, PaneRef};
 use hume_editing::text::BufferText;
 use hume_engine::pipeline::Direction;
 use hume_platform::path::AbsolutePath;
@@ -26,28 +26,28 @@ impl<'a> BufferReads for EditorHostImpl<'a> {
     fn buffer_ids(&self) -> Vec<BufferId> {
         self.state.buffers.iter().map(|(id, _)| id).collect()
     }
-    fn panes(&self) -> Vec<PaneHandle> {
+    fn panes(&self) -> Vec<PaneRef> {
         self.view
             .panes
             .every_pane_across_all_tabs()
-            .map(|(pid, p)| PaneHandle::with_pane(p.buffer_id(), pid))
+            .map(|(pid, p)| PaneRef::new(p.buffer_id(), pid))
             .collect()
     }
 
-    fn focused_pane(&self) -> PaneHandle {
+    fn focused_pane(&self) -> PaneRef {
         FocusedPane::current(self.view).handle(self.view)
     }
 
-    fn buffer_panes(&self, id: BufferId, tabs: TabScope) -> Vec<PaneHandle> {
+    fn buffer_panes(&self, id: BufferId, tabs: TabScope) -> Vec<PaneRef> {
         let current = self.state.tabs.current();
         self.state
             .buffer_panes(self.view, id)
             .filter(|&(tab, _)| tabs == TabScope::All || tab == current)
-            .map(|(_, pid)| PaneHandle::with_pane(id, pid))
+            .map(|(_, pid)| PaneRef::new(id, pid))
             .collect()
     }
 
-    fn pane_live(&self, pane: PaneHandle) -> bool {
+    fn pane_live(&self, pane: PaneRef) -> bool {
         CommandPane::resolve(self.state, self.view, pane).is_ok()
     }
 
@@ -204,11 +204,7 @@ impl<'a> BufferWrites for EditorHostImpl<'a> {
             ),
         })
     }
-    fn switch_to_buffer(
-        &mut self,
-        pane: ShownHandle,
-        target: BufferId,
-    ) -> Result<PaneHandle, String> {
+    fn switch_to_buffer(&mut self, pane: ShownHandle, target: BufferId) -> Result<PaneRef, String> {
         let t = self.shown(pane)?;
         with_jump(
             self.state,
@@ -219,7 +215,7 @@ impl<'a> BufferWrites for EditorHostImpl<'a> {
                 crate::editor::buffer::lifecycle::enter_buffer(state, view, t.pid(), target);
             },
         );
-        Ok(PaneHandle::with_pane(target, t.pid()))
+        Ok(PaneRef::new(target, t.pid()))
     }
     fn read_only_buffer(&mut self, name: &str, text: &str) -> Result<BufferId, String> {
         let label = ViewLabel::named(name).map_err(|e| e.to_string())?;
@@ -232,23 +228,23 @@ impl<'a> BufferWrites for EditorHostImpl<'a> {
         pane: FocusedHandle,
         target: BufferId,
         split: PaneSplit,
-    ) -> Result<Option<PaneHandle>, String> {
+    ) -> Result<Option<PaneRef>, String> {
         let fp = self.focused(pane)?;
         let direction = match split {
             PaneSplit::Stacked => Direction::Vertical,
             PaneSplit::SideBySide => Direction::Horizontal,
         };
         match split_pane_onto(self.state, self.view, fp, direction, |_, _| Ok(target)) {
-            Ok(pid) => Ok(Some(PaneHandle::with_pane(target, pid))),
+            Ok(pid) => Ok(Some(PaneRef::new(target, pid))),
             Err(refused) => {
                 self.state.report_error(&refused);
                 Ok(None)
             }
         }
     }
-    fn open_tab(&mut self, target: BufferId) -> Result<PaneHandle, String> {
+    fn open_tab(&mut self, target: BufferId) -> Result<PaneRef, String> {
         let pid = open_pane_as_new_tab(self.state, self.view, target);
-        Ok(PaneHandle::with_pane(target, pid))
+        Ok(PaneRef::new(target, pid))
     }
     fn focus_pane(&mut self, pane: ShownHandle) -> Result<(), String> {
         let t = self.shown(pane)?;

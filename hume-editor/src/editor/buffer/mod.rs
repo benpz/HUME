@@ -9,7 +9,7 @@ use crate::editor::edit_session::EditGroup;
 use crate::editor::position_stores::PositionStores;
 use crate::editor::settings::BufferOverrides;
 use hume_core::{
-    BufferId, BufferLanguageTie, Claim, ConfigOrigin, LaterWins, PaneHandle, PaneId, Ranked,
+    BufferId, BufferLanguageTie, BufferTarget, Claim, ConfigOrigin, LaterWins, PaneId, Ranked,
 };
 use hume_editing::change_log::ChangeLog;
 use hume_editing::changeset::{ChangeSet, changeset_from_line_diff};
@@ -443,7 +443,7 @@ impl Buffer {
         self.saved_line_ending = text.line_ending();
         self.search_pattern = None;
         self.search_matches = SearchMatches::default();
-        self.install(PaneHandle::buffer_only(id), stores, text, Change::Replace);
+        self.install(BufferTarget::buffer_only(id), stores, text, Change::Replace);
     }
 
     /// `true` for a view buffer (`[messages]`, `[plugin-status]`, a plugin's
@@ -532,7 +532,7 @@ impl Buffer {
     /// every store is retagged while nothing that orders texts sees a change.
     fn install(
         &mut self,
-        target: PaneHandle,
+        target: BufferTarget,
         stores: &mut PositionStores<'_>,
         text: BufferText,
         change: Change<'_>,
@@ -691,7 +691,7 @@ impl Buffer {
             |stores: &PositionStores<'_>| stores.panes.seeded(focused, id).selections().clone();
         let pre_sels = recorded(stores);
         let pre_text = self.text.clone();
-        let target = PaneHandle::buffer_only(id);
+        let target = BufferTarget::buffer_only(id);
         self.install(
             target,
             stores,
@@ -721,7 +721,7 @@ impl Buffer {
         );
         if !change.is_identity() {
             self.install(
-                PaneHandle::buffer_only(id),
+                BufferTarget::buffer_only(id),
                 stores,
                 text,
                 Change::Edit(change),

@@ -31,11 +31,11 @@
   (ranges colorizer/state-ranges))
 
 (define (colorizer/entry pane)
-  (hashmap-ref/default (unbox colorizer/*buffers*) (buffer-key pane) #f))
+  (hashmap-ref/default (unbox colorizer/*buffers*) (pane-buffer pane) #f))
 
 (define (colorizer/put-entry! pane entry)
   (set-box! colorizer/*buffers*
-            (hashmap-set (unbox colorizer/*buffers*) (buffer-key pane) entry)))
+            (hashmap-set (unbox colorizer/*buffers*) (pane-buffer pane) entry)))
 
 (define (colorizer/track-buffer! pane options)
   (unless (colorizer/entry pane)
@@ -43,7 +43,7 @@
 
 (define (colorizer/remove-buffer! pane)
   (set-box! colorizer/*buffers*
-            (hashmap-delete (unbox colorizer/*buffers*) (buffer-key pane))))
+            (hashmap-delete (unbox colorizer/*buffers*) (pane-buffer pane))))
 
 (define (colorizer/toggle-enabled! pane)
   (let* ([state (colorizer/entry pane)]

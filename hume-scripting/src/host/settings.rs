@@ -42,7 +42,7 @@ pub trait SettingsWrites {
 
 /// A buffer's option values. Live: a config's top level has no buffer.
 pub trait BufferOptionReads {
-    /// `(get-buffer-option pane key)`: the effective value of `key` for
+    /// `(get-buffer-option buffer key)`: the effective value of `key` for
     /// `pane`'s buffer: its buffer override if one is set, else the global
     /// default, or the value the buffer stores itself for `line-ending`.
     /// `Err` for a stale buffer, same guard as `set_buffer_option`: a closed
@@ -56,7 +56,7 @@ pub trait BufferOptionReads {
 
 /// The changes to a buffer's options.
 pub trait BufferOptionWrites {
-    /// `(set-buffer-option! pane key value)`: writes `key` on `pane`'s
+    /// `(set-buffer-option! buffer key value)`: writes `key` on `pane`'s
     /// buffer: its per-buffer override, or for `line-ending` the line ending
     /// a save writes. A `language` value is returned as the change it names,
     /// for the builtin to queue. `Err` for a stale buffer, a bad value, or a

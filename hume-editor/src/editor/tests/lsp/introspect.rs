@@ -595,14 +595,14 @@ fn viewport_range_end_is_one_past_the_last_visible_row() {
 }
 
 /// `(viewport-range pane)` needs a pane that shows the buffer, not just a
-/// buffer: a pane-less handle (`(buffers)`'s own return shape) raises.
+/// buffer: a buffer value (a `(buffers)` entry) is refused.
 #[test]
-fn viewport_range_raises_for_a_paneless_buffer_handle() {
+fn viewport_range_refuses_a_buffer_value() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[a]>bcdef\n");
 
     // `open_extra_file` opens a second buffer into the buffer list without
-    // switching any pane to show it, so it stays paneless.
+    // switching any pane to show it, so no pane shows it.
     let extra = tmp.path().join("hidden.rs");
     std::fs::write(&extra, "fn hidden() {}\n").unwrap();
     ed.open_extra_file(&hume_platform::path::AbsolutePath::rooted(&extra));
@@ -626,7 +626,7 @@ fn viewport_range_raises_for_a_paneless_buffer_handle() {
         // `equal?`/hash (`equality_hint`) for pane comparison across
         // independently decoded `(buffers)` entries.
         r#"(define-typed-command! "probe" "" (lambda (bid)
-             (let ((hidden (car (filter (lambda (b) (not (equal? (buffer-key b) (buffer-key bid)))) (buffers)))))
+             (let ((hidden (car (filter (lambda (b) (not (equal? (pane-buffer b) (pane-buffer bid)))) (buffers)))))
                (viewport-range hidden))))"#,
         tmp.path(),
     );
@@ -638,9 +638,9 @@ fn viewport_range_raises_for_a_paneless_buffer_handle() {
         .status_msg
         .text()
         .map(str::to_owned)
-        .expect("viewport-range on a paneless handle must raise");
+        .expect("viewport-range on a buffer value must raise");
     assert!(
-        msg.contains("needs a pane, but was given none"),
+        msg.contains("pane: expected a pane #<buffer "),
         "got: {msg}"
     );
 }
@@ -673,7 +673,7 @@ fn viewport_range_succeeds_for_a_buffer_shown_only_in_a_background_tab() {
     let t = crate::editor::commands::CommandPane::resolve(
         &ed.state,
         &ed.view,
-        hume_core::PaneHandle::with_pane(hidden_bid, hidden_pid),
+        hume_core::PaneRef::new(hidden_bid, hidden_pid),
     )
     .expect("a background-tab pane must still resolve");
     let got = crate::editor::geometry::shown_lines(&mut ed.state, &mut ed.view, t.pid()).visible;
@@ -712,7 +712,7 @@ fn viewport_range_builtin_succeeds_for_a_background_tab_pane() {
         // test above, then `(buffer-panes hidden)` resolves it to its own
         // background-tab pane before calling viewport-range on that.
         r#"(define-typed-command! "probe" "" (lambda (bid)
-             (let* ((hidden (car (filter (lambda (b) (not (equal? (buffer-key b) (buffer-key bid)))) (buffers))))
+             (let* ((hidden (car (filter (lambda (b) (not (equal? (pane-buffer b) (pane-buffer bid)))) (buffers))))
                     (hidden-pane (car (buffer-panes hidden)))
                     (range (viewport-range hidden-pane)))
                (log! 'info (string-append "range: " (number->string (hashmap-ref range 'start-line)) ".." (number->string (hashmap-ref range 'end-line)))))))"#,
@@ -729,11 +729,11 @@ fn viewport_range_builtin_succeeds_for_a_background_tab_pane() {
 }
 
 /// `lsp-position-params` needs a pane that shows the buffer, not just a
-/// buffer: a pane-less handle (`(buffers)`'s own return shape) raises,
+/// buffer: a buffer value (a `(buffers)` entry) is refused,
 /// even when the buffer is attached to a running
 /// server and still has a seeded (now stale) pane state.
 #[test]
-fn lsp_position_params_raises_for_a_paneless_buffer_handle() {
+fn lsp_position_params_refuses_a_buffer_value() {
     let tmp = tempfile::tempdir().unwrap();
     let mut rig = LspRig::rust(
         tmp.path(),
@@ -759,7 +759,7 @@ fn lsp_position_params_raises_for_a_paneless_buffer_handle() {
         &mut rig.ed,
         &mut host,
         r#"(define-typed-command! "probe" "" (lambda (bid)
-             (let ((hidden (car (filter (lambda (b) (and (buffer-path b) (not (equal? (buffer-key b) (buffer-key bid))))) (buffers)))))
+             (let ((hidden (car (filter (lambda (b) (and (buffer-path b) (not (equal? (pane-buffer b) (pane-buffer bid))))) (buffers)))))
                (lsp-position-params hidden))))"#,
         tmp.path(),
     );
@@ -772,9 +772,9 @@ fn lsp_position_params_raises_for_a_paneless_buffer_handle() {
         .status_msg
         .text()
         .map(str::to_owned)
-        .expect("lsp-position-params on a paneless handle must raise");
+        .expect("lsp-position-params on a buffer value must raise");
     assert!(
-        msg.contains("needs a pane, but was given none"),
+        msg.contains("pane: expected a pane #<buffer "),
         "got: {msg}"
     );
 }
@@ -814,7 +814,7 @@ fn lsp_position_params_resolves_a_buffer_shown_in_a_non_focused_pane() {
         &mut rig.ed,
         host,
         tmp.path(),
-        r#"(let* ((hidden (car (filter (lambda (b) (and (buffer-path b) (not (equal? (buffer-key b) (buffer-key bid))))) (buffers))))
+        r#"(let* ((hidden (car (filter (lambda (b) (and (buffer-path b) (not (equal? (pane-buffer b) (pane-buffer bid))))) (buffers))))
                   (shown (car (buffer-panes hidden))))
              (and (lsp-position-params shown) #t))"#,
     );
@@ -860,7 +860,7 @@ fn lsp_position_params_resolves_a_buffer_shown_only_in_a_background_tab() {
         &mut rig.ed,
         host,
         tmp.path(),
-        r#"(let* ((hidden (car (filter (lambda (b) (and (buffer-path b) (not (equal? (buffer-key b) (buffer-key bid))))) (buffers))))
+        r#"(let* ((hidden (car (filter (lambda (b) (and (buffer-path b) (not (equal? (pane-buffer b) (pane-buffer bid))))) (buffers))))
                   (shown (car (buffer-panes hidden))))
              (and (lsp-position-params shown) #t))"#,
     );

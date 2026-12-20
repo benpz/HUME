@@ -137,7 +137,6 @@ fn call_bang_arity_mismatch_surfaces_script_error() {
 
 // ── register-hook! / fire_hook ────────────────────────────────────────────
 
-use hume_core::PaneHandle;
 use hume_scripting::ScriptValue;
 
 #[test]
@@ -146,12 +145,12 @@ fn register_hook_fires_on_buffer_open() {
     let mut mock = mock_with_natives(&["move-right"]);
 
     h.eval_source(
-        r#"(register-hook! 'on-buffer-open (lambda (bid) (call! "move-right" bid)))"#,
+        r#"(register-hook! 'on-buffer-open (lambda (bid) (call! "move-right" (focused-pane))))"#,
         &mut mock,
     )
     .unwrap();
     let bid = BufferId::default();
-    let val = ScriptValue::Pane(PaneHandle::buffer_only(bid));
+    let val = ScriptValue::Buffer(bid);
     h.fire_hook(
         "on-buffer-open",
         None,
@@ -173,12 +172,12 @@ fn register_hook_fires_on_buffer_close() {
     let mut mock = mock_with_natives(&["move-left"]);
 
     h.eval_source(
-        r#"(register-hook! 'on-buffer-close (lambda (bid) (call! "move-left" bid)))"#,
+        r#"(register-hook! 'on-buffer-close (lambda (bid) (call! "move-left" (focused-pane))))"#,
         &mut mock,
     )
     .unwrap();
     let bid = BufferId::default();
-    let val = ScriptValue::Pane(PaneHandle::buffer_only(bid));
+    let val = ScriptValue::Buffer(bid);
     h.fire_hook(
         "on-buffer-close",
         None,
@@ -200,12 +199,12 @@ fn register_hook_fires_on_buffer_save() {
     let mut mock = mock_with_natives(&["move-right"]);
 
     h.eval_source(
-        r#"(register-hook! 'on-buffer-save (lambda (bid) (call! "move-right" bid)))"#,
+        r#"(register-hook! 'on-buffer-save (lambda (bid) (call! "move-right" (focused-pane))))"#,
         &mut mock,
     )
     .unwrap();
     let bid = BufferId::default();
-    let val = ScriptValue::Pane(PaneHandle::buffer_only(bid));
+    let val = ScriptValue::Buffer(bid);
     h.fire_hook(
         "on-buffer-save",
         None,
@@ -279,14 +278,14 @@ fn register_hook_multiple_handlers_all_fire() {
 
     h.eval_source(
         r#"
-(register-hook! 'on-buffer-save (lambda (bid) (call! "move-right" bid)))
-(register-hook! 'on-buffer-save (lambda (bid) (call! "move-left" bid)))
+(register-hook! 'on-buffer-save (lambda (bid) (call! "move-right" (focused-pane))))
+(register-hook! 'on-buffer-save (lambda (bid) (call! "move-left" (focused-pane))))
 "#,
         &mut mock,
     )
     .unwrap();
     let bid = BufferId::default();
-    let val = ScriptValue::Pane(PaneHandle::buffer_only(bid));
+    let val = ScriptValue::Buffer(bid);
     h.fire_hook(
         "on-buffer-save",
         None,

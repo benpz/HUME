@@ -19,7 +19,7 @@ fn typing_one_character_fires_on_text_changed_once() {
     host.eval_source(
         r#"(register-hook! 'on-text-changed
              (lambda (bid changes)
-               (log! 'trace (if (equal? (buffer-key bid) (buffer-key (focused-pane))) "correct-bid" "wrong-bid"))))"#,
+               (log! 'trace (if (equal? (pane-buffer bid) (pane-buffer (focused-pane))) "correct-bid" "wrong-bid"))))"#,
         &mut mock,
     )
     .unwrap();

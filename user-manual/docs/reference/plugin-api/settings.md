@@ -7,12 +7,12 @@ Every call here follows the Plugin API's [Conventions](../plugin-api.md#conventi
 | Call | Effect |
 |------|--------|
 | `set-option!` | `(set-option! key value)`{.sig} Set a global option, in the type `get-option` returns for it. Of two values from the same rank, the later wins. Raises for the per-buffer `language`, `line-ending` and `read-only` |
-| `set-buffer-option!` | `(set-buffer-option! pane key value)`{.sig} Set an option on `pane`'s buffer only. The overrides of one buffer rank among themselves as global values do, and an override beats the global value, whoever set either. Raises for a global-only option |
+| `set-buffer-option!` | `(set-buffer-option! buffer key value)`{.sig} Set an option on `buffer` only. The overrides of one buffer rank among themselves as global values do, and an override beats the global value, whoever set either. Raises for a global-only option |
 | `get-option` | `(get-option key)`{.sig} Read an option's global value, ignoring any buffer override. Raises for the per-buffer `language`, `line-ending` and `read-only` |
-| `get-buffer-option` | `(get-buffer-option pane key)`{.sig} Read `pane`'s buffer's effective value: its own override if set, else the global default (`language`, `line-ending` and `read-only` have no global default). Raises for a global-only option |
+| `get-buffer-option` | `(get-buffer-option buffer key)`{.sig} Read `buffer`'s effective value: its own override if set, else the global default (`language`, `line-ending` and `read-only` have no global default). Raises for a global-only option |
 | `set-scope-styles!` | `(set-scope-styles! styles)`{.sig} Style scopes on top of every theme. `styles`: a list of hashmaps with the keys `'scope`, `'fg`, `'bg`, `'underline` (a hashmap of `'style` and `'color`) and `'modifiers` (a list of symbols), every key but `'scope` optional. See [Scope styles](#scope-styles) |
 | `configure-statusline!` | `(configure-statusline! left center right)`{.sig} Set the three statusline sections, each a list of element name strings; `(get-option "statusline")` reads them back as a hashmap of `'left`, `'center` and `'right` |
-| `set-statusline-text!` | `(set-statusline-text! pane source text)`{.sig} Push `text` for a `"custom:<source>"` statusline element, scoped to `pane`'s buffer; an empty string clears it |
+| `set-statusline-text!` | `(set-statusline-text! buffer source text)`{.sig} Push `text` for a `"custom:<source>"` statusline element, scoped to `buffer`; an empty string clears it |
 
 See [Reading options from Scheme](../../writing-plugins/options.md#reading-options-from-scheme) for the two option readers' fallback rules, [Styling scopes from your config](../../themes.md#styling-scopes-from-your-config) for scope styles and their colors, [Statusline](../settings.md#statusline) for the built-in element names, and [Custom elements](../settings.md#custom-elements) for the two statusline calls together.
 

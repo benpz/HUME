@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use hume_core::{BufferId, OnUnsaved, PaneHandle};
+use hume_core::{BufferId, OnUnsaved, PaneRef};
 use hume_editing::text::BufferText;
 use hume_ops::search::{SearchDirection, find_next_match};
 use hume_platform::path::AbsolutePath;
@@ -33,7 +33,7 @@ fn caller_sees<'a>(run: &'a mut RunState<'_>) -> Result<impl Fn(BufferId) -> boo
 pub(crate) fn focused_pane(
     run: &mut RunState<'_>,
     in_scope: bool,
-) -> Result<Option<PaneHandle>, String> {
+) -> Result<Option<PaneRef>, String> {
     let pane = run.host.live()?.buffers().focused_pane();
     if in_scope && !caller_sees(run)?(pane.buffer()) {
         return Ok(None);
@@ -41,20 +41,15 @@ pub(crate) fn focused_pane(
     Ok(Some(pane))
 }
 
-/// Every open buffer the calling code acts on, as a handle with no pane, in
-/// open order.
-pub(crate) fn buffers(run: &mut RunState<'_>) -> Result<Vec<PaneHandle>, String> {
+/// Every open buffer the calling code acts on, in open order.
+pub(crate) fn buffers(run: &mut RunState<'_>) -> Result<Vec<BufferId>, String> {
     let ids = run.host.live()?.buffers().buffer_ids();
     let sees = caller_sees(run)?;
-    Ok(ids
-        .into_iter()
-        .filter(|&id| sees(id))
-        .map(PaneHandle::buffer_only)
-        .collect())
+    Ok(ids.into_iter().filter(|&id| sees(id)).collect())
 }
 
 /// Every open pane on a buffer the calling code acts on, across every tab.
-pub(crate) fn panes(run: &mut RunState<'_>) -> Result<Vec<PaneHandle>, String> {
+pub(crate) fn panes(run: &mut RunState<'_>) -> Result<Vec<PaneRef>, String> {
     let panes = run.host.live()?.buffers().panes();
     let sees = caller_sees(run)?;
     Ok(panes
@@ -70,7 +65,7 @@ pub(crate) fn buffer_panes(
     buffers: &mut dyn BufferReads,
     bid: BufferId,
     tabs: TabScope,
-) -> Vec<PaneHandle> {
+) -> Vec<PaneRef> {
     buffers.buffer_panes(bid, tabs)
 }
 
@@ -102,7 +97,7 @@ pub(crate) fn buffer_live(buffers: &mut dyn BufferReads, bid: BufferId) -> bool 
 
 /// Whether `pane` names a pane that still exists and still shows its own
 /// buffer.
-pub(crate) fn pane_live(buffers: &mut dyn BufferReads, pane: PaneHandle) -> bool {
+pub(crate) fn pane_live(buffers: &mut dyn BufferReads, pane: PaneRef) -> bool {
     buffers.pane_live(pane)
 }
 
@@ -352,8 +347,8 @@ pub(crate) fn line_to_char_offset(
 pub(crate) fn open_buffer(
     buffers: &mut dyn BufferWrites,
     path: &AbsolutePath,
-) -> Result<PaneHandle, String> {
-    buffers.open_buffer(path).map(PaneHandle::buffer_only)
+) -> Result<BufferId, String> {
+    buffers.open_buffer(path)
 }
 
 /// Closes `bid`. `Err` for one with unsaved changes unless `discard_unsaved`,
@@ -374,7 +369,7 @@ pub(crate) fn switch_to_buffer(
     buffers: &mut dyn BufferWrites,
     pane: ShownHandle,
     target: BufferId,
-) -> Result<PaneHandle, String> {
+) -> Result<PaneRef, String> {
     buffers.switch_to_buffer(pane, target)
 }
 
@@ -385,10 +380,8 @@ pub(crate) fn read_only_buffer(
     buffers: &mut dyn BufferWrites,
     name: &str,
     text: &str,
-) -> Result<PaneHandle, String> {
-    buffers
-        .read_only_buffer(name, text)
-        .map(PaneHandle::buffer_only)
+) -> Result<BufferId, String> {
+    buffers.read_only_buffer(name, text)
 }
 
 /// Splits `pane`'s pane with a focused new pane on `target`. `None` when the
@@ -398,7 +391,7 @@ pub(crate) fn split_pane(
     pane: FocusedHandle,
     target: BufferId,
     split: PaneSplit,
-) -> Result<Option<PaneHandle>, String> {
+) -> Result<Option<PaneRef>, String> {
     buffers.split_pane(pane, target, split)
 }
 
@@ -406,7 +399,7 @@ pub(crate) fn split_pane(
 pub(crate) fn open_tab(
     buffers: &mut dyn BufferWrites,
     target: BufferId,
-) -> Result<PaneHandle, String> {
+) -> Result<PaneRef, String> {
     buffers.open_tab(target)
 }
 

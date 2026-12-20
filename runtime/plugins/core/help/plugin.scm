@@ -17,7 +17,7 @@
     (and buffer (buffer-live? buffer))))
 
 (define (help/check-pane pane)
-  (unless (and (help/open?) (equal? (buffer-key pane) (buffer-key (unbox help/*buffer*))))
+  (unless (and (help/open?) (equal? (pane-buffer pane) (pane-buffer (unbox help/*buffer*))))
     (error "help: this pane shows no help page")))
 
 ;;; The pane that shows `buffer`: see README.md's "Where help opens".

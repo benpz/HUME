@@ -196,17 +196,17 @@
                  (if (buffer-live? (car (hashmap-ref kept bkey))) kept (hashmap-delete kept bkey)))
                current
                (hashmap-keys current))
-        (buffer-key pane)
+        (pane-buffer pane)
         (cons pane stdlib/*batch-serial*))))
   stdlib/*batch-serial*)
 
 (define (stdlib/batch-current? batch pane serial)
-  (let ([entry (hashmap-ref/default (stdlib/batch-key-current batch) (buffer-key pane) #f)])
+  (let ([entry (hashmap-ref/default (stdlib/batch-key-current batch) (pane-buffer pane) #f)])
     (and entry (= (cdr entry) serial))))
 
 (define (stdlib/batch-finish! batch pane)
   (set-stdlib/batch-key-current! batch
-    (hashmap-delete (stdlib/batch-key-current batch) (buffer-key pane))))
+    (hashmap-delete (stdlib/batch-key-current batch) (pane-buffer pane))))
 
 (define (stdlib/batch-mint-subkey! batch)
   (let ([key (lsp-supersede-key)])

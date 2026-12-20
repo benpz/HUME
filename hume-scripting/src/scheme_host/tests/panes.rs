@@ -1,9 +1,9 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::editor::editor_host;
 use super::gates::list::CALLS;
 use super::*;
-use crate::testing::pane_probes::pane_probes;
+use crate::testing::pane_probes::{PaneNeed, pane_probes};
 use crate::testing::recording_host::RecordingHost;
 
 /// The calls of the matrix list that name a procedure that checks a pane
@@ -24,11 +24,12 @@ fn the_list_calls_each_procedure_that_checks_a_pane() {
     assert_eq!(called, expected);
 }
 
-/// The parameter a call names its pane by in its refusal.
-fn pane_parameter(name: &str) -> &'static str {
+/// The parameter a call names its buffer or pane by in its refusal.
+fn pane_parameter(name: &str, need: PaneNeed) -> &'static str {
     match name {
         "lsp-stop!" | "lsp-restart!" => "target",
-        _ => "pane",
+        _ if need >= PaneNeed::Shown => "pane",
+        _ => "buffer",
     }
 }
 
@@ -41,24 +42,27 @@ fn each_pane_call_refuses_a_pane_of_a_closed_buffer() {
         &mut editor,
         "(import (hume text)) (define p (closed-pane)) (define k (lsp-supersede-key))",
     );
+    let needs: BTreeMap<&str, PaneNeed> = pane_probes()
+        .into_iter()
+        .map(|(name, need, _)| (name, need))
+        .collect();
     for (name, call) in pane_calls() {
         let text = refusal_on(&mut host, &mut editor, call);
+        let parameter = pane_parameter(name, needs[name]);
         assert!(
-            text.starts_with(&format!("{}: invalid buffer id ", pane_parameter(name))),
+            text.starts_with(&format!("{parameter}: invalid buffer id ")),
             "{name}: {text}"
         );
     }
 }
 
-/// The manual's API tables mark a row's calls `shown` or `focused` in their
-/// Pane column when the procedure needs that of its pane, so an unmarked
-/// call works with a pane value that carries no pane.
+/// The manual names a call's first parameter `buffer` when the procedure
+/// needs only the buffer and `pane` when it acts through a pane, and says
+/// "`pane` must be the focused pane" in the entry of a call that needs the
+/// focused one.
 #[test]
-fn the_manual_marks_every_procedure_that_needs_a_shown_or_focused_pane() {
-    use std::collections::BTreeMap;
-
-    use crate::testing::pane_probes::PaneNeed;
-
+fn the_manual_names_each_parameter_by_what_the_procedure_needs() {
+    const FOCUSED: &str = "`pane` must be the focused pane";
     let pages = [
         include_str!("../../../../user-manual/docs/reference/plugin-api.md"),
         include_str!("../../../../user-manual/docs/reference/plugin-api/plugins.md"),
@@ -74,41 +78,37 @@ fn the_manual_marks_every_procedure_that_needs_a_shown_or_focused_pane() {
         include_str!("../../../../user-manual/docs/reference/plugin-api/files-and-processes.md"),
         include_str!("../../../../user-manual/docs/reference/lsp-api.md"),
     ];
-    let mut marked = BTreeMap::new();
-    for page in pages {
-        let mut in_pane_table = false;
-        for line in page.lines() {
-            if line == "| Call | Pane | Effect |" {
-                in_pane_table = true;
+    // Each documented call's first parameter, and whether its entry asks
+    // for the focused pane.
+    let mut documented: BTreeMap<&str, (&str, bool)> = BTreeMap::new();
+    for row in pages
+        .iter()
+        .flat_map(|page| page.lines())
+        .filter(|line| line.starts_with("| `"))
+    {
+        for signature in row.split("`(").skip(1) {
+            let Some((signature, _)) = signature.split_once(")`{.sig}") else {
                 continue;
-            }
-            if !line.starts_with('|') {
-                in_pane_table = false;
-            }
-            if !in_pane_table || line.starts_with("|--") {
-                continue;
-            }
-            let mut cells = line[2..].splitn(3, " | ");
-            let (names, pane) = (cells.next().unwrap_or(""), cells.next().unwrap_or(""));
-            let need = match pane.trim() {
-                "" => continue,
-                "shown" => PaneNeed::Shown,
-                "focused" => PaneNeed::Focused,
-                other => panic!("unknown Pane value {other:?} in {line}"),
             };
-            for name in names.split('`').skip(1).step_by(2) {
-                marked.insert(name, need);
+            let mut words = signature.split_whitespace();
+            if let (Some(name), Some(parameter)) = (words.next(), words.next()) {
+                documented.insert(name, (parameter, row.contains(FOCUSED)));
             }
         }
     }
-    assert!(
-        !marked.is_empty(),
-        "the manual's pane tables were not found"
-    );
-    let needed: BTreeMap<&str, PaneNeed> = pane_probes()
-        .into_iter()
-        .filter(|&(_, need, _)| need >= PaneNeed::Shown)
-        .map(|(name, need, _)| (name, need))
+    for (name, need, _) in pane_probes() {
+        let expected = (pane_parameter(name, need), need == PaneNeed::Focused);
+        assert_eq!(documented.get(name), Some(&expected), "{name}");
+    }
+    let focused: BTreeSet<&str> = documented
+        .iter()
+        .filter(|(_, (_, focused))| *focused)
+        .map(|(name, _)| *name)
         .collect();
-    assert_eq!(marked, needed);
+    let needed: BTreeSet<&str> = pane_probes()
+        .into_iter()
+        .filter(|&(_, need, _)| need == PaneNeed::Focused)
+        .map(|(name, _, _)| name)
+        .collect();
+    assert_eq!(focused, needed);
 }

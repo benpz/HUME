@@ -18,7 +18,7 @@ Scheme runs the commands on this page with `call!`, as it runs a plugin's:
 
 `call!` works for any editor command, built in or defined by a script, except `repeat-last-action` and `pipe`. Those two run only from a key: calling them from Scheme raises an error.
 
-Every command needs a `pane` that names a pane; a value with only a buffer (from `(buffers)`, or a buffer-level hook) is refused. Most commands act on that pane even when it isn't focused, as long as it is still open and still shows the same buffer. These need the focused pane:
+Every command needs a pane value; a buffer value (from `(buffers)`, or a hook about a buffer) is refused. Most commands act on that pane even when it isn't focused, as long as it is still open and still shows the same buffer. These need the focused pane:
 
 - entering or leaving Insert mode, including `change`, `open-line-above`/`open-line-below` and `completion-trigger`
 - `command-mode`

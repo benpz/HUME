@@ -14,7 +14,7 @@
 
 use std::rc::Rc;
 
-use hume_core::{BufferId, Count, PaneHandle, PaneId};
+use hume_core::{BufferId, BufferTarget, Count, PaneId};
 use hume_editing::changeset::{Assoc, ChangeSet};
 use hume_editing::edit::TextChange;
 use hume_editing::selection::SelectionSet;
@@ -259,7 +259,7 @@ pub(in crate::editor) fn open_paste(
 /// through the commit loop.
 pub(in crate::editor) fn check_no_conflicting_session(
     open: Option<OpenSession<'_>>,
-    target: PaneHandle,
+    target: BufferTarget,
 ) -> Result<(), CommandError> {
     if open.is_some_and(|s| Some(s.pane()) != target.pane() && s.buffer() == target.buffer()) {
         return Err(CommandError::new(

@@ -107,11 +107,11 @@ syntax state, activate plugins, notify hooks or attach servers.
 
 `on-language-set` fires every time a buffer's language changes: set to a new
 value, or cleared. Setting the same value again fires nothing. A handler
-receives two arguments: a pane value for the buffer, and the language name as
-a string (the empty string when the language was cleared). The language
-belongs to the buffer, not to any view of it, so that pane value names the
-buffer only, not a particular pane showing it. It works with anything that
-needs only the buffer.
+receives two arguments: the buffer, and the language name as a string (the
+empty string when the language was cleared). The language belongs to the
+buffer, not to any view of it, so the handler gets a buffer value, which
+names no particular pane showing it. It works with anything that needs only
+the buffer.
 
 When a buffer is first opened, the hook fires *before* `on-buffer-open`. A
 plugin whose `on-buffer-open` handler branches on language can rely on the

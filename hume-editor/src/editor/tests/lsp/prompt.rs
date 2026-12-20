@@ -412,7 +412,7 @@ fn symbol_under_cursor_finds_a_word_in_a_non_focused_pane() {
         &mut ed,
         bare_host(&Dirs::none()),
         tmp.path(),
-        r#"(let* ((hidden (car (filter (lambda (b) (not (equal? (buffer-key b) (buffer-key bid)))) (buffers))))
+        r#"(let* ((hidden (car (filter (lambda (b) (not (equal? (pane-buffer b) (pane-buffer bid)))) (buffers))))
                   (shown (car (buffer-panes hidden))))
              (equal? (symbol-under-cursor shown) "bar"))"#,
     );
@@ -423,9 +423,9 @@ fn symbol_under_cursor_finds_a_word_in_a_non_focused_pane() {
 }
 
 /// `symbol-under-cursor` needs a pane that shows the buffer, not just a
-/// buffer: a pane-less handle (`(buffers)`'s own return shape) raises.
+/// buffer: a buffer value (a `(buffers)` entry) is refused.
 #[test]
-fn symbol_under_cursor_raises_once_no_pane_shows_the_buffer() {
+fn symbol_under_cursor_refuses_a_buffer_value() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("foo -[b]>ar baz\n");
 
@@ -445,7 +445,7 @@ fn symbol_under_cursor_raises_once_no_pane_shows_the_buffer() {
         &mut ed,
         &mut host,
         r#"(define-typed-command! "probe" "" (lambda (bid)
-             (let ((hidden (car (filter (lambda (b) (not (equal? (buffer-key b) (buffer-key bid)))) (buffers)))))
+             (let ((hidden (car (filter (lambda (b) (not (equal? (pane-buffer b) (pane-buffer bid)))) (buffers)))))
                (symbol-under-cursor hidden))))"#,
         tmp.path(),
     );
@@ -457,9 +457,9 @@ fn symbol_under_cursor_raises_once_no_pane_shows_the_buffer() {
         .status_msg
         .text()
         .map(str::to_owned)
-        .expect("symbol-under-cursor on a paneless handle must raise");
+        .expect("symbol-under-cursor on a buffer value must raise");
     assert!(
-        msg.contains("needs a pane, but was given none"),
+        msg.contains("pane: expected a pane #<buffer "),
         "got: {msg}"
     );
 }

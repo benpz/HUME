@@ -4,14 +4,14 @@ Every call here follows the Plugin API's [Conventions](../plugin-api.md#conventi
 
 ## Editing & navigation
 
-| Call | Pane | Effect |
-|------|------|--------|
-| `edit-text!` |  | `(edit-text! pane edits [#:expect-generation gen])`{.sig} Replace char ranges of `pane`'s buffer as one edit, each entry a hashmap of `'start-char`, `'end-char` and `'text`: an empty range inserts, empty text deletes. See [Text edits](#text-edits) |
-| `apply-text-edits!` |  | `(apply-text-edits! pane edits [#:expect-generation gen])`{.sig} Apply a list of LSP `TextEdit`s, as JSON handles from a server's response (such as a `textDocument/formatting` result), to `pane`'s buffer as one edit. See [Text edits](#text-edits) |
-| `goto-location!` | shown | `(goto-location! pane loc)`{.sig} Move `pane`'s own pane to `loc`. Returns the pane value now showing the buffer it jumped into. See [Going to a location](#going-to-a-location) |
-| `goto-revision!` | shown | `(goto-revision! pane id)`{.sig} Move `pane`'s buffer to revision `id` of its undo history (a number from `buffer-undo-tree`), across branches, carrying `pane`'s selections with it. Raises when the buffer has no such revision (never made, or dropped by the `undo-levels` limit) and when the buffer is read-only. Redo then follows the branch it entered |
-| `insert-key!` | focused | `(insert-key! pane key)`{.sig} Run `key`'s normal Insert-mode behaviour (indent-style-aware Tab, auto-pairs, auto-indented Enter, …) on `pane`, as if it had no Insert-mode binding; `key` is one chord in `bind-key!`'s syntax. Raises for a sequence of more than one key, and for a key with no default Insert-mode behaviour |
-| `paste-text!` | focused | `(paste-text! pane text)`{.sig} Paste `text`, a string or a list of strings, where you're typing, as a terminal paste would. See [Pasting](#pasting) |
+| Call | Effect |
+|------|--------|
+| `edit-text!` | `(edit-text! buffer edits [#:expect-generation gen])`{.sig} Replace char ranges of `buffer` as one edit, each entry a hashmap of `'start-char`, `'end-char` and `'text`: an empty range inserts, empty text deletes. See [Text edits](#text-edits) |
+| `apply-text-edits!` | `(apply-text-edits! buffer edits [#:expect-generation gen])`{.sig} Apply a list of LSP `TextEdit`s, as JSON handles from a server's response (such as a `textDocument/formatting` result), to `buffer` as one edit. See [Text edits](#text-edits) |
+| `goto-location!` | `(goto-location! pane loc)`{.sig} Move `pane` to `loc`. Returns the pane value now showing the buffer it jumped into. See [Going to a location](#going-to-a-location) |
+| `goto-revision!` | `(goto-revision! pane id)`{.sig} Move `pane`'s buffer to revision `id` of its undo history (a number from `buffer-undo-tree`), across branches, carrying `pane`'s selections with it. Raises when the buffer has no such revision (never made, or dropped by the `undo-levels` limit) and when the buffer is read-only. Redo then follows the branch it entered |
+| `insert-key!` | `(insert-key! pane key)`{.sig} Run `key`'s normal Insert-mode behaviour (indent-style-aware Tab, auto-pairs, auto-indented Enter, …) on `pane`, as if it had no Insert-mode binding; `key` is one chord in `bind-key!`'s syntax. Raises for a sequence of more than one key, and for a key with no default Insert-mode behaviour. `pane` must be the focused pane |
+| `paste-text!` | `(paste-text! pane text)`{.sig} Paste `text`, a string or a list of strings, where you're typing, as a terminal paste would. See [Pasting](#pasting). `pane` must be the focused pane |
 
 ### Text edits
 
@@ -27,7 +27,7 @@ Selections in every pane showing the buffer follow the text. A cursor where text
 
 A range edge inside a character made of several char offsets widens to cover the character, and an insertion inside one moves to its start. Text inserted at the very end of the buffer gets its own line break, and the buffer's last line break is never deleted.
 
-Both work on `pane`'s buffer whether or not a pane shows it. When `pane` has no pane on the buffer (it carries none, or its pane shows another buffer), the call raises while you are typing in Insert mode in that buffer or a paste is in progress there.
+Both work on `buffer` whether or not a pane shows it. Given a pane value whose pane still shows the buffer, they act through that pane. Given a buffer value, or a pane value whose pane now shows another buffer, the call raises while you are typing in Insert mode in that buffer or a paste is in progress there.
 
 Both raise and change nothing for:
 
@@ -48,7 +48,7 @@ With an empty list of edits, `apply-text-edits!`, `edit-text!` and `apply-worksp
 - a hashmap of `'target`, a file path, and `'line` and `'char-col`, char-indexed. The path is:
   - never a URI such as `file://…`;
   - written as `./part:x` when it is relative and its first part holds a colon, since `part:x` alone reads as a URI;
-- a hashmap of `'target`, a pane value, and `'char-offset`.
+- a hashmap of `'target`, a buffer or pane value, and `'char-offset`.
 
 It returns `#f`, moving nothing, when the line `loc` names is past the end of its file. A `'char-offset` past the end of the buffer raises.
 
@@ -120,9 +120,9 @@ Reading a register nothing was written to answers `#f`.
 | Call | Effect |
 |------|--------|
 | `diff-lines` | `(diff-lines old-text new-text)`{.sig} A hashmap whose `'hunks` are the line-level hunks where `old-text` and `new-text` differ. See [Line hunks](#line-hunks) |
-| `diff-buffer-lines` | `(diff-buffer-lines pane ref-text)`{.sig} Same, with `ref-text` as the old side and the buffer's current unsaved content as the new side, faster than passing `(buffer-text pane)` to `diff-lines` |
-| `buffer-revision-diff` | `(buffer-revision-diff pane id)`{.sig} A hashmap whose `'hunks` are those between revision `id` of the buffer's undo history (a number from `buffer-undo-tree`), as the old side, and the buffer's current content. Raises when the buffer has no such revision |
-| `buffer-changes-since` | `(buffer-changes-since pane generation)`{.sig} The hunks from the buffer's text when `generation` (a `buffer-generation` value of the same buffer) was read, as the old side, to its current text, as a bare list of hunks; `#f` when HUME can't say what changed. Raises for another buffer's value |
+| `diff-buffer-lines` | `(diff-buffer-lines buffer ref-text)`{.sig} Same, with `ref-text` as the old side and the buffer's current unsaved content as the new side, faster than passing `(buffer-text buffer)` to `diff-lines` |
+| `buffer-revision-diff` | `(buffer-revision-diff buffer id)`{.sig} A hashmap whose `'hunks` are those between revision `id` of the buffer's undo history (a number from `buffer-undo-tree`), as the old side, and the buffer's current content. Raises when the buffer has no such revision |
+| `buffer-changes-since` | `(buffer-changes-since buffer generation)`{.sig} The hunks from the buffer's text when `generation` (a `buffer-generation` value of the same buffer) was read, as the old side, to its current text, as a bare list of hunks; `#f` when HUME can't say what changed. Raises for another buffer's value |
 | `diff-words` | `(diff-words old-text new-text)`{.sig} A hashmap whose `'hunks` are the word-level hunks within a single changed line. See [Word hunks](#word-hunks) |
 
 ### Line hunks

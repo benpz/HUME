@@ -7,7 +7,7 @@
 //! coverage.
 
 use super::*;
-use hume_core::PaneHandle;
+use hume_core::PaneRef;
 use hume_engine::pipeline::Direction;
 use hume_scripting::host::CommandDispatch;
 use hume_scripting::host::NativeCall;
@@ -37,7 +37,7 @@ fn pane_category_remote_call_edits_target_pane_leaves_focus_untouched() {
     let ran = live_host!(ed)
         .run_command_sync(
             "delete",
-            PaneHandle::with_pane(bid_b, pid_b),
+            PaneRef::new(bid_b, pid_b),
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
@@ -59,25 +59,6 @@ fn pane_category_remote_call_edits_target_pane_leaves_focus_untouched() {
     );
 }
 
-#[test]
-fn pane_category_paneless_handle_errors_no_pane() {
-    let mut ed = editor_from("-[a]>bc\n");
-    let bid_b = ed.open_scratch(BufferText::from("bbb\n"));
-
-    let err = live_host!(ed)
-        .run_command_sync(
-            "delete",
-            PaneHandle::buffer_only(bid_b),
-            NativeCall {
-                count: Count::typed(1),
-                ..NativeCall::default()
-            },
-        )
-        .expect_err("delete on a pane-less handle must error");
-    assert!(err.contains("needs a pane"), "unexpected error: {err}");
-    assert_eq!(ed.state.buffers.get(bid_b).text().to_string(), "bbb\n");
-}
-
 // ── FocusedPane category: only the focused pane's own handle is accepted ───
 
 #[test]
@@ -96,7 +77,7 @@ fn focused_pane_category_errors_on_a_non_focused_pane() {
     let err = live_host!(ed)
         .run_command_sync(
             "insert-at-selection-start",
-            PaneHandle::with_pane(bid_b, pid_b),
+            PaneRef::new(bid_b, pid_b),
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
@@ -150,37 +131,13 @@ fn focus_only() -> impl Iterator<Item = &'static str> {
 }
 
 #[test]
-fn a_buffer_only_handle_to_a_live_buffer_is_refused_by_every_native_command() {
-    let mut ed = editor_from("-[a]>bc\n");
-    let bid = ed.focused_buffer_id();
-    for name in FORMERLY_PANELESS {
-        let err = live_host!(ed)
-            .run_command_sync(name, PaneHandle::buffer_only(bid), NativeCall::default())
-            .expect_err("a pane-less handle must be refused");
-        assert!(
-            err.contains("needs a pane"),
-            "'{name}': unexpected error: {err}"
-        );
-    }
-    assert_eq!(
-        ed.state.mode(),
-        Mode::Normal,
-        "no refused command may have run"
-    );
-}
-
-#[test]
 fn focus_commands_refuse_a_non_focused_pane() {
     let mut ed = editor_from("-[a]>bc\n");
     let (pid_a, _, pid_b, bid_b) = split_two_buffers(&mut ed, "bbb\n");
     let tabs_before = ed.state.tabs.len();
     for name in focus_only() {
         let err = live_host!(ed)
-            .run_command_sync(
-                name,
-                PaneHandle::with_pane(bid_b, pid_b),
-                NativeCall::default(),
-            )
+            .run_command_sync(name, PaneRef::new(bid_b, pid_b), NativeCall::default())
             .expect_err("a non-focused pane must be refused");
         assert!(
             err.contains("focused pane"),
@@ -208,7 +165,7 @@ fn clear_search_acts_on_its_panes_buffer_even_when_remote() {
     let ran = live_host!(ed)
         .run_command_sync(
             "clear-search",
-            PaneHandle::with_pane(bid_b, pid_b),
+            PaneRef::new(bid_b, pid_b),
             NativeCall::default(),
         )
         .expect("clear-search through a live remote pane must not error");
@@ -265,9 +222,10 @@ fn closed_buffer_errors_for_every_command() {
         .into_iter()
         .chain(FORMERLY_PANELESS)
     {
+        let pane = PaneRef::new(bid_b, ed.view.focused_pane());
         let result = live_host!(ed).run_command_sync(
             name,
-            PaneHandle::buffer_only(bid_b),
+            pane,
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
@@ -305,7 +263,7 @@ fn remote_call_leaves_focused_panes_dot_repeat_recipe_untouched() {
     live_host!(ed)
         .run_command_sync(
             "move-down",
-            PaneHandle::with_pane(bid_b, pid_b),
+            PaneRef::new(bid_b, pid_b),
             NativeCall::default(),
         )
         .expect("move-down on B must not error");
@@ -341,7 +299,7 @@ fn remote_call_jump_list_follows_the_target_pane() {
     live_host!(ed)
         .run_command_sync(
             "goto-last-line",
-            PaneHandle::with_pane(bid_b, pid_b),
+            PaneRef::new(bid_b, pid_b),
             NativeCall::default(),
         )
         .expect("goto-last-line on B must not error");
@@ -366,7 +324,7 @@ fn mock_host_records_a_non_focused_pane_unchanged() {
 
     let mut mock = MockHost::new();
     mock.native_names = ["delete"].into_iter().collect();
-    let pane = PaneHandle::buffer_only(BufferId::default());
+    let pane = PaneRef::new(BufferId::default(), hume_core::PaneId::default());
 
     let ran = mock
         .run_command_sync(
@@ -412,7 +370,7 @@ fn remote_edit_is_refused_while_another_pane_has_an_open_insert_session() {
     let ran = live_host!(ed)
         .run_command_sync(
             "delete",
-            PaneHandle::with_pane(bid, pid_b),
+            PaneRef::new(bid, pid_b),
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
@@ -461,7 +419,7 @@ fn remote_undo_is_refused_while_another_pane_has_an_open_insert_session() {
     let ran = live_host!(ed)
         .run_command_sync(
             "undo",
-            PaneHandle::with_pane(bid, pid_b),
+            PaneRef::new(bid, pid_b),
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
@@ -503,7 +461,7 @@ fn try_ensure_errors_instead_of_panicking_once_the_pane_s_slot_is_reused() {
     live_host!(ed)
         .run_command_sync(
             "pane-close",
-            PaneHandle::with_pane(bid, pid_a),
+            PaneRef::new(bid, pid_a),
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
@@ -593,7 +551,7 @@ fn a_refused_delete_writes_nothing_and_its_register_ends_with_it() {
     let ran = live_host!(ed)
         .run_command_sync(
             "delete",
-            PaneHandle::with_pane(bid, pid_b),
+            PaneRef::new(bid, pid_b),
             NativeCall {
                 count: Count::typed(1),
                 register: Some('3'),
@@ -607,7 +565,7 @@ fn a_refused_delete_writes_nothing_and_its_register_ends_with_it() {
     let ran = live_host!(ed)
         .run_command_sync(
             "yank",
-            PaneHandle::with_pane(bid, pid_a),
+            PaneRef::new(bid, pid_a),
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()

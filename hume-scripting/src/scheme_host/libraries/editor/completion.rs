@@ -220,9 +220,9 @@ fn attachment_triggers(
     arguments: &[Value],
     listener: fn(Arc<str>) -> TriggerListener,
 ) -> Result<Value, Error> {
-    let pane = decode::pane(heap, arguments[0], "pane")?;
+    let buffer = decode::buffer(heap, arguments[0], "buffer")?;
     let source = decode::source_name(heap, arguments[1], "source")?;
-    let buffer = decode::live_buffer_of(ctx, pane, "pane")?;
+    let buffer = decode::live_buffer_of(ctx, buffer, "buffer")?;
     let server = decode::opaque::<ServerRef>(heap, arguments[2], "server")?;
     let feature = decode::symbol_of(heap, arguments[3], "feature", &LspFeature::NAMED)?;
     let chars = decode::chars(heap, arguments[4], "chars")?;
@@ -255,7 +255,7 @@ fn set_completion_triggers(
     language_triggers(ctx, heap, arguments, TriggerListener::Completion)
 }
 
-/// `(set-attachment-hook-triggers! pane source server feature chars)`: the
+/// `(set-attachment-hook-triggers! buffer source server feature chars)`: the
 /// hook triggers of one attachment of `pane`'s buffer.
 fn set_attachment_hook_triggers(
     ctx: &mut ScriptCtx<'_>,
@@ -265,7 +265,7 @@ fn set_attachment_hook_triggers(
     attachment_triggers(ctx, heap, arguments, TriggerListener::Hook)
 }
 
-/// `(set-attachment-completion-triggers! pane source server feature chars)`:
+/// `(set-attachment-completion-triggers! buffer source server feature chars)`:
 /// the completion triggers of one attachment of `pane`'s buffer.
 fn set_attachment_completion_triggers(
     ctx: &mut ScriptCtx<'_>,

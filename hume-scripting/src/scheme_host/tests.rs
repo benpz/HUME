@@ -5,7 +5,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use hume_core::{BufferId, PaneHandle};
+use hume_core::{BufferId, PaneRef};
 use hume_platform::dirs::Dirs;
 use hume_platform::path::display_form;
 use hume_scheme::{Arity, Error, LibraryNamePart, Opaque};
@@ -401,9 +401,28 @@ fn open_pane(ctx: &mut ScriptCtx<'_>, heap: &mut Heap, _: &[Value]) -> Result<Va
     Ok(heap.alloc_opaque(ScriptPane(pane)))
 }
 
-/// `(closed-pane)`: a pane value of a buffer no editor has open.
+/// `(closed-pane)`: a pane value of a pane and a buffer no editor has open.
 fn closed_pane(_: &mut ScriptCtx<'_>, heap: &mut Heap, _: &[Value]) -> Result<Value, Error> {
-    Ok(heap.alloc_opaque(ScriptPane(PaneHandle::buffer_only(BufferId::default()))))
+    Ok(heap.alloc_opaque(ScriptPane(PaneRef::new(
+        BufferId::default(),
+        hume_core::PaneId::default(),
+    ))))
+}
+
+/// `(stale-pane)`: a pane value of the focused buffer and a pane no editor
+/// has open.
+fn stale_pane(ctx: &mut ScriptCtx<'_>, heap: &mut Heap, _: &[Value]) -> Result<Value, Error> {
+    let buffer = ctx
+        .host
+        .live()
+        .map_err(super::libraries::raise)?
+        .buffers()
+        .focused_pane()
+        .buffer();
+    Ok(heap.alloc_opaque(ScriptPane(PaneRef::new(
+        buffer,
+        hume_core::PaneId::default(),
+    ))))
 }
 
 /// `(open-server)`: a value naming a language server.
@@ -473,6 +492,7 @@ fn host_in(dirs: &Dirs) -> (SchemeHost, TestClock) {
             HostNative::new("utf8-server-json", Arity::Exactly(1), utf8_server_json),
             HostNative::new("open-pane", Arity::Exactly(0), open_pane),
             HostNative::new("closed-pane", Arity::Exactly(0), closed_pane),
+            HostNative::new("stale-pane", Arity::Exactly(0), stale_pane),
             HostNative::new("open-server", Arity::Exactly(0), open_server),
             HostNative::new("open-range", Arity::Exactly(0), open_range),
             HostNative::new("parsed-text", Arity::Exactly(0), parsed_text),

@@ -5,14 +5,14 @@
 
 (define lsp/inlay-source "lsp-inlay-hints")
 
-;;; Buffers toggled away from `lsp/inlay-default`, keyed by `(buffer-key pane)`.
+;;; Buffers toggled away from `lsp/inlay-default`, keyed by `(pane-buffer pane)`.
 (define lsp/*inlay-overrides* (hash))
 
 ;;; Each buffer's round of hint requests is one batch under this key.
 (define lsp/inlay-batch (call! "stdlib/lsp-batch-key"))
 
 (define (lsp/inlay-on? pane)
-  (hashmap-ref/default lsp/*inlay-overrides* (buffer-key pane) lsp/inlay-default))
+  (hashmap-ref/default lsp/*inlay-overrides* (pane-buffer pane) lsp/inlay-default))
 
 (define (lsp/inlay-hint-text hint)
   (let ((label (json-ref hint "label")))
@@ -80,7 +80,7 @@
       (let ((pane (lsp/resolve-pane pane)))
         (when (and pane (lsp/inlay-on? pane))
           (lsp/request-round! pane (hashmap-ref (buffer-viewport-ranges pane) 'ranges)))))
-    #:key (lambda (p . _) (buffer-key p))))
+    #:key (lambda (p . _) (pane-buffer p))))
 
 (define (lsp/refresh-hints pane)
   (when (and (lsp/inlay-on? pane) (lsp/resolve-pane pane))
@@ -90,31 +90,31 @@
   (lambda (pane range headers) (lsp/refresh-hints pane)))
 
 (register-hook! 'on-lsp-attach
-  (lambda (pane server) (lsp/refresh-hints pane)))
+  (lambda (buffer server) (lsp/refresh-hints buffer)))
 
 (register-hook! 'on-inlay-hints-refresh
-  (lambda (pane server) (lsp/refresh-hints pane)))
+  (lambda (buffer server) (lsp/refresh-hints buffer)))
 
 (register-hook! 'on-text-changed
-  (lambda (pane changes) (lsp/refresh-hints pane)))
+  (lambda (buffer changes) (lsp/refresh-hints buffer)))
 
 (register-hook! 'on-lsp-detach
-  (lambda (pane server)
-    (if (lsp/resolve-pane pane)
-        (lsp/refresh-hints pane)
-        (set-inlay-hints! pane lsp/inlay-source '()))))
+  (lambda (buffer server)
+    (if (lsp/resolve-pane buffer)
+        (lsp/refresh-hints buffer)
+        (set-inlay-hints! buffer lsp/inlay-source '()))))
 
 (register-hook! 'on-buffer-close
-  (lambda (pane)
-    (set! lsp/*inlay-overrides* (hashmap-delete lsp/*inlay-overrides* (buffer-key pane)))
-    (when (buffer-live? pane)
-      (set-inlay-hints! pane lsp/inlay-source '()))))
+  (lambda (buffer)
+    (set! lsp/*inlay-overrides* (hashmap-delete lsp/*inlay-overrides* buffer))
+    (when (buffer-live? buffer)
+      (set-inlay-hints! buffer lsp/inlay-source '()))))
 
 (define-typed-command! "toggle-inlay-hints"
   "Toggle LSP inlay hints for the current buffer."
   (lambda (pane)
     (let ((on? (not (lsp/inlay-on? pane))))
-      (set! lsp/*inlay-overrides* (hashmap-set lsp/*inlay-overrides* (buffer-key pane) on?))
+      (set! lsp/*inlay-overrides* (hashmap-set lsp/*inlay-overrides* (pane-buffer pane) on?))
       (if on?
           (lsp/request-hints pane)
           (set-inlay-hints! pane lsp/inlay-source '()))

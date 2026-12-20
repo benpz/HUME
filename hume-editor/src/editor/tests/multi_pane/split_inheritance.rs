@@ -431,7 +431,7 @@ fn multiline_search_match_splits_into_per_line_highlight_spans() {
 /// there to open a minibuffer session, then closes that pane through the
 /// command path a hook or timer would use. Returns the surviving pane.
 fn close_pane_under_open_session(ed: &mut Editor, keys: &str) -> PaneId {
-    use hume_core::PaneHandle;
+    use hume_core::PaneRef;
     use hume_scripting::host::CommandDispatch;
 
     let bid = ed.focused_buffer_id();
@@ -444,7 +444,7 @@ fn close_pane_under_open_session(ed: &mut Editor, keys: &str) -> PaneId {
     live_host!(ed)
         .run_command_sync(
             "pane-close",
-            PaneHandle::with_pane(bid, pid_b),
+            PaneRef::new(bid, pid_b),
             NativeCall::default(),
         )
         .expect("pane-close must succeed");

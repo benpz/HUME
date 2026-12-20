@@ -151,12 +151,12 @@ fn editor_from_kitty(input: &str) -> Editor {
     ed
 }
 
-/// `ed`'s focused pane, as the `PaneHandle` a `%call-native!`/builtin call
+/// `ed`'s focused pane, as the `BufferTarget` a `%call-native!`/builtin call
 /// site (`run_command_sync`, a direct builtin call) now takes in place of a
 /// bare `BufferId`: the test-harness counterpart of what dispatch injects
 /// for a real keypress.
-fn focused_pane(ed: &Editor) -> hume_core::PaneHandle {
-    hume_core::PaneHandle::with_pane(ed.focused_buffer_id(), ed.view.focused_pane())
+fn focused_pane(ed: &Editor) -> hume_core::PaneRef {
+    hume_core::PaneRef::new(ed.focused_buffer_id(), ed.view.focused_pane())
 }
 
 /// The width of each of `panes` on screen.
@@ -1475,7 +1475,7 @@ fn vsplit_focused(ed: &mut Editor) -> PaneId {
 /// never reused, as opposed to the reused-slot case, which needs its own,
 /// different setup.
 pub(super) fn close_pane_leaving_slot_vacant(ed: &mut Editor) -> (PaneId, BufferId) {
-    use hume_core::PaneHandle;
+    use hume_core::PaneRef;
 
     let pid_a = ed.view.focused_pane();
     let bid = ed.focused_buffer_id();
@@ -1486,7 +1486,7 @@ pub(super) fn close_pane_leaving_slot_vacant(ed: &mut Editor) -> (PaneId, Buffer
     live_host!(ed)
         .run_command_sync(
             "pane-close",
-            PaneHandle::with_pane(bid, pid_a),
+            PaneRef::new(bid, pid_a),
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()

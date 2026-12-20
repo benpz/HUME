@@ -181,7 +181,10 @@ fn a_key_outside_the_builtins_scope_is_refused_as_the_editor_refuses_it() {
     let mut h = host();
     let mut mock = MockHost::new();
     mock.live_buffer_ids.insert(BufferId::default());
-    let bid = ScriptValue::Pane(PaneHandle::buffer_only(BufferId::default()));
+    let bid = ScriptValue::Pane(hume_core::PaneRef::new(
+        BufferId::default(),
+        hume_core::PaneId::default(),
+    ));
 
     h.eval_source(
         r#"(define-command! "read-theme" "" (lambda (bid) (get-buffer-option bid "theme")))
@@ -218,7 +221,10 @@ fn get_buffer_option_reads_back_a_value() {
     let mut h = host();
     let mut mock = MockHost::new();
     mock.live_buffer_ids.insert(BufferId::default());
-    let bid = ScriptValue::Pane(PaneHandle::buffer_only(BufferId::default()));
+    let bid = ScriptValue::Pane(hume_core::PaneRef::new(
+        BufferId::default(),
+        hume_core::PaneId::default(),
+    ));
 
     h.eval_source(
         r#"(define-command! "check" "" (lambda (bid)

@@ -129,7 +129,7 @@ fn buffer_scoped_event_is_skipped_once_its_buffer_has_closed() {
 #[test]
 fn pane_scoped_event_is_skipped_once_its_pane_has_closed() {
     use crate::testing::MockHost;
-    use hume_core::PaneHandle;
+    use hume_core::PaneRef;
     use hume_engine::pipeline::Direction;
     use hume_scripting::host::CommandDispatch;
 
@@ -156,7 +156,7 @@ fn pane_scoped_event_is_skipped_once_its_pane_has_closed() {
     live_host!(ed)
         .run_command_sync(
             "pane-close",
-            PaneHandle::with_pane(bid, pid_b),
+            PaneRef::new(bid, pid_b),
             NativeCall::default(),
         )
         .expect("pane-close must succeed");

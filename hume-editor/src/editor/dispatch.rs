@@ -9,7 +9,7 @@
 use super::error::CommandError;
 use super::registry::{Dispatchable, MappableCommand, ScriptCommand, TypedBody};
 use super::{Editor, commands, replay};
-use hume_core::{Count, PaneHandle, Severity};
+use hume_core::{Count, PaneRef, Severity};
 use hume_scripting::{LeadingParams, ScriptValue};
 
 // ── Command dispatch context ──────────────────────────────────────────────────
@@ -208,7 +208,7 @@ impl Editor {
     /// says, and replaying the change a `repeat-last-action` queued. Runs
     /// nothing and reports why when `pane` was closed, shows another buffer
     /// or is no longer focused, since a key acts at the focused pane.
-    pub(in crate::editor) fn run_command_as_key(&mut self, pane: PaneHandle, name: &str) {
+    pub(in crate::editor) fn run_command_as_key(&mut self, pane: PaneRef, name: &str) {
         let focused = match commands::FocusedPane::resolve(&self.state, &self.view, pane) {
             Ok(focused) => focused,
             Err(e) => {
@@ -479,7 +479,7 @@ pub(in crate::editor) fn unknown_command_text(name: &str) -> String {
 /// extend, or arg and force).
 fn leading_args(
     params: LeadingParams,
-    pane: hume_core::PaneHandle,
+    pane: PaneRef,
     first: ScriptValue,
     second: ScriptValue,
 ) -> Vec<ScriptValue> {
@@ -492,13 +492,13 @@ fn leading_args(
 #[cfg(test)]
 mod leading_args_tests {
     use super::leading_args;
-    use hume_core::BufferId;
+    use hume_core::{BufferId, PaneId, PaneRef};
     use hume_scripting::{LeadingParams, ScriptValue};
 
     fn probe(params: u8) -> Vec<ScriptValue> {
         leading_args(
             LeadingParams::for_test(params),
-            hume_core::PaneHandle::buffer_only(BufferId::default()),
+            PaneRef::new(BufferId::default(), PaneId::default()),
             ScriptValue::Int(2),
             ScriptValue::Int(3),
         )
@@ -508,7 +508,7 @@ mod leading_args_tests {
     /// `first`.
     #[test]
     fn each_count_passes_that_prefix_of_pane_first_second() {
-        let pane = ScriptValue::Pane(hume_core::PaneHandle::buffer_only(BufferId::default()));
+        let pane = ScriptValue::Pane(PaneRef::new(BufferId::default(), PaneId::default()));
         let all = [pane, ScriptValue::Int(2), ScriptValue::Int(3)];
         for count in 0..=3u8 {
             assert_eq!(probe(count), all[..usize::from(count)], "{count} params");

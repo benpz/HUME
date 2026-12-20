@@ -214,7 +214,7 @@
 
 (define (md-links/follow-waiting! buffer)
   (let ([waiting (unbox md-links/*waiting*)])
-    (when (and waiting (equal? (buffer-key (md-links/wait-pane waiting)) (buffer-key buffer)))
+    (when (and waiting (equal? (pane-buffer (md-links/wait-pane waiting)) (pane-buffer buffer)))
       (md-links/stop-waiting!)
       (let ([pane (md-links/wait-pane waiting)]
             [fragment (md-links/wait-fragment waiting)])

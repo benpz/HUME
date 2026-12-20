@@ -1,9 +1,9 @@
-//! `(edit-text! pane edits)`: char-range edits from Scheme, applied as one
+//! `(edit-text! buffer edits)`: char-range edits from Scheme, applied as one
 //! edit with every selection carried through it.
 
 use super::*;
 use crate::editor::host_impl::EditorHostImpl;
-use hume_core::PaneHandle;
+use hume_core::BufferTarget;
 use hume_scripting::host::{CharTextEdit, EditWrites};
 use pretty_assertions::assert_eq;
 
@@ -320,7 +320,7 @@ fn a_closed_pane_edits_its_buffer_for_no_pane() {
 
     EditorHostImpl::new(&mut ed.state, &mut ed.view)
         .edit_text(
-            PaneHandle::with_pane(bid, closed),
+            BufferTarget::with_pane(bid, closed),
             vec![CharTextEdit {
                 start: 0,
                 end: 0,
@@ -332,7 +332,7 @@ fn a_closed_pane_edits_its_buffer_for_no_pane() {
     assert_eq!(ed.state.buffers.get(bid).text().to_string(), "Xabc\n");
 }
 
-/// A pane-less value, such as a `(buffers)` entry, edits its buffer.
+/// A buffer value, such as a `(buffers)` entry, edits its buffer.
 #[test]
 fn a_pane_less_value_edits_its_buffer() {
     let mut ed = editor_from("-[a]>bc\n");
@@ -340,7 +340,7 @@ fn a_pane_less_value_edits_its_buffer() {
 
     EditorHostImpl::new(&mut ed.state, &mut ed.view)
         .edit_text(
-            PaneHandle::buffer_only(bid),
+            BufferTarget::buffer_only(bid),
             vec![CharTextEdit {
                 start: 3,
                 end: 3,

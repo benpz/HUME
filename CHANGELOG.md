@@ -49,6 +49,7 @@
 - `core:markdown`'s `m i |` and `m |` select a blank cell's whole width, rather than its last blank.
 - `core:markdown`'s `Enter` starts the next list item only at the end of the item's line. In the middle of its text, the rest of the line moves to a new line of the same item.
 - `core:markdown` draws a horizontal rule written longer than `'rule-width` at its own length.
+- A buffer and a pane are now two kinds of value. `(buffers)`, `open-buffer!`, `read-only-buffer!` and the hooks about a buffer give a buffer value, which a call that acts through a pane refuses: pick a pane with `(buffer-panes buffer)`. `buffer-key` is replaced by `pane-buffer`. See [Buffer and pane values](user-manual/docs/reference/plugin-api.md#buffer-and-pane-values).
 
 ### Performance
 - Files with very long lines, such as minified JSON, draw and scroll much faster when `wrap-mode` is `none`.

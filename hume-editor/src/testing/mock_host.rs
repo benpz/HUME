@@ -17,7 +17,7 @@
 //! instead (see `editor/tests/plugins.rs`).
 
 use hume_core::{
-    BufferId, BufferOptionWrite, HostToken, OnUnsaved, OptionInput, OptionValue, PaneHandle,
+    BufferId, BufferOptionWrite, HostToken, OnUnsaved, OptionInput, OptionValue, PaneRef,
 };
 use hume_editing::text::BufferText;
 use hume_rope::line::ContentLine;
@@ -33,7 +33,7 @@ use hume_scripting::host::{
 
 /// One recorded `run_command_sync` call: `(name, pane, call)`; see
 /// [`MockHost::dispatched_native`]'s own doc.
-pub type DispatchedNativeCall = (String, PaneHandle, NativeCall);
+pub type DispatchedNativeCall = (String, PaneRef, NativeCall);
 
 pub struct MockHost {
     pub settings: hume::editor::settings::EditorSettings,
@@ -165,16 +165,16 @@ impl BufferReads for MockHost {
     fn buffer_ids(&self) -> Vec<BufferId> {
         Vec::new()
     }
-    fn panes(&self) -> Vec<PaneHandle> {
+    fn panes(&self) -> Vec<PaneRef> {
         Vec::new()
     }
-    fn focused_pane(&self) -> PaneHandle {
-        PaneHandle::buffer_only(BufferId::default())
+    fn focused_pane(&self) -> PaneRef {
+        PaneRef::new(BufferId::default(), hume_core::PaneId::default())
     }
-    fn buffer_panes(&self, id: BufferId, _tabs: hume_scripting::host::TabScope) -> Vec<PaneHandle> {
-        vec![PaneHandle::buffer_only(id)]
+    fn buffer_panes(&self, id: BufferId, _tabs: hume_scripting::host::TabScope) -> Vec<PaneRef> {
+        vec![PaneRef::new(id, hume_core::PaneId::default())]
     }
-    fn pane_live(&self, _pane: PaneHandle) -> bool {
+    fn pane_live(&self, _pane: PaneRef) -> bool {
         false
     }
     fn buffer_exists(&self, id: BufferId) -> bool {
@@ -243,7 +243,7 @@ impl BufferWrites for MockHost {
         &mut self,
         _pane: ShownHandle,
         _target: BufferId,
-    ) -> Result<PaneHandle, String> {
+    ) -> Result<PaneRef, String> {
         Err("MockHost: switch_to_buffer not available".into())
     }
     fn read_only_buffer(&mut self, _name: &str, _text: &str) -> Result<BufferId, String> {
@@ -254,10 +254,10 @@ impl BufferWrites for MockHost {
         _pane: FocusedHandle,
         _target: BufferId,
         _split: PaneSplit,
-    ) -> Result<Option<PaneHandle>, String> {
+    ) -> Result<Option<PaneRef>, String> {
         Err("MockHost: split_pane not available".into())
     }
-    fn open_tab(&mut self, _target: BufferId) -> Result<PaneHandle, String> {
+    fn open_tab(&mut self, _target: BufferId) -> Result<PaneRef, String> {
         Err("MockHost: open_tab not available".into())
     }
     fn focus_pane(&mut self, _pane: ShownHandle) -> Result<(), String> {
@@ -503,7 +503,7 @@ impl CommandDispatch for MockHost {
     fn run_command_sync(
         &mut self,
         name: &str,
-        pane: PaneHandle,
+        pane: PaneRef,
         call: NativeCall,
     ) -> Result<bool, String> {
         // Unlike `EditorHostImpl::run_command_sync`, this mock has no pane

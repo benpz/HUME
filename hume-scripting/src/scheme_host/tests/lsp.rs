@@ -549,7 +549,7 @@ fn a_request_queues_with_each_keyword_it_is_given() {
     assert_eq!(request.when_unavailable, WhenUnavailable::Empty);
     assert!(request.allow_stale);
     assert_eq!(request.supersede, Some(SupersedeKeys::default().mint()));
-    assert_eq!(request.require_focus, editor.pane().pane());
+    assert_eq!(request.require_focus, Some(editor.pane().pane()));
     assert_eq!(
         *editor.reads.borrow(),
         [Call::LspMethodFeature("x/custom".to_owned())]
@@ -682,7 +682,7 @@ fn a_request_to_every_server_takes_shared_params_or_one_pair_per_server() {
     assert_eq!(per_server.when_unavailable, WhenUnavailable::Empty);
     assert!(per_server.allow_stale);
     assert_eq!(per_server.supersede, Some(SupersedeKeys::default().mint()));
-    assert_eq!(per_server.require_focus, editor.pane().pane());
+    assert_eq!(per_server.require_focus, Some(editor.pane().pane()));
     assert_eq!(
         *editor.reads.borrow(),
         [Call::LspMethodFeature("m".to_owned())]
@@ -1064,11 +1064,11 @@ fn a_stop_and_a_restart_name_a_server_a_buffer_or_a_server_name() {
     for (call, expected) in [
         (
             "(lsp-stop! 5)",
-            "target: expected a server, a pane or a server name 5",
+            "target: expected a server, a buffer, a pane or a server name 5",
         ),
         (
             "(lsp-restart! 5)",
-            "target: expected a server, a pane or a server name 5",
+            "target: expected a server, a buffer, a pane or a server name 5",
         ),
         (r#"(lsp-stop! "")"#, "target: "),
         (r#"(lsp-restart! "a b")"#, "target: "),
@@ -1404,7 +1404,7 @@ fn a_position_that_is_no_server_value_is_refused() {
         ),
         (
             format!("(lsp-position->char-offset (closed-pane) {position})"),
-            "pane: invalid buffer id ".to_owned(),
+            "buffer: invalid buffer id ".to_owned(),
         ),
     ] {
         let text = refusal_on(&mut host, &mut editor, &call);

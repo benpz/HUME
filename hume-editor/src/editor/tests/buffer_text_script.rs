@@ -807,7 +807,7 @@ fn selections_linewise_true_for_a_buffer_shown_in_a_non_focused_pane() {
         &mut ed,
         bare_host(&Dirs::none()),
         tmp.path(),
-        r#"(let* ((hidden (car (filter (lambda (b) (not (equal? (buffer-key b) (buffer-key bid)))) (buffers))))
+        r#"(let* ((hidden (car (filter (lambda (b) (not (equal? (pane-buffer b) (pane-buffer bid)))) (buffers))))
                   (shown (car (buffer-panes hidden))))
              (selections-linewise? shown))"#,
     );

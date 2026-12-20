@@ -24,9 +24,9 @@ pub(in crate::scheme_host) fn server_name(
 }
 
 /// What `lsp-stop!` and `lsp-restart!` act on: a server value (that running
-/// server), a pane whose buffer is open (every server attached to the
-/// buffer), or a server name as a string or symbol (every running instance
-/// of it).
+/// server), a buffer or pane value whose buffer is open (every server
+/// attached to the buffer), or a server name as a string or symbol (every
+/// running instance of it).
 pub(in crate::scheme_host) fn server_target(
     ctx: &mut ScriptCtx<'_>,
     heap: &Heap,
@@ -36,15 +36,15 @@ pub(in crate::scheme_host) fn server_target(
     if let Some(server) = heap.opaque::<ServerRef>(value) {
         return Ok(LspServerTarget::Server(server.id));
     }
-    if let Some(&ScriptPane(pane)) = heap.opaque::<ScriptPane>(value) {
-        return live_buffer_of(ctx, pane, parameter).map(LspServerTarget::Buffer);
+    if let Ok(buffer) = super::buffer(heap, value, parameter) {
+        return live_buffer_of(ctx, buffer, parameter).map(LspServerTarget::Buffer);
     }
     let name = match value {
         Value::String(_) | Value::Symbol(_) => string(heap, value, parameter)?,
         _ => {
             return Err(refuse(
                 parameter,
-                "a server, a pane or a server name",
+                "a server, a buffer, a pane or a server name",
                 value,
             ));
         }

@@ -65,7 +65,7 @@ The system's opener runs whatever it is handed, a program file included, so open
 
 | Call | Effect |
 |------|--------|
-| `stdlib/resolve-lang-arg` | `(call! "stdlib/resolve-lang-arg" pane cmd arg)`{.sig} A typed language-name argument, else `pane`'s buffer's language, else `#f` after an info message naming `cmd` |
+| `stdlib/resolve-lang-arg` | `(call! "stdlib/resolve-lang-arg" buffer cmd arg)`{.sig} A typed language-name argument, else `buffer`'s language, else `#f` after an info message naming `cmd` |
 
 Use it for a typed command that takes an optional language name. `arg` is what the user typed after the command, or `#f` if they typed nothing.
 
@@ -90,10 +90,10 @@ Grammars (2), installed
 
 | Call | Effect |
 |------|--------|
-| `stdlib/split-words` | `(call! "stdlib/split-words" pane str)`{.sig} Every word in `str`, split by `pane`'s buffer's own `word-chars` setting |
+| `stdlib/split-words` | `(call! "stdlib/split-words" buffer str)`{.sig} Every word in `str`, split by `buffer`'s own `word-chars` setting |
 | `stdlib/whitespace-words` | `(call! "stdlib/whitespace-words" str)`{.sig} Every run of non-whitespace characters in `str` |
 
-`stdlib/split-words` is `(split-words str (get-buffer-option pane "word-chars"))`, so a word here is what the `w`/`b` motions and word text objects would select in that buffer.
+`stdlib/split-words` is `(split-words str (get-buffer-option buffer "word-chars"))`, so a word here is what the `w`/`b` motions and word text objects would select in that buffer.
 
 Use it when `str` is that buffer's own content, typically one of its lines. Call `split-words` directly for text not tied to a buffer, or to split words differently from that buffer's setting.
 
@@ -129,7 +129,7 @@ The keymap's keys:
 
 What `place` does:
 
-- `(place target)` shows the buffer of `target`, a pane value, and returns the pane value showing it.
+- `(place target)` shows the buffer `target` names, a buffer or pane value, and returns the pane value showing it.
 - `(place target #:at loc)` also moves to `loc`, a location in that buffer in any form [`goto-location!`](plugin-api/editing.md#going-to-a-location) takes.
 - It returns `#f` when it shows nothing: the pane is too small to split, or `loc`'s line has gone from its file.
 
@@ -139,8 +139,8 @@ What `place` does:
 
 | Call | Effect |
 |------|--------|
-| `stdlib/with-tab` | `(call! "stdlib/with-tab" target [#:at loc])`{.sig} Show the buffer of `target`, a pane value, in a new tab, and return the pane value for it |
-| `stdlib/with-vsplit` | `(call! "stdlib/with-vsplit" target [#:at loc])`{.sig} Show the buffer of `target`, a pane value, in a new pane beside the focused one, and return the pane value for it, or `#f` when the pane is too small to split |
+| `stdlib/with-tab` | `(call! "stdlib/with-tab" target [#:at loc])`{.sig} Show the buffer `target` names, a buffer or pane value, in a new tab, and return the pane value for it |
+| `stdlib/with-vsplit` | `(call! "stdlib/with-vsplit" target [#:at loc])`{.sig} Show the buffer `target` names, a buffer or pane value, in a new pane beside the focused one, and return the pane value for it, or `#f` when the pane is too small to split |
 | `stdlib/with-split` | `(call! "stdlib/with-split" target [#:at loc])`{.sig} The same, in a new pane below the focused one |
 
 These are what `place` does for `Ctrl-t`, `Ctrl-v` and `Ctrl-s` in [`stdlib/picker-keymap`](#picker-keymap), for a command of your own that shows a buffer the same way.

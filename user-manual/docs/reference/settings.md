@@ -212,15 +212,15 @@ To add your own element, place `"custom:<name>"` with any `<name>` you choose. `
 ```scheme
 (configure-statusline! '("custom:line-count" "FilePath") '() '("Position" "Mode"))
 
-(define (refresh-line-count! pane)
-  (set-statusline-text! pane "line-count"
-    (string-append (number->string (buffer-line-count pane)) "L")))
+(define (refresh-line-count! buffer)
+  (set-statusline-text! buffer "line-count"
+    (string-append (number->string (buffer-line-count buffer)) "L")))
 
-(register-hook! 'on-text-changed (lambda (pane changes) (refresh-line-count! pane)))
+(register-hook! 'on-text-changed (lambda (buffer changes) (refresh-line-count! buffer)))
 (register-hook! 'on-buffer-enter refresh-line-count!)
 ```
 
-`set-statusline-text!` takes a pane, the element name, and the text to show; an empty string clears it. Each buffer keeps its own value per name, and a placed element shows only the focused buffer's. A buffer with nothing pushed yet shows nothing there.
+`set-statusline-text!` takes a buffer, the element name, and the text to show; an empty string clears it. Each buffer keeps its own value per name, and a placed element shows only the focused buffer's. A buffer with nothing pushed yet shows nothing there.
 
 Placing the element and pushing its text are independent: either can come first, and neither errors if the other hasn't happened yet.
 

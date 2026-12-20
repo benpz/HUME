@@ -6,7 +6,7 @@ use crate::attribution::EntryId;
 use crate::command_procs::{CallableProc, CommandProc};
 use crate::procedures::panes::FocusedHandle;
 use crate::types::{ScriptCmdDef, ScriptFnDef, ScriptTypedCmdDef};
-use hume_core::{BufferId, CommandArg, Count, PaneHandle};
+use hume_core::{BufferId, CommandArg, Count, PaneRef};
 
 /// How a script invokes a native command: everything
 /// [`CommandDispatch::run_command_sync`] takes besides the command and its pane.
@@ -280,7 +280,7 @@ pub trait CommandDispatch {
     fn run_command_sync(
         &mut self,
         name: &str,
-        pane: PaneHandle,
+        pane: PaneRef,
         call: NativeCall,
     ) -> Result<bool, String>;
 

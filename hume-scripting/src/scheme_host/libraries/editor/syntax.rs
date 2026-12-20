@@ -347,22 +347,22 @@ fn captures_value(heap: &mut Heap, captures: &Captures) -> Value {
     heap.alloc_list(&matches)
 }
 
-/// `(syntax-captures pane language query #:ranges #f)`: `ranges` is `#f` or a
+/// `(syntax-captures buffer language query #:ranges #f)`: `ranges` is `#f` or a
 /// list of hashmaps with the keys `start-line` and `end-line`. See
 /// [`syntax::syntax_captures`].
 fn syntax_captures(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     Arguments {
-        required: [pane, language, query],
+        required: [buffer, language, query],
         named: [ranges],
         ..
     }: Arguments<3, 0, 1>,
 ) -> Result<Value, Error> {
-    let pane = decode::pane(heap, pane, "pane")?;
+    let buffer = decode::buffer(heap, buffer, "buffer")?;
     let language = decode::string(heap, language, "language")?.into_owned();
     let query = decode::string(heap, query, "query")?.into_owned();
-    let buffer = decode::live_buffer_of(ctx, pane, "pane")?;
+    let buffer = decode::live_buffer_of(ctx, buffer, "buffer")?;
     let ranges = decode::optional(or_false(ranges), |ranges| {
         decode::entries(
             heap,

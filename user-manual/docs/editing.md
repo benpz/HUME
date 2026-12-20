@@ -189,9 +189,9 @@ Makefiles need tabs: `make` rejects a recipe line indented with spaces. Add this
 
 ```scheme
 (register-hook! 'on-language-set
-  (lambda (pane lang)
+  (lambda (buffer lang)
     (when (equal? lang "make")
-      (set-buffer-option! pane "indent-style" "hard"))))
+      (set-buffer-option! buffer "indent-style" "hard"))))
 ```
 
 ## Comments

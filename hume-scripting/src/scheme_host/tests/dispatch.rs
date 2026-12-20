@@ -227,6 +227,10 @@ fn a_native_command_call_that_cannot_run_is_refused_with_the_reason() {
             "'native-cmd': first arg must be a pane",
         ),
         (
+            r#"(call! "native-cmd" (pane-buffer (open-pane)))"#,
+            "'native-cmd': first arg must be a pane",
+        ),
+        (
             r#"(call! "native-cmd" (open-pane) -1)"#,
             "count must be 0 or more, got -1",
         ),

@@ -206,7 +206,7 @@ fn open_buffer_then_set_buffer_language_in_one_eval_keeps_the_explicit_value() {
     );
 }
 
-/// `(set-buffer-option! pane "language" …)` parses its value the way
+/// `(set-buffer-option! buffer "language" …)` parses its value the way
 /// `:set buffer language=` does: `""` clears the language, an unregistered
 /// name is still applied but reported, and `get-buffer-option` reads a
 /// change queued earlier in the same eval.

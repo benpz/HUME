@@ -39,10 +39,10 @@
   (generation md-preview/buffer-state-generation))
 
 (define (md-preview/entry pane)
-  (hashmap-ref/default (unbox md-preview/*buffers*) (buffer-key pane) #f))
+  (hashmap-ref/default (unbox md-preview/*buffers*) (pane-buffer pane) #f))
 
 (define (md-preview/put-entry! pane entry)
-  (md-preview/box-insert! md-preview/*buffers* (buffer-key pane) entry))
+  (md-preview/box-insert! md-preview/*buffers* (pane-buffer pane) entry))
 
 (define (md-preview/track-buffer! pane enabled?)
   (unless (md-preview/entry pane)
@@ -50,7 +50,7 @@
 
 (define (md-preview/remove-buffer! pane)
   (set-box! md-preview/*buffers*
-            (hashmap-delete (unbox md-preview/*buffers*) (buffer-key pane))))
+            (hashmap-delete (unbox md-preview/*buffers*) (pane-buffer pane))))
 
 (define (md-preview/note-tree! pane)
   (md-preview/put-entry! pane (md-preview/buffer-state

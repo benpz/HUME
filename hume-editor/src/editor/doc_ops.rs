@@ -7,7 +7,7 @@
 //! and written back afterwards: the stored set stays valid for the whole
 //! edit, so the text change carries it like every other stored position.
 
-use hume_core::{BufferId, PaneHandle, PaneId};
+use hume_core::{BufferId, BufferTarget, PaneId};
 
 use crate::editor::buffer::store::BufferStore;
 use crate::editor::buffer::{Applied, Buffer, HistoryWalkResult};
@@ -29,7 +29,7 @@ use hume_rope::offset::CharOffset;
 fn finish_edit(
     buffers: &BufferStore,
     pane_state: &mut PaneEntries,
-    target: PaneHandle,
+    target: BufferTarget,
     applied: Applied,
 ) {
     let buf_id = target.buffer();
@@ -78,7 +78,7 @@ pub(in crate::editor) fn text_gate(
 fn admit(
     buffers: &BufferStore,
     stores: &PositionStores<'_>,
-    target: PaneHandle,
+    target: BufferTarget,
 ) -> Result<(), CommandError> {
     text_gate(buffers, target.buffer())?;
     check_no_conflicting_session(stores.open_session(), target)
@@ -122,7 +122,7 @@ pub(in crate::editor) fn apply_doc_edit_on(
     sels: SelectionSet,
     cmd: impl FnOnce(EditState) -> Edited,
 ) -> Result<(), CommandError> {
-    let target = PaneHandle::with_pane(buf_id, pane_id);
+    let target = BufferTarget::with_pane(buf_id, pane_id);
     admit(buffers, stores, target)?;
     if stores.insert_at_mut(pane_id, buf_id).is_some() {
         apply_grouped_from(buffers, stores, pane_id, buf_id, sels, cmd);
@@ -176,7 +176,7 @@ fn edit_from_changes(cs: ChangeSet) -> impl FnOnce(EditState) -> Edited {
 pub(in crate::editor) fn apply_changes(
     buffers: &mut BufferStore,
     stores: &mut PositionStores<'_>,
-    target: PaneHandle,
+    target: BufferTarget,
     cs: ChangeSet,
 ) -> Result<(), CommandError> {
     let buf_id = target.buffer();
@@ -242,7 +242,7 @@ fn apply_grouped_from(
     finish_edit(
         buffers,
         stores.panes,
-        PaneHandle::with_pane(buf_id, pane_id),
+        BufferTarget::with_pane(buf_id, pane_id),
         Applied::of(new_sels, &cs),
     );
     let session = stores
@@ -301,7 +301,7 @@ pub(in crate::editor) fn apply_doc_edit_regrouped(
     finish_edit(
         buffers,
         stores.panes,
-        PaneHandle::with_pane(buf_id, pane_id),
+        BufferTarget::with_pane(buf_id, pane_id),
         applied,
     );
     Ok(())
@@ -344,7 +344,7 @@ pub(in crate::editor) fn admit_history_walk(
     pane_id: PaneId,
     buf_id: BufferId,
 ) -> Result<HistoryAdmitted, CommandError> {
-    admit(buffers, stores, PaneHandle::with_pane(buf_id, pane_id))?;
+    admit(buffers, stores, BufferTarget::with_pane(buf_id, pane_id))?;
     if stores.insert_at_mut(pane_id, buf_id).is_some() {
         return Err(CommandError::transient(
             "cannot move through undo history while an edit session is open",
@@ -381,7 +381,7 @@ pub(in crate::editor) fn apply_doc_history_walk(
     ) -> Result<HistoryWalkResult, CommandError>,
 ) -> Result<usize, CommandError> {
     admit_history_walk(buffers, stores, pane_id, buf_id)?;
-    let target = PaneHandle::with_pane(buf_id, pane_id);
+    let target = BufferTarget::with_pane(buf_id, pane_id);
     let Some((new_sels, cs, steps)) = walk(buffers.get_mut(buf_id), buf_id, stores, pane_id)?
     else {
         return Ok(0);

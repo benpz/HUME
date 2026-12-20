@@ -16,7 +16,7 @@
 
 use hume_core::{
     BufferId, BufferOptionWrite, ConfigOrigin, HostToken, OnUnsaved, OptionInput, OptionValue,
-    PaneHandle,
+    PaneRef,
 };
 use hume_editing::text::BufferText;
 use hume_platform::path::AbsolutePath;
@@ -136,16 +136,16 @@ impl BufferReads for NullHost {
     fn buffer_ids(&self) -> Vec<BufferId> {
         vec![]
     }
-    fn panes(&self) -> Vec<PaneHandle> {
+    fn panes(&self) -> Vec<PaneRef> {
         vec![]
     }
-    fn focused_pane(&self) -> PaneHandle {
-        PaneHandle::buffer_only(BufferId::default())
+    fn focused_pane(&self) -> PaneRef {
+        PaneRef::new(BufferId::default(), hume_core::PaneId::default())
     }
-    fn buffer_panes(&self, id: BufferId, _tabs: crate::host::TabScope) -> Vec<PaneHandle> {
-        vec![PaneHandle::buffer_only(id)]
+    fn buffer_panes(&self, id: BufferId, _tabs: crate::host::TabScope) -> Vec<PaneRef> {
+        vec![PaneRef::new(id, hume_core::PaneId::default())]
     }
-    fn pane_live(&self, _pane: PaneHandle) -> bool {
+    fn pane_live(&self, _pane: PaneRef) -> bool {
         false
     }
     fn buffer_exists(&self, _id: BufferId) -> bool {
@@ -207,7 +207,7 @@ impl BufferWrites for NullHost {
         &mut self,
         _pane: ShownHandle,
         _target: BufferId,
-    ) -> Result<PaneHandle, String> {
+    ) -> Result<PaneRef, String> {
         Err("NullHost: switch_to_buffer not available".into())
     }
     fn read_only_buffer(&mut self, _name: &str, _text: &str) -> Result<BufferId, String> {
@@ -218,10 +218,10 @@ impl BufferWrites for NullHost {
         _pane: FocusedHandle,
         _target: BufferId,
         _split: PaneSplit,
-    ) -> Result<Option<PaneHandle>, String> {
+    ) -> Result<Option<PaneRef>, String> {
         Err("NullHost: split_pane not available".into())
     }
-    fn open_tab(&mut self, _target: BufferId) -> Result<PaneHandle, String> {
+    fn open_tab(&mut self, _target: BufferId) -> Result<PaneRef, String> {
         Err("NullHost: open_tab not available".into())
     }
     fn focus_pane(&mut self, _pane: ShownHandle) -> Result<(), String> {
@@ -359,7 +359,7 @@ impl CommandDispatch for NullHost {
     fn run_command_sync(
         &mut self,
         _name: &str,
-        _pane: PaneHandle,
+        _pane: PaneRef,
         _call: crate::host::NativeCall,
     ) -> Result<bool, String> {
         Err("stub host has no native command registry".into())
@@ -501,7 +501,7 @@ pub(crate) struct CommandStoreHost {
     /// Every script function registered, in order, as it was handed over.
     pub(crate) registered_functions: Vec<ScriptFnDef>,
     /// Every native command run, in order: its name, its pane and the call.
-    pub(crate) native_calls: Vec<(String, PaneHandle, crate::host::NativeCall)>,
+    pub(crate) native_calls: Vec<(String, PaneRef, crate::host::NativeCall)>,
     /// The inline-output frames open now.
     frames: usize,
     /// The commands armed, in order.
@@ -704,7 +704,7 @@ impl CommandDispatch for CommandStoreHost {
     fn run_command_sync(
         &mut self,
         name: &str,
-        pane: PaneHandle,
+        pane: PaneRef,
         call: crate::host::NativeCall,
     ) -> Result<bool, String> {
         self.native_calls.push((name.to_owned(), pane, call));

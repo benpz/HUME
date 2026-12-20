@@ -196,12 +196,12 @@ the plugin rather than tracking who drew what:
 ; alice/rust-tools/plugin.scm
 (define checked (hash))     ; per-buffer state
 (register-hook! 'on-buffer-open
-  (lambda (pane) (set! checked (hashmap-set checked (buffer-key pane) #f))))
+  (lambda (buffer) (set! checked (hashmap-set checked buffer #f))))
 (register-hook! 'on-buffer-close
-  (lambda (pane)
-    (set! checked (hashmap-delete checked (buffer-key pane)))
-    (when (buffer-live? pane)                    ; a language change, not a close
-      (unregister-sign-source! pane "rust-tools"))))
+  (lambda (buffer)
+    (set! checked (hashmap-delete checked buffer))
+    (when (buffer-live? buffer)                    ; a language change, not a close
+      (unregister-sign-source! buffer "rust-tools"))))
 ```
 
 ## Environments
@@ -235,8 +235,8 @@ One plugin calls another's script function by name:
 
 ; bob/on-save-lint/plugin.scm calls it
 (register-hook! 'on-buffer-save
-  (lambda (pane)
-    (call! "lint/buffer" pane #t)))
+  (lambda (buffer)
+    (call! "lint/buffer" buffer #t)))
 ```
 
 If the function belongs to a lazy plugin that hasn't loaded yet, `call!` loads

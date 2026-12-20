@@ -123,10 +123,10 @@ This command turns lines into Markdown headings. `G H` makes a level-one heading
 (bind-key! 'normal "G H" "my-plugin/markdown-heading" #:keymap "markdown-keys")
 
 (register-hook! 'on-language-set
-  (lambda (pane lang)
+  (lambda (buffer lang)
     (if (equal? lang "markdown")
-        (attach-keymap! pane "markdown-keys")
-        (detach-keymap! pane "markdown-keys"))))
+        (attach-keymap! buffer "markdown-keys")
+        (detach-keymap! buffer "markdown-keys"))))
 ```
 
 The keys go into a keymap of their own, which the hook turns on in Markdown buffers only (see [Keys for one buffer](../configuration.md#keys-for-one-buffer)).

@@ -2,7 +2,7 @@
 //! one method per edit, undo or redo instead of threading selections and a
 //! detached position store through every call.
 
-use hume_core::{BufferId, PaneHandle, PaneId};
+use hume_core::{BufferId, BufferTarget, PaneId};
 use hume_editing::edit::Edited;
 use hume_editing::history::RevisionId;
 use hume_editing::selection::SelectionSet;
@@ -51,7 +51,7 @@ impl DocHelper {
             .store
             .get_mut(self.id)
             .apply_edit(
-                PaneHandle::with_pane(self.id, PaneId::default()),
+                BufferTarget::with_pane(self.id, PaneId::default()),
                 &mut DetachedStores::default().stores(),
                 sels,
                 cmd,

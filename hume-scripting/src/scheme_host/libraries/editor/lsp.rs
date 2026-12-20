@@ -339,21 +339,21 @@ fn request_spec(
     })
 }
 
-/// `(lsp-request! pane method params callback #:feature #f #:to #f
+/// `(lsp-request! buffer method params callback #:feature #f #:to #f
 /// #:unavailable 'error #:allow-stale #f #:supersede #f #:require-focus #f
 /// #:tracked #f)`: `callback` takes two arguments. See [`lsp::lsp_request`].
 fn lsp_request(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     Arguments {
-        required: [pane, method, params, callback],
+        required: [buffer, method, params, callback],
         named: [feature, to, options @ ..],
         ..
     }: Arguments<4, 0, 7>,
 ) -> Result<Value, Error> {
-    let pane = decode::pane(heap, pane, "pane")?;
+    let target = decode::target(heap, buffer, "buffer")?;
     let callback = decode::callback(heap, callback, "callback", 2, ctx)?;
-    let pane = decode::requester_pane(ctx, pane, "pane")?;
+    let pane = decode::live_target_of(ctx, target, "buffer")?;
     let route = route_spec(heap, or_false(feature), Some(or_false(to)))?;
     let params = decode::params(heap, params, "params")?;
     let spec = request_spec(heap, method, callback, route, options)?;
@@ -361,7 +361,7 @@ fn lsp_request(
     Ok(Value::Unspecified)
 }
 
-/// `(lsp-request-all! pane method params callback #:feature #f
+/// `(lsp-request-all! buffer method params callback #:feature #f
 /// #:unavailable 'error #:allow-stale #f #:supersede #f #:require-focus #f
 /// #:tracked #f)`: `params` is a hashmap every server receives or a list of
 /// `(server . params)` pairs. See [`lsp::lsp_request_all`].
@@ -369,14 +369,14 @@ fn lsp_request_all(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     Arguments {
-        required: [pane, method, params, callback],
+        required: [buffer, method, params, callback],
         named: [feature, options @ ..],
         ..
     }: Arguments<4, 0, 6>,
 ) -> Result<Value, Error> {
-    let pane = decode::pane(heap, pane, "pane")?;
+    let target = decode::target(heap, buffer, "buffer")?;
     let callback = decode::callback(heap, callback, "callback", 2, ctx)?;
-    let pane = decode::requester_pane(ctx, pane, "pane")?;
+    let pane = decode::live_target_of(ctx, target, "buffer")?;
     let route = route_spec(heap, or_false(feature), None)?;
     let params = decode::lsp::request_params(heap, params, "params")?;
     let spec = request_spec(heap, method, callback, route, options)?;
@@ -384,18 +384,18 @@ fn lsp_request_all(
     Ok(Value::Unspecified)
 }
 
-/// `(lsp-notify! pane method params #:feature #f #:to #f)`: see
+/// `(lsp-notify! buffer method params #:feature #f #:to #f)`: see
 /// [`lsp::lsp_notify`].
 fn lsp_notify(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     Arguments {
-        required: [pane, method, params],
+        required: [buffer, method, params],
         named: [feature, to],
         ..
     }: Arguments<3, 0, 2>,
 ) -> Result<Value, Error> {
-    let bid = decode::live_pane_buffer(heap, ctx, pane, "pane")?;
+    let bid = decode::live_buffer(heap, ctx, buffer, "buffer")?;
     let method = decode::string(heap, method, "method")?.into_owned();
     let params = decode::params(heap, params, "params")?;
     let route = route_spec(heap, or_false(feature), Some(or_false(to)))?;
@@ -403,13 +403,13 @@ fn lsp_notify(
     Ok(Value::Unspecified)
 }
 
-/// `(lsp-servers pane)`: see [`lsp::lsp_servers`].
+/// `(lsp-servers buffer)`: see [`lsp::lsp_servers`].
 fn lsp_servers(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     arguments: &[Value],
 ) -> Result<Value, Error> {
-    let bid = decode::live_pane_buffer(heap, ctx, arguments[0], "pane")?;
+    let bid = decode::live_buffer(heap, ctx, arguments[0], "buffer")?;
     let servers = lsp::lsp_servers(ctx, bid).map_err(raise)?;
     let servers: Vec<Value> = servers
         .into_iter()
@@ -418,17 +418,17 @@ fn lsp_servers(
     Ok(heap.alloc_list(&servers))
 }
 
-/// `(lsp-route pane #:feature #f #:method #f)`: see [`lsp::lsp_route`].
+/// `(lsp-route buffer #:feature #f #:method #f)`: see [`lsp::lsp_route`].
 fn lsp_route(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     Arguments {
-        required: [pane],
+        required: [buffer],
         named: [feature, method],
         ..
     }: Arguments<1, 0, 2>,
 ) -> Result<Value, Error> {
-    let bid = decode::live_pane_buffer(heap, ctx, pane, "pane")?;
+    let bid = decode::live_buffer(heap, ctx, buffer, "buffer")?;
     let feature = decode::lsp::feature(heap, or_false(feature), "#:feature")?;
     let method = decode::optional_string(heap, or_false(method), "#:method")?;
     let route = lsp::lsp_route(ctx, bid, feature, method).map_err(raise)?;
@@ -521,26 +521,26 @@ fn lsp_supersede_key(
     Ok(heap.alloc_opaque(key))
 }
 
-/// `(lsp-cancel! pane key)`: see [`lsp::lsp_cancel`].
+/// `(lsp-cancel! buffer key)`: see [`lsp::lsp_cancel`].
 fn lsp_cancel(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     arguments: &[Value],
 ) -> Result<Value, Error> {
-    let bid = decode::live_pane_buffer(heap, ctx, arguments[0], "pane")?;
+    let bid = decode::live_buffer(heap, ctx, arguments[0], "buffer")?;
     let key = decode::opaque::<SupersedeKey>(heap, arguments[1], "key")?;
     lsp::lsp_cancel(ctx, bid, key).map_err(raise)?;
     Ok(Value::Unspecified)
 }
 
-/// `(lsp-document-params pane)`: see [`lsp::lsp_document_params`]. It reads
+/// `(lsp-document-params buffer)`: see [`lsp::lsp_document_params`]. It reads
 /// only the buffer, so a pane value that shows nothing works.
 fn lsp_document_params(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     arguments: &[Value],
 ) -> Result<Value, Error> {
-    let bid = decode::live_pane_buffer(heap, ctx, arguments[0], "pane")?;
+    let bid = decode::live_buffer(heap, ctx, arguments[0], "buffer")?;
     Ok(convert::script_value(heap, lsp::lsp_document_params(bid)))
 }
 
@@ -623,27 +623,27 @@ fn untrack_position(
     Ok(Value::Unspecified)
 }
 
-/// `(lsp-position->char-offset pane position)`: `position` is a wire
+/// `(lsp-position->char-offset buffer position)`: `position` is a wire
 /// position of a server's response. See [`lsp::lsp_position_to_char_offset`].
 fn lsp_position_to_char_offset(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     arguments: &[Value],
 ) -> Result<Value, Error> {
-    let bid = decode::live_pane_buffer(heap, ctx, arguments[0], "pane")?;
+    let bid = decode::live_buffer(heap, ctx, arguments[0], "buffer")?;
     let position = decode::opaque::<JsonHandle>(heap, arguments[1], "position")?;
     let offset = lsp::lsp_position_to_char_offset(ctx, bid, &position).map_err(raise)?;
     Ok(convert::script_value(heap, offset))
 }
 
-/// `(lsp-range->char-range pane range)`: `range` is a wire range of a
+/// `(lsp-range->char-range buffer range)`: `range` is a wire range of a
 /// server's response. See [`lsp::lsp_range_to_char_range`].
 fn lsp_range_to_char_range(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     arguments: &[Value],
 ) -> Result<Value, Error> {
-    let bid = decode::live_pane_buffer(heap, ctx, arguments[0], "pane")?;
+    let bid = decode::live_buffer(heap, ctx, arguments[0], "buffer")?;
     let range = decode::opaque::<JsonHandle>(heap, arguments[1], "range")?;
     let range = lsp::lsp_range_to_char_range(ctx, bid, &range).map_err(raise)?;
     Ok(convert::script_value(heap, range))

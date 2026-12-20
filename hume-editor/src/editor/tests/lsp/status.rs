@@ -104,7 +104,7 @@ fn lsp_stop_by_name_detaches_the_buffer_and_stops_the_server() {
     );
 }
 
-/// `(lsp-stop! pane)` targets its buffer's servers regardless of which
+/// `(lsp-stop! buffer)` targets its buffer's servers regardless of which
 /// buffer is focused: `LspServerTarget` names the buffer explicitly.
 #[test]
 fn lsp_stop_targets_the_named_buffer_regardless_of_focus() {

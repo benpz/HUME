@@ -97,4 +97,4 @@
 ;;; `debounce-by`, keyed per buffer, at 150ms — see docs/pipeline.md.
 (define git-diff/schedule-refresh!
   (debounce-by 150 (lambda (pane default-ref) (git-diff/refresh! pane default-ref 'trace))
-               #:key (lambda (p . _) (buffer-key p))))
+               #:key (lambda (p . _) (pane-buffer p))))

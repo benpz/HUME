@@ -1,4 +1,4 @@
-//! `(buffer-search pane re)` and `(word-search-pattern pane word)`.
+//! `(buffer-search buffer re)` and `(word-search-pattern buffer word)`.
 
 use super::*;
 use pretty_assertions::assert_eq;
@@ -150,7 +150,7 @@ fn a_pane_less_value_searches_its_buffer() {
     let found = probe(
         &mut ed,
         tmp.path(),
-        r#"(let ((hidden (car (filter (lambda (b) (not (equal? (buffer-key b) (buffer-key bid)))) (buffers)))))
+        r#"(let ((hidden (car (filter (lambda (b) (not (equal? (pane-buffer b) (pane-buffer bid)))) (buffers)))))
              (hashmap-ref (buffer-search hidden (regex "needle")) 'start-char))"#,
     );
     assert_eq!(found, "4");

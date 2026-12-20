@@ -157,13 +157,13 @@ fn command_plugin(
     Ok(convert::string(heap, owner))
 }
 
-/// `(key-commands pane)`: see [`commands::key_commands`].
+/// `(key-commands buffer)`: see [`commands::key_commands`].
 fn key_commands(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     arguments: &[Value],
 ) -> Result<Value, Error> {
-    let buffer = decode::live_pane_buffer(heap, ctx, arguments[0], "pane")?;
+    let buffer = decode::live_buffer(heap, ctx, arguments[0], "buffer")?;
     let rows = commands::key_commands(ctx, buffer).map_err(raise)?;
     Ok(convert::script_value(heap, rows))
 }

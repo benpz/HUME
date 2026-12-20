@@ -1,23 +1,17 @@
-//! Opaque script types for buffer/pane identity.
+//! Opaque script types for buffer and pane identity.
 //!
-//! [`ScriptPane`] is the crossing-boundary value: every command, hook,
-//! completion source, and builtin argument or return that names a buffer
-//! carries a `PaneHandle` wrapped in `ScriptPane`. Plugins receive and pass
-//! these between builtins but cannot construct or inspect them
-//! arithmetically; they are purely opaque handles. [`ScriptBufferKey`] is
-//! `(buffer-key pane)`'s own return type: a per-buffer hash/comparison key,
-//! which no pane argument decodes, so a key can't be passed back into a
-//! builtin expecting a pane. A pane
-//! value and a plain per-buffer key must stay two distinct kinds of thing,
-//! not the same value with its pane field cleared. Collapsing them would
-//! let a key masquerade as a pane-less handle anywhere a pane is expected,
-//! bringing back the implicit-pane guessing [`hume_core::PaneHandle`] exists
-//! to remove.
+//! A script names a buffer by a [`ScriptBuffer`] and a pane by a
+//! [`ScriptPane`], which pairs the pane with the buffer it showed when the
+//! value was made. They are two kinds of value: a buffer parameter decodes
+//! either, taking a pane value as its buffer, and a pane parameter decodes
+//! only a `ScriptPane`, so no call has to guess a pane for a buffer.
+//! Plugins receive and pass these between builtins but cannot construct or
+//! inspect them.
 //!
-//! Display uses the slotmap `as_ffi` u64 so that `(log! "info" pane)` prints
-//! something readable without revealing internal structure.
+//! Display uses the slotmap `as_ffi` u64 so that `(log! 'info "x" pane)`
+//! prints something readable without revealing internal structure.
 
-use hume_core::{BufferId, HostToken, PaneHandle};
+use hume_core::{BufferId, HostToken, PaneRef};
 use hume_editing::text::{BufferText, TextVersion};
 use slotmap::Key as _;
 
@@ -51,26 +45,21 @@ macro_rules! script_value {
 
 pub(crate) use script_value;
 
-/// Opaque script handle for a [`PaneHandle`]; see this module's own doc.
+/// A script's pane value; see this module's own doc.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) struct ScriptPane(pub(crate) PaneHandle);
+pub(crate) struct ScriptPane(pub(crate) PaneRef);
 
-/// `(buffer-key pane)`'s return: `pane`'s buffer, with no pane component.
-/// See this module's own doc for why this is a distinct type rather than a
-/// [`ScriptPane`] with its pane field cleared.
+/// A script's buffer value; see this module's own doc.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) struct ScriptBufferKey(pub(crate) BufferId);
+pub(crate) struct ScriptBuffer(pub(crate) BufferId);
 
-script_value!(ScriptPane as "a pane" => |p| match p.0.pane() {
-    Some(pid) => format!(
-        "#<pane buffer={} pane={}>",
-        p.0.buffer().data().as_ffi(),
-        pid.data().as_ffi()
-    ),
-    None => format!("#<pane buffer={}>", p.0.buffer().data().as_ffi()),
-});
+script_value!(ScriptPane as "a pane" => |p| format!(
+    "#<pane buffer={} pane={}>",
+    p.0.buffer().data().as_ffi(),
+    p.0.pane().data().as_ffi()
+));
 
-script_value!(ScriptBufferKey as "a buffer key" => |k| format!("#<buffer-key {}>", k.0.data().as_ffi()));
+script_value!(ScriptBuffer as "a buffer" => |b| format!("#<buffer {}>", b.0.data().as_ffi()));
 
 /// Opaque script value for one running language-server process. Equality
 /// and hashing use `id` alone: a server that stops or restarts is a
@@ -114,7 +103,7 @@ script_value!(ParsedText as "a parsed text" => |p| format!(
     p.0.raw()
 ));
 
-/// `(buffer-generation pane)`'s value: the generation of `buffer`'s text
+/// `(buffer-generation buffer)`'s value: the generation of `buffer`'s text
 /// when it was read. It names its buffer because generations are counted
 /// per buffer, so the same number from two buffers names two unrelated
 /// texts.

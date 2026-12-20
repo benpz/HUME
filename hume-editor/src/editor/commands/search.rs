@@ -368,7 +368,7 @@ pub(in crate::editor) fn cmd_search_word_under_cursor(
 
 /// The search input `*` sets for `word`: [`word_search_pattern`] under no
 /// flags, rendered as it would be typed at the `/` prompt. Also what
-/// `(word-search-pattern pane word)` returns.
+/// `(word-search-pattern buffer word)` returns.
 pub(in crate::editor) fn word_search_input(word: &str, chars: WordChars<'_>) -> String {
     render_search_input(SearchFlags::default(), &word_search_pattern(word, chars))
 }

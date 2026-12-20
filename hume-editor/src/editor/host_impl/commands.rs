@@ -175,7 +175,7 @@ impl<'a> CommandDispatch for EditorHostImpl<'a> {
     fn run_command_sync(
         &mut self,
         name: &str,
-        pane: hume_core::PaneHandle,
+        pane: hume_core::PaneRef,
         hume_scripting::host::NativeCall {
             count,
             extend,

@@ -29,7 +29,7 @@ pub struct CaptureEntry {
 
 /// Queries over a buffer's syntax tree, accessed through
 /// [`EditorHost::syntax`](super::EditorHost::syntax). Backs
-/// `(syntax-captures pane language query-source #:ranges ranges)`.
+/// `(syntax-captures buffer language query-source #:ranges ranges)`.
 pub trait SyntaxHost {
     /// The matches of `query`, compiled against `language`'s grammar, over
     /// each layer of `bid`'s tree parsed with that grammar, injected layers

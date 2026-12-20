@@ -116,7 +116,7 @@ pub enum StatusElement {
     /// through the `(diagnostic-counts …)` builtin (that one is for
     /// plugins, not the render path).
     Diagnostics,
-    /// A plugin-defined element, named by `(set-statusline-text! pane source
+    /// A plugin-defined element, named by `(set-statusline-text! buffer source
     /// text)`'s `source` argument. Wire name is `custom:<source>`; carries
     /// the name rather than an interned id, which is what costs this enum
     /// its `Copy` derive.

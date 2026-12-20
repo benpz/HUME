@@ -1,5 +1,5 @@
 use super::*;
-use hume_core::{PaneHandle, PaneId};
+use hume_core::{PaneId, PaneRef};
 
 mod opaque;
 
@@ -7,27 +7,25 @@ mod opaque;
 fn pane_equality_same_buffer_and_pane() {
     let bid = BufferId::default();
     let pid = PaneId::default();
-    let a = ScriptPane(PaneHandle::with_pane(bid, pid));
-    let b = ScriptPane(PaneHandle::with_pane(bid, pid));
+    let a = ScriptPane(PaneRef::new(bid, pid));
+    let b = ScriptPane(PaneRef::new(bid, pid));
     assert_eq!(a, b);
 }
 
 #[test]
-fn pane_inequality_same_buffer_different_pane_presence() {
+fn pane_inequality_same_buffer_different_pane() {
     let bid = BufferId::default();
-    let pid = PaneId::default();
-    let with_pane = ScriptPane(PaneHandle::with_pane(bid, pid));
-    let no_pane = ScriptPane(PaneHandle::buffer_only(bid));
-    assert_ne!(with_pane, no_pane);
+    let [first, second] = hume_core::fresh_ids::<PaneId, 2>();
+    assert_ne!(
+        ScriptPane(PaneRef::new(bid, first)),
+        ScriptPane(PaneRef::new(bid, second))
+    );
 }
 
-/// `buffer-key`'s whole point: two panes on the same buffer must hash/compare
-/// equal once narrowed to `ScriptBufferKey`, even though the `ScriptPane`
-/// values themselves differ (see `pane_inequality_same_buffer_different_pane_presence`).
+/// Two panes of one buffer give equal buffer values, though the pane values
+/// differ (see `pane_inequality_same_buffer_different_pane`).
 #[test]
-fn buffer_key_equal_across_different_panes_on_same_buffer() {
+fn buffer_values_of_one_buffer_are_equal() {
     let bid = BufferId::default();
-    let a = ScriptBufferKey(bid);
-    let b = ScriptBufferKey(bid);
-    assert_eq!(a, b);
+    assert_eq!(ScriptBuffer(bid), ScriptBuffer(bid));
 }

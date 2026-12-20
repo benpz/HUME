@@ -69,6 +69,7 @@ const EDITOR_GROUPS: &[(&str, &[&str])] = &[
         "Panes, selections and which buffers exist",
         &[
             "pane?",
+            "buffer?",
             "selection-anchor",
             "selection-head",
             "selection-start-char",
@@ -81,7 +82,7 @@ const EDITOR_GROUPS: &[(&str, &[&str])] = &[
             "buffers",
             "panes",
             "buffer-panes",
-            "buffer-key",
+            "pane-buffer",
             "buffer-path",
             "buffer-display-path",
             "buffer-name",

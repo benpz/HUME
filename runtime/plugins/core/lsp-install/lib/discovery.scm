@@ -3,7 +3,7 @@
 (define *lsp-install-hinted-languages* (hash))
 
 (register-hook! 'on-language-set
-  (lambda (pane lang)
+  (lambda (buffer lang)
     (when (and (not (equal? lang "")) (not (hashmap-contains? *lsp-install-hinted-languages* lang)))
       (set! *lsp-install-hinted-languages* (hashmap-set *lsp-install-hinted-languages* lang #t))
       (when (lsp-install/seeded-language? lang)

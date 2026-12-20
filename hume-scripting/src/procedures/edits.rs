@@ -4,7 +4,7 @@
 
 use std::rc::Rc;
 
-use hume_core::{BufferId, PaneHandle, Severity};
+use hume_core::{BufferId, BufferTarget, PaneRef, Severity};
 use hume_rope::position_encoding::PositionEncoding;
 use termina::event::KeyEvent;
 
@@ -57,7 +57,7 @@ pub(crate) enum GotoTarget<'a> {
 /// asked about it.
 pub(crate) struct PastePlan {
     /// The pane the paste lands in.
-    pub(crate) pane: PaneHandle,
+    pub(crate) pane: PaneRef,
     /// The text to paste and the text it replaces (`None` at a cursor), per
     /// selection.
     pub(crate) requests: Vec<(String, Option<String>)>,
@@ -105,15 +105,15 @@ fn expected_generation(
 /// a generation of another buffer and for what the host refuses.
 pub(crate) fn apply_text_edits(
     run: &mut RunState<'_>,
-    pane: PaneHandle,
+    target: BufferTarget,
     edits: Vec<WireTextEdit>,
     expect_generation: Option<BufferGeneration>,
 ) -> Result<(), String> {
-    let expect_gen = expected_generation(expect_generation, pane.buffer())?;
+    let expect_gen = expected_generation(expect_generation, target.buffer())?;
     run.host
         .live_write()?
         .edits()?
-        .apply_text_edits(pane, edits, expect_gen)
+        .apply_text_edits(target, edits, expect_gen)
 }
 
 /// Applies the `WorkspaceEdit` `edit`, a server's response whose positions
@@ -121,30 +121,30 @@ pub(crate) fn apply_text_edits(
 /// buffers modified.
 pub(crate) fn apply_workspace_edit(
     run: &mut RunState<'_>,
-    pane: PaneHandle,
+    target: BufferTarget,
     edit: &serde_json::Value,
     encoding: PositionEncoding,
     expect_generation: Option<BufferGeneration>,
 ) -> Result<usize, String> {
-    let expect_gen = expected_generation(expect_generation, pane.buffer())?;
+    let expect_gen = expected_generation(expect_generation, target.buffer())?;
     run.host
         .live_write()?
         .edits()?
-        .apply_workspace_edit(pane, edit, encoding, expect_gen)
+        .apply_workspace_edit(target, edit, encoding, expect_gen)
 }
 
 /// Replaces char ranges of `pane`'s buffer as one edit.
 pub(crate) fn edit_text(
     run: &mut RunState<'_>,
-    pane: PaneHandle,
+    target: BufferTarget,
     edits: Vec<CharTextEdit>,
     expect_generation: Option<BufferGeneration>,
 ) -> Result<(), String> {
-    let expect_gen = expected_generation(expect_generation, pane.buffer())?;
+    let expect_gen = expected_generation(expect_generation, target.buffer())?;
     run.host
         .live_write()?
         .edits()?
-        .edit_text(pane, edits, expect_gen)
+        .edit_text(target, edits, expect_gen)
 }
 
 /// Which of the keys of the two char-indexed shapes a hashmap location
@@ -156,14 +156,14 @@ pub(crate) struct PlaceKeys {
 }
 
 /// `Err` when a hashmap location holds a key of the other char-indexed
-/// shape. `pane_target` says which shape its target names.
-pub(crate) fn check_place_keys(pane_target: bool, keys: &PlaceKeys) -> Result<(), String> {
-    if pane_target {
+/// shape. `buffer_target` says which shape its target names.
+pub(crate) fn check_place_keys(buffer_target: bool, keys: &PlaceKeys) -> Result<(), String> {
+    if buffer_target {
         let other = [("line", keys.line), ("char-col", keys.char_col)]
             .into_iter()
             .find_map(|(key, held)| held.then_some(key));
         if let Some(key) = other {
-            return Err(format!("a pane target takes '{CHAR_OFFSET}, not '{key}"));
+            return Err(format!("a buffer target takes '{CHAR_OFFSET}, not '{key}"));
         }
     } else if keys.char_offset {
         return Err(format!(
@@ -181,7 +181,7 @@ pub(crate) fn goto_location(
     run: &mut RunState<'_>,
     pane: ShownHandle,
     target: GotoTarget<'_>,
-) -> Result<Option<PaneHandle>, String> {
+) -> Result<Option<PaneRef>, String> {
     match target {
         GotoTarget::Wire { value, encoding } => run
             .host
@@ -195,7 +195,7 @@ pub(crate) fn goto_location(
         } => {
             if has_uri_scheme(&path) {
                 return Err(format!(
-                    "target must be a pane or a path, not the URI {path}"
+                    "target must be a buffer, a pane or a path, not the URI {path}"
                 ));
             }
             let cwd = run.host.read().workspace().cwd();

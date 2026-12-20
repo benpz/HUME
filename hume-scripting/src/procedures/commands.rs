@@ -4,7 +4,7 @@
 
 use std::rc::Rc;
 
-use hume_core::{BufferId, CommandArg, Count, PaneHandle};
+use hume_core::{BufferId, CommandArg, Count, PaneRef};
 
 use crate::Rooted;
 use crate::ScriptValue;
@@ -63,7 +63,7 @@ pub(crate) enum FirstArg {
     Missing,
     /// The first argument is not a pane.
     NotAPane,
-    Pane(PaneHandle),
+    Pane(PaneRef),
 }
 
 /// An argument of a native command called through `call!`, after the pane.

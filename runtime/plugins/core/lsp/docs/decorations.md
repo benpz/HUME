@@ -34,11 +34,11 @@ drawer's rows track the buffer's diagnostics as they change, and this plugin own
 refreshing them.
 
 - **State.** The drawer-tracking state is either "no drawer open" (`#f`) or one record: the
-  buffer key and the drawer's token. A refresh reads the buffer's diagnostics again rather
+  buffer and the drawer's token. A refresh reads the buffer's diagnostics again rather
   than keeping the ones shown. A single value makes "closed" structural instead of an
   invariant over separate variables. The refresh path
-  compares the buffer key, not the opening pane, because the `on-diagnostics-changed`
-  hook's value carries no pane.
+  compares the buffer, not the opening pane, because the `on-diagnostics-changed`
+  hook hands over a buffer value.
 - **Token.** The token is passed to every later call (update, close, read selection).
   The drawer ignores any call whose token does not name the open drawer (closed,
   replaced, or never this plugin's), so a stale drawer is never touched. A drawer closed
@@ -111,7 +111,7 @@ This plugin is the only place a diagnostic becomes a gutter mark.
 
 Hints are requested for the lines every pane on the buffer shows. Each buffer starts with the `inlay-hints`
 config value (default off), and `:toggle-inlay-hints` flips the current buffer. Only
-toggled buffers are recorded, keyed by `buffer-key`, so a buffer open before the plugin
+toggled buffers are recorded, keyed by buffer, so a buffer open before the plugin
 activated needs no setup; `on-buffer-close` drops the record, and clears the hints of a
 buffer that stays open (see [Refresh path](#refresh-path)).
 
@@ -138,7 +138,7 @@ refresh. When the debounce fires, the refresh:
    pane showing the buffer, the given pane getting no preference: the focused pane first,
    then the rest of the active tab, then the other tabs in order, each tab's focused pane
    first (see the
-   [core plugins index](../../README.md#pane-values-vs-pane-less-values)).
+   [core plugins index](../../README.md#pane-values-vs-buffer-values)).
 2. Sends nothing when the buffer's hints are off or no pane shows the buffer.
 3. Otherwise takes the `'ranges` of `buffer-viewport-ranges`, so two panes showing the
    same lines send one request and two panes far apart send one each, never the lines

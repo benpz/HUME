@@ -200,7 +200,7 @@ Off by default. To format the whole buffer every time you save, before the file 
 
 ```scheme
 (register-hook! 'on-before-buffer-save
-  (lambda (pane done) (call! "lsp/format-document" pane done)))
+  (lambda (buffer done) (call! "lsp/format-document" buffer done)))
 ```
 
 The save waits for the language server's answer, and `:wa` also formats buffers that no pane is showing.
