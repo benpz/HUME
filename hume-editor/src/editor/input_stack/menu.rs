@@ -15,7 +15,7 @@ use super::super::{Editor, EditorState};
 use super::base::BaseLayer;
 use super::list_row::script_rows;
 use super::paste::ignore_paste;
-use super::placement::{focused_cursor, popup_placement};
+use super::placement::{NoBox, focused_cursor, popup_placement};
 use super::stack::{
     InputEvent, Layer, LayerHandler, LayerRef, PasteHandler, Removal, RemovalScope,
 };
@@ -254,46 +254,57 @@ impl Editor {
     /// `MenuOverlay` can render it during this frame, with the same geometry rules
     /// as [`Self::sync_popup_view`], but items are shown one-per-line as-is
     /// (no word-wrap: menu entries are short labels, not prose) and
-    /// `selected` marks the highlighted row. `screen` and `cursor_cell` are
-    /// [`popup_placement`]'s.
+    /// `selected` marks the highlighted row. A menu that cannot be drawn
+    /// ([`NoBox`]) closes and calls back with `#f`, as Esc does. `screen` and
+    /// `cursor_cell` are [`popup_placement`]'s.
     pub(in crate::editor) fn sync_menu_view(
         &mut self,
         screen: &ScreenLayout,
         cursor_cell: Option<(u16, u16)>,
     ) {
-        if self.state.input.menu().is_none() {
+        let Some(r) = self.state.input.ref_of::<MenuLayer>() else {
             // Skip the write-lock when both sides are already None: the common
             // case while no menu is open.
-            if self.state.views.menu.read().is_none() {
-                return;
+            if self.state.views.menu.read().is_some() {
+                self.state.views.menu.set(None);
             }
-            self.state.views.menu.set(None);
             return;
-        }
+        };
 
-        // Hoisted out of the `and_then` below: resolving the anchor takes
-        // `&mut self` (it may walk the pane's display-line map), which cannot overlap
-        // the `&self.state.input` that closure's receiver holds.
-        let anchor = focused_cursor(self);
-        let placement = popup_placement(self, screen, cursor_cell, anchor);
-        let border = self.state.settings.popup_border;
-
-        let resolved = placement.and_then(|placement| {
-            let model = self.state.input.menu()?;
-            let window = hume_ui::menu::menu_window(
-                model.rows.len(),
-                Some(model.selected),
-                placement.pane_rect,
-            );
-            Some(hume_ui::menu::resolve_menu(
-                &model.rows[window.range.clone()],
-                window,
-                placement,
-                border,
-            ))
-        });
-
+        let resolved = match self.resolve_open_menu(r, screen, cursor_cell) {
+            Ok(menu) => Some(menu),
+            Err(NoBox) => {
+                self.state.take_firing_false::<MenuLayer>(&self.view, r);
+                None
+            }
+        };
         self.state.views.menu.set(resolved);
+    }
+
+    /// The menu layer `r` resolved at the cursor: [`NoBox`] when the cursor
+    /// is not in view or the menu has no room beside its row.
+    fn resolve_open_menu(
+        &mut self,
+        r: LayerRef,
+        screen: &ScreenLayout,
+        cursor_cell: Option<(u16, u16)>,
+    ) -> Result<hume_ui::menu::MenuState, NoBox> {
+        // Resolving the anchor takes `&mut self` (it may walk the pane's
+        // display-line map), so it runs before the menu is borrowed.
+        let anchor = focused_cursor(self);
+        let placement = popup_placement(self, screen, cursor_cell, anchor)?;
+        let border = self.state.settings.popup_border;
+        let model = self
+            .state
+            .input
+            .at::<MenuLayer>(r)
+            .expect("`ref_of` named the open menu");
+        let window = hume_ui::menu::menu_window(model.rows.len(), Some(model.selected), placement)?;
+        Ok(hume_ui::menu::resolve_menu(
+            &model.rows[window.range.clone()],
+            &window,
+            border,
+        ))
     }
 }
 

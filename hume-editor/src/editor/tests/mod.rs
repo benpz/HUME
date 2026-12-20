@@ -1349,6 +1349,17 @@ fn seek_to_line(ed: &mut Editor, line: usize) {
     set_cursor(ed, head);
 }
 
+/// Parks the focused pane's view on line 0 without moving the cursor, as
+/// no scroll command does: each one carries the cursor along.
+fn park_view_at_top(ed: &mut Editor) {
+    let pid = ed.view.focused_pane();
+    ed.pane_viewport_mut(pid)
+        .seed_top_for_test(hume_engine::display_lines::DisplayLinePos::new(
+            hume_rope::line::ContentLine::new(0),
+            0,
+        ));
+}
+
 /// `name`'s already-interned `ScopeId`. Panics if a setter hasn't interned
 /// it yet, so a test asserting against the wrong scope name fails loudly
 /// here rather than passing on a coincidental default.

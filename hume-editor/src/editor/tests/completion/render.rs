@@ -4,33 +4,146 @@
 //! full-frame snapshots.
 
 use super::*;
+use crate::editor::settings::CommandCompletion;
 use crate::editor::{commands, cursor};
 use hume_engine::pane::WrapMode;
 use hume_grid::Rect;
 
-// ── Pane-fit clamp: the menu renders clamped, never vanishes ────────────────
+// ── Bounds clamp: the menu fits beside the cursor row, or closes ────────────
 //
 // `MenuOverlay` paints the rect the write side placed, so the write side
-// clamps the box into the pane.
+// clamps the box into the pane area, clear of the cursor row, and closes
+// the session when neither side of that row has room for the box.
 
-#[test]
-fn completion_menu_clamps_to_a_short_pane_instead_of_vanishing() {
-    let mut ed = open_headless(None);
-    ed.feed_key(key('i'));
-    // MAX_MENU_ROWS is 10: 12 items would size an unclamped box to 12
-    // rows (+2 frame), taller than the short pane below.
+/// Opens a completion session with more items than the menu shows:
+/// MAX_MENU_ROWS is 10, so 12 items size the box to 10 rows plus its frame.
+fn open_twelve_item_session(ed: &mut Editor) {
     let labels: Vec<String> = (0..12).map(|i| format!("item{i}")).collect();
     let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
-    open_completion_session(&mut ed, &labels);
+    open_completion_session(ed, &labels);
+}
 
-    frame(&mut ed, 40, 6);
-
+/// The terminal row of the focused pane's cursor in the frame `ctx` holds.
+fn cursor_screen_row(ed: &Editor, ctx: &hume_engine::pipeline::RenderContext) -> u16 {
     let pane_rect = ed.screen_layout().focused_rect(ed.view.focused_layout());
+    let (_, row) = ctx.cursor_content_pos.expect("the cursor is in view");
+    pane_rect.y + row
+}
+
+/// A terminal too short for the menu on either side of the cursor: the
+/// menu shrinks to the room below the cursor row and leaves it visible.
+#[test]
+fn completion_menu_shrinks_on_a_short_terminal_and_leaves_the_cursor_row_visible() {
+    let mut ed = open_headless(None);
+    ed.feed_key(key('i'));
+    open_twelve_item_session(&mut ed);
+
+    let ctx = frame(&mut ed, 40, 6);
+
+    let cursor_row = cursor_screen_row(&ed, &ctx);
     let view = ed.state.views.completion_menu.read();
     let state = view
         .as_ref()
-        .expect("popup must render clamped, not vanish");
-    assert!(state.rect.height <= pane_rect.height);
+        .expect("the menu has room below the cursor row");
+    assert!(!state.rows.is_empty(), "the menu still shows rows");
+    assert!(
+        !(state.rect.y..state.rect.bottom()).contains(&cursor_row),
+        "menu rows {:?} cover the cursor row {cursor_row}",
+        state.rect.y..state.rect.bottom()
+    );
+}
+
+/// A 6-row terminal leaves 5 pane rows. With the cursor on the middle one,
+/// neither side of it has room for a frame around one row, so the session
+/// closes as Esc closes it and the cursor row stays uncovered.
+#[test]
+fn completion_menu_with_no_room_beside_the_cursor_row_closes() {
+    let mut ed = open_headless(None);
+    ed.feed_key(key('i'));
+    ed.feed_key(key_enter());
+    ed.feed_key(key_enter());
+    open_twelve_item_session(&mut ed);
+    assert!(ed.state.input.buffer_completion().is_some(), "sanity: open");
+
+    let ctx = frame(&mut ed, 40, 6);
+
+    assert_eq!(cursor_screen_row(&ed, &ctx), 2, "sanity: the middle row");
+    assert!(ed.state.input.buffer_completion().is_none());
+    assert!(ed.state.views.completion_menu.read().is_none());
+}
+
+/// Two rows above the statusline have no room for the `:` line's menu: the
+/// session closes as Esc closes it.
+#[test]
+fn command_line_menu_with_no_room_above_the_statusline_closes() {
+    let mut ed = open_headless(None);
+    ed.state.settings.command_completion = CommandCompletion::FirstCandidate;
+    command_line(&mut ed, "w");
+    ed.handle_key(key_tab());
+    assert!(
+        ed.state.input.minibuf_completion().is_some(),
+        "sanity: open"
+    );
+
+    frame(&mut ed, 40, 3);
+
+    assert!(ed.state.input.minibuf_completion().is_none());
+    assert!(ed.state.views.minibuf_completion.read().is_none());
+}
+
+/// In the lower of two stacked panes, a menu with no room in its own pane
+/// opens over the pane above instead of over the line being typed.
+#[test]
+fn completion_menu_in_a_short_lower_pane_spills_over_the_pane_above() {
+    let mut ed = open_headless(None);
+    ed.execute_typed("split", None).unwrap();
+    ed.feed_key(key('i'));
+    open_twelve_item_session(&mut ed);
+
+    let ctx = frame(&mut ed, 40, 20);
+
+    let screen = ed.screen_layout();
+    let pane_rect = screen.focused_rect(ed.view.focused_layout());
+    let pane_area = screen.pane_area();
+    let cursor_row = cursor_screen_row(&ed, &ctx);
+    let view = ed.state.views.completion_menu.read();
+    let rect = view.as_ref().expect("the menu is open").rect;
+    assert!(
+        rect.y < pane_rect.y,
+        "menu top {} is below the focused pane's top {}",
+        rect.y,
+        pane_rect.y
+    );
+    assert!(rect.y >= pane_area.y && rect.bottom() <= pane_area.bottom());
+    assert!(
+        !(rect.y..rect.bottom()).contains(&cursor_row),
+        "menu rows {:?} cover the cursor row {cursor_row}",
+        rect.y..rect.bottom()
+    );
+}
+
+/// In an unwrapped pane, a token longer than the pane scrolls its own start
+/// out of view to the left. The menu anchored there cannot be drawn, so the
+/// session closes as Esc closes it.
+#[test]
+fn completion_menu_whose_anchor_scrolls_out_of_view_closes() {
+    let mut ed = open_headless(None);
+    pin_no_wrap(&mut ed);
+    ed.feed_key(key('i'));
+    let token = "x".repeat(50);
+    type_chars(&mut ed, &token);
+    open_completion_session(&mut ed, &[&format!("{token}yz")]);
+    assert!(ed.state.input.buffer_completion().is_some(), "sanity: open");
+
+    frame(&mut ed, 40, 10);
+
+    let pid = ed.view.focused_pane();
+    assert!(
+        ed.pane_viewport(pid).horizontal_offset().get() > 0,
+        "premise: the view scrolled right, past the token's start"
+    );
+    assert!(ed.state.input.buffer_completion().is_none());
+    assert!(ed.state.views.completion_menu.read().is_none());
 }
 
 #[test]

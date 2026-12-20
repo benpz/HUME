@@ -15,6 +15,7 @@ use hume_core::{BindMode, BufferId, PaneId, Severity};
 use hume_engine::pipeline::{EngineView, ScreenLayout};
 use hume_engine::theme::Theme;
 use hume_engine::types::EditorMode;
+use hume_rope::cluster::ClusterStart;
 use hume_ui::popup::SideSlot;
 
 use super::super::completion::{
@@ -27,7 +28,7 @@ use super::super::popup_syntax::Markup;
 use super::super::syntax::GrammarLoads;
 use super::super::{Editor, EditorState};
 use super::paste::PastedText;
-use super::placement::popup_placement;
+use super::placement::{NoBox, popup_placement};
 use super::popup::{boxed_popup_rows, half_page_key, scroll_box};
 use super::stack::{
     InputEvent, Layer, LayerHandler, LayerRef, PasteHandler, PopupEviction, Removal, RemovalScope,
@@ -206,6 +207,10 @@ impl Layer for MinibufCompletionLayer {
     }
 }
 
+/// The Insert-mode completion menu and the documentation box beside it,
+/// when it shows one.
+type CompletionOverlays = (hume_ui::menu::MenuState, Option<hume_ui::popup::PopupState>);
+
 impl Editor {
     /// Write the Insert-mode completion menu into the shared `MenuState`
     /// slot: same widget as [`Self::sync_menu_view`] (unwrapped rows,
@@ -218,6 +223,8 @@ impl Editor {
     /// Called every frame from `prepare_frame`'s overlay sync after its
     /// scroll step, with the frame's layout and the cursor cell that step
     /// resolved, same as [`Self::sync_popup_view`]/[`Self::sync_menu_view`].
+    /// A session whose menu cannot be drawn ([`NoBox`]) is dismissed, as Esc
+    /// dismisses it.
     pub(in crate::editor) fn sync_completion_menu_view(
         &mut self,
         screen: &ScreenLayout,
@@ -229,55 +236,69 @@ impl Editor {
         }
         let (menu, doc) = self
             .resolve_completion_overlays(screen, cursor_cell)
+            .transpose()
+            .unwrap_or_else(|NoBox| {
+                self.state.dismiss_completion(&self.view);
+                None
+            })
             .unzip();
         self.state.views.completion_doc.set(doc.flatten());
         self.state.views.completion_menu.set(menu);
     }
 
     /// The Insert-mode completion menu and its documentation box resolved
-    /// against the focused pane's current rect and viewport: what a frame
-    /// paints and what Ctrl-d/Ctrl-u page the box against. The box places
+    /// against the current layout and the focused pane's viewport: what a
+    /// frame paints and what Ctrl-d/Ctrl-u page the box against. The box places
     /// the model the settle pass brought up to the selection
     /// ([`EditorState::sync_completion_doc_model`]), and every key is
     /// followed by a settle, so paging after a selection move pages the new
-    /// candidate's documentation. `None` with no session open or its anchor
-    /// out of view. `screen` and `cursor_cell` are [`popup_placement`]'s.
+    /// candidate's documentation. `None` with no session open, nothing
+    /// ranked, or the text changed since ranking, [`NoBox`] when the menu
+    /// cannot be drawn. `screen` and `cursor_cell` are [`popup_placement`]'s.
     fn resolve_completion_overlays(
         &mut self,
         screen: &ScreenLayout,
         cursor_cell: Option<(u16, u16)>,
-    ) -> Option<(hume_ui::menu::MenuState, Option<hume_ui::popup::PopupState>)> {
+    ) -> Option<Result<CompletionOverlays, NoBox>> {
         // The menu anchor is ranked against one text and reads as absent
         // once the text moves, until the next settle-time
         // `reconcile_completion` pass re-ranks (`event/pump.rs`). A pane
         // switch can leave the session on a buffer that isn't the one on
         // screen in that same window; the buffer check below covers it.
-        //
-        // Sequential borrows of `self.state.input`: the session's shared
-        // borrow has to end before `popup_placement` takes `&mut self`.
-        //
+        let (_, bid) = self.state.input.completion_owner()?;
+        let session = self.state.input.buffer_completion()?;
+        let anchor = session.menu_anchor(self.state.buffers.get(bid).text())?;
+        Some(self.place_completion_overlays(screen, cursor_cell, anchor))
+    }
+
+    /// [`Self::resolve_completion_overlays`] for an open session whose menu
+    /// is anchored at `anchor`.
+    fn place_completion_overlays(
+        &mut self,
+        screen: &ScreenLayout,
+        cursor_cell: Option<(u16, u16)>,
+        anchor: ClusterStart,
+    ) -> Result<CompletionOverlays, NoBox> {
         // With `completion-docs` on, the rows leave `detail` to the box, and
         // keep it when the box finds no room beside the narrower menu.
         let border = self.state.settings.popup_border;
         let completion_docs = self.state.settings.completion_docs;
-        let (_, bid) = self.state.input.completion_owner()?;
-        let session = self.state.input.buffer_completion()?;
-        let anchor = session.menu_anchor(self.state.buffers.get(bid).text())?;
         let placement = popup_placement(self, screen, cursor_cell, anchor)?;
 
-        let session = self.state.input.buffer_completion()?;
+        let session = self
+            .state
+            .input
+            .buffer_completion()
+            .expect("the session that named `anchor` is open");
+        let window =
+            hume_ui::menu::menu_window(session.len(), Some(session.selected()), placement)?;
         let menu = |with_detail| {
-            let window = hume_ui::menu::menu_window(
-                session.len(),
-                Some(session.selected()),
-                placement.pane_rect,
-            );
             let rows = session.rows_in(window.range.clone(), with_detail);
-            hume_ui::menu::resolve_menu(&rows, window, placement, border)
+            hume_ui::menu::resolve_menu(&rows, &window, border)
         };
         let (menu, slot) = if completion_docs {
             let lean = menu(false);
-            match hume_ui::popup::side_slot(lean.rect, placement.anchor.1, placement.pane_rect) {
+            match hume_ui::popup::side_slot(lean.rect, placement.anchor.1, placement.bounds) {
                 Some(slot) => (lean, Some(slot)),
                 None => (menu(true), None),
             }
@@ -290,7 +311,7 @@ impl Editor {
         } else {
             None
         };
-        Some((menu, doc))
+        Ok((menu, doc))
     }
 
     /// The documentation box in `slot` for the selected item, as its model
@@ -451,6 +472,7 @@ fn completion_input_buffer(ed: &mut Editor, r: LayerRef, ev: InputEvent) {
             let screen = ed.state.screen_layout(&ed.view);
             let rows = ed
                 .resolve_completion_overlays(&screen, None)
+                .and_then(Result::ok)
                 .and_then(|(_, doc)| doc)
                 .as_ref()
                 .map(boxed_popup_rows);

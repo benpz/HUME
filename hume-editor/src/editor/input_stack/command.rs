@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use hume_engine::pipeline::ScreenLayout;
 use hume_engine::types::EditorMode;
-use hume_ui::menu::MenuRow;
+use hume_ui::menu::{MenuRow, MenuState};
 
 use super::super::completion::CommandLineHelp;
 use super::super::dispatch::unknown_command_text;
@@ -14,6 +14,7 @@ use super::super::minibuf::{self, MiniBuffer, MiniBufferEvent, MinibufView, Prom
 use super::super::registry::{Takes, TypedBody};
 use super::super::replay::WaitingInput;
 use super::super::{Editor, commands};
+use super::placement::NoBox;
 use super::stack::{InputEvent, Layer, LayerHandler, LayerRef, PasteHandler};
 
 pub(in crate::editor) struct CommandLayer {
@@ -68,6 +69,8 @@ impl Editor {
     /// line in the statusline row rather than a buffer cursor, over any
     /// bottom band. A `Buffer`-target session renders through
     /// [`Self::sync_completion_menu_view`] instead, into its own slot.
+    /// A session whose menu cannot be drawn ([`NoBox`]) is dismissed, as Esc
+    /// dismisses it; the live help only goes undrawn.
     ///
     /// Called from `prepare_frame`'s overlay-sync step with the frame's
     /// layout and the minibuffer view it resolved, unlike its
@@ -76,21 +79,24 @@ impl Editor {
     ///
     /// [`EditorState::command_line_help`]: super::super::EditorState::command_line_help
     pub(in crate::editor) fn sync_command_line_views(
-        &self,
+        &mut self,
         screen: &ScreenLayout,
         minibuf: Option<&MinibufView>,
     ) {
         let area = screen.area_above_statusline();
         let border = self.state.settings.popup_border;
         // Anchoring at the statusline row, one past `area`'s bottom, is what
-        // drives `resolve_popup_geometry` into its flip-above branch
-        // (`space_below` saturates to 0 there), landing the box on the rows
-        // just above the command line. The -1 pulls the frame left so the
-        // box's first text column sits under the line's byte `anchor`.
-        let placement = |anchor: usize| {
-            Some(hume_ui::popup::PopupPlacement {
-                anchor: (minibuf?.x_at(anchor).saturating_sub(1), area.bottom()),
-                pane_rect: area,
+        // places the box above it (the room below saturates to 0 there),
+        // landing it on the rows just above the command line. The -1 pulls
+        // the frame left so the box's first text column sits under the
+        // line's byte `anchor`.
+        let placement = |anchor: usize| -> Result<hume_ui::popup::PopupPlacement, NoBox> {
+            Ok(hume_ui::popup::PopupPlacement {
+                anchor: (
+                    minibuf.ok_or(NoBox)?.x_at(anchor).saturating_sub(1),
+                    area.bottom(),
+                ),
+                bounds: area,
                 content_width: area.width,
             })
         };
@@ -99,13 +105,11 @@ impl Editor {
         let menu = |anchor: usize,
                     total: usize,
                     selected: Option<usize>,
-                    rows_in: &dyn Fn(Range<usize>) -> Vec<MenuRow>| {
-            let placement = placement(anchor)?;
-            let window = hume_ui::menu::menu_window(total, selected, area);
+                    rows_in: &dyn Fn(Range<usize>) -> Vec<MenuRow>|
+         -> Result<MenuState, NoBox> {
+            let window = hume_ui::menu::menu_window(total, selected, placement(anchor)?)?;
             let rows = rows_in(window.range.clone());
-            Some(hume_ui::menu::resolve_menu(
-                &rows, window, placement, border,
-            ))
+            Ok(hume_ui::menu::resolve_menu(&rows, &window, border))
         };
         let session_menu = self.state.input.minibuf_completion().and_then(|session| {
             let anchor = session.menu_anchor_byte()?;
@@ -114,11 +118,15 @@ impl Editor {
             }))
         });
         let (menu_view, help_view) = match session_menu {
-            Some(view) => (view, None),
+            Some(Ok(view)) => (Some(view), None),
+            Some(Err(NoBox)) => {
+                self.state.dismiss_completion(&self.view);
+                (None, None)
+            }
             None => match self.state.command_line_help() {
                 Some(CommandLineHelp::Menu { anchor, rows }) => {
                     let view = menu(anchor, rows.len(), None, &|range| rows[range].to_vec());
-                    (view, None)
+                    (view.ok(), None)
                 }
                 Some(CommandLineHelp::Command {
                     usage,
@@ -138,8 +146,8 @@ impl Editor {
                         text.push_str(&rest.join("\n"));
                     }
                     let content = hume_ui::popup::PopupContent::plain(&text);
-                    let view = placement(0).map(|placement| {
-                        hume_ui::popup::resolve_popup(&content, placement, 0, border)
+                    let view = placement(0).ok().and_then(|placement| {
+                        hume_ui::popup::resolve_popup(&content, placement, 0, border).ok()
                     });
                     (None, view)
                 }

@@ -110,11 +110,11 @@ impl EditorState {
             hume_core::PopupLayout::Cursor => ResolvedPopupLayout::Cursor,
             hume_core::PopupLayout::Docked => ResolvedPopupLayout::Docked,
             hume_core::PopupLayout::Fit => {
-                let bounds = FocusedBox::new(self, view, &base);
+                let focused = FocusedBox::new(self, view, &base);
                 if hume_ui::popup::fits_cursor_box(
                     popup.content(),
-                    bounds.pane_rect.height,
-                    bounds.content_width(),
+                    focused.bounds.height,
+                    focused.content_width(),
                 ) {
                     ResolvedPopupLayout::Cursor
                 } else {

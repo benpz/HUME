@@ -745,8 +745,9 @@ impl EditorState {
 
     /// Takes `r`'s layer by value and fires its callback with `#f`: the
     /// self-replace path of `show_menu`/`show_drawer_list`, so the outgoing
-    /// owner learns its widget is gone, and the drawer's `Esc` arm. An
-    /// explicit `close-*!` stays silent by going through [`Self::retire`].
+    /// owner learns its widget is gone, the drawer's `Esc` arm, and a menu a
+    /// frame cannot draw. An explicit `close-*!` stays silent by going
+    /// through [`Self::retire`].
     pub(in crate::editor) fn take_firing_false<L: FiresFalseOnReplace>(
         &mut self,
         view: &EngineView,

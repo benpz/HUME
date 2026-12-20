@@ -181,6 +181,50 @@ fn esc_calls_back_with_false() {
     assert!(ed.state.input.menu().is_none());
 }
 
+/// A 6-row terminal leaves 5 pane rows. With the cursor on the middle one,
+/// neither side of it has room for a frame around one row, so the menu
+/// closes as Esc closes it and calls back with `#f`.
+#[test]
+fn menu_with_no_room_beside_the_cursor_row_calls_back_with_false() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ed = editor_from("a\nb\n-[c]>\nd\ne\n");
+    arm_three_items(&mut ed, tmp.path());
+    ed.settle();
+    assert!(ed.state.input.menu().is_some(), "sanity: open");
+
+    frame(&mut ed, 40, 6);
+    ed.settle();
+
+    assert!(ed.state.input.menu().is_none());
+    assert!(ed.state.views.menu.read().is_none());
+    assert_eq!(ed.state.status_msg.text().unwrap().to_owned(), "#f");
+}
+
+/// A view parked away from the cursor leaves the menu's anchor off screen:
+/// the menu closes as Esc closes it and calls back with `#f`.
+#[test]
+fn menu_with_the_cursor_off_screen_calls_back_with_false() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ed = unwrapped_editor(&numbered_lines(60), 0);
+    seek_to_line(&mut ed, 40);
+    arm_three_items(&mut ed, tmp.path());
+    ed.settle();
+    frame(&mut ed, 80, 20);
+    assert!(ed.state.views.menu.read().is_some(), "sanity: drawn");
+
+    park_view_at_top(&mut ed);
+    let ctx = frame(&mut ed, 80, 20);
+    ed.settle();
+
+    assert!(
+        ctx.cursor_content_pos.is_none(),
+        "premise: the cursor is off screen"
+    );
+    assert!(ed.state.input.menu().is_none());
+    assert!(ed.state.views.menu.read().is_none());
+    assert_eq!(ed.state.status_msg.text().unwrap().to_owned(), "#f");
+}
+
 #[test]
 fn selection_clamps_at_the_top() {
     let tmp = tempfile::tempdir().unwrap();

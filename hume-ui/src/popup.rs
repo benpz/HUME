@@ -3,10 +3,15 @@
 //! menu and minibuffer `:` completion.
 //!
 //! Geometry rules:
+//! - A box stays inside its `bounds`: for a box anchored in a buffer, every
+//!   pane, so it may cover the panes beside the one it is anchored in.
 //! - Preferred placement: below-right of the anchor cell. Flip above when the
 //!   space below is smaller than the content and the space above is larger.
-//! - Clamp horizontally to the pane's right edge.
-//! - Max width `min(120, pane_width - 4)`, max height a third of the pane.
+//!   The box shrinks to the room on the side it takes and never covers the
+//!   anchor row. When neither side has room for a frame around one row,
+//!   there is no box ([`NoRoom`]) and the caller closes what it shows.
+//! - Clamp horizontally to the right edge of `bounds`.
+//! - Max width `min(120, pane_width - 4)`, max height a third of `bounds`.
 //!   Taller content scrolls; [`fits_cursor_box`] tells a caller when to dock
 //!   it instead.
 //! - 1-cell frame themed `ui.popup` (`ui.menu` for menus), box-drawn when
@@ -15,12 +20,11 @@
 //!   than below or above an anchor cell.
 //!
 //! [`resolve_popup`]/[`resolve_menu`]/[`resolve_band`] resolve geometry and
-//! the scroll window every frame, against the focused pane's current rect, so
+//! the scroll window every frame, against the current layout, so
 //! a resize or scroll never leaves them stale. For a menu, [`menu_window`]
 //! picks the window from counts alone and the caller materializes only those
 //! rows, so width is measured over visible rows only. `PopupOverlay`,
-//! `MenuOverlay` and `PopupBandWidget::render` paint the resolved result,
-//! clipped defensively to `pane_rect`.
+//! `MenuOverlay` and `PopupBandWidget::render` paint the resolved result.
 //!
 //! [`resolve_menu`]: crate::menu::resolve_menu
 //! [`menu_window`]: crate::menu::menu_window
@@ -398,55 +402,65 @@ impl ChromeProvider for PopupBandWidget {
 }
 
 /// Where a cursor-anchored box sits: the anchor cell (absolute screen
-/// coords), the pane it must stay inside, and that pane's text-column
+/// coords), the area it must stay inside, and the anchor pane's text-column
 /// budget. Three facts about the cursor, no per-widget size cap here: a
-/// popup wraps to ⅓ pane height and `MAX_POPUP_WIDTH`, a menu doesn't wrap
+/// popup wraps to ⅓ of `bounds`' height and `MAX_POPUP_WIDTH`, a menu doesn't wrap
 /// at all and uses `MAX_MENU_ROWS` instead, so folding either onto this
 /// shared value would leave the other caller discarding it.
 #[derive(Clone, Copy)]
 pub struct PopupPlacement {
     pub anchor: (u16, u16),
-    pub pane_rect: Rect,
+    /// The area the box stays inside. A box anchored in a buffer may cover
+    /// every pane, not only the one it is anchored in.
+    pub bounds: Rect,
     pub content_width: u16,
 }
 
 /// Resolve a cursor-anchored popup's content + position for this frame.
 /// `scroll` is the model's raw scroll value; the result clamps it to the
-/// resolved content height and windows its lines down to it.
+/// resolved content height and windows its lines down to it. [`NoRoom`]
+/// when neither side of the anchor row has room for the box.
 pub fn resolve_popup(
     content: &PopupContent,
     placement: PopupPlacement,
     scroll: usize,
     border: bool,
-) -> PopupState {
+) -> Result<PopupState, NoRoom> {
     let (max_width, max_height) =
-        cursor_box_limits(placement.pane_rect.height, placement.content_width);
+        cursor_box_limits(placement.bounds.height, placement.content_width);
 
     let wrapped = content.wrapped(max_width);
     let total_rows = wrapped.lines.len();
     let (outer_w, outer_h) =
         super::menu_box::outer_dims_from_width(wrapped.inner_width, total_rows, max_height);
-    let (x, y, outer_w, outer_h) =
-        resolve_popup_geometry(outer_w, outer_h, placement.anchor, placement.pane_rect);
-    wrapped.popup_state(Rect::new(x, y, outer_w, outer_h), scroll, border)
+    let (anchor_x, anchor_y) = placement.anchor;
+    let (y, outer_h) = vertical_slot(outer_h, anchor_y, placement.bounds)?;
+    let (x, outer_w) = horizontal_slot(outer_w, anchor_x, placement.bounds);
+    Ok(wrapped.popup_state(Rect::new(x, y, outer_w, outer_h), scroll, border))
 }
 
-/// A cursor box's wrap width and most content rows, in a pane
-/// `pane_height` rows tall with `content_width` text columns. The frame's
-/// cells are reserved on each axis, so content and border together fit
-/// inside the envelope.
-fn cursor_box_limits(pane_height: u16, content_width: u16) -> (u16, u16) {
+/// A cursor box's wrap width and most content rows, in bounds
+/// `bounds_height` rows tall, anchored in a pane with `content_width` text
+/// columns. The frame's cells are reserved on each axis, so content and
+/// border together fit inside the envelope. Whenever either side of the
+/// anchor row has room for a box, a third of the height fits on the
+/// roomier side.
+fn cursor_box_limits(bounds_height: u16, content_width: u16) -> (u16, u16) {
     let wrap_width = MAX_POPUP_WIDTH
         .min(content_width.saturating_sub(4))
         .saturating_sub(FRAME_CELLS);
-    let max_rows = (pane_height / 3).max(1).saturating_sub(FRAME_CELLS).max(1);
+    let max_rows = (bounds_height / 3)
+        .max(1)
+        .saturating_sub(FRAME_CELLS)
+        .max(1);
     (wrap_width, max_rows)
 }
 
-/// Whether [`resolve_popup`] shows all of `content` in a pane `pane_height`
-/// rows tall with `content_width` text columns, without scrolling.
-pub fn fits_cursor_box(content: &PopupContent, pane_height: u16, content_width: u16) -> bool {
-    let (wrap_width, max_rows) = cursor_box_limits(pane_height, content_width);
+/// Whether [`resolve_popup`] shows all of `content` in bounds
+/// `bounds_height` rows tall, anchored in a pane with `content_width` text
+/// columns, without scrolling.
+pub fn fits_cursor_box(content: &PopupContent, bounds_height: u16, content_width: u16) -> bool {
+    let (wrap_width, max_rows) = cursor_box_limits(bounds_height, content_width);
     content.row_count(wrap_width) <= usize::from(max_rows)
 }
 
@@ -465,16 +479,16 @@ pub struct SideSlot {
 }
 
 /// Room for a popup beside `beside`, another box's outer rect in
-/// `pane_rect` (the completion menu's): to its right when at least
+/// `bounds` (the completion menu's): to its right when at least
 /// `MIN_SIDE_POPUP_WIDTH` cells fit there, else to its left, else `None`.
-/// It may grow to the taller of `beside` and a third of the pane, away from
+/// It may grow to the taller of `beside` and a third of `bounds`, away from
 /// `anchor_row`, the row `beside` was placed against: below it, its top
-/// edge is level with `beside`'s and it stops at the pane's bottom; above
-/// it, its bottom edge is, and it stops at the pane's top. Either way it
+/// edge is level with `beside`'s and it stops at the bottom of `bounds`;
+/// above it, its bottom edge is, and it stops at the top. Either way it
 /// never covers the anchor row. `None` too when that leaves no content row.
-pub fn side_slot(beside: Rect, anchor_row: u16, pane_rect: Rect) -> Option<SideSlot> {
-    let room_right = pane_rect.right().saturating_sub(beside.right());
-    let room_left = beside.x.saturating_sub(pane_rect.x);
+pub fn side_slot(beside: Rect, anchor_row: u16, bounds: Rect) -> Option<SideSlot> {
+    let room_right = bounds.right().saturating_sub(beside.right());
+    let room_left = beside.x.saturating_sub(bounds.x);
     let (room, right) = if room_right >= MIN_SIDE_POPUP_WIDTH {
         (room_right, true)
     } else if room_left >= MIN_SIDE_POPUP_WIDTH {
@@ -484,11 +498,11 @@ pub fn side_slot(beside: Rect, anchor_row: u16, pane_rect: Rect) -> Option<SideS
     };
     let above = beside.bottom() <= anchor_row;
     let vertical_room = if above {
-        beside.bottom().saturating_sub(pane_rect.y)
+        beside.bottom().saturating_sub(bounds.y)
     } else {
-        pane_rect.bottom().saturating_sub(beside.y)
+        bounds.bottom().saturating_sub(beside.y)
     };
-    let max_outer_h = beside.height.max(pane_rect.height / 3).min(vertical_room);
+    let max_outer_h = beside.height.max(bounds.height / 3).min(vertical_room);
     if inner_rows(max_outer_h) == 0 {
         return None;
     }
@@ -563,55 +577,45 @@ pub fn resolve_band(
     }
 }
 
-/// Resolve the top-left corner and clamped size for a `width` × `height` box
-/// (the outer footprint, including any frame) anchored near `anchor`
-/// (cursor cell, absolute screen coords) within `pane_rect`. Callers pass
-/// their content size plus the 2-cell frame reserved for the border.
-///
-/// `width`/`height` are clamped to `pane_rect`'s size before the position is
-/// resolved, so the returned box always fits inside the pane. Callers must
-/// use the returned size, not their original request, when painting.
-/// `PopupOverlay`'s bounds check is a defensive backstop, not a substitute
-/// for this: without the clamp, a box wider or taller than the pane can
-/// never satisfy that check, and the whole popup is not drawn, with no error.
-pub(crate) fn resolve_popup_geometry(
-    width: u16,
+/// The left column and width of a `width`-column box against an anchor in
+/// column `anchor_x`: the box starts at the anchor, shifted left as far as
+/// it must to stay inside `bounds`, and no wider than `bounds`.
+pub(crate) fn horizontal_slot(width: u16, anchor_x: u16, bounds: Rect) -> (u16, u16) {
+    let width = width.min(bounds.width);
+    let x = anchor_x
+        .max(bounds.x)
+        .min(bounds.right().saturating_sub(width));
+    (x, width)
+}
+
+/// A cursor-anchored box has no room: neither side of its anchor row holds
+/// a frame around one row. The anchor row is never covered, so the caller
+/// closes the box instead of drawing it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoRoom;
+
+/// The top row and height of a `height`-row box against an anchor on row
+/// `anchor_y` inside `bounds`: below the anchor when it fits there or there
+/// is at least as much room below as above, else above. The height shrinks
+/// to the room on the chosen side, so the box never covers the anchor row.
+/// [`NoRoom`] when neither side has `FRAME_CELLS + 1` rows, whatever
+/// `height` asks for.
+pub(crate) fn vertical_slot(
     height: u16,
-    anchor: (u16, u16),
-    pane_rect: Rect,
-) -> (u16, u16, u16, u16) {
-    let (width, height) = clamp_size_to_pane(width, height, pane_rect);
-    let (anchor_x, anchor_y) = anchor;
-    let space_below = pane_rect.bottom().saturating_sub(anchor_y + 1);
-    let space_above = anchor_y.saturating_sub(pane_rect.y);
-
-    let y = if space_below >= height || space_below >= space_above {
-        anchor_y + 1
+    anchor_y: u16,
+    bounds: Rect,
+) -> Result<(u16, u16), NoRoom> {
+    let below = bounds.bottom().saturating_sub(anchor_y + 1);
+    let above = anchor_y.saturating_sub(bounds.y);
+    if below.max(above) < FRAME_CELLS + 1 {
+        return Err(NoRoom);
+    }
+    Ok(if below >= height || below >= above {
+        (anchor_y + 1, height.min(below))
     } else {
-        anchor_y.saturating_sub(height)
-    };
-    let y = y
-        .max(pane_rect.y)
-        .min(pane_rect.bottom().saturating_sub(height));
-
-    let x = clamp_x_to_pane(anchor_x, width, pane_rect);
-
-    (x, y, width, height)
-}
-
-/// Clamp `width`×`height` to fit inside `pane_rect`: the size half of a
-/// box-in-pane placement.
-fn clamp_size_to_pane(width: u16, height: u16, pane_rect: Rect) -> (u16, u16) {
-    (width.min(pane_rect.width), height.min(pane_rect.height))
-}
-
-/// Clamp `x` so a `width`-wide box starting there never crosses `pane_rect`'s
-/// left or right edge: the horizontal-position half of a box-in-pane
-/// placement, split out from [`resolve_popup_geometry`] so its vertical
-/// counterpart isn't tangled up with this axis.
-fn clamp_x_to_pane(x: u16, width: u16, pane_rect: Rect) -> u16 {
-    x.max(pane_rect.x)
-        .min(pane_rect.right().saturating_sub(width))
+        let height = height.min(above);
+        (anchor_y - height, height)
+    })
 }
 
 /// One wrapped popup row's content, as contiguous same-style runs: the

@@ -933,6 +933,8 @@ A key the `keymap` leaves unbound edits the query: a plain character types into 
 - `'bottom` docks above the statusline.
 - `'fit` floats near the cursor while all of the text fits there, and docks otherwise, decided again whenever the screen changes.
 
+A popup floating near the cursor never covers the cursor's line: when neither the rows above nor the rows below it have room for one line of text, or the cursor is scrolled out of view, the popup closes.
+
 Its `#:kind` sets how long it lives:
 
 - `'sticky` (default) closes as soon as you leave the mode you opened it in.
@@ -940,7 +942,7 @@ Its `#:kind` sets how long it lives:
 
 ### Menus
 
-`show-menu!` raises on an empty list, on a row whose spans don't fit its text, and on a row naming a scope new to the session at the limit. It returns `#f` when the editor is not in Normal or Extend mode, or moved on before the call landed. When a `#:repeatable` command opened it, `.` repeats the choice without opening it; see [Pickers and dot-repeat](../writing-plugins/input.md#pickers-and-dot-repeat).
+`show-menu!` raises on an empty list, on a row whose spans don't fit its text, and on a row naming a scope new to the session at the limit. It returns `#f` when the editor is not in Normal or Extend mode, or moved on before the call landed. A menu never covers the cursor's line: when neither the rows above nor the rows below it have room for one row, or the cursor is scrolled out of view, the menu closes as if dismissed and `callback` gets `#f`. When a `#:repeatable` command opened it, `.` repeats the choice without opening it; see [Pickers and dot-repeat](../writing-plugins/input.md#pickers-and-dot-repeat).
 
 ### Row display
 
