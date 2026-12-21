@@ -244,12 +244,14 @@ pub(in crate::editor) enum EditorEvent {
 #[derive(Debug)]
 pub(in crate::editor) enum HeldEvent {
     /// Fires before a write to the buffer's own file, with the write parked
-    /// until every handler is done (`before_save`). A handler taking
-    /// `(pane)` is done when it returns; one taking `(pane done)` is done
-    /// when it calls `(done)`. Not raised for a write that cannot reach
-    /// the buffer's own file. `target` carries the pane that asked for the
-    /// write when it still shows the buffer as the event is raised, and no
-    /// pane otherwise (`:wa` on a buffer it is not showing).
+    /// until every handler is done (`before_save`). A handler taking one
+    /// argument is done when it returns; one that also takes `done` is done
+    /// when it calls `(done)`. Not raised for a write that cannot reach the
+    /// buffer's own file. `target` carries the pane that asked for the write
+    /// when it still shows the buffer as the event is raised, and no pane
+    /// otherwise (`:wa` on a buffer it is not showing): the handler's first
+    /// argument is a pane value in the first case and a buffer value in the
+    /// second.
     OnBeforeBufferSave { target: BufferTarget },
 }
 
@@ -257,8 +259,8 @@ impl HeldEvent {
     /// The args each handler gets ahead of `done`.
     pub(in crate::editor) fn into_script_args(self) -> Vec<ScriptValue> {
         match self {
-            HeldEvent::OnBeforeBufferSave { target } => vec![match target.pane() {
-                Some(pane) => ScriptValue::Pane(PaneRef::new(target.buffer(), pane)),
+            HeldEvent::OnBeforeBufferSave { target } => vec![match target.pane_ref() {
+                Some(pane) => ScriptValue::Pane(pane),
                 None => ScriptValue::Buffer(target.buffer()),
             }],
         }

@@ -534,6 +534,22 @@ fn host_in(dirs: &Dirs) -> (SchemeHost, TestClock) {
     (host, clock)
 }
 
+/// A host with HUME's libraries and none of the tests', which has loaded
+/// the runtime files the repository ships, in the order startup loads them.
+fn shipped_host() -> SchemeHost {
+    let dirs = Dirs {
+        runtime: Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("../runtime")),
+        ..Dirs::none()
+    };
+    let mut host = SchemeHost::new(TestClock::new(), &dirs, &hume_core::OsWait::default());
+    let mut editor = crate::testing::recording_host::RecordingHost::new();
+    for file in runtime_files() {
+        host.eval_runtime(file, 10_000, &mut editor)
+            .unwrap_or_else(|error| panic!("{file:?}: {}", error.message));
+    }
+    host
+}
+
 /// What `read` makes of the value of `source`, run as the user's code.
 fn value_of<R>(host: &mut SchemeHost, source: &str, read: impl FnOnce(&Heap, Value) -> R) -> R {
     let rooted = host

@@ -918,6 +918,35 @@ fn top_carries_the_contributing_source_name() {
     assert_eq!(status(&ed), "test-source");
 }
 
+/// An item's kind reads as its LSP number and its detail as a string, each
+/// `#f` on an item that has none.
+#[test]
+fn top_carries_the_kind_number_and_the_detail_or_false() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ed = editor_from("-[a]>bcdef\n");
+    insert_with_script(
+        &mut ed,
+        tmp.path(),
+        &format!(
+            "{}\n{}",
+            completion_source(
+                "test-source",
+                r#"(list (hashmap (make-default-comparator) "label" "alpha" "kind" 3 "detail" "fn alpha()")
+                         (hashmap (make-default-comparator) "label" "beta"))"#,
+                ""
+            ),
+            r#"(define-command! "top" "" (lambda ()
+                 (log! 'info (text-of (map (lambda (item)
+                                             (list (hashmap-ref item 'label)
+                                                   (hashmap-ref item 'kind)
+                                                   (hashmap-ref item 'detail)))
+                                           (completion-top 2))))))"#
+        ),
+    );
+    ed.execute_keymap_command("top", Count::UNTYPED, false);
+    assert_eq!(status(&ed), r#"(("alpha" 3 "fn alpha()") ("beta" #f #f))"#);
+}
+
 /// A trigger char invokes the `Buffer` source registered under its name
 /// (via `set-completion-triggers!`) into the open session. The other
 /// source's token does not include the typed char, so its answer is dropped;

@@ -36,10 +36,10 @@
     (hash "start" (hash "line" (hashmap-ref range 'start-line) "character" 0)
           "end" (hash "line" (hashmap-ref range 'end-line) "character" 0))))
 
-;; A pane showing `pane`'s buffer, or #f when none does or the buffer has closed.
-(define (lsp/resolve-pane pane)
-  (and (buffer-live? pane)
-       (let ((panes (buffer-panes pane)))
+;; A pane showing `buffer`, or #f when none does or the buffer has closed.
+(define (lsp/resolve-pane buffer)
+  (and (buffer-live? buffer)
+       (let ((panes (buffer-panes buffer)))
          (if (null? panes) #f (car panes)))))
 
 ;; `answers` pairs each range of a round with its results. See docs/decorations.md, "Inlay hints".
@@ -73,7 +73,7 @@
         (lsp/set-round-hints! pane (map cons ranges results))))
     (hash 'supersede lsp/inlay-batch)))
 
-;; `pane` is any pane of the buffer. See docs/decorations.md, "Inlay hints".
+;; `pane` is any pane of the buffer, or its buffer value. See docs/decorations.md, "Inlay hints".
 (define lsp/request-hints
   (debounce-by 200
     (lambda (pane)

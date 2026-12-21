@@ -151,10 +151,8 @@ fn editor_from_kitty(input: &str) -> Editor {
     ed
 }
 
-/// `ed`'s focused pane, as the `BufferTarget` a `%call-native!`/builtin call
-/// site (`run_command_sync`, a direct builtin call) now takes in place of a
-/// bare `BufferId`: the test-harness counterpart of what dispatch injects
-/// for a real keypress.
+/// `ed`'s focused pane paired with the buffer it shows: the pane a test
+/// hands a command or a pane-taking host call, as dispatch does for a key.
 fn focused_pane(ed: &Editor) -> hume_core::PaneRef {
     hume_core::PaneRef::new(ed.focused_buffer_id(), ed.view.focused_pane())
 }

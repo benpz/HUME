@@ -41,9 +41,9 @@
 ;; fixed global defaults. This treats '-' as a word character in CSS-family
 ;; buffers, so `w`/`b`/`mm`/`*` see "foo-bar" as one word instead of three.
 ;; (register-hook! 'on-language-set
-;;   (lambda (pane lang)
+;;   (lambda (buffer lang)
 ;;     (when (member lang '("css" "scss" "less"))
-;;       (set-buffer-option! pane "word-chars" "-"))))
+;;       (set-buffer-option! buffer "word-chars" "-"))))
 
 ;; Sessions: quitting saves your open files and layout, and starting `hume`
 ;; with no files brings them back. One session per git repository, or per

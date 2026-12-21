@@ -45,7 +45,7 @@ When several lists are set for a language:
 - A `set-default-language-servers!` list applies only while nobody has set a `set-language-servers!` list.
 - `#f` clears only the caller's own list, so the next lower one applies again.
 
-Registrations and lists apply once the code that made them finishes, but `lsp-server-registered?` and `lsp-language-servers` already see the ones made earlier in the same run. A run is everything one event starts: see [File locks](libraries.md#file-locks).
+Registrations and lists apply once the code that made them finishes, but `lsp-server-registered?` and `lsp-language-servers` already see the ones made earlier in the same [run](plugin-api.md#runs).
 
 ## Running servers
 
@@ -146,13 +146,13 @@ To reach one server in particular, such as the one an earlier answer came from, 
 
 `#:supersede key` cancels the pending request filed under the same key for the same buffer, even when no server can take the new one. Every server it went to gets `$/cancelRequest`, and its callback never fires, even when its answer had already arrived. A request for another buffer under the same key is left alone.
 
-Each `(lsp-supersede-key)` call returns a new key that no other plugin's request, nor any of HUME's own, can share. Make one at your plugin's top level and pass it to every request it should replace. `(lsp-cancel! pane key)` cancels the pending request under `key` the same way, without sending a new one.
+Each `(lsp-supersede-key)` call returns a new key that no other plugin's request, nor any of HUME's own, can share. Make one at your plugin's top level and pass it to every request it should replace. `(lsp-cancel! buffer key)` cancels the pending request under `key` the same way, without sending a new one.
 
 `#:allow-stale #t` runs the callback even if the buffer changed after the request was sent. By default that answer is dropped.
 
 Such an answer's positions describe the text the request was sent for, but `lsp-position->char-offset`/`lsp-range->char-range` read the buffer as it is now. After an edit they may land on different text. Before using one, compare `buffer-generation` (with `equal?`) against the value you read when sending, and resend if it moved.
 
-`#:require-focus #t` drops the callback unless `pane` is still the pane you're looking at, showing the same buffer, when the answer arrives. It needs a pane value, and raises for a buffer value.
+`#:require-focus #t` needs `buffer` to be a pane value, and raises for a buffer value. It drops the callback unless that pane is still the pane you're looking at, showing the same buffer, when the answer arrives.
 
 `#:tracked token` takes a `track-position!` token for the position the request asked about. The token follows edits while the request is pending. It is forgotten once the callback has run (even if it raised) or the request ends without calling it, unless the callback calls `keep-tracked-position!`.
 

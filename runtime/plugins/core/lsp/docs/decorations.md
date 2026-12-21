@@ -15,8 +15,9 @@ diagnostic starting strictly after the cursor, or the last starting strictly bef
 and wrap around when none qualifies. A cursor inside a diagnostic therefore moves past it.
 The jump also pops the target's full message in a dismiss-on-any-key overlay.
 
-`lsp/diag-jump-to!` passes `goto-location!` the diagnostic's own pane as the target, with
-its `'start-char` as the `'char-offset`, and `(focused-pane)` as the invocation pane. The
+`lsp/diag-jump-to!` passes `goto-location!` the diagnostic's own buffer as the target (the
+pane value the command ran in, or the buffer value a drawer refresh was given), with its
+`'start-char` as the `'char-offset`, and `(focused-pane)` as the invocation pane. The
 drawer stays open across a buffer switch, so a row picked there must jump into the buffer
 it was listed for, not whichever buffer is focused, and the pane that opened the drawer may
 show a different buffer by then.
@@ -133,7 +134,7 @@ refresh. When the debounce fires, the refresh:
 
 1. Resolves a pane again with `lsp/resolve-pane`, since the pane that asked may have
    switched buffer or closed in the meantime and another pane showing the buffer serves
-   instead. `lsp/resolve-pane` is `(car (buffer-panes pane))`, or `#f` when no pane shows
+   instead. `lsp/resolve-pane` is `(car (buffer-panes buffer))`, or `#f` when no pane shows
    the buffer or the buffer has closed, so it never raises. `buffer-panes` lists every
    pane showing the buffer, the given pane getting no preference: the focused pane first,
    then the rest of the active tab, then the other tabs in order, each tab's focused pane

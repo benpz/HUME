@@ -10,11 +10,11 @@ A plugin reacts to editor events by registering a hook handler with `register-ho
 
 `register-hook!` raises for a lambda that can't take its hook's arguments.
 
-Every `buffer` below is a buffer value and every `pane` a pane value (see [Buffer and pane values](../writing-plugins.md#buffer-and-pane-values)): pass it straight to any editor function that takes one.
+A `buffer` below is a buffer value and a `pane` a pane value (see [Buffer and pane values](../writing-plugins.md#buffer-and-pane-values)), except `on-before-buffer-save`'s `buffer`, which is one or the other. Pass each straight to any editor function that takes that kind of value.
 
 - `on-buffer-enter`, `on-viewport-change`, `on-trigger-char` and `on-completion-accept` get the pane the event happened in.
 - `on-paste` gets the pane the text is pasted into.
-- `on-before-buffer-save` gets the pane the save was asked from when there is one, and the buffer otherwise (see below).
+- `on-before-buffer-save` gets the pane the save was asked from while that pane shows the buffer, and the buffer otherwise (see [Before a save](#before-a-save)).
 - Every other hook is about a buffer, whatever pane shows it, and gets the buffer.
 
 | Hook | Lambda args | Fires when |

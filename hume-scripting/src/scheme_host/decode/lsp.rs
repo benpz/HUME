@@ -36,8 +36,8 @@ pub(in crate::scheme_host) fn server_target(
     if let Some(server) = heap.opaque::<ServerRef>(value) {
         return Ok(LspServerTarget::Server(server.id));
     }
-    if let Ok(buffer) = super::buffer(heap, value, parameter) {
-        return live_buffer_of(ctx, buffer, parameter).map(LspServerTarget::Buffer);
+    if let Some(target) = named_target(heap, value) {
+        return live_buffer_of(ctx, target.buffer(), parameter).map(LspServerTarget::Buffer);
     }
     let name = match value {
         Value::String(_) | Value::Symbol(_) => string(heap, value, parameter)?,

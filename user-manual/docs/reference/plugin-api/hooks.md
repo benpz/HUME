@@ -34,7 +34,7 @@ Each hook calls its handlers with the arguments listed here:
 | `on-undo-history-changed` | `(buffer)` | A buffer's undo history changes: an edit is recorded, an undo, redo or jump moves to another revision, or a write changes which revision is saved. Pull the tree with `buffer-undo-tree` |
 | `on-syntax-changed` | `(buffer)` | A buffer's syntax tree is parsed or reparsed, or the buffer loses its tree |
 
-A `buffer` argument is a buffer value and a `pane` argument a pane value (see [Buffer and pane values](../plugin-api.md#buffer-and-pane-values)):
+A `buffer` argument is a buffer value and a `pane` argument a pane value (see [Buffer and pane values](../plugin-api.md#buffer-and-pane-values)), except `on-before-buffer-save`'s `buffer`, which is one or the other:
 
 - `on-buffer-enter`, `on-viewport-change`, `on-trigger-char` and `on-completion-accept` get the pane the event happened in.
 - `on-paste` gets the pane the text is pasted into.

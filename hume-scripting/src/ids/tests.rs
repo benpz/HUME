@@ -21,11 +21,3 @@ fn pane_inequality_same_buffer_different_pane() {
         ScriptPane(PaneRef::new(bid, second))
     );
 }
-
-/// Two panes of one buffer give equal buffer values, though the pane values
-/// differ (see `pane_inequality_same_buffer_different_pane`).
-#[test]
-fn buffer_values_of_one_buffer_are_equal() {
-    let bid = BufferId::default();
-    assert_eq!(ScriptBuffer(bid), ScriptBuffer(bid));
-}

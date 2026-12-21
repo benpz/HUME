@@ -83,7 +83,7 @@ pub trait EditWrites {
     /// [`EditWrites::apply_text_edits`] edits its buffer. Reports and returns the
     /// number of buffers modified.
     ///
-    /// `expect_gen` is the requesting pane's buffer generation when the
+    /// `expect_gen` is the generation of `target`'s buffer when the
     /// request was sent, checked before any file's changeset is built, so an
     /// edit computed against since-changed text fails with an error instead
     /// of applying to the wrong text.
@@ -172,7 +172,7 @@ pub trait EditWrites {
     fn apply_paste(&mut self, answers: Vec<Option<String>>) -> Option<Result<(), String>>;
 
     /// `(edit-text! buffer edits #:expect-generation gen)`: applies `edits`,
-    /// all positioned against the text before the call, to `pane`'s buffer
+    /// all positioned against the text before the call, to `target`'s buffer
     /// as one undo step, carrying every selection through the change. An
     /// empty list changes nothing and is checked for nothing. Otherwise
     /// `Err` for an offset past the end, a reversed or overlapping range, a
@@ -188,12 +188,12 @@ pub trait EditWrites {
 /// LSP-driven text edits, workspace edits and go-to-location, accessed
 /// through [`EditorHost::edits`](super::EditorHost::edits).
 ///
-/// A method acts through `pane`'s pane, not the focused one, so a response
-/// that lands after the user switched panes still reaches the pane the
-/// request came from. [`EditWrites::apply_text_edits`],
-/// [`EditWrites::apply_workspace_edit`] and [`EditWrites::edit_text`] take any `pane`
-/// and edit through it while it shows the edited buffer, through no pane
-/// otherwise.
+/// A method acts through the pane it is given, not the focused one, so a
+/// response that lands after the user switched panes still reaches the pane
+/// the request came from. [`EditWrites::apply_text_edits`],
+/// [`EditWrites::apply_workspace_edit`] and [`EditWrites::edit_text`] take a
+/// `target` and edit through its pane while that shows the edited buffer,
+/// through no pane otherwise.
 pub trait EditHost: PasteReads + EditWrites {}
 
 impl<T: PasteReads + EditWrites + ?Sized> EditHost for T {}

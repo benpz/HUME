@@ -271,8 +271,8 @@ fn lsp_language_servers(
     Ok(convert::script_value(heap, servers))
 }
 
-/// `(lsp-stop! target)`: `target` is a server, a pane or a server name. See
-/// [`lsp::lsp_stop`].
+/// `(lsp-stop! target)`: `target` is a server, a buffer, a pane or a server
+/// name. See [`lsp::lsp_stop`].
 fn lsp_stop(ctx: &mut ScriptCtx<'_>, heap: &mut Heap, arguments: &[Value]) -> Result<Value, Error> {
     let target = decode::lsp::server_target(ctx, heap, arguments[0], "target")?;
     lsp::lsp_stop(ctx, target).map_err(raise)?;
@@ -353,11 +353,11 @@ fn lsp_request(
 ) -> Result<Value, Error> {
     let target = decode::target(heap, buffer, "buffer")?;
     let callback = decode::callback(heap, callback, "callback", 2, ctx)?;
-    let pane = decode::live_target_of(ctx, target, "buffer")?;
+    let target = decode::live_target_of(ctx, target, "buffer")?;
     let route = route_spec(heap, or_false(feature), Some(or_false(to)))?;
     let params = decode::params(heap, params, "params")?;
     let spec = request_spec(heap, method, callback, route, options)?;
-    lsp::lsp_request(ctx, pane, params, spec).map_err(raise)?;
+    lsp::lsp_request(ctx, target, params, spec).map_err(raise)?;
     Ok(Value::Unspecified)
 }
 
@@ -376,11 +376,11 @@ fn lsp_request_all(
 ) -> Result<Value, Error> {
     let target = decode::target(heap, buffer, "buffer")?;
     let callback = decode::callback(heap, callback, "callback", 2, ctx)?;
-    let pane = decode::live_target_of(ctx, target, "buffer")?;
+    let target = decode::live_target_of(ctx, target, "buffer")?;
     let route = route_spec(heap, or_false(feature), None)?;
     let params = decode::lsp::request_params(heap, params, "params")?;
     let spec = request_spec(heap, method, callback, route, options)?;
-    lsp::lsp_request_all(ctx, pane, params, spec).map_err(raise)?;
+    lsp::lsp_request_all(ctx, target, params, spec).map_err(raise)?;
     Ok(Value::Unspecified)
 }
 
@@ -533,8 +533,7 @@ fn lsp_cancel(
     Ok(Value::Unspecified)
 }
 
-/// `(lsp-document-params buffer)`: see [`lsp::lsp_document_params`]. It reads
-/// only the buffer, so a pane value that shows nothing works.
+/// `(lsp-document-params buffer)`: see [`lsp::lsp_document_params`].
 fn lsp_document_params(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,

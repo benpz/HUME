@@ -41,7 +41,7 @@ See [Language Servers](../lsp.md) for setup and how the commands below behave.
 
 | Call | Effect |
 |------|--------|
-| `lsp/format-document` | `(call! "lsp/format-document" pane done [ranges])`{.sig} Format the buffer, or only `ranges`, a list of LSP ranges, then call `done`, which may be `#f`. Made for an `on-before-buffer-save` hook; see [Format on save](../lsp.md#format-on-save) |
+| `lsp/format-document` | `(call! "lsp/format-document" buffer done [ranges])`{.sig} Format the buffer, or only `ranges`, a list of LSP ranges, then call `done`, which may be `#f`. Made for an `on-before-buffer-save` hook; see [Format on save](../lsp.md#format-on-save) |
 
 ## Configuration
 

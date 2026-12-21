@@ -131,9 +131,9 @@ fn a_search_changes_nothing() {
     assert!(ed.doc().search_pattern.is_none());
 }
 
-/// A value naming only a buffer searches it: no pane has to show it.
+/// A buffer value searches its buffer: no pane has to show it.
 #[test]
-fn a_pane_less_value_searches_its_buffer() {
+fn a_buffer_value_searches_its_buffer() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[a]>bc\n");
     let other = open_other_buffer(&mut ed, "xyz needle\n");

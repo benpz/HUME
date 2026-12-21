@@ -47,9 +47,9 @@
                  (lsp/first-line (hashmap-ref d 'message))))
 
 (define-record-type <lsp/diag-drawer>
-  (lsp/diag-drawer key token)
+  (lsp/diag-drawer buffer token)
   lsp/diag-drawer?
-  (key lsp/diag-drawer-key)
+  (buffer lsp/diag-drawer-buffer)
   (token lsp/diag-drawer-token))
 
 (define lsp/*diag-drawer* #f)
@@ -84,13 +84,13 @@
                 (loop (cdr rest) (+ i 1) i dist)
                 (loop (cdr rest) (+ i 1) best best-dist)))))))
 
-(define (lsp/refresh-diagnostics-drawer! pane diags)
+(define (lsp/refresh-diagnostics-drawer! buffer diags)
   (let ((drawer lsp/*diag-drawer*))
-    (when (and drawer (equal? (pane-buffer pane) (lsp/diag-drawer-key drawer)))
+    (when (and drawer (equal? buffer (lsp/diag-drawer-buffer drawer)))
       (let ((token (lsp/diag-drawer-token drawer)))
         (cond
           ((null? diags) (close-drawer! token) (set! lsp/*diag-drawer* #f))
-          ((not (lsp/refresh-drawer-list! token lsp/diag-row diags (lsp/diag-select-callback pane)
+          ((not (lsp/refresh-drawer-list! token lsp/diag-row diags (lsp/diag-select-callback buffer)
                   (lambda (selection)
                     (or (lsp/diag-best-match (car selection) diags) (cdr selection)))))
            (set! lsp/*diag-drawer* #f)))))))
@@ -163,17 +163,17 @@
       diags)
     (append-map reverse (vector->list by-rank))))
 
-(define (lsp/refresh-diagnostic-decorations! pane diags)
-  (register-sign-source! pane lsp/diagnostics-source lsp/*sign-priority*)
-  (set-eol-text! pane lsp/diagnostics-source
+(define (lsp/refresh-diagnostic-decorations! buffer diags)
+  (register-sign-source! buffer lsp/diagnostics-source lsp/*sign-priority*)
+  (set-eol-text! buffer lsp/diagnostics-source
     (lsp/eol-entries diags)
     #:hide-on-insert-line (not (get-option "lsp-diagnostics-on-insert-line")))
-  (set-signs! pane lsp/diagnostics-source (lsp/diagnostic-signs diags)))
+  (set-signs! buffer lsp/diagnostics-source (lsp/diagnostic-signs diags)))
 
-(define (lsp/refresh-diagnostics! pane)
-  (let ((diags (diagnostics-for-buffer pane)))
-    (lsp/refresh-diagnostic-decorations! pane diags)
-    (lsp/refresh-diagnostics-drawer! pane diags)))
+(define (lsp/refresh-diagnostics! buffer)
+  (let ((diags (diagnostics-for-buffer buffer)))
+    (lsp/refresh-diagnostic-decorations! buffer diags)
+    (lsp/refresh-diagnostics-drawer! buffer diags)))
 
 (register-hook! 'on-diagnostics-changed lsp/refresh-diagnostics!)
 

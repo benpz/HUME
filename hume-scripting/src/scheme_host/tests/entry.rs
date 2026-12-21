@@ -251,16 +251,8 @@ fn the_runtime_files_are_each_runtime_library_and_the_languages_before_the_gramm
 
 #[test]
 fn every_shipped_runtime_file_loads_and_each_library_imports_what_it_declares() {
-    let runtime = Path::new(env!("CARGO_MANIFEST_DIR")).join("../runtime");
-    let mut host = plain_host(&Dirs {
-        runtime: Some(runtime),
-        ..Dirs::none()
-    });
+    let mut host = shipped_host();
     let mut editor = RecordingHost::new();
-    for file in runtime_files() {
-        host.eval_runtime(file, 10_000, &mut editor)
-            .unwrap_or_else(|error| panic!("{file:?}: {}", error.message));
-    }
     for library in LIBRARIES {
         if library.runtime_file().is_none() {
             continue;

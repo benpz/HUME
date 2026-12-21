@@ -594,63 +594,11 @@ fn viewport_range_end_is_one_past_the_last_visible_row() {
     );
 }
 
-/// `(viewport-range pane)` needs a pane that shows the buffer, not just a
-/// buffer: a buffer value (a `(buffers)` entry) is refused.
-#[test]
-fn viewport_range_refuses_a_buffer_value() {
-    let tmp = tempfile::tempdir().unwrap();
-    let mut ed = editor_from("-[a]>bcdef\n");
-
-    // `open_extra_file` opens a second buffer into the buffer list without
-    // switching any pane to show it, so no pane shows it.
-    let extra = tmp.path().join("hidden.rs");
-    std::fs::write(&extra, "fn hidden() {}\n").unwrap();
-    ed.open_extra_file(&hume_platform::path::AbsolutePath::rooted(&extra));
-    let hidden_bid = ed
-        .state
-        .buffers
-        .find_by_path(&AbsolutePath::canonicalize(&extra).unwrap())
-        .expect("extra file must be open in the buffer list");
-    assert_ne!(
-        hidden_bid,
-        ed.focused_buffer_id(),
-        "test setup: the extra buffer must not be focused"
-    );
-
-    let mut host = bare_host(&Dirs::none());
-    eval_with_real_host(
-        &mut ed,
-        &mut host,
-        // Only two buffers exist, so "the one that isn't the focused
-        // buffer" unambiguously picks out the hidden one; this relies on
-        // `equal?`/hash (`equality_hint`) for pane comparison across
-        // independently decoded `(buffers)` entries.
-        r#"(define-typed-command! "probe" "" (lambda (bid)
-             (let ((hidden (car (filter (lambda (b) (not (equal? (pane-buffer b) (pane-buffer bid)))) (buffers)))))
-               (viewport-range hidden))))"#,
-        tmp.path(),
-    );
-    ed.scripting = Some(host);
-
-    type_cmd(&mut ed, ":probe");
-    let msg = ed
-        .state
-        .status_msg
-        .text()
-        .map(str::to_owned)
-        .expect("viewport-range on a buffer value must raise");
-    assert!(
-        msg.contains("pane: expected a pane #<buffer "),
-        "got: {msg}"
-    );
-}
-
-/// A buffer shown only in a *background* tab's pane (not paneless, unlike
-/// the sibling test above) still resolves: `CommandPane::resolve`
-/// only checks that the pane is live and shows the buffer, not which tab
-/// it's on. The returned range is trustworthy, not stale: a background
-/// tab's panes are kept resynced to the terminal on every resize, same as
-/// the active tab's own (see
+/// A buffer shown only in a *background* tab's pane still resolves:
+/// `CommandPane::resolve` only checks that the pane is live and shows the
+/// buffer, not which tab it's on. The returned range is trustworthy, not
+/// stale: a background tab's panes are kept resynced to the terminal on
+/// every resize, same as the active tab's own (see
 /// `editor::tests::tab::resizing_while_a_tab_is_hidden_still_resyncs_its_viewport`).
 #[test]
 fn viewport_range_succeeds_for_a_buffer_shown_only_in_a_background_tab() {
@@ -708,8 +656,8 @@ fn viewport_range_builtin_succeeds_for_a_background_tab_pane() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        // Same "the one buffer that isn't focused" pick as the paneless
-        // test above, then `(buffer-panes hidden)` resolves it to its own
+        // Only two buffers exist, so the one that isn't focused is the
+        // hidden one. `(buffer-panes hidden)` resolves it to its own
         // background-tab pane before calling viewport-range on that.
         r#"(define-typed-command! "probe" "" (lambda (bid)
              (let* ((hidden (car (filter (lambda (b) (not (equal? (pane-buffer b) (pane-buffer bid)))) (buffers))))
@@ -728,63 +676,12 @@ fn viewport_range_builtin_succeeds_for_a_background_tab_pane() {
     );
 }
 
-/// `lsp-position-params` needs a pane that shows the buffer, not just a
-/// buffer: a buffer value (a `(buffers)` entry) is refused,
-/// even when the buffer is attached to a running
-/// server and still has a seeded (now stale) pane state.
-#[test]
-fn lsp_position_params_refuses_a_buffer_value() {
-    let tmp = tempfile::tempdir().unwrap();
-    let mut rig = LspRig::rust(
-        tmp.path(),
-        "-[a]>bcdef\n",
-        serde_json::json!({"capabilities": {}}),
-    );
-
-    let extra = tmp.path().join("other.rs");
-    std::fs::write(&extra, "fn other() {}\n").unwrap();
-    rig.ed
-        .open_extra_file(&hume_platform::path::AbsolutePath::rooted(&extra));
-    let other_bid = rig
-        .ed
-        .state
-        .buffers
-        .find_by_path(&AbsolutePath::canonicalize(&extra).unwrap())
-        .expect("extra file must be open in the buffer list");
-    rig.ed
-        .enter_buffer(FocusedPane::current(&rig.ed.view), other_bid);
-
-    let mut host = bare_host(&Dirs::none());
-    eval_with_real_host(
-        &mut rig.ed,
-        &mut host,
-        r#"(define-typed-command! "probe" "" (lambda (bid)
-             (let ((hidden (car (filter (lambda (b) (and (buffer-path b) (not (equal? (pane-buffer b) (pane-buffer bid))))) (buffers)))))
-               (lsp-position-params hidden))))"#,
-        tmp.path(),
-    );
-    rig.ed.scripting = Some(host);
-
-    type_cmd(&mut rig.ed, ":probe");
-    let msg = rig
-        .ed
-        .state
-        .status_msg
-        .text()
-        .map(str::to_owned)
-        .expect("lsp-position-params on a buffer value must raise");
-    assert!(
-        msg.contains("pane: expected a pane #<buffer "),
-        "got: {msg}"
-    );
-}
-
 /// A buffer shown in a *non-focused* pane still resolves. This is the
 /// inlay-hints-in-a-split path (`inlay.scm`'s refresh fires from
 /// `on-viewport-change`, which fires for any pane, not just the focused
 /// one), but only once the caller names that pane explicitly via
-/// `(buffer-panes hidden)`; a bare buffer handle (`(buffers)`'s own shape)
-/// does not resolve on its own (see the sibling `_raises_` test above).
+/// `(buffer-panes hidden)`: a buffer value, such as a `(buffers)` entry,
+/// names no pane.
 #[test]
 fn lsp_position_params_resolves_a_buffer_shown_in_a_non_focused_pane() {
     let tmp = tempfile::tempdir().unwrap();

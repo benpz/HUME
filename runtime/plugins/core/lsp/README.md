@@ -60,7 +60,7 @@ plugin that calls `register-lsp-server!` works with `core:lsp` the same way.
 
 | Call | Effect |
 |---|---|
-| `(call! "lsp/format-document" pane done [ranges])` | Format the whole buffer, or the ranges it is given, and call `done`; for `on-before-buffer-save` handlers |
+| `(call! "lsp/format-document" buffer done [ranges])` | Format the whole buffer, or the ranges it is given, and call `done`; for `on-before-buffer-save` handlers |
 
 All keys are Normal-mode bindings;
 [`docs/architecture.md`](docs/architecture.md#default-keys) says why each sits where it does.

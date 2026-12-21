@@ -38,7 +38,7 @@
   (md-preview/render-buffer! pane md-preview/rule-width))
 
 (define md-preview/render-soon!
-  (debounce-by 50 md-preview/render! #:key (lambda (p . _) (pane-buffer p))))
+  (debounce-by 50 md-preview/render!))
 
 (define (md-preview/warn-missing-grammars!)
   (for-each

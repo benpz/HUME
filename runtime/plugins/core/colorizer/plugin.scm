@@ -23,7 +23,7 @@
   (colorizer/render-buffer! pane colorizer/opts))
 
 (define colorizer/render-soon!
-  (debounce-by 50 colorizer/render! #:key (lambda (p . _) (pane-buffer p))))
+  (debounce-by 50 colorizer/render!))
 
 ;; ── Lifecycle ─────────────────────────────────────────────────────────────────
 

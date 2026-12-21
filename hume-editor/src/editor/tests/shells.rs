@@ -804,27 +804,6 @@ fn a_plugin_registers_a_dialect_for_its_shell() {
 }
 
 #[test]
-fn a_script_that_does_not_import_the_library_finds_no_dialect_call() {
-    let mut host = bare_host(&repo_runtime_dirs());
-    host.eval_runtime(
-        hume_scripting::RuntimeFile::Library("shells"),
-        10_000,
-        &mut crate::testing::MockHost::new(),
-    )
-    .expect("(hume shells) loads");
-    let error = host
-        .eval_source(
-            "(procedure? register-shell-dialect!)",
-            &mut crate::testing::MockHost::new(),
-        )
-        .expect_err("the name is bound with no import");
-    assert!(
-        error.starts_with("unbound variable register-shell-dialect!"),
-        "{error}"
-    );
-}
-
-#[test]
 fn a_dialect_whose_parse_returns_no_word_is_reported_by_name() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("my notes.txt"), b"").unwrap();

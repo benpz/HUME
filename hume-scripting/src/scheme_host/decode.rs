@@ -564,12 +564,17 @@ pub(super) fn buffer(heap: &Heap, value: Value, parameter: &str) -> Result<Buffe
 /// `value` as the target of an edit or a request: a pane value acts through
 /// its pane, a buffer value through none. The buffer may be closed.
 pub(super) fn target(heap: &Heap, value: Value, parameter: &str) -> Result<BufferTarget, Error> {
+    named_target(heap, value).ok_or_else(|| refuse(parameter, "a buffer or a pane", value))
+}
+
+/// [`target`] for an argument that may be of another kind: `None` when
+/// `value` is neither a buffer nor a pane.
+pub(super) fn named_target(heap: &Heap, value: Value) -> Option<BufferTarget> {
     if let Some(pane) = heap.opaque::<ScriptPane>(value) {
-        Ok(pane.0.into())
-    } else if let Some(buffer) = heap.opaque::<ScriptBuffer>(value) {
-        Ok(BufferTarget::buffer_only(buffer.0))
+        Some(pane.0.into())
     } else {
-        Err(refuse(parameter, "a buffer or a pane", value))
+        heap.opaque::<ScriptBuffer>(value)
+            .map(|buffer| BufferTarget::buffer_only(buffer.0))
     }
 }
 

@@ -145,8 +145,9 @@ A count and the extend flag are written as keywords, after every other argument:
 
 - Leaving `#:count` out means no count was typed, and so does `#:count 0`. `move-down` and `move-up` use this to choose between visual-line and buffer-line movement: `(call! "move-down" pane)` moves like a bare `j`, while `(call! "move-down" pane #:count 1)` moves one buffer line.
 - A key-bound command that forwards its own `count`, as in `(call! "paste-after" pane #:count count)`, behaves like a built-in key binding.
-- A negative count raises, and so does a count written without `#:count`.
-- A command defined by a script receives the count and the extend flag in the `count` and `extend` arguments it declares, as from a key.
+- A negative count raises.
+- A built-in command raises for a count written without `#:count`.
+- A command defined by a script receives the count and the extend flag in the `count` and `extend` arguments it declares, as from a key. A number written without `#:count` reaches it as an argument of its own, after those.
 
 ### Characters and patterns
 

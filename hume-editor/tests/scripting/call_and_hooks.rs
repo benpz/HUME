@@ -19,6 +19,23 @@ fn dispatched(mock: &MockHost) -> Vec<&str> {
         .collect()
 }
 
+/// The native commands `mock` was asked to run, each with the buffer of the
+/// pane it ran through, in order.
+fn dispatched_through(mock: &MockHost) -> Vec<(&str, BufferId)> {
+    mock.dispatched_native
+        .iter()
+        .map(|(name, pane, _)| (name.as_str(), pane.buffer()))
+        .collect()
+}
+
+/// A buffer `mock` answers as open, distinct from the buffer of its focused
+/// pane.
+fn open_buffer(mock: &mut MockHost) -> BufferId {
+    let [bid] = hume_core::fresh_ids();
+    mock.live_buffer_ids.insert(bid);
+    bid
+}
+
 // ── call! ─────────────────────────────────────────────────────────────────
 
 /// `call_script_cmd` forwards positional args by value into the invoked
@@ -145,11 +162,12 @@ fn register_hook_fires_on_buffer_open() {
     let mut mock = mock_with_natives(&["move-right"]);
 
     h.eval_source(
-        r#"(register-hook! 'on-buffer-open (lambda (bid) (call! "move-right" (focused-pane))))"#,
+        r#"(register-hook! 'on-buffer-open
+              (lambda (bid) (call! "move-right" (car (buffer-panes bid)))))"#,
         &mut mock,
     )
     .unwrap();
-    let bid = BufferId::default();
+    let bid = open_buffer(&mut mock);
     let val = ScriptValue::Buffer(bid);
     h.fire_hook(
         "on-buffer-open",
@@ -160,9 +178,9 @@ fn register_hook_fires_on_buffer_open() {
     )
     .unwrap();
     assert_eq!(
-        dispatched(&mock),
-        ["move-right"],
-        "hook handler must have dispatched move-right"
+        dispatched_through(&mock),
+        [("move-right", bid)],
+        "the handler dispatches move-right through a pane of the buffer it was handed"
     );
 }
 
@@ -172,11 +190,12 @@ fn register_hook_fires_on_buffer_close() {
     let mut mock = mock_with_natives(&["move-left"]);
 
     h.eval_source(
-        r#"(register-hook! 'on-buffer-close (lambda (bid) (call! "move-left" (focused-pane))))"#,
+        r#"(register-hook! 'on-buffer-close
+              (lambda (bid) (call! "move-left" (car (buffer-panes bid)))))"#,
         &mut mock,
     )
     .unwrap();
-    let bid = BufferId::default();
+    let bid = open_buffer(&mut mock);
     let val = ScriptValue::Buffer(bid);
     h.fire_hook(
         "on-buffer-close",
@@ -187,9 +206,9 @@ fn register_hook_fires_on_buffer_close() {
     )
     .unwrap();
     assert_eq!(
-        dispatched(&mock),
-        ["move-left"],
-        "hook handler must have dispatched move-left"
+        dispatched_through(&mock),
+        [("move-left", bid)],
+        "the handler dispatches move-left through a pane of the buffer it was handed"
     );
 }
 
@@ -199,11 +218,12 @@ fn register_hook_fires_on_buffer_save() {
     let mut mock = mock_with_natives(&["move-right"]);
 
     h.eval_source(
-        r#"(register-hook! 'on-buffer-save (lambda (bid) (call! "move-right" (focused-pane))))"#,
+        r#"(register-hook! 'on-buffer-save
+              (lambda (bid) (call! "move-right" (car (buffer-panes bid)))))"#,
         &mut mock,
     )
     .unwrap();
-    let bid = BufferId::default();
+    let bid = open_buffer(&mut mock);
     let val = ScriptValue::Buffer(bid);
     h.fire_hook(
         "on-buffer-save",
@@ -214,9 +234,9 @@ fn register_hook_fires_on_buffer_save() {
     )
     .unwrap();
     assert_eq!(
-        dispatched(&mock),
-        ["move-right"],
-        "hook handler must have dispatched move-right"
+        dispatched_through(&mock),
+        [("move-right", bid)],
+        "the handler dispatches move-right through a pane of the buffer it was handed"
     );
 }
 
@@ -278,13 +298,13 @@ fn register_hook_multiple_handlers_all_fire() {
 
     h.eval_source(
         r#"
-(register-hook! 'on-buffer-save (lambda (bid) (call! "move-right" (focused-pane))))
-(register-hook! 'on-buffer-save (lambda (bid) (call! "move-left" (focused-pane))))
+(register-hook! 'on-buffer-save (lambda (bid) (call! "move-right" (car (buffer-panes bid)))))
+(register-hook! 'on-buffer-save (lambda (bid) (call! "move-left" (car (buffer-panes bid)))))
 "#,
         &mut mock,
     )
     .unwrap();
-    let bid = BufferId::default();
+    let bid = open_buffer(&mut mock);
     let val = ScriptValue::Buffer(bid);
     h.fire_hook(
         "on-buffer-save",
@@ -295,9 +315,9 @@ fn register_hook_multiple_handlers_all_fire() {
     )
     .unwrap();
     assert_eq!(
-        dispatched(&mock),
-        ["move-right", "move-left"],
-        "both handlers must have fired"
+        dispatched_through(&mock),
+        [("move-right", bid), ("move-left", bid)],
+        "each handler dispatches through a pane of the buffer it was handed"
     );
 }
 

@@ -140,10 +140,10 @@ drawer token, the pane the tree was last read from, the revision diff last drawn
 timer. Every refresh reads the focused pane and replaces the record in one step, before it draws the diff, so an
 error from the diff renderer leaves a session that matches the drawer.
 
-Esc, or another feature opening its own drawer, delivers `#f` to the callback, along with
-the token of the drawer that fired. The session ends only when that is its own drawer, so
-the `#f` of a drawer this session replaced does nothing. Enter acts on the rows its drawer
-was last given.
+Esc, `close-drawer!`, or another feature opening its own drawer, delivers `#f` to the
+callback, along with the token of the drawer that fired. The session ends only when that is
+its own drawer, so the `#f` of a drawer this session replaced does nothing. Enter acts on the
+rows its drawer was last given.
 
 Enter calls `goto-revision!` and leaves the drawer open. `goto-revision!` raises for a
 read-only buffer, and the error reaches the user as any script error does; the session stays

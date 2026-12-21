@@ -207,7 +207,7 @@ fn language_triggers(
     Ok(Value::Unspecified)
 }
 
-/// The native behind the two trigger setters of an attachment: `(f pane
+/// The native behind the two trigger setters of an attachment: `(f buffer
 /// source server feature chars)`, queued for `listener`'s kind. See
 /// [`completion::set_triggers`].
 fn attachment_triggers(
@@ -252,7 +252,7 @@ fn set_completion_triggers(
 }
 
 /// `(set-attachment-hook-triggers! buffer source server feature chars)`: the
-/// hook triggers of one attachment of `pane`'s buffer.
+/// hook triggers of one attachment of `buffer`.
 fn set_attachment_hook_triggers(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
@@ -262,7 +262,7 @@ fn set_attachment_hook_triggers(
 }
 
 /// `(set-attachment-completion-triggers! buffer source server feature chars)`:
-/// the completion triggers of one attachment of `pane`'s buffer.
+/// the completion triggers of one attachment of `buffer`.
 fn set_attachment_completion_triggers(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,

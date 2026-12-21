@@ -82,6 +82,12 @@ impl BufferTarget {
     pub fn pane(self) -> Option<PaneId> {
         self.pane
     }
+
+    /// The pane to act through paired with the buffer, `None` for a buffer
+    /// named with no pane.
+    pub fn pane_ref(self) -> Option<PaneRef> {
+        self.pane.map(|pane| PaneRef::new(self.buffer, pane))
+    }
 }
 
 impl From<PaneRef> for BufferTarget {
@@ -127,3 +133,6 @@ impl HostToken {
         self.0
     }
 }
+
+#[cfg(test)]
+mod tests;

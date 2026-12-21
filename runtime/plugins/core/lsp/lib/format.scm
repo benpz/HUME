@@ -3,20 +3,20 @@
 (define lsp/format-max-ranges
   (call! "stdlib/config-integer" "core:lsp" (plugin-config) 'format-max-ranges 16 1))
 
-(define (lsp/format-options pane)
-  (hash "tabSize" (get-buffer-option pane "indent-width")
-        "insertSpaces" (equal? (get-buffer-option pane "indent-style") "soft")))
+(define (lsp/format-options buffer)
+  (hash "tabSize" (get-buffer-option buffer "indent-width")
+        "insertSpaces" (equal? (get-buffer-option buffer "indent-style") "soft")))
 
 (define (lsp/format-edits res)
   (if (eq? res 'null) (list) (json-list res)))
 
 ;; One `rangeFormatting` per range; `apply!` gets all edits, or `fail!` the first error.
-(define (lsp/format-fan-out! pane server td ranges fail! apply!)
-  (let ((opts (lsp/format-options pane)))
-    (call! "stdlib/lsp-batch" pane
+(define (lsp/format-fan-out! buffer server td ranges fail! apply!)
+  (let ((opts (lsp/format-options buffer)))
+    (call! "stdlib/lsp-batch" buffer
       (map (lambda (range)
              (lambda (key done)
-               (lsp-request! pane "textDocument/rangeFormatting"
+               (lsp-request! buffer "textDocument/rangeFormatting"
                  (hash "textDocument" td "range" range "options" opts)
                  done
                  #:to server
@@ -30,8 +30,8 @@
       #f)))
 
 ;; `get-ranges` and `done` are thunks or #f; `quiet` drops the no-op notices.
-(define (lsp/format-document! pane get-ranges done quiet)
-  (define gen (buffer-generation pane))
+(define (lsp/format-document! buffer get-ranges done quiet)
+  (define gen (buffer-generation buffer))
   (define (finish!) (when done (done)))
   (define (fail! err)
     (lsp/report-error! "format" err)
@@ -40,21 +40,21 @@
     (if (null? edits)
         (unless quiet (log! 'info "Already formatted"))
         (guard (e (#t (log! 'error (string-append "lsp format: " (error-text e)))))
-          (apply-text-edits! pane edits #:expect-generation gen)))
+          (apply-text-edits! buffer edits #:expect-generation gen)))
     (finish!))
   (define (on-answer err res)
     (if err (fail! err) (apply! (lsp/format-edits res))))
   (define route
-    (lsp-route pane #:method (if get-ranges "textDocument/rangeFormatting" "textDocument/formatting")))
-  (define (document) (hashmap-ref (lsp-document-params pane) "textDocument"))
+    (lsp-route buffer #:method (if get-ranges "textDocument/rangeFormatting" "textDocument/formatting")))
+  (define (document) (hashmap-ref (lsp-document-params buffer) "textDocument"))
   (cond
     ((hashmap-ref route 'err)
      (unless quiet
        (lsp/report-error! (if get-ranges "range formatting" "format") (hashmap-ref route 'err)))
      (finish!))
     ((not get-ranges)
-     (lsp-request! pane "textDocument/formatting"
-       (hash "textDocument" (document) "options" (lsp/format-options pane))
+     (lsp-request! buffer "textDocument/formatting"
+       (hash "textDocument" (document) "options" (lsp/format-options buffer))
        on-answer
        #:allow-stale #t))
     (else
@@ -67,8 +67,8 @@
          ((and (> n 1)
                (lsp/cap-flag? (lsp-capability server #:method "textDocument/rangeFormatting")
                               "rangesSupport"))
-          (lsp-request! pane "textDocument/rangesFormatting"
-            (hash "textDocument" td "ranges" ranges "options" (lsp/format-options pane))
+          (lsp-request! buffer "textDocument/rangesFormatting"
+            (hash "textDocument" td "ranges" ranges "options" (lsp/format-options buffer))
             on-answer
             #:to server
             #:allow-stale #t))
@@ -79,7 +79,7 @@
                                (number->string lsp/format-max-ranges)
                                ") — nothing formatted"))
           (finish!))
-         (else (lsp/format-fan-out! pane server td ranges fail! apply!)))))))
+         (else (lsp/format-fan-out! buffer server td ranges fail! apply!)))))))
 
 (define (lsp/format-source! pane)
   (cond
@@ -97,10 +97,10 @@
 
 (define-function! "lsp/format-document"
   "Format a buffer via LSP, then call `done`."
-  (lambda (pane done . ranges)
+  (lambda (buffer done . ranges)
     (when (> (length ranges) 1)
-      (error "lsp/format-document: takes pane, done and at most one ranges list"))
-    (lsp/format-document! pane (if (null? ranges) #f (lambda () (car ranges))) done #t)))
+      (error "lsp/format-document: takes buffer, done and at most one ranges list"))
+    (lsp/format-document! buffer (if (null? ranges) #f (lambda () (car ranges))) done #t)))
 
 (define-typed-command! "format-source"
   "Format the buffer through its language server."

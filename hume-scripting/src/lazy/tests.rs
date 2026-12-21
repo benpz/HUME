@@ -59,7 +59,7 @@ fn event_plugins_lists_the_entries_declared_for_that_event_only() {
         fake_path(),
         vec!["on-buffer-save".to_string()],
         vec![],
-        Vec::new(),
+        vec![],
     );
 
     assert_eq!(reg.event_plugins("on-buffer-save"), [a]);
@@ -76,14 +76,14 @@ fn activation_events_are_one_to_many() {
         fake_path(),
         vec!["on-buffer-save".to_string()],
         vec![],
-        Vec::new(),
+        vec![],
     );
     reg.declare(
         b.clone(),
         fake_path(),
         vec!["on-buffer-save".to_string()],
         vec![],
-        Vec::new(),
+        vec![],
     );
     let handlers = &reg.activation_events["on-buffer-save"];
     assert_eq!(
@@ -145,7 +145,7 @@ fn event_plugins_skips_an_entry_that_is_not_declared() {
             fake_path(),
             vec!["on-buffer-save".to_string()],
             vec![],
-            Vec::new(),
+            vec![],
         );
     }
     reg.plugins.insert(loaded, PluginState::Loaded);
@@ -162,7 +162,7 @@ fn declared_languages_are_kept_once_the_entry_loads() {
         fake_path(),
         vec![],
         vec!["rust".to_string(), "toml".to_string()],
-        Vec::new(),
+        vec![],
     );
     reg.plugins.insert(id.clone(), PluginState::Loaded);
     assert_eq!(
@@ -180,7 +180,7 @@ fn an_entry_declared_without_languages_has_none() {
         fake_path(),
         vec!["on-buffer-open".to_string()],
         vec![],
-        Vec::new(),
+        vec![],
     );
     assert_eq!(reg.declared_languages(&id), None);
 }
@@ -194,7 +194,7 @@ fn multiple_events_for_one_plugin() {
         fake_path(),
         vec!["on-buffer-open".to_string(), "on-buffer-save".to_string()],
         vec![],
-        Vec::new(),
+        vec![],
     );
     assert!(reg.activation_events["on-buffer-open"].contains(&id));
     assert!(reg.activation_events["on-buffer-save"].contains(&id));
@@ -245,7 +245,7 @@ fn format_status_waiting_with_triggers() {
         fake_path(),
         vec!["on-focus-gained".to_string()],
         vec!["rust".to_string()],
-        Vec::new(),
+        vec![],
     );
     let lazy_cmds = vec![
         ("my-cmd".to_string(), id.clone(), CommandKind::Mappable),
@@ -362,7 +362,7 @@ fn format_status_loaded_entry_shows_its_languages() {
         fake_path(),
         vec!["on-focus-gained".to_string()],
         vec!["toml".to_string(), "rust".to_string()],
-        Vec::new(),
+        vec![],
     );
     *reg.plugins.get_mut(&id).unwrap() = PluginState::Loaded;
 
@@ -386,7 +386,7 @@ fn format_status_loaded_wildcard_entry_shows_every_language() {
         fake_path(),
         vec![],
         vec!["rust".to_string(), "*".to_string()],
-        Vec::new(),
+        vec![],
     );
     *reg.plugins.get_mut(&id).unwrap() = PluginState::Loaded;
 
@@ -475,7 +475,7 @@ fn language_plugins_lists_the_language_then_the_wildcard_each_once() {
         fake_path(),
         vec![],
         vec!["rust".to_string(), "*".to_string()],
-        Vec::new(),
+        vec![],
     );
     reg.declare(
         any.clone(),
@@ -520,7 +520,7 @@ fn visibility_of_a_wildcard_entry_is_unscoped() {
         fake_path(),
         vec![],
         vec!["rust".to_string(), "*".to_string()],
-        Vec::new(),
+        vec![],
     );
     let v = reg.visibility_of(&Owner::Plugin(id));
     assert!(v.sees(Some("markdown")));
@@ -536,7 +536,7 @@ fn visibility_of_an_entry_without_languages_is_unscoped() {
         fake_path(),
         vec!["on-buffer-open".to_string()],
         vec![],
-        Vec::new(),
+        vec![],
     );
     assert!(reg.visibility_of(&Owner::Plugin(id)).sees(None));
 }

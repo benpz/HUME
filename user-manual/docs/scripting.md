@@ -121,7 +121,7 @@ Two kinds of name can't be taken over this way. Defining one after a procedure a
 
 ## What a script can call
 
-A script finds three layers already imported, in `init.scm` and in every plugin. It imports none of them, except the three HUME libraries marked below, which it imports by name.
+A script has three layers to call, in `init.scm` and in every plugin. It finds them already imported, except the three HUME libraries marked *Imported by name* below.
 
 - **R7RS-small.** Everything the report's standard libraries define, except `(scheme complex)`: lists, strings, characters, vectors, bytevectors, records (`define-record-type`), `guard` and error objects, parameters, ports, `call/cc`, `dynamic-wind`, `eval`, and the procedures of `(scheme file)`, `(scheme process-context)` and `(scheme time)`. The report is the reference for each.
 - **SRFIs.** The libraries below, each in full, so its text is the reference.
@@ -160,7 +160,9 @@ HUME's libraries:
 | `(hume shells)` | Imported by name. The [shell dialects](writing-plugins/completion.md#shell-dialects) of the `\|` prompt: `register-shell-dialect!`, the `shell-word` record and the shipped dialects' procedures |
 | `(hume grammars)` | Imported by name. Where installed grammars live, and the steps that install one: see [Importable Libraries](reference/libraries.md#hume-grammars) |
 
-A library imported by name is brought in with `(import (hume install))`, a form of its own at the top level of `init.scm` or of a plugin's entry file. The last three are read from the runtime directory (see [File locations](configuration.md#file-locations)). Without one, HUME runs without them.
+A library marked *Imported by name* is brought in with an import such as `(import (hume install))`. [Importable Libraries](reference/libraries.md) says where the import goes.
+
+`(hume prelude)`, `(hume shells)` and `(hume grammars)` are read from the runtime directory (see [File locations](configuration.md#file-locations)). Without a runtime directory, HUME runs without those three.
 
 [`command-exists?`](reference/plugin-api/commands.md#commands) lets a plugin check for an editor function that newer releases add (see [Supporting several HUME versions](reference/plugin-api/plugins.md#supporting-several-hume-versions)).
 

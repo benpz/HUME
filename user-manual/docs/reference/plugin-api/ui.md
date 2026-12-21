@@ -86,7 +86,7 @@ Its `#:kind` sets how long it lives:
 
 ### Menus
 
-`show-menu!` raises on an empty list, on a row whose spans don't fit its text, and on a row naming a scope new to the session at the limit. It returns `#f` when the editor is not in Normal or Extend mode, or moved on before the call landed. A menu never covers the cursor's line: when neither the rows above nor the rows below it have room for one row, or the cursor is scrolled out of view, the menu closes as if dismissed and `callback` gets `#f`. `token` is the menu's own, the one `show-menu!` returned. When a `#:repeatable` command opened it, `.` repeats the choice without opening it, and `token` is `#f`; see [Pickers and dot-repeat](../../writing-plugins/input.md#pickers-and-dot-repeat).
+`show-menu!` raises on an empty list, on a row whose spans don't fit its text, and on a row naming a scope new to the session at the limit. It returns `#f` when the editor is not in Normal or Extend mode, or moved on before the call landed. A menu never covers the cursor's line: when neither the rows above nor the rows below it have room for one row, or the cursor is scrolled out of view, the menu closes as if dismissed and `callback` gets `#f`. A new menu replaces the one already open, whose `callback` gets `#f` too. `token` is the menu's own, the one `show-menu!` returned. When a `#:repeatable` command opened it, `.` repeats the choice without opening it, and `token` is `#f`; see [Pickers and dot-repeat](../../writing-plugins/input.md#pickers-and-dot-repeat).
 
 ### Row display
 

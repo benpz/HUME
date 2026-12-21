@@ -198,13 +198,24 @@ fn a_char_offset_and_a_line_convert_to_each_other_in_the_live_text() {
 fn the_cursor_line_and_the_symbol_are_what_the_host_reads_for_a_shown_pane() {
     let (mut host, mut editor) = host_reading("ab\ncd\nef\n");
     editor.cursor_line = ContentLine::new(2);
-    editor.symbol = "ef".to_owned();
+    editor.symbol = Some("ef".to_owned());
     holds_on(
         &mut host,
         &mut editor,
         r#"(let ((p (open-pane)))
              (and (= (buffer-cursor-line p) 2)
                   (equal? (symbol-under-cursor p) "ef")))"#,
+    );
+}
+
+#[test]
+fn the_symbol_is_false_when_the_host_reads_none_under_the_cursor() {
+    let (mut host, mut editor) = host_reading("ab\n");
+    editor.symbol = None;
+    holds_on(
+        &mut host,
+        &mut editor,
+        "(eq? (symbol-under-cursor (open-pane)) #f)",
     );
 }
 

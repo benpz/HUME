@@ -485,8 +485,8 @@ pub(crate) struct RecordingHost {
     pub(crate) selections: Vec<SelectionInfo>,
     /// The line of every pane's primary cursor.
     pub(crate) cursor_line: ContentLine,
-    /// The symbol under every pane's cursor.
-    pub(crate) symbol: String,
+    /// The symbol under every pane's cursor, `None` for a cursor on none.
+    pub(crate) symbol: Option<String>,
     /// The lines every pane shows.
     pub(crate) viewport: ExclusiveRange<ContentLine>,
     /// What `buffer_viewport_ranges` answers for every buffer: the ranges,
@@ -588,7 +588,7 @@ impl RecordingHost {
             panes: Vec::new(),
             selections: Vec::new(),
             cursor_line: ContentLine::default(),
-            symbol: String::new(),
+            symbol: None,
             viewport: ExclusiveRange::new(ContentLine::default(), ContentLine::default()),
             viewports: (Vec::new(), Vec::new()),
             linewise: false,
@@ -1029,7 +1029,7 @@ impl CursorHost for RecordingHost {
     }
     fn symbol_under_cursor(&self, pane: ShownHandle) -> Result<Option<String>, String> {
         self.shown(pane)?;
-        Ok(Some(self.symbol.clone()).filter(|symbol| !symbol.is_empty()))
+        Ok(self.symbol.clone())
     }
     fn selections_linewise(&self, pane: ShownHandle) -> Result<bool, String> {
         self.shown(pane)?;

@@ -33,18 +33,18 @@
 (define (bw/entry pane)
   (hashmap-ref/default (unbox bw/*buffers*) (pane-buffer pane) #f))
 
-(define (bw/install! pane entry)
-  (set-box! bw/*buffers* (hashmap-set (unbox bw/*buffers*) (pane-buffer pane) entry)))
+(define (bw/install! buffer entry)
+  (set-box! bw/*buffers* (hashmap-set (unbox bw/*buffers*) buffer entry)))
 
 ;;; Cancels `entry`'s pending tick, if any — see README.md's "Staleness".
 (define (bw/cancel-timer! entry)
   (let ([timer (bw/state-timer entry)])
     (when timer (cancel-timer! timer))))
 
-(define (bw/forget! pane)
-  (let ([entry (bw/entry pane)])
+(define (bw/forget! buffer)
+  (let ([entry (bw/entry buffer)])
     (when entry (bw/cancel-timer! entry)))
-  (set-box! bw/*buffers* (hashmap-delete (unbox bw/*buffers*) (pane-buffer pane))))
+  (set-box! bw/*buffers* (hashmap-delete (unbox bw/*buffers*) buffer)))
 
 ;; ── Scanning ──────────────────────────────────────────────────────────────────
 
@@ -70,18 +70,18 @@
   (fold (lambda (w s) (bw/add-word s w)) set words))
 
 ;;; Every word of `lines`, split in one call — see README.md's "Non-ASCII words".
-(define (bw/split-lines pane lines)
-  (call! "stdlib/split-words" pane (string-join lines "\n")))
+(define (bw/split-lines buffer lines)
+  (call! "stdlib/split-words" buffer (string-join lines "\n")))
 
 ;;; Every word of lines `lo` (inclusive) to `hi` (exclusive).
-(define (bw/window-words pane lo hi)
+(define (bw/window-words buffer lo hi)
   (if (< lo hi)
-      (bw/split-lines pane (buffer-lines pane #:range (hash 'start-line lo 'end-line hi)))
+      (bw/split-lines buffer (buffer-lines buffer #:range (hash 'start-line lo 'end-line hi)))
       '()))
 
 ;;; 0-indexed cursor line, or the top of the buffer when no pane shows it — see README.md's "Anchor line".
-(define (bw/anchor-line pane)
-  (let ([panes (buffer-panes pane)])
+(define (bw/anchor-line buffer)
+  (let ([panes (buffer-panes buffer)])
     (if (null? panes) 0 (buffer-cursor-line (car panes)))))
 
 ;; ── Updating after an edit ────────────────────────────────────────────────────
@@ -101,25 +101,25 @@
               words))
 
 ;;; Whether `w` or its case twin still occurs as a word — see README.md's "Updating after an edit".
-(define (bw/present? pane w)
+(define (bw/present? buffer w)
   (let* ([head (string-ref w 0)]
          [twin (bw/case-twin w)]
          [form (if (and twin (not (equal? head (char-downcase head)))) twin w)])
-    (and (buffer-search pane (regex (word-search-pattern pane form))) #t)))
+    (and (buffer-search buffer (regex (word-search-pattern buffer form))) #t)))
 
 ;;; `set` after `changes`, or `#f` to restart the walk — see README.md's "Updating after an edit".
-(define (bw/updated-set set pane changes)
+(define (bw/updated-set set buffer changes)
   (if (null? changes)
       set
       (let ([old-lines (bw/hunk-lines changes 'old-lines)]
             [new-lines (bw/hunk-lines changes 'new-lines)])
         (and (<= (+ (bw/line-chars old-lines) (bw/line-chars new-lines)) bw/chars-per-tick)
-             (let* ([new-words (list->set (make-default-comparator) (bw/split-lines pane new-lines))]
+             (let* ([new-words (list->set (make-default-comparator) (bw/split-lines buffer new-lines))]
                     [candidates (filter (lambda (w) (and (set-contains? set w)
                                                          (not (set-contains? new-words w))))
-                                        (set->list (list->set (make-default-comparator) (bw/split-lines pane old-lines))))])
+                                        (set->list (list->set (make-default-comparator) (bw/split-lines buffer old-lines))))])
                (and (<= (length candidates) bw/max-word-checks)
-                    (let* ([gone (remove (lambda (w) (bw/present? pane w)) candidates)]
+                    (let* ([gone (remove (lambda (w) (bw/present? buffer w)) candidates)]
                            [kept (if (null? gone)
                                      set
                                      (set-difference set (list->set (make-default-comparator) (bw/with-twins gone))))])
@@ -151,39 +151,39 @@
       (set-bw/state-live-id! entry #f))))
 
 ;;; End line (exclusive) of the forward window from `line` — see README.md's "Character budget".
-(define (bw/forward-end pane line total len)
+(define (bw/forward-end buffer line total len)
   (if (>= line total)
       total
-      (let ([target (+ (line->char-offset pane line) bw/chars-per-tick)])
+      (let ([target (+ (line->char-offset buffer line) bw/chars-per-tick)])
         (if (>= target len)
             total
-            (max (+ line 1) (char-offset->line pane target))))))
+            (max (+ line 1) (char-offset->line buffer target))))))
 
 ;;; Start line of the backward window ending before `hi` — see README.md's "Character budget".
-(define (bw/backward-start pane hi total len)
+(define (bw/backward-start buffer hi total len)
   (if (<= hi 0)
       0
-      (let ([target (- (if (< hi total) (line->char-offset pane hi) len) bw/chars-per-tick)])
+      (let ([target (- (if (< hi total) (line->char-offset buffer hi) len) bw/chars-per-tick)])
         (if (<= target 0)
             0
-            (min (- hi 1) (+ (char-offset->line pane (- target 1)) 1))))))
+            (min (- hi 1) (+ (char-offset->line buffer (- target 1)) 1))))))
 
 ;;; One walk tick — see README.md's "Cursor-outward, line-windowed indexing".
-(define (bw/walk! pane fwd-from bwd-from)
-  (let* ([entry (bw/entry pane)]
-         [now (buffer-generation pane)]
-         [changes (buffer-changes-since pane (bw/state-seen entry))]
-         [caught-up (and changes (bw/updated-set (bw/state-building entry) pane changes))])
+(define (bw/walk! buffer fwd-from bwd-from)
+  (let* ([entry (bw/entry buffer)]
+         [now (buffer-generation buffer)]
+         [changes (buffer-changes-since buffer (bw/state-seen entry))]
+         [caught-up (and changes (bw/updated-set (bw/state-building entry) buffer changes))])
     (if (not caught-up)
-        (bw/reindex! pane)
+        (bw/reindex! buffer)
         (let* ([fwd-line (bw/shift-line changes fwd-from 'forward)]
-               [total (buffer-line-count pane)]
-               [len (buffer-char-count pane)]
-               [fwd-hi (bw/forward-end pane fwd-line total len)]
+               [total (buffer-line-count buffer)]
+               [len (buffer-char-count buffer)]
+               [fwd-hi (bw/forward-end buffer fwd-line total len)]
                [bwd-hi (min (bw/shift-line changes bwd-from 'backward) total)]
-               [bwd-lo (bw/backward-start pane bwd-hi total len)]
-               [building (bw/add-words (bw/add-words caught-up (bw/window-words pane fwd-line fwd-hi))
-                                       (bw/window-words pane bwd-lo bwd-hi))])
+               [bwd-lo (bw/backward-start buffer bwd-hi total len)]
+               [building (bw/add-words (bw/add-words caught-up (bw/window-words buffer fwd-line fwd-hi))
+                                       (bw/window-words buffer bwd-lo bwd-hi))])
           (set-bw/state-seen! entry now)
           (if (and (>= fwd-hi total) (<= bwd-lo 0))
               (begin
@@ -192,30 +192,30 @@
               (begin
                 (set-bw/state-building! entry building)
                 (set-bw/state-timer! entry (after! bw/tick-delay-ms
-                                             (lambda () (bw/walk! pane fwd-hi bwd-lo))))))))))
+                                             (lambda () (bw/walk! buffer fwd-hi bwd-lo))))))))))
 
 ;;; Cancels any in-flight walk and restarts it — see README.md's "Staleness".
-(define (bw/reindex! pane)
-  (let ([entry (or (bw/entry pane) (and (buffer-live? pane) (bw/fresh-entry)))])
+(define (bw/reindex! buffer)
+  (let ([entry (or (bw/entry buffer) (and (buffer-live? buffer) (bw/fresh-entry)))])
     (when entry
       (bw/cancel-timer! entry)
-      (let ([anchor (bw/anchor-line pane)])
+      (let ([anchor (bw/anchor-line buffer)])
         (set-bw/state-building! entry (set (make-default-comparator)))
-        (set-bw/state-seen! entry (buffer-generation pane))
-        (bw/install! pane entry)
-        (bw/walk! pane anchor anchor)))))
+        (set-bw/state-seen! entry (buffer-generation buffer))
+        (bw/install! buffer entry)
+        (bw/walk! buffer anchor anchor)))))
 
-;;; Brings `pane`'s finished index up to date — see README.md's "Updating after an edit".
-(define (bw/refresh! pane)
-  (let ([entry (bw/entry pane)])
+;;; Brings `buffer`'s finished index up to date — see README.md's "Updating after an edit".
+(define (bw/refresh! buffer)
+  (let ([entry (bw/entry buffer)])
     (unless (and entry (bw/state-building entry))
-      (let* ([changes (and entry (buffer-changes-since pane (bw/state-seen entry)))]
+      (let* ([changes (and entry (buffer-changes-since buffer (bw/state-seen entry)))]
              [set (and changes (bw/state-set entry))]
-             [updated (and changes (bw/updated-set set pane changes))])
+             [updated (and changes (bw/updated-set set buffer changes))])
         (if (not updated)
-            (bw/reindex! pane)
+            (bw/reindex! buffer)
             (begin
-              (set-bw/state-seen! entry (buffer-generation pane))
+              (set-bw/state-seen! entry (buffer-generation buffer))
               (unless (eq? updated set)
                 (bw/finish! entry updated))))))))
 
@@ -228,7 +228,7 @@
 
 ;;; See README.md's "Updating after an edit" for the keying.
 (define bw/schedule-refresh!
-  (debounce-by 150 bw/refresh! #:key (lambda (p . _) (pane-buffer p))))
+  (debounce-by 150 bw/refresh!))
 
 (register-hook! 'on-text-changed
   (lambda (buffer changes) (bw/schedule-refresh! buffer)))

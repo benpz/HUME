@@ -634,6 +634,25 @@ fn a_request_refuses_a_callback_of_another_count_and_an_option_of_the_wrong_kind
     assert!(queued(&mut host, &mut editor, "1").is_empty());
 }
 
+/// `#:require-focus` watches the pane the request was made through, which
+/// a buffer value does not name.
+#[test]
+fn a_request_that_requires_focus_refuses_a_buffer_value() {
+    let (mut host, mut editor) = host_with_server();
+    let params = hash("'a 1");
+    for name in ["lsp-request!", "lsp-request-all!"] {
+        let call = format!(
+            "({name} (pane-buffer (open-pane)) \"x/custom\" {params} {TWO_ARGUMENTS}
+               #:require-focus #t)"
+        );
+        assert_eq!(
+            refusal_on(&mut host, &mut editor, &call),
+            "#:require-focus needs a pane, but was given a buffer",
+            "{call}"
+        );
+    }
+}
+
 #[test]
 fn a_request_to_every_server_takes_shared_params_or_one_pair_per_server() {
     let (mut host, mut editor) = host_with_server();

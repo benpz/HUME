@@ -369,6 +369,30 @@ fn a_keyword_value_of_another_kind_is_refused_with_the_value_as_irritant() {
     assert!(store.native_calls.is_empty());
 }
 
+/// A command's procedure is passed at most the pane, the count and the
+/// extend flag ahead of a call's own arguments.
+#[test]
+fn the_arguments_of_a_command_are_refused_for_more_than_three_leading_ones() {
+    let (mut host, _dir) = plugin_host(&[]);
+    let mut store = CommandStoreHost::default();
+    host.eval(
+        "import",
+        "(import (only (hume %editor) %command-args))",
+        1000,
+        &mut store,
+    )
+    .outcome
+    .expect("the private native imports");
+    assert_eq!(
+        refusal_on(
+            &mut host,
+            &mut store,
+            r#"(%command-args "probe" 4 (list (open-pane)))"#
+        ),
+        "params: a command is passed at most three, not 4"
+    );
+}
+
 #[test]
 fn a_lazy_command_activates_its_entry_and_runs() {
     let (mut host, dir) = plugin_host(&[

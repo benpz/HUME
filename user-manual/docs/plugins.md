@@ -70,7 +70,7 @@ If PLUM can't find the ref, installing or updating that plugin fails with a mess
 Shows one row per plugin entry:
 
 - whether it is declared (waiting), loaded or failed;
-- for a declared entry, the commands, events and languages still waiting to trigger it;
+- for a declared entry, the commands, events and languages still waiting to trigger it, and the languages whose popup text it waits to format;
 - for a loaded entry, the languages it works in.
 
 A plugin that loads in pieces has a row for each file, and a local file shows under its `./` path. A plugin named in `init.scm` but not installed shows as `absent`, so you can tell what `:plum-install-plugins` still has to fetch.
@@ -92,7 +92,7 @@ A failing plugin from a git repository (rather than one you're editing yourself)
 | a `manifest.scm` | **Lazy**: code deferred until first use |
 | only a `plugin.scm` | **Eager**: code runs during startup |
 
-**Lazy plugins** ship a *manifest* listing what the plugin offers (commands, typed commands, events, languages). `load-plugin!` registers those triggers and doesn't run the plugin's code until the first one is used.
+**Lazy plugins** ship a *manifest* listing what the plugin offers (commands, typed commands, script functions, events, languages, text formatters). `load-plugin!` registers those triggers and doesn't run the plugin's code until the first one is used.
 
 **Eager plugins** have no manifest, so `plugin.scm` runs during startup. A plugin that only adds keys, options or hooks works this way.
 
@@ -128,6 +128,7 @@ A directory with neither `manifest.scm` nor `plugin.scm` is an error. A missing 
   - Once loaded, the plugin works only in buffers of those languages. In any other buffer its hooks and completions stay silent, as if the buffer were not open. Its commands still run anywhere.
   - `'("*")` loads the plugin for any language and limits nothing.
   - Detection only finds languages HUME already knows. For a language a plugin defines itself, put the `define-language!` in your `init.scm` (see [Teach HUME a new language](syntax-highlighting.md#teach-hume-a-new-language)) and let the plugin load lazily on that name.
+- **`#:text-formatters`**: languages whose popup text the plugin formats (see [Formatting popup text](reference/plugin-api/ui.md#formatting-popup-text)). The first popup that shows text of one of them loads the plugin, which then formats it. `core:markdown` lists `"markdown"`: keep it when you declare that plugin yourself, or a popup shows its Markdown as written until the plugin loads some other way.
 
 A plugin that already has a declared entry keeps those triggers when `load-plugin!` runs: the manifest is not read and the plugin stays lazy. Put `load-plugin!` right after the `declare-plugin!`, because a plugin that activates during startup before its `load-plugin!` line sees an empty config. A `declare-plugin!` placed after the plugin's `load-plugin!` raises an error.
 

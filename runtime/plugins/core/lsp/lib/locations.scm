@@ -155,17 +155,16 @@
            (any (lambda (line) (and (<= start line) (or shifts (< line end)))) lines)))
        changes))
 
-(define (lsp/locations-text-changed pane changes)
+(define (lsp/locations-text-changed buffer changes)
   (when lsp/*locations*
     (let* ((session lsp/*locations*)
-           (counts (lsp/locations-session-counts session))
-           (key (pane-buffer pane)))
-      (when (and (hashmap-contains? counts key)
+           (counts (lsp/locations-session-counts session)))
+      (when (and (hashmap-contains? counts buffer)
                  (or (lsp/locations-session-stale session)
                      (not changes)
-                     (not (= (buffer-line-count pane) (hashmap-ref counts key)))
+                     (not (= (buffer-line-count buffer) (hashmap-ref counts buffer)))
                      (lsp/hunks-move-rows?
-                       changes (or (hashmap-ref/default (lsp/locations-session-lines session) key #f) '()))))
+                       changes (or (hashmap-ref/default (lsp/locations-session-lines session) buffer #f) '()))))
         (set-lsp/locations-session-stale! session #t)
         (lsp/refresh-locations)))))
 

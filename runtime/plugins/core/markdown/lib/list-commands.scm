@@ -67,24 +67,24 @@
 (define md-lists/*renumbered* (box #f))
 
 ;;; See docs/lists.md's "Renumbering after an edit".
-(define (md-lists/renumber-edited! pane changes)
-  (let* ([generation (buffer-generation pane)]
+(define (md-lists/renumber-edited! buffer changes)
+  (let* ([generation (buffer-generation buffer)]
          [edited (if (and changes
-                          (not (buffer-read-only? pane))
+                          (not (buffer-read-only? buffer))
                           (not (equal? generation (unbox md-lists/*renumbered*))))
                      (md-lists/edited-hunks changes)
                      '())])
     (unless (null? edited)
-      (let* ([reader (md-preview/line-reader pane)]
+      (let* ([reader (md-preview/line-reader buffer)]
              [line-info (md-preview/lines-info reader)]
-             [groups (md-lists/groups pane md-lists/edited-query
-                                      (md-lists/edited-spans edited (buffer-line-count pane) line-info))]
+             [groups (md-lists/groups buffer md-lists/edited-query
+                                      (md-lists/edited-spans edited (buffer-line-count buffer) line-info))]
              [lists (md-lists/with-text-lists (md-lists/numbered-lists groups reader) groups edited reader)]
              [edits (car (md-lists/renumber lists (md-lists/edited-events lists edited)))])
         (unless (null? edits)
-          (let ([shown (buffer-panes pane)])
-            (edit-text! (if (pair? shown) (car shown) pane) edits #:expect-generation generation)
-            (set-box! md-lists/*renumbered* (buffer-generation pane))))))))
+          (let ([shown (buffer-panes buffer)])
+            (edit-text! (if (pair? shown) (car shown) buffer) edits #:expect-generation generation)
+            (set-box! md-lists/*renumbered* (buffer-generation buffer))))))))
 
 (define (md-lists/toggle-tasks! pane)
   (when (md-preview/tree-ready? pane "task boxes" '("markdown"))

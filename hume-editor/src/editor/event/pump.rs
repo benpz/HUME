@@ -348,11 +348,8 @@ impl Editor {
         }
         match event.handle() {
             None => true,
-            Some(handle) => match handle.pane() {
-                Some(pane) => {
-                    let pane = PaneRef::new(handle.buffer(), pane);
-                    CommandPane::resolve(&self.state, &self.view, pane).is_ok()
-                }
+            Some(handle) => match handle.pane_ref() {
+                Some(pane) => CommandPane::resolve(&self.state, &self.view, pane).is_ok(),
                 None => self.state.buffers.try_get(handle.buffer()).is_some(),
             },
         }

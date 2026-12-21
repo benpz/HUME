@@ -53,7 +53,7 @@ cursor line
 A walk starts on `on-buffer-open` and on every restart (see
 [Updating after an edit](#updating-after-an-edit)). It goes outward from the cursor's line
 in both directions, one window of lines per direction per tick, fetched with
-`(buffer-lines pane #:range …)` and scanned within the same tick. A word cannot span two
+`(buffer-lines buffer #:range …)` and scanned within the same tick. A word cannot span two
 lines, so nothing carries across a tick boundary. Each tick reschedules the next after
 `bw/tick-delay-ms`. As a result:
 
@@ -100,11 +100,11 @@ The update itself:
 - **Adding.** Every word of the new lines joins the set, with its case twin.
 - **Removing.** A word of the old lines that the new lines don't contain may be gone, or
   may still occur elsewhere. `bw/present?` searches for it with
-  `(buffer-search pane (regex (word-search-pattern pane w)))`, the whole-word pattern `*` uses,
-  searching the all-lowercase twin when the word is capitalized. An all-lowercase pattern
-  ignores case, so one search answers for the word and its twin, and both leave the set
-  when nothing matches. Only words already in the set are checked, so a walk that hasn't
-  reached a line doesn't search for its words.
+  `(buffer-search buffer (regex (word-search-pattern buffer w)))`, the whole-word pattern
+  `*` uses, searching the all-lowercase twin when the word is capitalized. An all-lowercase
+  pattern ignores case, so one search answers for the word and its twin, and both leave the
+  set when nothing matches. Only words already in the set are checked, so a walk that
+  hasn't reached a line doesn't search for its words.
 - **Rebuilding.** When a word joins or leaves a finished index, the word list
   `Ctrl-Space` emits is rebuilt from the set, in time proportional to the number of
   distinct words. An edit that adds and removes nothing returns the same set and skips it.

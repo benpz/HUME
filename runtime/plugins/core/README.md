@@ -37,10 +37,10 @@ for why).
 
 `load-plugin!` is the one call a user's `init.scm` makes for a core plugin. A plugin with a
 `manifest.scm` loads lazily: the manifest's `declare-plugin!` calls list the commands,
-typed commands, events, and languages that activate it, and the plugin's code doesn't run
-until one of those fires. `load-plugin!` never forces such a plugin to load at startup. A
-plugin without a manifest has its `plugin.scm` run during `load-plugin!`. A directory with
-neither file is an error.
+typed commands, script functions, events, languages, and text formatters that activate it,
+and the plugin's code doesn't run until one of those fires. `load-plugin!` never forces
+such a plugin to load at startup. A plugin without a manifest has its `plugin.scm` run
+during `load-plugin!`. A directory with neither file is an error.
 
 A plugin is one unit of code. Its entry files (`plugin.scm`, and each file a manifest names
 with `#:entry`) run in one environment of the plugin's own, so every entry sees what an
@@ -62,11 +62,11 @@ place before anything could trigger it:
 
 A config can activate a plugin on a narrower trigger than its manifest's by calling
 `declare-plugin!` with an explicit `#:commands`/`#:functions`/`#:events`/`#:languages`/
-`#:typed-commands` list before the plugin's `load-plugin!` line. `load-plugin!` then keeps that declaration,
-skips the manifest, and does not force the plugin eager. A narrower `#:languages` also
-narrows the buffers the plugin works in. The pitfall under
-[Depending on `core:stdlib`](#depending-on-corestdlib) applies when other code depends on
-that plugin.
+`#:typed-commands`/`#:text-formatters` list before the plugin's `load-plugin!` line.
+`load-plugin!` then keeps that declaration, skips the manifest, and does not force the
+plugin eager. A narrower `#:languages` also narrows the buffers the plugin works in. The
+pitfall under [Depending on `core:stdlib`](#depending-on-corestdlib) applies when other
+code depends on that plugin.
 
 ## Depending on `core:stdlib`
 
@@ -84,9 +84,9 @@ load, or the command that makes it, naming the stdlib function. See the manual's
 for the full mechanism.
 
 **Pitfall:** if `core:stdlib` (or any dependency) is declared with an explicit
-`#:functions`/`#:commands`/`#:events`/`#:languages`/`#:typed-commands` list that omits a
-function or command a dependent needs, there is no activation stub for it, and the
-dependent's `call!` raises even though the dependency is declared.
+`#:functions`/`#:commands`/`#:events`/`#:languages`/`#:typed-commands`/`#:text-formatters`
+list that omits a function or command a dependent needs, there is no activation stub for
+it, and the dependent's `call!` raises even though the dependency is declared.
 
 ## Patterns shared across core plugins
 

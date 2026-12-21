@@ -334,7 +334,7 @@ fn a_closed_pane_edits_its_buffer_for_no_pane() {
 
 /// A buffer value, such as a `(buffers)` entry, edits its buffer.
 #[test]
-fn a_pane_less_value_edits_its_buffer() {
+fn a_buffer_value_edits_its_buffer() {
     let mut ed = editor_from("-[a]>bc\n");
     let bid = ed.focused_buffer_id();
 

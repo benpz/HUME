@@ -30,11 +30,7 @@ For `first-path-outside`, `dir` itself counts as inside. A link to a missing fil
 
 ### File locks
 
-A lock from `try-lock-file!` lasts until `unlock-file!`, or until the run that took it ends, or until HUME exits, so no lock is left behind. A run is everything one event starts:
-
-- the command a key or the `:` prompt runs, along with every command it `call!`s;
-- one hook, timer or callback;
-- loading `init.scm` and its plugins at startup.
+A lock from `try-lock-file!` lasts until `unlock-file!`, or until the [run](plugin-api.md#runs) that took it ends, or until HUME exits, so no lock is left behind.
 
 ## (hume grammars)
 

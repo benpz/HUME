@@ -101,7 +101,7 @@ fn expected_generation(
         .transpose()
 }
 
-/// Applies wire range edits to `pane`'s buffer as one undo step. `Err` for
+/// Applies wire range edits to `target`'s buffer as one undo step. `Err` for
 /// a generation of another buffer and for what the host refuses.
 pub(crate) fn apply_text_edits(
     run: &mut RunState<'_>,
@@ -117,7 +117,7 @@ pub(crate) fn apply_text_edits(
 }
 
 /// Applies the `WorkspaceEdit` `edit`, a server's response whose positions
-/// are counted in `encoding`, through `pane`, and returns the number of
+/// are counted in `encoding`, through `target`, and returns the number of
 /// buffers modified.
 pub(crate) fn apply_workspace_edit(
     run: &mut RunState<'_>,
@@ -133,7 +133,7 @@ pub(crate) fn apply_workspace_edit(
         .apply_workspace_edit(target, edit, encoding, expect_gen)
 }
 
-/// Replaces char ranges of `pane`'s buffer as one edit.
+/// Replaces char ranges of `target`'s buffer as one edit.
 pub(crate) fn edit_text(
     run: &mut RunState<'_>,
     target: BufferTarget,

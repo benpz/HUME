@@ -73,7 +73,7 @@ fn reject_feature_on_standard_method(
 }
 
 /// The one queueing behind both requests: `spec`'s options, checked against
-/// `pane` and the host, queued with the mode and params the caller built.
+/// `target` and the host, queued with the mode and params the caller built.
 fn queue_request(
     run: &mut RunState<'_>,
     target: BufferTarget,
@@ -119,8 +119,8 @@ fn queue_request(
 }
 
 /// Queues one request with `params`, sent after this eval to the first
-/// server attached to `pane`'s buffer that the method, the feature and the
-/// target admit and that is running then.
+/// server attached to `target`'s buffer that the method, the feature and
+/// `#:to` admit and that is running then.
 pub(crate) fn lsp_request(
     run: &mut RunState<'_>,
     target: BufferTarget,

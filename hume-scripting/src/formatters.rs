@@ -65,3 +65,6 @@ impl TextFormatters {
         });
     }
 }
+
+#[cfg(test)]
+mod tests;

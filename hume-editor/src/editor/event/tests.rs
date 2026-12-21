@@ -226,7 +226,7 @@ fn every_event_declares_the_args_it_passes_and_its_subject() {
 // a `into_script_args` match arm makes the matching row fail.
 
 #[test]
-fn buffer_only_events_carry_one_pane_less_handle_arg() {
+fn buffer_only_events_carry_one_buffer_value() {
     let buffer = BufferId::default();
     for event in [
         EditorEvent::OnBufferOpen { buffer },
@@ -243,7 +243,7 @@ fn buffer_only_events_carry_one_pane_less_handle_arg() {
         assert_eq!(
             event.into_script_args(),
             vec![ScriptValue::Buffer(buffer)],
-            "{label} must carry exactly its buffer's handle"
+            "{label} carries its buffer value alone"
         );
     }
 }
@@ -251,7 +251,7 @@ fn buffer_only_events_carry_one_pane_less_handle_arg() {
 /// `OnTextChanged` carries its buffer, then the hunks, or `None`
 /// when the buffer could not say what changed.
 #[test]
-fn text_changed_carries_a_pane_less_handle_and_its_hunks() {
+fn text_changed_carries_a_buffer_value_and_its_hunks() {
     let buffer = BufferId::default();
     let hunk = hume_editing::hunk::ChangeHunk {
         old_start: hume_rope::line::ContentLine::new(0),

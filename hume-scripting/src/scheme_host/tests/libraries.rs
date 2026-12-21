@@ -104,19 +104,31 @@ fn every_exported_name_of_a_library_compiled_into_hume_imports() {
 
 #[test]
 fn a_library_imported_on_request_binds_nothing_until_a_script_imports_it() {
-    let (mut host, _) = host();
-    let Halted::Error(report) = halted(&mut host, "(procedure? replace-dir!)") else {
-        panic!("replace-dir! is bound with no import");
-    };
-    assert!(
-        report.starts_with("unbound variable replace-dir!"),
-        "{report}"
-    );
-    assert!(host.layers.exports("replace-dir!"));
-    host.eval("import", "(import (hume install))", 1000, &mut NullHost)
+    let mut host = shipped_host();
+    for (library, name) in [
+        ("(hume install)", "replace-dir!"),
+        ("(hume shells)", "register-shell-dialect!"),
+        ("(hume grammars)", "grammar-installed?"),
+    ] {
+        let bound = format!("(procedure? {name})");
+        let Halted::Error(report) = halted(&mut host, &bound) else {
+            panic!("{name} is bound with no import");
+        };
+        assert!(
+            report.starts_with(&format!("unbound variable {name}")),
+            "{report}"
+        );
+        assert!(host.layers.exports(name), "{name}");
+        host.eval(
+            "import",
+            &format!("(import {library})"),
+            1000,
+            &mut NullHost,
+        )
         .outcome
-        .expect("the library imports");
-    holds(&mut host, "(procedure? replace-dir!)");
+        .unwrap_or_else(|halted| panic!("{library} halts: {halted:?}"));
+        holds(&mut host, &bound);
+    }
 }
 
 fn shown(_: &mut ScriptCtx<'_>, _: &mut Heap, _: &[Value]) -> Result<Value, Error> {
