@@ -245,7 +245,8 @@ fn the_prelude_makes_its_macros_available_to_init_scm() {
 
     let effects = h
         .eval_init(&init_path, 10_000, &mut mock)
-        .expect("init.scm using bind-keys! must succeed after prelude is loaded");
+        .expect("init.scm using bind-keys! must succeed after prelude is loaded")
+        .expect("init.scm exists");
 
     use termina::event::{KeyCode, KeyEvent, Modifiers};
     let q = KeyEvent::new(KeyCode::Char('Q'), Modifiers::NONE);

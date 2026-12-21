@@ -443,9 +443,10 @@ impl SchemeHost {
     /// Evaluate `init.scm` at `path` in the user's environment, giving the
     /// natives access to editor state through `host` for the run.
     ///
-    /// - Returns `Ok(effects)` if the file does not exist (a missing config
-    ///   is normal: `effects` is empty) or if the evaluation succeeds, with
-    ///   every effect it queued, in emission order. A plugin body that
+    /// - Returns `Ok(None)` if the file does not exist, for the caller to say
+    ///   whether that is normal.
+    /// - Returns `Ok(Some(effects))` if the evaluation succeeds, with every
+    ///   effect it queued, in emission order. A plugin body that
     ///   raises is contained, not a cause of `Err`: its own activation is
     ///   rolled back (see `procedures::plugins::finish_lazy_activation`),
     ///   reported by name as an `Error` message, and the rest of the file
@@ -464,13 +465,13 @@ impl SchemeHost {
     /// never builds up across reloads.
     ///
     /// The directory of `path` is where a `./file.scm` plugin resolves from
-    /// then on.
+    /// then on, whether or not the file exists.
     pub fn eval_init(
         &mut self,
         path: &Path,
         budget_ms: u64,
         host: &mut dyn EditorHost,
-    ) -> Result<Vec<Effect>, EvalError> {
+    ) -> Result<Option<Vec<Effect>>, EvalError> {
         self.dirs.init_dir = path.parent().map(Path::to_path_buf);
         let prefix = match path.file_name() {
             Some(name) => format!("{}: ", name.to_string_lossy()),
@@ -478,7 +479,7 @@ impl SchemeHost {
         };
         let source = match std::fs::read_to_string(path) {
             Ok(source) => source,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(e) => {
                 return Err(
                     EvalError::from(format!("reading {}: {e}", path.display())).prefixed(&prefix)
@@ -495,16 +496,18 @@ impl SchemeHost {
             host,
             &mut effects,
         );
-        settle(effects, outcome).map_err(|e| e.prefixed(&prefix))
+        settle(effects, outcome)
+            .map(Some)
+            .map_err(|e| e.prefixed(&prefix))
     }
 
-    /// Evaluate the bundled runtime file `file` with `eval_init`'s contract,
-    /// as HUME's own code. No runtime directory and no such file evaluate to
-    /// nothing, and the message of a failure names the file as
-    /// `runtime/scheme/<name>.scm`. A script's forms run in the environment
-    /// HUME's runtime scripts share. A library is imported into the user's
-    /// environment, which loads it, and is from then on a layer every plugin
-    /// finds imported.
+    /// Evaluate the bundled runtime file `file` with `eval_init`'s contract
+    /// for effects and errors, as HUME's own code. No runtime directory and
+    /// no such file evaluate to nothing, and the message of a failure names
+    /// the file as `runtime/scheme/<name>.scm`. A script's forms run in the
+    /// environment HUME's runtime scripts share. A library is imported into
+    /// the user's environment, which loads it, and is from then on a layer
+    /// every plugin finds imported.
     ///
     /// # Panics
     /// Panics for a library loaded after a plugin's environment was made,

@@ -53,7 +53,8 @@ fn setup_vim_keybind_editor_with_config(
         let mut ih = init_host!(ed);
         host.eval_init(&init_path, 10_000, &mut ih)
     }
-    .expect("eval_init must succeed loading core:vim-keybind");
+    .expect("eval_init must succeed loading core:vim-keybind")
+    .expect("init.scm exists");
     // Mirror `init_scripting`: an eval's effects (here, the plugin's
     // `bind-key!` calls) only take hold once applied.
     ed.apply_script_effects(effects);

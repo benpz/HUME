@@ -94,7 +94,8 @@ fn attach_json_via_init(register_grammar_call: &str) -> Arc<GrammarBundle> {
         let mut ih = init_host!(ed);
         host.eval_init(&init_path, 10_000, &mut ih)
     }
-    .expect("eval_init");
+    .expect("eval_init")
+    .expect("init.scm exists");
     ed.apply_script_effects(effects);
 
     let id = ed
@@ -273,7 +274,8 @@ fn passive_load_registers_grammar_and_an_unknown_call_raises() {
         let mut ih = init_host!(ed);
         host.eval_init(&init_path, 10_000, &mut ih)
     }
-    .expect("eval_init must succeed");
+    .expect("eval_init must succeed")
+    .expect("init.scm exists");
 
     // Passive registration populated the effect log with LanguageReg entries.
     let regs: Vec<_> = effects

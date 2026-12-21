@@ -1989,7 +1989,8 @@ fn eval_with_real_host(
         let mut ih = init_host!(ed);
         host.eval_init(&init_path, 10_000, &mut ih)
     }
-    .expect("eval_init");
+    .expect("eval_init")
+    .expect("init.scm exists");
     ed.apply_script_effects(effects);
     activate_asked_on(ed, host);
 }

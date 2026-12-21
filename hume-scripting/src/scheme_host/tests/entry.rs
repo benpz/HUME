@@ -107,13 +107,13 @@ fn a_definition_of_the_users_code_stays_for_its_later_sources() {
 }
 
 #[test]
-fn an_init_file_that_is_absent_evaluates_to_nothing() {
+fn an_init_file_that_is_absent_answers_none() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut host = plain_host(&Dirs::none());
     let effects = host
         .eval_init(&dir.path().join("init.scm"), 1000, &mut NullHost)
         .expect("a missing file is no error");
-    assert!(effects.is_empty());
+    assert!(effects.is_none(), "{effects:?}");
 }
 
 #[test]
@@ -128,7 +128,8 @@ fn an_init_file_returns_its_effects_and_includes_a_file_beside_it() {
     let mut host = plain_host(&Dirs::none());
     let effects = host
         .eval_init(&dir.path().join("init.scm"), 1000, &mut NullHost)
-        .expect("the file evaluates");
+        .expect("the file evaluates")
+        .expect("init.scm exists");
     assert!(
         matches!(&effects[..], [Effect::BindKey { cmd, .. }] if cmd == "move-left"),
         "{effects:?}"
@@ -187,7 +188,8 @@ fn an_exit_in_an_init_file_keeps_what_ran_before_it_and_reports_nothing() {
     let mut store = CommandStoreHost::default();
     let effects = host
         .eval_init(&dir.path().join("init.scm"), 1000, &mut store)
-        .expect("a successful exit is no error");
+        .expect("a successful exit is no error")
+        .expect("init.scm exists");
     assert!(
         matches!(&effects[..], [Effect::BindKey { cmd, .. }] if cmd == "before"),
         "{effects:?}"

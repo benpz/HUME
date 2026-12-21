@@ -773,7 +773,8 @@ fn setup_plugin_editor_on(
         let mut ih = init_host!(ed);
         host.eval_init(&init_path, 10_000, &mut ih)
     }
-    .expect("eval_init must succeed in setup_lazy_editor_on");
+    .expect("eval_init must succeed in setup_lazy_editor_on")
+    .expect("init.scm exists");
     ed.apply_script_effects(effects);
     ed.scripting = Some(host);
     (ed, dir)
