@@ -81,13 +81,13 @@ pub(crate) fn buffer_path(buffers: &mut dyn BufferReads, bid: BufferId) -> Optio
         .map(|path| path.to_string_lossy().into_owned())
 }
 
-/// `bid`'s display name. The buffer was checked live when its pane argument
+/// `bid`'s display name. The buffer was checked live when its buffer argument
 /// resolved, so the not-live error is for a host that answers inconsistently
 /// with `buffer_exists`.
 pub(crate) fn buffer_name(buffers: &mut dyn BufferReads, bid: BufferId) -> Result<String, String> {
     buffers
         .buffer_display_name(bid)
-        .ok_or_else(|| not_live("pane", bid))
+        .ok_or_else(|| not_live("buffer", bid))
 }
 
 /// Whether `bid` names an open buffer.
@@ -105,7 +105,7 @@ pub(crate) fn pane_live(buffers: &mut dyn BufferReads, pane: PaneRef) -> bool {
 pub(crate) fn buffer_dirty(buffers: &mut dyn BufferReads, bid: BufferId) -> Result<bool, String> {
     buffers
         .buffer_is_dirty(bid)
-        .ok_or_else(|| not_live("pane", bid))
+        .ok_or_else(|| not_live("buffer", bid))
 }
 
 /// Whether `bid` refuses edits: a view, or a buffer locked with the
@@ -116,17 +116,19 @@ pub(crate) fn buffer_read_only(
 ) -> Result<bool, String> {
     buffers
         .buffer_is_read_only(bid)
-        .ok_or_else(|| not_live("pane", bid))
+        .ok_or_else(|| not_live("buffer", bid))
 }
 
-/// `bid`'s live text. `bid` was checked live when the pane argument
+/// `bid`'s live text. `bid` was checked live when the buffer argument
 /// resolved, so the not-live error is for a host that answers inconsistently
 /// with `buffer_exists`.
 pub(crate) fn live_text(
     buffers: &mut dyn BufferReads,
     bid: BufferId,
 ) -> Result<BufferText, String> {
-    buffers.live_text(bid).ok_or_else(|| not_live("pane", bid))
+    buffers
+        .live_text(bid)
+        .ok_or_else(|| not_live("buffer", bid))
 }
 
 /// The generation of `bid`'s text now.
@@ -168,7 +170,7 @@ pub(crate) fn word_search_pattern(
     }
     buffers
         .word_search_pattern(bid, word)
-        .ok_or_else(|| not_live("pane", bid))
+        .ok_or_else(|| not_live("buffer", bid))
 }
 
 /// One hashmap per revision of `bid`'s undo history, in id order: `id`,
@@ -179,7 +181,7 @@ pub(crate) fn buffer_undo_tree(
 ) -> Result<ScriptValue, String> {
     let nodes = buffers
         .buffer_undo_tree(bid)
-        .ok_or_else(|| not_live("pane", bid))?;
+        .ok_or_else(|| not_live("buffer", bid))?;
     Ok(ScriptValue::List(
         nodes
             .into_iter()

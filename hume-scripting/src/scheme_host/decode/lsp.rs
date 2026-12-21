@@ -39,19 +39,16 @@ pub(in crate::scheme_host) fn server_target(
     if let Some(target) = named_target(heap, value) {
         return live_buffer_of(ctx, target.buffer(), parameter).map(LspServerTarget::Buffer);
     }
-    let name = match value {
-        Value::String(_) | Value::Symbol(_) => string(heap, value, parameter)?,
-        _ => {
-            return Err(refuse(
-                parameter,
-                "a server, a buffer, a pane or a server name",
-                value,
-            ));
+    match value {
+        Value::String(_) | Value::Symbol(_) => {
+            server_name(heap, value, parameter).map(LspServerTarget::Name)
         }
-    };
-    parse_server_name(&name, parameter)
-        .map(LspServerTarget::Name)
-        .map_err(libraries::raise)
+        _ => Err(refuse(
+            parameter,
+            "a server, a buffer, a pane or a server name",
+            value,
+        )),
+    }
 }
 
 /// The entries of the server list `value`, or `None` for `#f`, which clears

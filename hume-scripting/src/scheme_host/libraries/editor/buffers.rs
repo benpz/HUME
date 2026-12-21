@@ -744,8 +744,7 @@ fn split_pane(
 
 /// `(open-tab! target)`: see [`buffers::open_tab`].
 fn open_tab(ctx: &mut ScriptCtx<'_>, heap: &mut Heap, arguments: &[Value]) -> Result<Value, Error> {
-    let target = decode::buffer(heap, arguments[0], "target")?;
-    let target = decode::live_buffer_of(ctx, target, "target")?;
+    let target = decode::live_buffer(heap, ctx, arguments[0], "target")?;
     let shown = buffers::open_tab(ctx.host.live_write().map_err(raise)?.buffers(), target)
         .map_err(raise)?;
     Ok(heap.alloc_opaque(ScriptPane(shown)))

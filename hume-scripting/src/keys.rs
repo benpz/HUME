@@ -192,7 +192,12 @@ fn parse_split_key(token: &str, modifiers: Modifiers, key_name: &str) -> Result<
     }
 
     let code = parse_key_code(key_name)?;
-    let (code, modifiers) = normalise_shift_tab(code, modifiers);
+    // Terminal input reports Shift-Tab as `BackTab`, not `Tab | SHIFT`.
+    let code = if code == KeyCode::Tab && modifiers.contains(Modifiers::SHIFT) {
+        KeyCode::BackTab
+    } else {
+        code
+    };
     Ok(KeyEvent::new(code, modifiers))
 }
 
@@ -367,17 +372,14 @@ fn push_key_name(out: &mut String, key: &KeyEvent) {
 /// The spelling `bind-key!` takes for the sequence `keys`: each key's
 /// [`key_name`], separated by a space.
 pub fn key_sequence_name(keys: impl IntoIterator<Item = KeyEvent>) -> String {
-    let names: Vec<String> = keys.into_iter().map(|key| key_name(&key)).collect();
-    names.join(" ")
-}
-
-/// Terminal input reports Shift-Tab as `BackTab`, not `Tab | SHIFT`.
-fn normalise_shift_tab(code: KeyCode, mods: Modifiers) -> (KeyCode, Modifiers) {
-    if code == KeyCode::Tab && mods.contains(Modifiers::SHIFT) {
-        (KeyCode::BackTab, mods)
-    } else {
-        (code, mods)
+    let mut name = String::new();
+    for key in keys {
+        if !name.is_empty() {
+            name.push(' ');
+        }
+        push_key_name(&mut name, &key);
     }
+    name
 }
 
 #[cfg(test)]

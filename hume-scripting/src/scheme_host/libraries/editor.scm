@@ -17,15 +17,6 @@
        (hashmap (make-default-comparator) k1 v1 k2 v2 k3 v3 k4 v4 k5 v5 k6 v6))
       (keys-and-values (apply hashmap (make-default-comparator) keys-and-values))))
 
-  (define (debounce ms proc)
-    (let ((pending #f))
-      (lambda args
-        (when pending (cancel-timer! pending))
-        (letrec ((id (after! ms (lambda ()
-                                  (when (equal? pending id) (set! pending #f))
-                                  (apply proc args)))))
-          (set! pending id)))))
-
   (define (debounce-by ms proc #:key (key (lambda (first . rest) first)))
     (let ((pending '()))
       (lambda args
@@ -38,6 +29,9 @@
                                         (set! pending (alist-delete k pending equal?))))
                                     (apply proc args)))))
             (set! pending (cons (cons k id) (alist-delete k pending equal?))))))))
+
+  (define (debounce ms proc)
+    (debounce-by ms proc #:key (lambda args #f)))
 
   (define (%activate-plugin-inline! plugin entry)
     (let ((path (%begin-lazy-activation! plugin entry)))

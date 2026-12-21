@@ -13,11 +13,10 @@ use hume_core::{BufferId, BufferTarget, PaneRef};
 use crate::host::BufferReads;
 
 /// The shared "this bid names no open buffer" error: one wording for every
-/// liveness check that raises on a closed buffer: each resolver here,
-/// `LspTargetArg::Buffer`'s, and every buffer procedure whose host call
-/// already does the liveness lookup (so a second `buffer_exists` check
-/// would be redundant) but still needs this message. `arg` names the
-/// argument that named the buffer.
+/// liveness check that raises on a closed buffer: each resolver here, and
+/// every buffer procedure whose host call already does the liveness lookup
+/// (so a second `buffer_exists` check would be redundant) but still needs
+/// this message. `arg` names the argument that named the buffer.
 pub(crate) fn not_live(arg: &str, bid: BufferId) -> String {
     format!("{arg}: invalid buffer id {bid:?}")
 }
