@@ -4,7 +4,7 @@ use hume_editing::edit::Edited;
 use hume_editing::edit::Landing;
 use hume_editing::selection::{EditView, Facing, Selection, SelectionView};
 use hume_editing::state::EditState;
-use hume_rope::cluster::ClusterRange;
+use hume_rope::cluster::{ClusterBound, ClusterRange};
 
 use super::apply_edit;
 use crate::register::{Piece, Pieces, Placed};
@@ -65,30 +65,18 @@ fn paste_impl(state: EditState, placement: &Placed<Piece>, before: bool) -> Edit
         }
         let text = b.text();
 
-        if sel.is_cursor() {
-            if piece.is_linewise() {
-                // Linewise cursor paste: whole new line(s) above or below.
-                let line = sel.head_line();
-                let insert_at = if before {
-                    text.lines().start(line).into()
-                } else {
-                    text.lines().range(line).end()
-                };
-                let mark = b.insert(insert_at, content);
-                return Landing::covering(mark, Facing::Forward);
-            }
-            // Charwise: before the cursor, or after it without crossing its
-            // line break.
-            let insert_at = if before {
-                sel.start()
-            } else {
-                sel.append_point()
+        let mark = if sel.is_cursor() {
+            let insert_at: ClusterBound = match (piece.is_linewise(), before) {
+                // Linewise: whole new line(s) above or below.
+                (true, true) => text.lines().start(sel.head_line()).into(),
+                (true, false) => text.lines().range(sel.head_line()).end(),
+                // Charwise: before the cursor, or after it without crossing
+                // its line break.
+                (false, true) => sel.start().into(),
+                (false, false) => sel.append_point().into(),
             };
-            let mark = b.insert(insert_at, content);
-            return Landing::covering(mark, Facing::Forward);
-        }
-
-        if piece.is_linewise() {
+            b.insert(insert_at, content)
+        } else if piece.is_linewise() {
             // Linewise over a selection: the pasted lines replace the selected
             // fragment. Text before it on its line keeps its own line through
             // a leading '\n'; the pasted text's own '\n' pushes text after it
@@ -106,12 +94,11 @@ fn paste_impl(state: EditState, placement: &Placed<Piece>, before: bool) -> Edit
             if !sel.starts_line() && !follows_pasted_line[sel.index()] {
                 b.insert(sel.start(), "\n");
             }
-            let mark = b.replace(range, content);
-            return Landing::covering(mark, Facing::Forward);
-        }
-
-        // Charwise over a selection: the content takes its place.
-        let mark = b.replace(sel.covered(), content);
+            b.replace(range, content)
+        } else {
+            // Charwise over a selection: the content takes its place.
+            b.replace(sel.covered(), content)
+        };
         Landing::covering(mark, Facing::Forward)
     })
 }

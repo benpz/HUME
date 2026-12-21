@@ -91,14 +91,10 @@ fn quote_run_start(
     quote: char,
 ) -> CharOffset {
     let mut cursor = text.chars_at(end);
-    let mut start = end;
-    while let Some((i, ch)) = cursor.prev() {
-        if i < floor || ch != quote {
-            break;
-        }
-        start = i;
-    }
-    start
+    std::iter::from_fn(|| cursor.prev())
+        .take_while(|&(i, ch)| floor <= i && ch == quote)
+        .last()
+        .map_or(end, |(i, _)| i)
 }
 
 /// Where the run of `quote` starting at `start` ends, reading no further
