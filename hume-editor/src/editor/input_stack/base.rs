@@ -271,16 +271,7 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
     // trie (unbound by default; core:vim-keybind binds it to goto-line-start).
     // `Q1`/`q1` read `1` as a register name: the char layer above this
     // handler takes the key before it gets here.
-    if ed.state.pending.keys().is_empty() && key.modifiers == Modifiers::NONE {
-        match key.code {
-            KeyCode::Char(d @ '0'..='9') if d != '0' || ed.state.pending.count().is_typed() => {
-                ed.state.pending.type_digit(d as u32 - '0' as u32);
-                return;
-            }
-            _ => {}
-        }
-    }
-
+    //
     // ── `Q` / `q` / `"` intercepts (bare key, at trie root, no modifiers) ──
     // `Q` toggles recording; `q` triggers replay. Recording uses uppercase
     // because you do it once; replay uses lowercase because you do it often.
@@ -289,6 +280,10 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
     // `"` triggers the register-prefix: the next char names the target register.
     if ed.state.pending.keys().is_empty() && key.modifiers == Modifiers::NONE {
         match key.code {
+            KeyCode::Char(d @ '0'..='9') if d != '0' || ed.state.pending.count().is_typed() => {
+                ed.state.pending.type_digit(d as u32 - '0' as u32);
+                return;
+            }
             KeyCode::Char('Q') => {
                 if !ed.state.stop_macro_recording() && !ed.state.macros.is_replaying() {
                     // What was typed before `Q<reg>` (a count, a register)

@@ -180,12 +180,13 @@ impl<'a> CommandDispatch for EditorHostImpl<'a> {
             arg,
         }: hume_scripting::host::NativeCall,
     ) -> Result<bool, String> {
-        let cmd = self.state.config.registry.callable_by_script(name)?.clone();
-        let MappableCommand::Native(cmd) = cmd else {
+        let MappableCommand::Native(cmd) = self.state.config.registry.callable_by_script(name)?
+        else {
             return Err(format!(
                 "{name} is not a native command; use call! instead of call-native!"
             ));
         };
+        let cmd = cmd.clone();
         // A `call!` that names no count, or a count of 0, arrives as
         // `Count::UNTYPED`: "as if no count was typed", which
         // move-down/move-up read as visual-line movement instead of

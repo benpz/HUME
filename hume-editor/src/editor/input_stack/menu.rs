@@ -243,11 +243,7 @@ impl Editor {
         cursor_cell: Option<(u16, u16)>,
     ) {
         let Some(r) = self.state.input.ref_of::<MenuLayer>() else {
-            // Skip the write-lock when both sides are already None: the common
-            // case while no menu is open.
-            if self.state.views.menu.read().is_some() {
-                self.state.views.menu.set(None);
-            }
+            self.state.views.menu.set_view(None);
             return;
         };
 
@@ -258,7 +254,7 @@ impl Editor {
                 None
             }
         };
-        self.state.views.menu.set(resolved);
+        self.state.views.menu.set_view(resolved);
     }
 
     /// The menu layer `r` resolved at the cursor: [`NoBox`] when the cursor
@@ -321,11 +317,9 @@ pub(in crate::editor) fn menu_input(ed: &mut Editor, r: LayerRef, ev: InputEvent
     let key = match ev {
         InputEvent::Key(key) => key,
         InputEvent::Mouse(mouse) => {
-            if !is_fresh_gesture(mouse.kind) {
-                ed.fall_through(r, InputEvent::Mouse(mouse));
-                return;
+            if is_fresh_gesture(mouse.kind) {
+                ed.state.truncate_layers(&ed.view, r);
             }
-            ed.state.truncate_layers(&ed.view, r);
             ed.fall_through(r, InputEvent::Mouse(mouse));
             return;
         }

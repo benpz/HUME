@@ -517,7 +517,7 @@ impl<Id: Copy + PartialEq, S> SlotSet<Id, S> {
 
     /// Row content for the candidates at `range` in ranked order: the only
     /// way rows leave this set, and `range` is `menu_window`'s own window
-    /// (`hume_ui::popup`), so a frame formats at most `MAX_MENU_ROWS` rows
+    /// (`hume_ui::menu`), so a frame formats at most `MAX_MENU_ROWS` rows
     /// and never the whole ranked list.
     pub(super) fn rows_in(
         &self,
@@ -537,8 +537,10 @@ impl<Id: Copy + PartialEq, S> SlotSet<Id, S> {
     /// Selects the first ranked row whose item `wanted` accepts. `false`,
     /// leaving the selection as it was, when none does.
     pub(super) fn select_where(&mut self, wanted: impl Fn(&CompletionItem) -> bool) -> bool {
-        let found =
-            (0..self.ranked.len()).find(|&idx| self.selected_item(idx).is_some_and(&wanted));
+        let found = self
+            .ranked
+            .iter()
+            .position(|&(s, i)| wanted(self.item(s, i)));
         if let Some(idx) = found {
             self.selected = idx;
         }
@@ -595,11 +597,12 @@ impl<Id: SourceId, S> SlotSet<Id, S> {
         n: usize,
         sources: &SourceRegistry,
     ) -> Vec<hume_scripting::host::RankedCompletion> {
-        (0..n.min(self.ranked.len()))
-            .filter_map(|idx| {
-                let (s, i) = self.ranked_indices(idx)?;
+        self.ranked
+            .iter()
+            .take(n)
+            .map(|&(s, i)| {
                 let slot = &self.slots[s as usize];
-                Some(slot.item(i as usize).ranked(slot.source.name(sources)))
+                slot.item(i as usize).ranked(slot.source.name(sources))
             })
             .collect()
     }

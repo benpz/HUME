@@ -692,12 +692,8 @@ impl EditorState {
     /// its own work before truncating, so every teardown here is the cancel
     /// case.
     pub(in crate::editor) fn truncate_layers(&mut self, view: &EngineView, r: LayerRef) {
-        let mut removed = self.input.truncate(r);
-        if let Some(target) = removed.pop() {
-            for layer in removed {
-                layer.tear_down(self, view);
-            }
-            target.tear_down(self, view);
+        for layer in self.input.truncate(r) {
+            layer.tear_down(self, view);
         }
     }
 

@@ -195,8 +195,7 @@ pub(in crate::editor) fn resolve(
             });
             Resolved::Nothing
         }
-        (CharThen::Register { .. }, None) => Resolved::Nothing,
-        (CharThen::Macro(_), None) => Resolved::Nothing,
+        (CharThen::Register { .. } | CharThen::Macro(_), None) => Resolved::Nothing,
     }
 }
 

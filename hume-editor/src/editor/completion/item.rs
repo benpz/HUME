@@ -371,11 +371,13 @@ impl CompletionItem {
     /// instead (`completion-docs`). Reads both directly
     /// rather than going through [`Self::ranked`], since the menu never
     /// needs `kind`. Column layout/alignment is `resolve_menu`'s job
-    /// (`hume_ui::popup`), not this store's. Called fresh every frame the
-    /// menu is open (`SlotSet::rows_in`), but only for the
-    /// handful of rows in the visible window, and a clone per row per frame
-    /// there is cheaper than paying an `Arc<str>` conversion for
-    /// every parsed item, most of which are never scrolled into view.
+    /// (`hume_ui::menu`), not this store's. Called fresh every frame a menu
+    /// is open: a completion menu (`SlotSet::rows_in`) formats only the
+    /// rows in its visible window, where a clone per row per frame is
+    /// cheaper than paying an `Arc<str>` conversion for every parsed item,
+    /// most of which are never scrolled into view; the `:` line's command
+    /// menu (`EditorState::command_line_help`) formats every command it
+    /// lists.
     pub(super) fn menu_row(&self, with_detail: bool) -> hume_ui::menu::MenuRow {
         hume_ui::menu::MenuRow {
             main: hume_ui::list_row::ListRow::plain(self.label.clone()),
