@@ -902,11 +902,10 @@ fn a_key_bound_to_a_lazy_command_names_its_plugin_in_the_key_hints() {
         .and_then(|view| view.rows.iter().find(|row| row.starts_with("u ")).cloned());
     insta::assert_snapshot!(row.unwrap_or_default(), @"u  (core:undotree, not loaded)");
     assert!(
-        ed.state
-            .config
-            .registry
-            .lazy_owner("undotree/toggle")
-            .is_some(),
+        matches!(
+            ed.state.config.registry.holder("undotree/toggle"),
+            Some(hume_scripting::host::CommandHolder::Lazy { .. })
+        ),
         "listing the key must not load the plugin"
     );
 }

@@ -1235,9 +1235,6 @@ impl CommandReads for RecordingHost {
     fn defined_command(&self, name: &str) -> Option<crate::command_procs::CommandProc> {
         self.commands.defined_command(name)
     }
-    fn lazy_command_owner(&self, name: &str) -> Option<EntryId> {
-        self.commands.lazy_command_owner(name)
-    }
 }
 
 impl CommandWrites for RecordingHost {

@@ -317,9 +317,6 @@ impl CommandReads for NullHost {
     fn command_holder(&self, _name: &str) -> Option<CommandHolder> {
         None
     }
-    fn lazy_command_owner(&self, _name: &str) -> Option<EntryId> {
-        None
-    }
 }
 
 impl CommandWrites for NullHost {
@@ -667,11 +664,6 @@ impl CommandReads for CommandStoreHost {
                 entry: entry.clone(),
                 kind: *kind,
             })
-    }
-    fn lazy_command_owner(&self, name: &str) -> Option<EntryId> {
-        self.lazy
-            .get(fold(name).as_ref())
-            .map(|(entry, _)| entry.clone())
     }
 }
 

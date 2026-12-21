@@ -11,6 +11,18 @@ pub(crate) mod site_host;
 #[cfg(test)]
 pub(crate) mod test_support;
 
+/// The entry whose lazy stub holds the command name `name`, or `None` when no
+/// stub holds it.
+pub fn lazy_stub_owner<C: crate::host::CommandReads + ?Sized>(
+    commands: &C,
+    name: &str,
+) -> Option<crate::attribution::EntryId> {
+    match commands.command_holder(name)? {
+        crate::host::CommandHolder::Lazy { entry, .. } => Some(entry),
+        crate::host::CommandHolder::Native | crate::host::CommandHolder::Defined(_) => None,
+    }
+}
+
 /// `path` as a Scheme string literal, its backslashes and quotes escaped,
 /// so a Windows path like `C:\Users\…` survives embedding.
 ///

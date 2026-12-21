@@ -21,12 +21,6 @@ impl<'a> CommandReads for EditorHostImpl<'a> {
         self.state.config.registry.script_proc(name)
     }
 
-    /// The plugin owning `name`'s `Lazy` stub, of any kind.
-    /// See [`crate::editor::registry::CommandRegistry::lazy_owner`].
-    fn lazy_command_owner(&self, name: &str) -> Option<hume_scripting::attribution::EntryId> {
-        self.state.config.registry.lazy_owner(name).cloned()
-    }
-
     fn call_target(&self, name: &str) -> Result<CallTarget, String> {
         let registry = &self.state.config.registry;
         if let Some(function) = registry.get_function(name) {

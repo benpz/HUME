@@ -433,11 +433,6 @@ impl CommandReads for MockHost {
                 function.map(|d| hume_scripting::CommandProc::Function(d.body.proc.clone()))
             })
     }
-    fn lazy_command_owner(&self, name: &str) -> Option<hume_scripting::attribution::EntryId> {
-        self.lazy_cmds
-            .get(fold(name).as_ref())
-            .map(|(entry, _)| entry.clone())
-    }
 }
 
 impl CommandWrites for MockHost {

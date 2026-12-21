@@ -215,11 +215,6 @@ pub trait CommandReads {
     /// registered under `name` (in any case), or `None` for a native
     /// command, a `Lazy` stub, or an unknown name.
     fn defined_command(&self, name: &str) -> Option<CommandProc>;
-
-    /// The plugin that owns `name`'s `Lazy` stub (of any kind),
-    /// or `None` if `name` is not a pending lazy activation entry (already
-    /// activated, never declared, or a non-lazy command).
-    fn lazy_command_owner(&self, name: &str) -> Option<EntryId>;
 }
 
 /// The registration of script commands and lazy stubs, and its rollback.

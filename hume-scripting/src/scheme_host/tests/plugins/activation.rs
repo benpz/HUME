@@ -1106,10 +1106,7 @@ fn manifest_declare_self_declared_then_failed_rolls_back_to_failed() {
         host.registries.lazy_registry.plugins.get(&id)
     );
     assert!(
-        editor_host
-            .commands()
-            .lazy_command_owner("selfdecl-cmd")
-            .is_none(),
+        lazy_stub_owner(editor_host.commands(), "selfdecl-cmd").is_none(),
         "the self-declared command stub must not survive the manifest's own later failure"
     );
 }
@@ -1259,10 +1256,7 @@ fn begin_lazy_activation_depth_cap_fails_the_entry_and_drops_its_stub() {
         "a failed plugin must not activate on its language again"
     );
     assert!(
-        editor_host
-            .commands()
-            .lazy_command_owner("deep-cmd")
-            .is_none(),
+        lazy_stub_owner(editor_host.commands(), "deep-cmd").is_none(),
         "Failed plugin's dead command stub must be unregistered, not leaked"
     );
 }

@@ -145,7 +145,7 @@ fn declare_plugin_malformed_command_name_errors() {
             "{name}: error must name the '{rule}' rule; got: {err}"
         );
         assert!(
-            editor_host.commands().lazy_command_owner(name).is_none(),
+            lazy_stub_owner(editor_host.commands(), name).is_none(),
             "{name}: no activation entry may be recorded for a malformed name"
         );
     }
@@ -253,9 +253,8 @@ fn load_plugin_core_absent_logs_error() {
 /// `define-command!` rejects a name already claimed as a lazy plugin's `Lazy`
 /// stub, even when the eager `define-command!` runs first.
 ///
-/// Without the `lazy_command_owner` guard in `define_command`, the eager
-/// define would orphan the stub and leave the plugin stuck `Declared`,
-/// never able to load.
+/// An eager define that took the name would orphan the stub and leave the
+/// plugin stuck `Declared`, never able to load.
 #[test]
 fn define_command_rejects_name_claimed_by_lazy_plugin() {
     use crate::host::EditorHost;
@@ -292,7 +291,7 @@ fn define_command_rejects_name_claimed_by_lazy_plugin() {
     );
     // The stub must survive: only unregister_lazy_stubs_of removes it (on load/fail).
     assert_eq!(
-        editor_host.commands().lazy_command_owner("my-lazy-cmd"),
+        lazy_stub_owner(editor_host.commands(), "my-lazy-cmd"),
         Some(id),
         "Lazy stub must not be removed by the failed define-command!"
     );
@@ -301,8 +300,6 @@ fn define_command_rejects_name_claimed_by_lazy_plugin() {
 /// The typed twin of [`define_command_rejects_name_claimed_by_lazy_plugin`].
 /// `define-typed-command!` must reject a name already claimed as a lazy
 /// plugin's typed `Lazy` stub, even when the eager define runs first.
-///
-/// `define_typed_command` has its own `lazy_command_owner` guard for this.
 #[test]
 fn define_typed_command_rejects_name_claimed_by_lazy_plugin() {
     use crate::host::EditorHost;
@@ -339,7 +336,7 @@ fn define_typed_command_rejects_name_claimed_by_lazy_plugin() {
     );
     // The stub must survive: only unregister_lazy_stubs_of removes it (on load/fail).
     assert_eq!(
-        editor_host.commands().lazy_command_owner("my-lazy-cmd"),
+        lazy_stub_owner(editor_host.commands(), "my-lazy-cmd"),
         Some(id),
         "Lazy stub must not be removed by the failed define-typed-command!"
     );

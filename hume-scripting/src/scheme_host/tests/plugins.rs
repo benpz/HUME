@@ -1,6 +1,7 @@
 use super::*;
 use crate::host::{CommandHolder, CommandKind, CommandReads};
 use crate::lazy::PluginStatus;
+use crate::testing::lazy_stub_owner;
 use crate::testing::null_host::CommandStoreHost;
 use crate::types::Effect;
 

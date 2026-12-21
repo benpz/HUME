@@ -302,15 +302,6 @@ impl CommandRegistry {
         self.commands.len()
     }
 
-    /// The plugin owning `name`'s `Lazy` stub (of any kind), or `None` if
-    /// `name` is not a pending lazy activation entry.
-    pub(in crate::editor) fn lazy_owner(
-        &self,
-        name: &str,
-    ) -> Option<&hume_scripting::attribution::EntryId> {
-        lazy_stub_of(self.entry(name)?).map(|(plugin, _)| plugin)
-    }
-
     /// Every current `Lazy` stub as `(name, owning plugin, kind)`.
     ///
     /// Used by `:plugin-status` (via `lazy_status_string`) to report which
