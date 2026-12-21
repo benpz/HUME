@@ -10,7 +10,7 @@ fn define_typed_command_registers_into_typed_table() {
     let mut mock = MockHost::new();
 
     h.eval_source(
-        r#"(define-typed-command! "greet" "doc" (lambda (bid arg) (+ 1 0)))"#,
+        r#"(define-typed-command! "greet" "doc" (lambda (pane arg) (+ 1 0)))"#,
         &mut mock,
     )
     .expect("define-typed-command! must succeed");

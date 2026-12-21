@@ -149,7 +149,7 @@ pub(in crate::scheme_host::tests) const CALLS: &[(&str, &str)] = &[
     ("fold-start?", "(fold-start? p 0)"),
     (
         "register-completion-source!",
-        "(register-completion-source! \"gate\" (lambda (id bid prefix) 1) #:target 'buffer)",
+        "(register-completion-source! \"gate\" (lambda (id pane prefix) 1) #:target 'buffer)",
     ),
     ("completion-emit!", "(completion-emit! 1 '())"),
     ("completion-top", "(completion-top 1)"),

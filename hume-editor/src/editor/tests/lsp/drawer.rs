@@ -1503,9 +1503,9 @@ fn enter_jump_lands_via_goto_location_and_drawer_stays_open() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "go" "" (lambda (bid)
-             (show-drawer-list! bid (map (lambda (row) (cons row row)) (list "line 3"))
-               (lambda (row tok) (goto-location! bid (hashmap (make-default-comparator) 'target bid 'char-offset 9))))))"#,
+        r#"(define-typed-command! "go" "" (lambda (pane)
+             (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "line 3"))
+               (lambda (row tok) (goto-location! pane (hashmap (make-default-comparator) 'target pane 'char-offset 9))))))"#,
     );
     type_cmd(&mut ed, ":go");
 

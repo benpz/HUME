@@ -1,8 +1,8 @@
 ;;; core:markdown — list-commands.scm. See docs/lists.md.
 
-(define (md-lists/groups pane query spans)
+(define (md-lists/groups buffer query spans)
   (md-preview/group
-    (md-preview/captures pane "markdown" query
+    (md-preview/captures buffer "markdown" query
                          (map md-preview/span-range spans))))
 
 (define (md-lists/line-groups pane lines)

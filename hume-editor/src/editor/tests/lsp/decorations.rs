@@ -41,10 +41,10 @@ fn set_inlay_hints_composes_with_lsp_position_to_char_offset() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm-hints-a" "" (lambda (bid)
-             (lsp-request! bid "test/echo" (hashmap (make-default-comparator)) (lambda (err res)
-               (set-inlay-hints! bid "linter"
-                 (list (hashmap (make-default-comparator) 'char-offset (lsp-position->char-offset bid res) 'text "hint" 'side 'after)))))))"#,
+        r#"(define-typed-command! "arm-hints-a" "" (lambda (pane)
+             (lsp-request! pane "test/echo" (hashmap (make-default-comparator)) (lambda (err res)
+               (set-inlay-hints! pane "linter"
+                 (list (hashmap (make-default-comparator) 'char-offset (lsp-position->char-offset pane res) 'text "hint" 'side 'after)))))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -77,11 +77,11 @@ fn set_inlay_hints_replaces_wholesale_not_appends() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm-hints-a" "" (lambda (bid)
-             (set-inlay-hints! bid "linter"
+        r#"(define-typed-command! "arm-hints-a" "" (lambda (pane)
+             (set-inlay-hints! pane "linter"
                (list (hashmap (make-default-comparator) 'char-offset 0 'text "first" 'side 'before)))))
-           (define-typed-command! "arm-hints-b" "" (lambda (bid)
-             (set-inlay-hints! bid "linter"
+           (define-typed-command! "arm-hints-b" "" (lambda (pane)
+             (set-inlay-hints! pane "linter"
                (list (hashmap (make-default-comparator) 'char-offset 1 'text "second" 'side 'before)))))"#,
         tmp.path(),
     );
@@ -116,8 +116,8 @@ fn set_inlay_hints_errors_loudly_on_a_malformed_offset() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm-bad" "" (lambda (bid)
-             (set-inlay-hints! bid "linter"
+        r#"(define-typed-command! "arm-bad" "" (lambda (pane)
+             (set-inlay-hints! pane "linter"
                (list (hashmap (make-default-comparator) 'char-offset "not-a-number" 'text "oops" 'side 'before)))))"#,
         tmp.path(),
     );
@@ -156,8 +156,8 @@ fn set_inlay_hints_errors_loudly_on_an_after_hint_at_the_trailing_newline() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm-bad" "" (lambda (bid)
-             (set-inlay-hints! bid "linter"
+        r#"(define-typed-command! "arm-bad" "" (lambda (pane)
+             (set-inlay-hints! pane "linter"
                (list (hashmap (make-default-comparator) 'char-offset 7 'text "hint" 'side 'after)))))"#,
         tmp.path(),
     );
@@ -207,8 +207,8 @@ fn extra_highlights_error(start: usize, end: usize) -> String {
         &mut ed,
         &mut host,
         &format!(
-            r#"(define-typed-command! "arm-bad" "" (lambda (bid)
-                 (set-extra-highlights! bid "linter" (list (hashmap (make-default-comparator) 'start-char {start} 'end-char {end} 'scope "unused")))))"#
+            r#"(define-typed-command! "arm-bad" "" (lambda (pane)
+                 (set-extra-highlights! pane "linter" (list (hashmap (make-default-comparator) 'start-char {start} 'end-char {end} 'scope "unused")))))"#
         ),
         tmp.path(),
     );
@@ -265,19 +265,19 @@ fn set_signs_set_virtual_lines_set_eol_text_and_set_line_backgrounds_error_loudl
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm-signs" "" (lambda (bid)
-             (register-sign-source! bid "linter" 10)
-             (set-signs! bid "linter" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "error")
-                                            (hashmap (make-default-comparator) 'line 99 'text "!" 'scope "error")))))
-           (define-typed-command! "arm-vlines" "" (lambda (bid)
-             (set-virtual-lines! bid "git-diff" (list (hashmap (make-default-comparator) 'line 0 'text "note")
-                                                      (hashmap (make-default-comparator) 'line 99 'text "note")))))
-           (define-typed-command! "arm-eol" "" (lambda (bid)
-             (set-eol-text! bid "diagnostics" (list (hashmap (make-default-comparator) 'line 0 'text "msg" 'scope "diagnostic.error")
-                                                    (hashmap (make-default-comparator) 'line 99 'text "msg" 'scope "diagnostic.error")))))
-           (define-typed-command! "arm-linebg" "" (lambda (bid)
-             (set-line-backgrounds! bid "git-diff" (list (hashmap (make-default-comparator) 'line 0 'scope "diff.plus")
-                                                         (hashmap (make-default-comparator) 'line 99 'scope "diff.plus")))))"#,
+        r#"(define-typed-command! "arm-signs" "" (lambda (pane)
+             (register-sign-source! pane "linter" 10)
+             (set-signs! pane "linter" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "error")
+                                             (hashmap (make-default-comparator) 'line 99 'text "!" 'scope "error")))))
+           (define-typed-command! "arm-vlines" "" (lambda (pane)
+             (set-virtual-lines! pane "git-diff" (list (hashmap (make-default-comparator) 'line 0 'text "note")
+                                                       (hashmap (make-default-comparator) 'line 99 'text "note")))))
+           (define-typed-command! "arm-eol" "" (lambda (pane)
+             (set-eol-text! pane "diagnostics" (list (hashmap (make-default-comparator) 'line 0 'text "msg" 'scope "diagnostic.error")
+                                                     (hashmap (make-default-comparator) 'line 99 'text "msg" 'scope "diagnostic.error")))))
+           (define-typed-command! "arm-linebg" "" (lambda (pane)
+             (set-line-backgrounds! pane "git-diff" (list (hashmap (make-default-comparator) 'line 0 'scope "diff.plus")
+                                                          (hashmap (make-default-comparator) 'line 99 'scope "diff.plus")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -349,12 +349,12 @@ fn a_span_marks_each_line_and_the_first_entry_wins_a_shared_line() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (register-sign-source! bid "linter" 10)
-             (set-signs! bid "linter" (list (hashmap (make-default-comparator) 'line 0 'end-line 3 'text "A" 'scope "error")
-                                            (hashmap (make-default-comparator) 'line 2 'end-line 4 'text "B" 'scope "warning")))
-             (set-line-backgrounds! bid "git-diff" (list (hashmap (make-default-comparator) 'line 1 'end-line 3 'scope "diff.plus")
-                                                         (hashmap (make-default-comparator) 'line 0 'end-line 2 'scope "diff.minus")))))"#,
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (register-sign-source! pane "linter" 10)
+             (set-signs! pane "linter" (list (hashmap (make-default-comparator) 'line 0 'end-line 3 'text "A" 'scope "error")
+                                             (hashmap (make-default-comparator) 'line 2 'end-line 4 'text "B" 'scope "warning")))
+             (set-line-backgrounds! pane "git-diff" (list (hashmap (make-default-comparator) 'line 1 'end-line 3 'scope "diff.plus")
+                                                          (hashmap (make-default-comparator) 'line 0 'end-line 2 'scope "diff.minus")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -387,10 +387,10 @@ fn a_span_past_the_last_line_is_refused_and_nothing_is_stored() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (register-sign-source! bid "linter" 10)
-             (set-signs! bid "linter" (list (hashmap (make-default-comparator) 'line 0 'text "A" 'scope "error")
-                                            (hashmap (make-default-comparator) 'line 1 'end-line 3 'text "B" 'scope "error")))))"#,
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (register-sign-source! pane "linter" 10)
+             (set-signs! pane "linter" (list (hashmap (make-default-comparator) 'line 0 'text "A" 'scope "error")
+                                             (hashmap (make-default-comparator) 'line 1 'end-line 3 'text "B" 'scope "error")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -420,13 +420,13 @@ fn an_end_line_not_after_its_line_is_refused_and_nothing_is_stored() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (register-sign-source! bid "linter" 10)
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (register-sign-source! pane "linter" 10)
              (guard (e (#t (log! 'warning (error-text e))))
-               (set-signs! bid "linter" (list (hashmap (make-default-comparator) 'line 3 'end-line 3 'text "!" 'scope "error"))))
+               (set-signs! pane "linter" (list (hashmap (make-default-comparator) 'line 3 'end-line 3 'text "!" 'scope "error"))))
              (guard (e (#t (log! 'warning (error-text e))))
-               (set-line-backgrounds! bid "git-diff" (list (hashmap (make-default-comparator) 'line 0 'scope "diff.plus")
-                                                           (hashmap (make-default-comparator) 'line 2 'end-line 1 'scope "diff.plus"))))))"#,
+               (set-line-backgrounds! pane "git-diff" (list (hashmap (make-default-comparator) 'line 0 'scope "diff.plus")
+                                                            (hashmap (make-default-comparator) 'line 2 'end-line 1 'scope "diff.plus"))))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -454,8 +454,8 @@ fn inlay_hints_remap_through_an_edit() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm-hints-a" "" (lambda (bid)
-             (set-inlay-hints! bid "linter"
+        r#"(define-typed-command! "arm-hints-a" "" (lambda (pane)
+             (set-inlay-hints! pane "linter"
                (list (hashmap (make-default-comparator) 'char-offset 3 'text "hint" 'side 'after)))))"#,
         tmp.path(),
     );
@@ -499,8 +499,8 @@ fn extra_highlights_inside_a_character_widen_to_whole_characters() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (set-extra-highlights! bid "linter"
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (set-extra-highlights! pane "linter"
                (list (hashmap (make-default-comparator) 'start-char 2 'end-char 4 'scope "a")
                      (hashmap (make-default-comparator) 'start-char 0 'end-char 2 'scope "b")
                      (hashmap (make-default-comparator) 'start-char 1 'end-char 2 'scope "c")))))"#,
@@ -531,8 +531,8 @@ fn extra_highlights_inside_a_zwj_sequence_widen_to_the_whole_sequence() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (set-extra-highlights! bid "linter"
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (set-extra-highlights! pane "linter"
                (list (hashmap (make-default-comparator) 'start-char 2 'end-char 3 'scope "a")))))"#,
         tmp.path(),
     );
@@ -565,8 +565,8 @@ fn extra_highlights_remap_through_an_edit_on_a_buffer_with_no_lsp_server() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (set-extra-highlights! bid "linter" (list (hashmap (make-default-comparator) 'start-char 3 'end-char 5 'scope "unused")))))"#,
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (set-extra-highlights! pane "linter" (list (hashmap (make-default-comparator) 'start-char 3 'end-char 5 'scope "unused")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -622,9 +622,9 @@ fn sign_remaps_through_a_line_inserted_above_it() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (register-sign-source! bid "linter" 10)
-             (set-signs! bid "linter" (list (hashmap (make-default-comparator) 'line 1 'text "!" 'scope "error")))))"#,
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (register-sign-source! pane "linter" 10)
+             (set-signs! pane "linter" (list (hashmap (make-default-comparator) 'line 1 'text "!" 'scope "error")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -662,9 +662,9 @@ fn virtual_line_and_eol_text_remap_through_a_line_inserted_above_them() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (set-virtual-lines! bid "git-diff" (list (hashmap (make-default-comparator) 'line 1 'text "note")))
-             (set-eol-text! bid "diagnostics" (list (hashmap (make-default-comparator) 'line 1 'text "msg" 'scope "diagnostic.error")))))"#,
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (set-virtual-lines! pane "git-diff" (list (hashmap (make-default-comparator) 'line 1 'text "note")))
+             (set-eol-text! pane "diagnostics" (list (hashmap (make-default-comparator) 'line 1 'text "msg" 'scope "diagnostic.error")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -730,9 +730,9 @@ fn line_anchored_decoration_follows_its_content_past_an_open_line_above_it() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (register-sign-source! bid "linter" 10)
-             (set-signs! bid "linter" (list (hashmap (make-default-comparator) 'line 1 'text "!" 'scope "error")))))"#,
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (register-sign-source! pane "linter" 10)
+             (set-signs! pane "linter" (list (hashmap (make-default-comparator) 'line 1 'text "!" 'scope "error")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -768,12 +768,12 @@ fn deleting_a_lines_first_char_keeps_its_line_decorations() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (register-sign-source! bid "linter" 10)
-             (set-signs! bid "linter" (list (hashmap (make-default-comparator) 'line 1 'text "!" 'scope "error")))
-             (set-virtual-lines! bid "linter" (list (hashmap (make-default-comparator) 'line 1 'text "note")))
-             (set-eol-text! bid "linter" (list (hashmap (make-default-comparator) 'line 1 'text "msg" 'scope "error")))
-             (set-line-backgrounds! bid "linter" (list (hashmap (make-default-comparator) 'line 1 'scope "error")))))"#,
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (register-sign-source! pane "linter" 10)
+             (set-signs! pane "linter" (list (hashmap (make-default-comparator) 'line 1 'text "!" 'scope "error")))
+             (set-virtual-lines! pane "linter" (list (hashmap (make-default-comparator) 'line 1 'text "note")))
+             (set-eol-text! pane "linter" (list (hashmap (make-default-comparator) 'line 1 'text "msg" 'scope "error")))
+             (set-line-backgrounds! pane "linter" (list (hashmap (make-default-comparator) 'line 1 'scope "error")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -800,15 +800,15 @@ fn set_signs_virtual_lines_and_extra_highlights_round_trip_and_replace_per_sourc
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm-hints-a" "" (lambda (bid)
-             (register-sign-source! bid "linter" 10)
-             (register-sign-source! bid "vcs" 5)
-             (set-signs! bid "linter" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "error")))
-             (set-signs! bid "vcs" (list (hashmap (make-default-comparator) 'line 0 'text "+" 'scope "added")))
-             (set-virtual-lines! bid "linter" (list (hashmap (make-default-comparator) 'line 0 'text "note: …")))
-             (set-extra-highlights! bid "linter" (list (hashmap (make-default-comparator) 'start-char 0 'end-char 3 'scope "unused")))))
-           (define-typed-command! "clear-linter-signs" "" (lambda (bid)
-             (set-signs! bid "linter" '())))"#,
+        r#"(define-typed-command! "arm-hints-a" "" (lambda (pane)
+             (register-sign-source! pane "linter" 10)
+             (register-sign-source! pane "vcs" 5)
+             (set-signs! pane "linter" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "error")))
+             (set-signs! pane "vcs" (list (hashmap (make-default-comparator) 'line 0 'text "+" 'scope "added")))
+             (set-virtual-lines! pane "linter" (list (hashmap (make-default-comparator) 'line 0 'text "note: …")))
+             (set-extra-highlights! pane "linter" (list (hashmap (make-default-comparator) 'start-char 0 'end-char 3 'scope "unused")))))
+           (define-typed-command! "clear-linter-signs" "" (lambda (pane)
+             (set-signs! pane "linter" '())))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -882,14 +882,14 @@ fn every_setter_interns_its_scope_at_the_set_call_not_at_first_render() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (register-sign-source! bid "src" 10)
-             (set-signs! bid "src" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "scope-sign")))
-             (set-virtual-lines! bid "src"
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (register-sign-source! pane "src" 10)
+             (set-signs! pane "src" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "scope-sign")))
+             (set-virtual-lines! pane "src"
                (list (hashmap (make-default-comparator) 'line 0 'text "x" 'scope "scope-vline")))
-             (set-eol-text! bid "src" (list (hashmap (make-default-comparator) 'line 0 'text "x" 'scope "scope-eol")))
-             (set-line-backgrounds! bid "src" (list (hashmap (make-default-comparator) 'line 0 'scope "scope-linebg")))
-             (set-extra-highlights! bid "src" (list (hashmap (make-default-comparator) 'start-char 0 'end-char 3 'scope "scope-extra")))))"#,
+             (set-eol-text! pane "src" (list (hashmap (make-default-comparator) 'line 0 'text "x" 'scope "scope-eol")))
+             (set-line-backgrounds! pane "src" (list (hashmap (make-default-comparator) 'line 0 'scope "scope-linebg")))
+             (set-extra-highlights! pane "src" (list (hashmap (make-default-comparator) 'start-char 0 'end-char 3 'scope "scope-extra")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -919,8 +919,8 @@ fn set_virtual_lines_anchor_scope_and_segments_round_trip_into_the_store() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (set-virtual-lines! bid "git-diff"
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (set-virtual-lines! pane "git-diff"
                (list (hashmap (make-default-comparator) 'line 3 'side 'before 'text "- let x = 5" 'scope "diff.minus"
                            'segments (list (hashmap (make-default-comparator) 'start-char-col 2 'end-char-col 5 'scope "keyword")))))))"#,
         tmp.path(),
@@ -959,8 +959,8 @@ fn a_set_virtual_lines_segment_error_names_its_entry_and_interns_none_of_its_sco
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (set-virtual-lines! bid "git-diff"
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (set-virtual-lines! pane "git-diff"
                (list (hashmap (make-default-comparator) 'line 0 'text "fine")
                      (hashmap (make-default-comparator) 'line 1 'text "abcd" 'scope "zz.rejected"
                            'segments (list (hashmap (make-default-comparator) 'start-char-col 0 'end-char-col 2 'scope "keyword")
@@ -989,11 +989,11 @@ fn set_eol_text_round_trips_and_replaces_per_source() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm-a" "" (lambda (bid)
-             (set-eol-text! bid "diagnostics"
+        r#"(define-typed-command! "arm-a" "" (lambda (pane)
+             (set-eol-text! pane "diagnostics"
                (list (hashmap (make-default-comparator) 'line 0 'text "[2] first problem" 'scope "diagnostic.error")))))
-           (define-typed-command! "arm-b" "" (lambda (bid)
-             (set-eol-text! bid "diagnostics"
+           (define-typed-command! "arm-b" "" (lambda (pane)
+             (set-eol-text! pane "diagnostics"
                (list (hashmap (make-default-comparator) 'line 1 'text "second problem" 'scope "diagnostic.warning")))))"#,
         tmp.path(),
     );
@@ -1038,11 +1038,11 @@ fn set_eol_text_hide_on_insert_line_defaults_off_and_round_trips() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm-plain" "" (lambda (bid)
-             (set-eol-text! bid "s"
+        r#"(define-typed-command! "arm-plain" "" (lambda (pane)
+             (set-eol-text! pane "s"
                (list (hashmap (make-default-comparator) 'line 0 'text "t" 'scope "diagnostic.error")))))
-           (define-typed-command! "arm-hidden" "" (lambda (bid)
-             (set-eol-text! bid "s"
+           (define-typed-command! "arm-hidden" "" (lambda (pane)
+             (set-eol-text! pane "s"
                (list (hashmap (make-default-comparator) 'line 0 'text "t" 'scope "diagnostic.error"))
                #:hide-on-insert-line #t)))"#,
         tmp.path(),
@@ -1064,10 +1064,10 @@ fn set_line_backgrounds_round_trips_and_replaces_per_source() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm-a" "" (lambda (bid)
-             (set-line-backgrounds! bid "git-diff" (list (hashmap (make-default-comparator) 'line 0 'scope "diff.plus")))))
-           (define-typed-command! "arm-b" "" (lambda (bid)
-             (set-line-backgrounds! bid "git-diff" (list (hashmap (make-default-comparator) 'line 1 'scope "diff.minus")))))"#,
+        r#"(define-typed-command! "arm-a" "" (lambda (pane)
+             (set-line-backgrounds! pane "git-diff" (list (hashmap (make-default-comparator) 'line 0 'scope "diff.plus")))))
+           (define-typed-command! "arm-b" "" (lambda (pane)
+             (set-line-backgrounds! pane "git-diff" (list (hashmap (make-default-comparator) 'line 1 'scope "diff.minus")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -1111,8 +1111,8 @@ fn line_background_remaps_through_a_line_inserted_above_it() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (set-line-backgrounds! bid "git-diff" (list (hashmap (make-default-comparator) 'line 1 'scope "diff.plus")))))"#,
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (set-line-backgrounds! pane "git-diff" (list (hashmap (make-default-comparator) 'line 1 'scope "diff.plus")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -1278,26 +1278,26 @@ fn diagnostics_for_buffer_and_diagnostic_counts_reflect_the_published_batch() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "counts" "" (lambda (bid)
-             (let ((c (diagnostic-counts bid)))
+        r#"(define-typed-command! "counts" "" (lambda (pane)
+             (let ((c (diagnostic-counts pane)))
                (log! 'info (text-of (hashmap-ref c 'error) (hashmap-ref c 'warning)
                                       (hashmap-ref c 'info) (hashmap-ref c 'hint))))))
-           (define-typed-command! "floored-counts" "" (lambda (bid)
-             (let ((c (diagnostic-counts bid #:severity 'warning)))
+           (define-typed-command! "floored-counts" "" (lambda (pane)
+             (let ((c (diagnostic-counts pane #:severity 'warning)))
                (log! 'info (text-of (hashmap-ref c 'error) (hashmap-ref c 'warning)
                                       (hashmap-ref c 'info) (hashmap-ref c 'hint))))))
-           (define-typed-command! "all" "" (lambda (bid)
-             (log! 'info (text-of (length (diagnostics-for-buffer bid))))))
-           (define-typed-command! "floored" "" (lambda (bid)
-             (log! 'info (text-of (length (diagnostics-for-buffer bid #:severity 'warning))))))
-           (define-typed-command! "ranged" "" (lambda (bid)
-             (log! 'info (text-of (length (diagnostics-for-buffer bid #:range (hashmap (make-default-comparator) 'start-char 5 'end-char 10)))))))
-           (define-typed-command! "first" "" (lambda (bid)
-             (let ((d (car (diagnostics-for-buffer bid))))
+           (define-typed-command! "all" "" (lambda (pane)
+             (log! 'info (text-of (length (diagnostics-for-buffer pane))))))
+           (define-typed-command! "floored" "" (lambda (pane)
+             (log! 'info (text-of (length (diagnostics-for-buffer pane #:severity 'warning))))))
+           (define-typed-command! "ranged" "" (lambda (pane)
+             (log! 'info (text-of (length (diagnostics-for-buffer pane #:range (hashmap (make-default-comparator) 'start-char 5 'end-char 10)))))))
+           (define-typed-command! "first" "" (lambda (pane)
+             (let ((d (car (diagnostics-for-buffer pane))))
                (log! 'info (text-of (hashmap-ref d 'message) "@" (hashmap-ref d 'start-char)
                                       (eq? (hashmap-ref d 'severity) 'error))))))
-           (define-typed-command! "hint-rank" "" (lambda (bid)
-             (let ((d (car (diagnostics-for-buffer bid #:range (hashmap (make-default-comparator) 'start-char 5 'end-char 10)))))
+           (define-typed-command! "hint-rank" "" (lambda (pane)
+             (let ((d (car (diagnostics-for-buffer pane #:range (hashmap (make-default-comparator) 'start-char 5 'end-char 10)))))
                (log! 'info (text-of (hashmap-ref d 'severity) (hashmap-ref d 'severity-rank))))))"#,
         tmp.path(),
     );
@@ -1362,12 +1362,12 @@ fn diagnostics_for_buffer_rejects_a_range_outside_the_buffer() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "to-end" "" (lambda (bid)
-             (diagnostics-for-buffer bid #:range (hashmap (make-default-comparator) 'start-char 0 'end-char 4))))
-           (define-typed-command! "past-end" "" (lambda (bid)
-             (diagnostics-for-buffer bid #:range (hashmap (make-default-comparator) 'start-char 0 'end-char 5))))
-           (define-typed-command! "reversed" "" (lambda (bid)
-             (diagnostics-for-buffer bid #:range (hashmap (make-default-comparator) 'start-char 3 'end-char 1))))"#,
+        r#"(define-typed-command! "to-end" "" (lambda (pane)
+             (diagnostics-for-buffer pane #:range (hashmap (make-default-comparator) 'start-char 0 'end-char 4))))
+           (define-typed-command! "past-end" "" (lambda (pane)
+             (diagnostics-for-buffer pane #:range (hashmap (make-default-comparator) 'start-char 0 'end-char 5))))
+           (define-typed-command! "reversed" "" (lambda (pane)
+             (diagnostics-for-buffer pane #:range (hashmap (make-default-comparator) 'start-char 3 'end-char 1))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -1400,8 +1400,8 @@ fn diagnostics_for_buffer_range_error_names_the_end_that_is_past() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "start-past" "" (lambda (bid)
-             (diagnostics-for-buffer bid #:range (hashmap (make-default-comparator) 'start-char 5 'end-char 4))))"#,
+        r#"(define-typed-command! "start-past" "" (lambda (pane)
+             (diagnostics-for-buffer pane #:range (hashmap (make-default-comparator) 'start-char 5 'end-char 4))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -1426,8 +1426,8 @@ fn diagnostics_for_buffer_errors_loudly_on_an_unknown_severity_name() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "typo" "" (lambda (bid)
-             (diagnostics-for-buffer bid #:severity 'warn)))"#,
+        r#"(define-typed-command! "typo" "" (lambda (pane)
+             (diagnostics-for-buffer pane #:severity 'warn)))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -1453,8 +1453,8 @@ fn set_conceals_stores_the_reveal_as_line_start_offsets() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm-conceals" "" (lambda (bid)
-             (set-conceals! bid "src"
+        r#"(define-typed-command! "arm-conceals" "" (lambda (pane)
+             (set-conceals! pane "src"
                (list (hashmap (make-default-comparator) 'start-char 0 'end-char 1 'reveal (hashmap (make-default-comparator) 'start-line 1 'end-line 3))
                      (hashmap (make-default-comparator) 'start-char 2 'end-char 3 'reveal (hashmap (make-default-comparator) 'start-line 2 'end-line 4))))))"#,
         tmp.path(),

@@ -16,7 +16,7 @@ fn hook_call_is_dispatched() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-buffer-open (lambda (bid) (call! "move-right" (focused-pane))))"#,
+        r#"(register-hook! 'on-buffer-open (lambda (buffer) (call! "move-right" (focused-pane))))"#,
         &mut mock,
     )
     .unwrap();
@@ -89,7 +89,7 @@ fn event_raised_from_async_work_fires_on_settle_with_no_input() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-diagnostics-changed (lambda (bid) (call! "move-right" (focused-pane))))"#,
+        r#"(register-hook! 'on-diagnostics-changed (lambda (buffer) (call! "move-right" (focused-pane))))"#,
         &mut mock,
     )
     .unwrap();
@@ -133,7 +133,7 @@ fn fifo_order_preserved_across_call_and_event_items() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(register-hook! 'on-buffer-save (lambda (bid) (log! 'trace "event")))
+        r#"(register-hook! 'on-buffer-save (lambda (buffer) (log! 'trace "event")))
            (define-typed-command! "arm" "" (lambda (pane)
              (prompt! pane "x" (lambda (s) (log! 'trace "call-0")))))
            (define-typed-command! "start" "" (lambda ()
@@ -193,9 +193,9 @@ fn handler_queued_event_drains_within_the_same_settle_call() {
     let mut mock = MockHost::new();
     host.eval_source(
         r#"(register-hook! 'on-language-set
-             (lambda (bid lang)
+             (lambda (buffer lang)
                (log! 'trace (string-append "fired: " lang))
-               (if (equal? lang "first") (set-buffer-option! bid "language" "second") (if #f #f))))"#,
+               (if (equal? lang "first") (set-buffer-option! buffer "language" "second") (if #f #f))))"#,
         &mut mock,
     )
     .unwrap();
@@ -239,7 +239,7 @@ fn prepare_frame_alone_does_not_drain_pending_work() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-buffer-save (lambda (bid) (call! "move-right" (focused-pane))))"#,
+        r#"(register-hook! 'on-buffer-save (lambda (buffer) (call! "move-right" (focused-pane))))"#,
         &mut mock,
     )
     .unwrap();
@@ -271,39 +271,37 @@ fn prepare_frame_alone_does_not_drain_pending_work() {
     );
 }
 
-/// **Paneless case**: `on-buffer-save`'s own
-/// payload is a *buffer*-level handle (see `EditorEvent::into_script_args`'s
-/// doc): it never carries a pane, even for a
-/// buffer that happens to be shown somewhere, so a hook that wants to reach
-/// a `Pane`-category native command must resolve one explicitly via
-/// `(buffer-panes bid)` rather than handing the hook's own `bid` straight to
-/// `call!`. B here is open but shown in no pane at all, so `(buffer-panes
-/// bid)` is empty and the hook's own `error` fires. `delete` never runs on
-/// the wrong buffer.
+/// **Unshown case**: `on-buffer-save` passes a buffer value (see
+/// `EditorEvent::into_script_args`'s doc), even for a buffer that happens to
+/// be shown somewhere, so a hook that wants to reach a `Pane`-category native
+/// command picks a pane via `(buffer-panes buffer)` rather than handing its
+/// own `buffer` straight to `call!`. B here is open but shown in no pane at
+/// all, so `(buffer-panes buffer)` is empty and the hook's own `error` fires.
+/// `delete` never runs on the wrong buffer.
 ///
 /// Two buffers, one `on-buffer-save` hook queued per buffer (mirroring what
 /// two `:wa` writes would queue), both drained in the same `settle()` batch.
 ///
-/// Falling back to the focused pane on an empty `(buffer-panes bid)` would
+/// Falling back to the focused pane on an empty `(buffer-panes buffer)` would
 /// make both hook runs delete from A (whichever buffer is focused), leaving
 /// B untouched and no error in the message log.
 #[test]
-fn on_buffer_save_native_call_on_a_paneless_bid_errors() {
+fn on_buffer_save_native_call_on_a_buffer_shown_nowhere_errors() {
     use hume_editing::text::BufferText;
 
     let mut ed = Editor::for_testing(BufferText::from("aaa\n"));
     let bid_a = ed.focused_buffer_id();
     let bid_b = ed.open_scratch(BufferText::from("bbb\n"));
     // `open_buffer` does not move focus, nor show the buffer in any pane:
-    // A stays focused, B is paneless.
+    // A stays focused, B is shown in no pane.
     assert_eq!(ed.focused_buffer_id(), bid_a, "setup: A stays focused");
 
     let tmp = tempfile::tempdir().unwrap();
     run(
         &mut ed,
         tmp.path(),
-        r#"(register-hook! 'on-buffer-save (lambda (bid)
-             (let ((panes (buffer-panes bid)))
+        r#"(register-hook! 'on-buffer-save (lambda (buffer)
+             (let ((panes (buffer-panes buffer)))
                (if (null? panes)
                    (error "not shown in any pane")
                    (call! "delete" (car panes))))))"#,
@@ -317,12 +315,12 @@ fn on_buffer_save_native_call_on_a_paneless_bid_errors() {
     assert_eq!(
         ed.state.buffers.get(bid_a).text().to_string(),
         "aa\n",
-        "A (focused, and its own bid) must have its own hook's delete applied"
+        "A (focused, and its own buffer) must have its own hook's delete applied"
     );
     assert_eq!(
         ed.state.buffers.get(bid_b).text().to_string(),
         "bbb\n",
-        "B (paneless) must be untouched: its hook run errored instead \
+        "B (shown in no pane) must be untouched: its hook run errored instead \
          of silently deleting from A"
     );
     let log = ed.state.message_log.format_for_display();
@@ -333,13 +331,13 @@ fn on_buffer_save_native_call_on_a_paneless_bid_errors() {
 }
 
 /// **Remote-pane case**: the mirror of the
-/// paneless test above: B is shown in a non-focused split, so
-/// `(buffer-panes bid)` names its own pane and the resulting `call!`
+/// unshown case above: B is shown in a non-focused split, so
+/// `(buffer-panes buffer)` names its own pane and the resulting `call!`
 /// succeeds, editing B while leaving A (and focus) untouched. A native
 /// `call!` requires only that some pane shows its target buffer, and the
 /// hook names that pane itself.
 #[test]
-fn on_buffer_save_native_call_on_a_split_bid_edits_that_pane() {
+fn on_buffer_save_native_call_on_a_buffer_in_a_split_edits_that_pane() {
     use hume_editing::text::BufferText;
     use hume_engine::pipeline::Direction;
 
@@ -359,8 +357,8 @@ fn on_buffer_save_native_call_on_a_split_bid_edits_that_pane() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(register-hook! 'on-buffer-save (lambda (bid)
-             (let ((panes (buffer-panes bid)))
+        r#"(register-hook! 'on-buffer-save (lambda (buffer)
+             (let ((panes (buffer-panes buffer)))
                (if (null? panes)
                    (error "not shown in any pane")
                    (call! "delete" (car panes))))))"#,
@@ -409,7 +407,7 @@ fn wq_fires_on_buffer_save_before_quitting() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-buffer-save (lambda (bid) (log! 'trace "saved")))"#,
+        r#"(register-hook! 'on-buffer-save (lambda (buffer) (log! 'trace "saved")))"#,
         &mut mock,
     )
     .unwrap();

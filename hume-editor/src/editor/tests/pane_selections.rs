@@ -93,7 +93,7 @@ fn pane_selections_primary_flag_follows_primary_index() {
     );
 }
 
-/// End-to-end: a script command reads `(pane-selections bid)` and compares
+/// End-to-end: a script command reads `(pane-selections pane)` and compares
 /// it against a literal quoted list: the ints/bools/list shape that crosses
 /// the script boundary, not just the Rust-side tuple data. The `unless` runs
 /// `delete` on a mismatch, so the buffer text carries the comparison's result.
@@ -106,9 +106,9 @@ fn pane_selections_script_roundtrip() {
     let mut init_host = live_host!(ed);
     host.eval_source(
         r#"(define-command! "probe-selections-roundtrip" ""
-             (lambda (bid)
-               (unless (equal? (pane-selections bid) (list (list 0 0 0 1 #t)))
-                 (call! "delete" bid #:count 1))))"#,
+             (lambda (pane)
+               (unless (equal? (pane-selections pane) (list (list 0 0 0 1 #t)))
+                 (call! "delete" pane #:count 1))))"#,
         &mut init_host,
     )
     .expect("define-command! must succeed");
@@ -119,6 +119,6 @@ fn pane_selections_script_roundtrip() {
     assert_eq!(
         state(&ed),
         "-[a]>bc\n",
-        "buffer must be untouched: (pane-selections bid) must equal ((0 0 0 1 #t))"
+        "buffer must be untouched: (pane-selections pane) must equal ((0 0 0 1 #t))"
     );
 }

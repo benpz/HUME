@@ -250,7 +250,7 @@ fn on_viewport_change_debounces_a_scroll_burst_into_one_fire() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(register-hook! 'on-viewport-change (lambda (bid range headers) (call! "move-right" bid)))"#,
+        r#"(register-hook! 'on-viewport-change (lambda (pane range headers) (call! "move-right" pane)))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -279,8 +279,8 @@ fn count_viewport_fires(ed: &mut Editor, dir: &Path) {
     eval_with_real_host(
         ed,
         &mut host,
-        r#"(register-hook! 'on-viewport-change (lambda (bid range headers)
-             (set-buffer-option! bid "indent-width" (+ 1 (get-buffer-option bid "indent-width")))))"#,
+        r#"(register-hook! 'on-viewport-change (lambda (pane range headers)
+             (set-buffer-option! pane "indent-width" (+ 1 (get-buffer-option pane "indent-width")))))"#,
         dir,
     );
     ed.scripting = Some(host);
@@ -337,9 +337,9 @@ fn on_trigger_char_fires_only_for_registered_chars_in_insert_mode_after_insertio
         &mut ed,
         &mut host,
         r#"(set-hook-triggers! "rust" "test" '(#\.))
-           (register-hook! 'on-trigger-char (lambda (bid ch source)
+           (register-hook! 'on-trigger-char (lambda (pane ch source)
              (when (equal? ch #\.)
-               (call! "move-right" bid))))"#,
+               (call! "move-right" pane))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -392,7 +392,7 @@ fn on_trigger_char_does_not_fire_in_normal_mode() {
         &mut ed,
         &mut host,
         r#"(set-hook-triggers! "rust" "test" '(#\.))
-           (register-hook! 'on-trigger-char (lambda (bid ch source) (call! "move-right" bid)))"#,
+           (register-hook! 'on-trigger-char (lambda (pane ch source) (call! "move-right" pane)))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -520,7 +520,7 @@ fn set_attachment_completion_triggers_fires_the_source_for_that_buffer_only() {
     let mut rig = starting_rig(
         &tmp,
         r#"(register-completion-source! "test-src"
-             (lambda (id bid prefix) (completion-emit! id (list)))
+             (lambda (id pane prefix) (completion-emit! id (list)))
              #:target 'buffer)"#,
         backend,
     );

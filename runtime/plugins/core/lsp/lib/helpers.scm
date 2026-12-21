@@ -42,10 +42,10 @@
        strings))
 
 (define (lsp/setup-trigger-chars! feature source-name extra-chars on-trigger)
-  (define (set-chars! pane server chars)
+  (define (set-chars! buffer server chars)
     (if on-trigger
-        (set-attachment-hook-triggers! pane source-name server feature chars)
-        (set-attachment-completion-triggers! pane source-name server feature chars)))
+        (set-attachment-hook-triggers! buffer source-name server feature chars)
+        (set-attachment-completion-triggers! buffer source-name server feature chars)))
   (register-hook! 'on-lsp-attach
     (lambda (buffer server)
       (let ((tc (lsp/cap-field (lsp-capability server #:feature feature) "triggerCharacters" #f)))

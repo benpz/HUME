@@ -38,24 +38,24 @@
   (enabled? md-preview/buffer-state-enabled?)
   (generation md-preview/buffer-state-generation))
 
-(define (md-preview/entry pane)
-  (hashmap-ref/default (unbox md-preview/*buffers*) (pane-buffer pane) #f))
+(define (md-preview/entry buffer)
+  (hashmap-ref/default (unbox md-preview/*buffers*) (pane-buffer buffer) #f))
 
-(define (md-preview/put-entry! pane entry)
-  (md-preview/box-insert! md-preview/*buffers* (pane-buffer pane) entry))
+(define (md-preview/put-entry! buffer entry)
+  (md-preview/box-insert! md-preview/*buffers* (pane-buffer buffer) entry))
 
-(define (md-preview/track-buffer! pane enabled?)
-  (unless (md-preview/entry pane)
-    (md-preview/put-entry! pane (md-preview/buffer-state enabled? #f))))
+(define (md-preview/track-buffer! buffer enabled?)
+  (unless (md-preview/entry buffer)
+    (md-preview/put-entry! buffer (md-preview/buffer-state enabled? #f))))
 
-(define (md-preview/remove-buffer! pane)
+(define (md-preview/remove-buffer! buffer)
   (set-box! md-preview/*buffers*
-            (hashmap-delete (unbox md-preview/*buffers*) (pane-buffer pane))))
+            (hashmap-delete (unbox md-preview/*buffers*) (pane-buffer buffer))))
 
-(define (md-preview/note-tree! pane)
-  (md-preview/put-entry! pane (md-preview/buffer-state
-                               (md-preview/buffer-state-enabled? (md-preview/entry pane))
-                               (buffer-generation pane))))
+(define (md-preview/note-tree! buffer)
+  (md-preview/put-entry! buffer (md-preview/buffer-state
+                                 (md-preview/buffer-state-enabled? (md-preview/entry buffer))
+                                 (buffer-generation buffer))))
 
 (define (md-preview/toggle-enabled! pane)
   (let* ([entry (md-preview/entry pane)]

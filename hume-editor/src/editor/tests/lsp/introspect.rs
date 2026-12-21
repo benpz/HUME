@@ -39,7 +39,7 @@ fn rig_with_echo(
 
 /// [`run_probe`]'s async-response sibling: dispatches a `test/echo` request
 /// (queued by [`rig_with_echo`]'s canned response) and
-/// evaluates `assertion` (a Scheme expression referencing `bid` and `res`
+/// evaluates `assertion` (a Scheme expression referencing `pane` and `res`
 /// (the echoed, now-tagged value)) once it lands, moving the cursor iff it
 /// holds.
 fn run_tagged_probe(ed: &mut Editor, tmp: &std::path::Path, assertion: &str) -> bool {
@@ -47,9 +47,9 @@ fn run_tagged_probe(ed: &mut Editor, tmp: &std::path::Path, assertion: &str) -> 
         ed,
         tmp,
         &format!(
-            r#"(define-typed-command! "probe" "" (lambda (bid)
-                 (lsp-request! bid "test/echo" (hashmap (make-default-comparator)) (lambda (err res)
-                   (when {assertion} (call! "move-right" bid))))))"#
+            r#"(define-typed-command! "probe" "" (lambda (pane)
+                 (lsp-request! pane "test/echo" (hashmap (make-default-comparator)) (lambda (err res)
+                   (when {assertion} (call! "move-right" pane))))))"#
         ),
     );
     let before = state(ed);
@@ -73,7 +73,7 @@ fn lsp_capabilities_reads_raw_wire_caps_after_handshake() {
         &mut rig.ed,
         host,
         tmp.path(),
-        r#"(equal? (json-ref (lsp-capabilities (car (lsp-servers bid))) "hoverProvider") #t)"#,
+        r#"(equal? (json-ref (lsp-capabilities (car (lsp-servers pane))) "hoverProvider") #t)"#,
     );
     assert!(
         fired,
@@ -104,7 +104,7 @@ fn lsp_capabilities_surfaces_a_field_lsp_types_does_not_model() {
         &mut rig.ed,
         host,
         tmp.path(),
-        r#"(equal? (json-ref (lsp-capabilities (car (lsp-servers bid))) "documentRangeFormattingProvider" "rangesSupport")
+        r#"(equal? (json-ref (lsp-capabilities (car (lsp-servers pane))) "documentRangeFormattingProvider" "rangesSupport")
                    #t)"#,
     );
     assert!(
@@ -125,7 +125,7 @@ fn lsp_capabilities_is_false_before_running() {
         &mut rig.ed,
         host,
         tmp.path(),
-        r#"(equal? (lsp-capabilities (car (lsp-servers bid))) #f)"#,
+        r#"(equal? (lsp-capabilities (car (lsp-servers pane))) #f)"#,
     );
     assert!(
         fired,
@@ -226,7 +226,7 @@ fn buffer_generation_changes_after_an_edit() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "snap" "" (lambda (bid) (log! 'info (text-of (buffer-generation bid)))))"#,
+        r#"(define-typed-command! "snap" "" (lambda (pane) (log! 'info (text-of (buffer-generation pane)))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -365,7 +365,7 @@ fn lsp_linewise_ranges_params_splits_on_a_gap() {
         &mut rig.ed,
         host,
         tmp.path(),
-        r#"(equal? (length (hashmap-ref (lsp-linewise-ranges-params bid) "ranges")) 2)"#,
+        r#"(equal? (length (hashmap-ref (lsp-linewise-ranges-params pane) "ranges")) 2)"#,
     );
     assert!(
         fired,
@@ -396,7 +396,7 @@ fn lsp_linewise_ranges_params_does_not_bridge_across_a_collapsed_blank_line_sele
         &mut rig.ed,
         host,
         tmp.path(),
-        r#"(equal? (length (hashmap-ref (lsp-linewise-ranges-params bid) "ranges")) 2)"#,
+        r#"(equal? (length (hashmap-ref (lsp-linewise-ranges-params pane) "ranges")) 2)"#,
     );
     assert!(
         fired,
@@ -424,7 +424,7 @@ fn lsp_linewise_ranges_params_is_empty_for_a_lone_collapsed_blank_line_selection
         &mut rig.ed,
         host,
         tmp.path(),
-        r#"(equal? (hashmap-ref (lsp-linewise-ranges-params bid) "ranges") '())"#,
+        r#"(equal? (hashmap-ref (lsp-linewise-ranges-params pane) "ranges") '())"#,
     );
     assert!(
         fired,
@@ -477,7 +477,7 @@ fn lsp_linewise_ranges_params_is_empty_when_nothing_is_linewise() {
         &mut rig.ed,
         host,
         tmp.path(),
-        r#"(let ((p (lsp-linewise-ranges-params bid)))
+        r#"(let ((p (lsp-linewise-ranges-params pane)))
              (and p
                   (hashmap-contains? p "textDocument")
                   (equal? (hashmap-ref p "ranges") '())))"#,
@@ -529,7 +529,7 @@ fn viewport_range_matches_the_on_viewport_change_hooks_own_computation() {
         &mut host,
         r#"(define *captured* #f)
            (register-hook! 'on-viewport-change
-             (lambda (bid range headers) (set! *captured* range)))"#,
+             (lambda (pane range headers) (set! *captured* range)))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -543,7 +543,7 @@ fn viewport_range_matches_the_on_viewport_change_hooks_own_computation() {
         &mut ed,
         host,
         tmp.path(),
-        r#"(equal? *captured* (viewport-range bid))"#,
+        r#"(equal? *captured* (viewport-range pane))"#,
     );
     assert!(
         fired,
@@ -565,7 +565,7 @@ fn viewport_range_end_is_one_past_the_last_content_line_at_eof() {
         &mut ed,
         bare_host(&Dirs::none()),
         tmp.path(),
-        r#"(equal? (hashmap-ref (viewport-range bid) 'end-line) 3)"#,
+        r#"(equal? (hashmap-ref (viewport-range pane) 'end-line) 3)"#,
     );
     assert!(
         fired,
@@ -659,8 +659,8 @@ fn viewport_range_builtin_succeeds_for_a_background_tab_pane() {
         // Only two buffers exist, so the one that isn't focused is the
         // hidden one. `(buffer-panes hidden)` resolves it to its own
         // background-tab pane before calling viewport-range on that.
-        r#"(define-typed-command! "probe" "" (lambda (bid)
-             (let* ((hidden (car (filter (lambda (b) (not (equal? (pane-buffer b) (pane-buffer bid)))) (buffers))))
+        r#"(define-typed-command! "probe" "" (lambda (pane)
+             (let* ((hidden (car (filter (lambda (b) (not (equal? (pane-buffer b) (pane-buffer pane)))) (buffers))))
                     (hidden-pane (car (buffer-panes hidden)))
                     (range (viewport-range hidden-pane)))
                (log! 'info (string-append "range: " (number->string (hashmap-ref range 'start-line)) ".." (number->string (hashmap-ref range 'end-line)))))))"#,
@@ -711,7 +711,7 @@ fn lsp_position_params_resolves_a_buffer_shown_in_a_non_focused_pane() {
         &mut rig.ed,
         host,
         tmp.path(),
-        r#"(let* ((hidden (car (filter (lambda (b) (and (buffer-path b) (not (equal? (pane-buffer b) (pane-buffer bid))))) (buffers))))
+        r#"(let* ((hidden (car (filter (lambda (b) (and (buffer-path b) (not (equal? (pane-buffer b) (pane-buffer pane))))) (buffers))))
                   (shown (car (buffer-panes hidden))))
              (and (lsp-position-params shown) #t))"#,
     );
@@ -757,7 +757,7 @@ fn lsp_position_params_resolves_a_buffer_shown_only_in_a_background_tab() {
         &mut rig.ed,
         host,
         tmp.path(),
-        r#"(let* ((hidden (car (filter (lambda (b) (and (buffer-path b) (not (equal? (pane-buffer b) (pane-buffer bid))))) (buffers))))
+        r#"(let* ((hidden (car (filter (lambda (b) (and (buffer-path b) (not (equal? (pane-buffer b) (pane-buffer pane))))) (buffers))))
                   (shown (car (buffer-panes hidden))))
              (and (lsp-position-params shown) #t))"#,
     );
@@ -776,11 +776,11 @@ fn lsp_position_params_answers_for_a_buffer_with_no_path() {
     install_source(
         &mut ed,
         bare_host(&Dirs::none()),
-        r#"(define-typed-command! "probe" "" (lambda (bid)
-             (lsp-request! bid "textDocument/hover" (lsp-position-params bid)
+        r#"(define-typed-command! "probe" "" (lambda (pane)
+             (lsp-request! pane "textDocument/hover" (lsp-position-params pane)
                (lambda (err res)
                  (when (eq? (hashmap-ref err 'kind) 'unavailable)
-                   (call! "move-right" bid))))))"#,
+                   (call! "move-right" pane))))))"#,
         tmp.path(),
     );
 
@@ -805,7 +805,7 @@ fn lsp_position_to_char_offset_uses_the_responses_tagged_utf16_encoding() {
     let fired = run_tagged_probe(
         &mut rig.ed,
         tmp.path(),
-        r#"(equal? (lsp-position->char-offset bid res) 1)"#,
+        r#"(equal? (lsp-position->char-offset pane res) 1)"#,
     );
     assert!(
         fired,
@@ -827,7 +827,7 @@ fn lsp_position_to_char_offset_uses_the_responses_tagged_utf8_encoding() {
     let fired = run_tagged_probe(
         &mut rig.ed,
         tmp.path(),
-        r#"(equal? (lsp-position->char-offset bid res) 1)"#,
+        r#"(equal? (lsp-position->char-offset pane res) 1)"#,
     );
     assert!(
         fired,
@@ -837,7 +837,7 @@ fn lsp_position_to_char_offset_uses_the_responses_tagged_utf8_encoding() {
 
 /// `lsp-position->char-offset` reads the position's own tagged producing-server
 /// encoding: an untagged handle (a `json-parse` result) must error, not
-/// resolve via `bid`'s currently attached server.
+/// resolve via the buffer's currently attached server.
 ///
 /// `JsonHandle::position_encoding` returns `Err` for an untagged handle, so
 /// it never decodes against the running UTF-16 server.
@@ -853,8 +853,8 @@ fn lsp_position_to_char_offset_untagged_handle_errors() {
     run(
         &mut rig.ed,
         tmp.path(),
-        r#"(define-typed-command! "probe" "" (lambda (bid)
-             (lsp-position->char-offset bid (json-parse "{\"line\": 0, \"character\": 0}"))))"#,
+        r#"(define-typed-command! "probe" "" (lambda (pane)
+             (lsp-position->char-offset pane (json-parse "{\"line\": 0, \"character\": 0}"))))"#,
     );
     type_cmd(&mut rig.ed, ":probe");
 
@@ -866,10 +866,10 @@ fn lsp_position_to_char_offset_untagged_handle_errors() {
 }
 
 /// The tagged counterpart of the test above: a *tagged* position
-/// decodes correctly even when `bid` currently has no server attached at
-/// all: the encoding travels with the response, not with `bid`'s live
+/// decodes correctly even when the buffer currently has no server attached at
+/// all: the encoding travels with the response, not with the buffer's live
 /// attachment. The request is dispatched (and its response tagged) while
-/// the server is still attached; `bid`'s document is closed before the
+/// the server is still attached; the buffer's document is closed before the
 /// response is drained (a second open file keeps the instance alive), so
 /// only the tag remains by the time `lsp-position->char-offset` actually runs,
 /// mirroring
@@ -888,12 +888,12 @@ fn lsp_position_to_char_offset_decodes_via_the_tag_even_after_the_server_detache
     run(
         &mut rig.ed,
         tmp.path(),
-        r#"(define-typed-command! "probe" "" (lambda (bid)
-             (lsp-request! bid "test/echo" (hashmap (make-default-comparator)) (lambda (err res)
-               (when (equal? (lsp-position->char-offset bid res) 1)
-                 (call! "move-right" bid))))))
-           (define-typed-command! "detach" "" (lambda (bid)
-             (set-buffer-option! bid "language" "")))"#,
+        r#"(define-typed-command! "probe" "" (lambda (pane)
+             (lsp-request! pane "test/echo" (hashmap (make-default-comparator)) (lambda (err res)
+               (when (equal? (lsp-position->char-offset pane res) 1)
+                 (call! "move-right" pane))))))
+           (define-typed-command! "detach" "" (lambda (pane)
+             (set-buffer-option! pane "language" "")))"#,
     );
     let other = rig.root.join("src/other.rs");
     std::fs::write(&other, "fn other() {}\n").unwrap();
@@ -902,7 +902,7 @@ fn lsp_position_to_char_offset_decodes_via_the_tag_even_after_the_server_detache
     let before = state(&rig.ed);
     type_cmd(&mut rig.ed, ":probe");
     // The request is already in flight; detaching now proves the later
-    // decode reads the response's own tag, not bid's live attachment.
+    // decode reads the response's own tag, not the buffer's live attachment.
     // `other.rs` keeps the server running, so the response still arrives.
     type_cmd(&mut rig.ed, ":detach");
     rig.ed.drain_lsp();
@@ -932,12 +932,12 @@ fn a_render_proc_can_convert_lsp_positions() {
     run(
         &mut rig.ed,
         tmp.path(),
-        r#"(define-typed-command! "probe" "" (lambda (bid)
-             (lsp-request! bid "test/echo" (hashmap (make-default-comparator)) (lambda (err res)
-               (show-drawer-list! bid (list 0) (lambda (key token) (if #f #f))
+        r#"(define-typed-command! "probe" "" (lambda (pane)
+             (lsp-request! pane "test/echo" (hashmap (make-default-comparator)) (lambda (err res)
+               (show-drawer-list! pane (list 0) (lambda (key token) (if #f #f))
                  #:render (lambda (rows budget)
                             (map (lambda (k)
-                                   (number->string (lsp-position->char-offset bid res)))
+                                   (number->string (lsp-position->char-offset pane res)))
                                  rows)))))))"#,
     );
     type_cmd(&mut rig.ed, ":probe");
@@ -972,7 +972,7 @@ fn lsp_position_to_char_offset_is_false_when_it_would_land_on_the_trailing_phant
     let fired = run_tagged_probe(
         &mut rig.ed,
         tmp.path(),
-        r#"(equal? (lsp-position->char-offset bid res) #f)"#,
+        r#"(equal? (lsp-position->char-offset pane res) #f)"#,
     );
     assert!(
         fired,
@@ -999,7 +999,7 @@ fn lsp_range_to_char_range_converts_both_endpoints_half_open() {
     let fired = run_tagged_probe(
         &mut rig.ed,
         tmp.path(),
-        r#"(equal? (lsp-range->char-range bid res) (hashmap (make-default-comparator) 'start-char 0 'end-char 1))"#,
+        r#"(equal? (lsp-range->char-range pane res) (hashmap (make-default-comparator) 'start-char 0 'end-char 1))"#,
     );
     assert!(
         fired,
@@ -1030,7 +1030,7 @@ fn lsp_range_to_char_range_end_may_land_at_the_buffers_char_length() {
     let fired = run_tagged_probe(
         &mut rig.ed,
         tmp.path(),
-        r#"(equal? (lsp-range->char-range bid res) (hashmap (make-default-comparator) 'start-char 0 'end-char 5))"#,
+        r#"(equal? (lsp-range->char-range pane res) (hashmap (make-default-comparator) 'start-char 0 'end-char 5))"#,
     );
     assert!(
         fired,
@@ -1056,7 +1056,7 @@ fn lsp_range_to_char_range_is_false_for_a_line_past_the_document_end() {
     let fired = run_tagged_probe(
         &mut rig.ed,
         tmp.path(),
-        r#"(equal? (lsp-range->char-range bid res) #f)"#,
+        r#"(equal? (lsp-range->char-range pane res) #f)"#,
     );
     assert!(fired, "a range ending past the document end must give #f");
 }
@@ -1075,8 +1075,8 @@ fn lsp_range_to_char_range_untagged_handle_errors() {
     run(
         &mut rig.ed,
         tmp.path(),
-        r#"(define-typed-command! "probe" "" (lambda (bid)
-             (lsp-range->char-range bid
+        r#"(define-typed-command! "probe" "" (lambda (pane)
+             (lsp-range->char-range pane
                (json-parse "{\"start\": {\"line\": 0, \"character\": 0}, \"end\": {\"line\": 0, \"character\": 1}}"))))"#,
     );
     type_cmd(&mut rig.ed, ":probe");
@@ -1320,13 +1320,13 @@ fn a_malformed_location_error_shows_the_call_that_raised_it() {
 
 const TRACKING_COMMANDS: &str = r#"
 (define *tok* #f)
-(define-typed-command! "arm" "" (lambda (bid) (set! *tok* (track-position! bid))))
-(define-typed-command! "disarm" "" (lambda (bid) (untrack-position! *tok*)))
+(define-typed-command! "arm" "" (lambda (pane) (set! *tok* (track-position! pane))))
+(define-typed-command! "disarm" "" (lambda (pane) (untrack-position! *tok*)))
 (define-typed-command! "report" ""
-  (lambda (bid)
+  (lambda (pane)
     (let ((p (tracked-position-params *tok*)))
       (if p
-          (lsp-request! bid "test/params" p (lambda (err res) (if #f #f)))
+          (lsp-request! pane "test/params" p (lambda (err res) (if #f #f)))
           (log! 'info "none")))))
 "#;
 
@@ -1477,7 +1477,7 @@ fn lsp_document_params_names_a_buffer_with_no_path() {
         &mut ed,
         bare_host(&Dirs::none()),
         tmp.path(),
-        r#"(hashmap-contains? (hashmap-ref (lsp-document-params bid) "textDocument") "uri")"#,
+        r#"(hashmap-contains? (hashmap-ref (lsp-document-params pane) "textDocument") "uri")"#,
     );
     assert!(fired);
 }

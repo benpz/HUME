@@ -69,7 +69,7 @@ fn first_dispatch_activates_plugin_and_runs() {
 fn a_lazily_activated_typed_commands_declared_completer_works_on_first_use() {
     let (mut ed, _dir) = setup_lazy_editor(
         r#"(declare-plugin! "user/tp" #:typed-commands '("myfetch"))"#,
-        r#"(define-typed-command! "myfetch" "doc" (lambda (bid arg) (log! 'info arg)) #:complete "path")"#,
+        r#"(define-typed-command! "myfetch" "doc" (lambda (pane arg) (log! 'info arg)) #:complete "path")"#,
     );
     let files_dir = tempfile::tempdir().unwrap();
     std::fs::write(files_dir.path().join("hello.txt"), b"").unwrap();
@@ -97,7 +97,7 @@ fn a_lazily_activated_typed_commands_declared_completer_works_on_first_use() {
 fn a_lazy_typed_commands_completer_works_under_a_differently_cased_name() {
     let (mut ed, _dir) = setup_lazy_editor(
         r#"(declare-plugin! "user/tp" #:typed-commands '("myfetch"))"#,
-        r#"(define-typed-command! "myfetch" "doc" (lambda (bid arg) (log! 'info arg)) #:complete "path")"#,
+        r#"(define-typed-command! "myfetch" "doc" (lambda (pane arg) (log! 'info arg)) #:complete "path")"#,
     );
     let files_dir = tempfile::tempdir().unwrap();
     std::fs::write(files_dir.path().join("hello.txt"), b"").unwrap();
@@ -626,17 +626,17 @@ fn body_error_removes_stub_and_marks_failed() {
 }
 
 /// `:bar arg` on a lazy command: the arg is correctly passed to a
-/// `(bid arg)`-arity command on first call (after activation).
+/// `(pane arg)`-arity command on first call (after activation).
 #[test]
 fn lazy_cmd_arg_passed_on_first_call() {
     use hume_scripting::attribution::PluginId;
 
-    // The plugin defines a `(bid x)`-arity "bar" that does nothing visible;
+    // The plugin defines a `(pane x)`-arity "bar" that does nothing visible;
     // we just verify that after activation the command is ScriptBacked (i.e.
     // arg was accepted, no arity error), and the plugin is Loaded.
     let (mut ed, _dir) = setup_lazy_editor(
         r#"(declare-plugin! "user/tp" #:typed-commands '("bar"))"#,
-        r#"(define-typed-command! "bar" "doc" (lambda (bid x) (+ 1 0)))"#,
+        r#"(define-typed-command! "bar" "doc" (lambda (pane x) (+ 1 0)))"#,
     );
 
     type_cmd(&mut ed, ":bar hello");

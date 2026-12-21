@@ -3,14 +3,14 @@
 use super::*;
 use pretty_assertions::assert_eq;
 
-/// Defines `:probe`, which logs `expr` (with `bid` bound to the pane it runs
+/// Defines `:probe`, which logs `expr` (with `pane` bound to the pane it runs
 /// through) through `text-of`, runs it, and returns the logged text.
 fn probe(ed: &mut Editor, tmp: &std::path::Path, expr: &str) -> String {
     run(
         ed,
         tmp,
         &format!(
-            r#"(define-typed-command! "probe" "" (lambda (bid) (log! 'info (text-of {expr}))))"#
+            r#"(define-typed-command! "probe" "" (lambda (pane) (log! 'info (text-of {expr}))))"#
         ),
     );
     type_cmd(ed, ":probe");
@@ -29,7 +29,7 @@ fn first_match(initial: &str, pattern: &str) -> String {
         &mut ed,
         tmp.path(),
         &format!(
-            r#"(let ((m (buffer-search bid (regex {pattern:?}))))
+            r#"(let ((m (buffer-search pane (regex {pattern:?}))))
                  (and m (list (hashmap-ref m 'start-char) (hashmap-ref m 'end-char))))"#
         ),
     )
@@ -67,8 +67,8 @@ fn an_invalid_pattern_raises() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "bad" "" (lambda (bid) (buffer-search bid (regex "("))))
-           (define-typed-command! "empty" "" (lambda (bid) (buffer-search bid (regex ""))))"#,
+        r#"(define-typed-command! "bad" "" (lambda (pane) (buffer-search pane (regex "("))))
+           (define-typed-command! "empty" "" (lambda (pane) (buffer-search pane (regex ""))))"#,
     );
     type_cmd(&mut ed, ":bad");
     type_cmd(&mut ed, ":empty");
@@ -96,7 +96,7 @@ fn a_pattern_string_is_refused() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "string" "" (lambda (bid) (buffer-search bid "abc")))"#,
+        r#"(define-typed-command! "string" "" (lambda (pane) (buffer-search pane "abc")))"#,
     );
     type_cmd(&mut ed, ":string");
     let errors = error_log(&ed);
@@ -105,7 +105,7 @@ fn a_pattern_string_is_refused() {
         raised,
         [(
             r#"re: expected a regex "abc""#.to_owned(),
-            r#"(buffer-search bid "abc")"#.to_owned()
+            r#"(buffer-search pane "abc")"#.to_owned()
         )]
     );
 }
@@ -122,7 +122,7 @@ fn a_search_changes_nothing() {
     let found = probe(
         &mut ed,
         tmp.path(),
-        r#"(hashmap-ref (buffer-search bid (regex "abc")) 'start-char)"#,
+        r#"(hashmap-ref (buffer-search pane (regex "abc")) 'start-char)"#,
     );
 
     assert_eq!(found, "0");
@@ -150,7 +150,7 @@ fn a_buffer_value_searches_its_buffer() {
     let found = probe(
         &mut ed,
         tmp.path(),
-        r#"(let ((hidden (car (filter (lambda (b) (not (equal? (pane-buffer b) (pane-buffer bid)))) (buffers)))))
+        r#"(let ((hidden (car (filter (lambda (b) (not (equal? (pane-buffer b) (pane-buffer pane)))) (buffers)))))
              (hashmap-ref (buffer-search hidden (regex "needle")) 'start-char))"#,
     );
     assert_eq!(found, "4");
@@ -163,14 +163,14 @@ fn a_word_pattern_finds_the_word_alone() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[f]>oobar foo\n");
     assert_eq!(
-        probe(&mut ed, tmp.path(), r#"(word-search-pattern bid "foo")"#),
+        probe(&mut ed, tmp.path(), r#"(word-search-pattern pane "foo")"#),
         r"\bfoo\b"
     );
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "found" "" (lambda (bid)
-             (log! 'info (text-of (hashmap-ref (buffer-search bid (regex (word-search-pattern bid "foo"))) 'start-char)))))"#,
+        r#"(define-typed-command! "found" "" (lambda (pane)
+             (log! 'info (text-of (hashmap-ref (buffer-search pane (regex (word-search-pattern pane "foo"))) 'start-char)))))"#,
     );
     type_cmd(&mut ed, ":found");
     assert_eq!(ed.state.status_msg.text(), Some("7"));
@@ -186,10 +186,10 @@ fn a_word_pattern_follows_the_buffers_word_chars() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "found" "" (lambda (bid)
-             (set-buffer-option! bid "word-chars" "$")
-             (log! 'info (text-of (list (word-search-pattern bid "$x")
-                                          (hashmap-ref (buffer-search bid (regex (word-search-pattern bid "$x"))) 'start-char))))))"#,
+        r#"(define-typed-command! "found" "" (lambda (pane)
+             (set-buffer-option! pane "word-chars" "$")
+             (log! 'info (text-of (list (word-search-pattern pane "$x")
+                                          (hashmap-ref (buffer-search pane (regex (word-search-pattern pane "$x"))) 'start-char))))))"#,
     );
     type_cmd(&mut ed, ":found");
     assert_eq!(ed.state.status_msg.text(), Some(r#"("\\$x\\b" 2)"#));
@@ -202,7 +202,7 @@ fn an_empty_word_raises() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "empty" "" (lambda (bid) (word-search-pattern bid "")))"#,
+        r#"(define-typed-command! "empty" "" (lambda (pane) (word-search-pattern pane "")))"#,
     );
     type_cmd(&mut ed, ":empty");
     assert!(

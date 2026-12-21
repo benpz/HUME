@@ -30,8 +30,8 @@
 (define (bw/fresh-entry)
   (bw/state #f #f #f #f #f #f))
 
-(define (bw/entry pane)
-  (hashmap-ref/default (unbox bw/*buffers*) (pane-buffer pane) #f))
+(define (bw/entry buffer)
+  (hashmap-ref/default (unbox bw/*buffers*) (pane-buffer buffer) #f))
 
 (define (bw/install! buffer entry)
   (set-box! bw/*buffers* (hashmap-set (unbox bw/*buffers*) buffer entry)))

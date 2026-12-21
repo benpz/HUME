@@ -121,7 +121,7 @@ fn settle_detects_and_announces_a_queued_buffer() {
     let mut ed = editor_with_path("ab\n", "/tmp/foo.rs");
     attach_host(
         &mut ed,
-        r#"(register-hook! 'on-buffer-open (lambda (bid) (call! "move-right" (focused-pane))))"#,
+        r#"(register-hook! 'on-buffer-open (lambda (buffer) (call! "move-right" (focused-pane))))"#,
     );
     let bid = ed.focused_buffer_id();
     register_rust(&mut ed, "rust", &["rs"]);
@@ -218,14 +218,14 @@ fn language_option_parses_like_set_and_reads_back_a_queued_change() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "to-rust" "" (lambda (bid)
-             (set-buffer-option! bid "language" "rust")
-             (log! 'info (get-buffer-option bid "language"))))
-           (define-typed-command! "to-none" "" (lambda (bid)
-             (set-buffer-option! bid "language" "")
-             (log! 'info (string-append "[" (get-buffer-option bid "language") "]"))))
-           (define-typed-command! "to-unknown" "" (lambda (bid)
-             (set-buffer-option! bid "language" "no-such-lang")))"#,
+        r#"(define-typed-command! "to-rust" "" (lambda (pane)
+             (set-buffer-option! pane "language" "rust")
+             (log! 'info (get-buffer-option pane "language"))))
+           (define-typed-command! "to-none" "" (lambda (pane)
+             (set-buffer-option! pane "language" "")
+             (log! 'info (string-append "[" (get-buffer-option pane "language") "]"))))
+           (define-typed-command! "to-unknown" "" (lambda (pane)
+             (set-buffer-option! pane "language" "no-such-lang")))"#,
     );
     let bid = ed.focused_buffer_id();
 
@@ -263,12 +263,12 @@ fn line_ending_option_round_trips_through_scripts() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "read-ending" "" (lambda (bid)
-             (log! 'info (get-buffer-option bid "line-ending"))))
-           (define-typed-command! "to-crlf" "" (lambda (bid)
-             (set-buffer-option! bid "line-ending" "crlf")))
-           (define-typed-command! "to-lf" "" (lambda (bid)
-             (set-buffer-option! bid "line-ending" "lf")))"#,
+        r#"(define-typed-command! "read-ending" "" (lambda (pane)
+             (log! 'info (get-buffer-option pane "line-ending"))))
+           (define-typed-command! "to-crlf" "" (lambda (pane)
+             (set-buffer-option! pane "line-ending" "crlf")))
+           (define-typed-command! "to-lf" "" (lambda (pane)
+             (set-buffer-option! pane "line-ending" "lf")))"#,
     );
     let bid = ed.focused_buffer_id();
 
@@ -346,7 +346,7 @@ fn on_language_set_hook_fires_on_set_buffer_language() {
     // Register hook that moves right when on-language-set fires.
     attach_host(
         &mut ed,
-        r#"(register-hook! 'on-language-set (lambda (bid lang) (call! "move-right" (focused-pane))))"#,
+        r#"(register-hook! 'on-language-set (lambda (buffer lang) (call! "move-right" (focused-pane))))"#,
     );
     let bid = ed.focused_buffer_id();
     let before = state(&ed);
@@ -362,7 +362,7 @@ fn on_language_set_hook_does_not_fire_on_no_op() {
     let mut ed = editor_from("-[a]>b\n");
     attach_host(
         &mut ed,
-        r#"(register-hook! 'on-language-set (lambda (bid lang) (call! "move-right" (focused-pane))))"#,
+        r#"(register-hook! 'on-language-set (lambda (buffer lang) (call! "move-right" (focused-pane))))"#,
     );
     let bid = ed.focused_buffer_id();
     // Set once to establish baseline.
@@ -379,11 +379,11 @@ fn on_language_set_hook_does_not_fire_on_no_op() {
     );
 }
 
-/// `(set-buffer-option! bid "language" "rust") (close-buffer!
-/// bid)` in one eval must not panic. The `Effect::SetBufferLanguage` this
+/// `(set-buffer-option! pane "language" "rust") (close-buffer!
+/// pane)` in one eval must not panic. The `Effect::SetBufferLanguage` this
 /// queues only applies after the eval returns (`apply_script_effects`
 /// drains the effect vec after the whole body ran), so by the time it
-/// applies, `bid` (closed by the same body) is already gone; the effect
+/// applies, `pane`'s buffer (closed by the same body) is already gone; the effect
 /// arm must check liveness itself rather than let `set_buffer_language_
 /// explicit`'s panicking `get_mut` hit an unseeded slot.
 ///
@@ -395,15 +395,15 @@ fn set_buffer_language_then_close_in_one_eval_does_not_panic() {
 
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[a]>b\n");
-    // A second buffer so closing `bid` frees its slot outright rather than
+    // A second buffer so closing `pane`'s buffer frees its slot outright rather than
     // hitting the unrelated last-buffer scratch-replacement branch.
     ed.open_scratch(BufferText::from("x\n"));
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "set-then-close" "" (lambda (bid)
-             (set-buffer-option! bid "language" "rust")
-             (close-buffer! bid)))"#,
+        r#"(define-typed-command! "set-then-close" "" (lambda (pane)
+             (set-buffer-option! pane "language" "rust")
+             (close-buffer! pane)))"#,
     );
     let bid = ed.focused_buffer_id();
 

@@ -1354,7 +1354,7 @@ fn script_call_move_down_without_a_count_moves_a_visual_display_line() {
 }
 
 /// A script command that forwards its own `count`/`extend` params straight into
-/// `(call! "move-down" bid #:count count #:extend extend)` must preserve bare-press visual-display-line
+/// `(call! "move-down" pane #:count count #:extend extend)` must preserve bare-press visual-display-line
 /// movement: dispatching it with `Count::UNTYPED` (as a keymap trie leaf would
 /// for a bare keypress) injects `count = 0` into the lambda, which round-trips
 /// back to `UNTYPED` through `call_keywords`: the count-forwarding contract
@@ -1371,7 +1371,7 @@ fn script_wrapper_bare_dispatch_moves_visual_display_line() {
     let mut init_host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
     host.eval_source(
         r#"(define-command! "script-jk" ""
-                 (lambda (bid count extend) (call! "move-down" bid #:count count #:extend extend)))"#,
+                 (lambda (pane count extend) (call! "move-down" pane #:count count #:extend extend)))"#,
         &mut init_host,
     )
     .expect("define-command! must succeed");
@@ -1412,7 +1412,7 @@ fn script_wrapper_explicit_count_moves_buffer_lines() {
     let mut init_host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
     host.eval_source(
         r#"(define-command! "script-jk" ""
-                 (lambda (bid count extend) (call! "move-down" bid #:count count #:extend extend)))"#,
+                 (lambda (pane count extend) (call! "move-down" pane #:count count #:extend extend)))"#,
         &mut init_host,
     )
     .expect("define-command! must succeed");
@@ -1428,7 +1428,7 @@ fn script_wrapper_explicit_count_moves_buffer_lines() {
     );
 }
 
-/// `(call! "move-down" bid #:count 0)` from inside a script command body moves by visual
+/// `(call! "move-down" pane #:count 0)` from inside a script command body moves by visual
 /// display line regardless of the *outer* dispatch's count: a script can ask for
 /// visual-display-line movement explicitly, not just by forwarding a bare keypress.
 #[test]

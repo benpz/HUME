@@ -14,8 +14,8 @@
   (or (fold (lambda (d found) (if (< (hashmap-ref d 'start-char) head) d found)) #f diags)
       (last diags)))
 
-(define (lsp/diag-jump-to! pane d)
-  (lsp/jump-to! (hash 'target pane 'char-offset (hashmap-ref d 'start-char))))
+(define (lsp/diag-jump-to! buffer d)
+  (lsp/jump-to! (hash 'target buffer 'char-offset (hashmap-ref d 'start-char))))
 
 ;; `pick` is `lsp/first-after` or `lsp/last-before`.
 (define (lsp/diag-jump! pane pick)
@@ -54,10 +54,10 @@
 
 (define lsp/*diag-drawer* #f)
 
-(define (lsp/diag-select-callback pane)
+(define (lsp/diag-select-callback buffer)
   (lambda (d drawer)
     (when d
-      (lsp/diag-jump-to! pane d))))
+      (lsp/diag-jump-to! buffer d))))
 
 (define-typed-command! "diagnostics" "List this buffer's diagnostics."
   (lambda (pane)

@@ -827,8 +827,8 @@ fn returning_to_a_background_tab_at_unchanged_geometry_still_refires_viewport_ch
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(register-hook! 'on-viewport-change (lambda (bid range headers)
-             (set-buffer-option! bid "indent-width" (+ 1 (get-buffer-option bid "indent-width")))))"#,
+        r#"(register-hook! 'on-viewport-change (lambda (pane range headers)
+             (set-buffer-option! pane "indent-width" (+ 1 (get-buffer-option pane "indent-width")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -867,8 +867,8 @@ fn switching_buffer_in_place_at_unchanged_geometry_still_refires_viewport_change
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(register-hook! 'on-viewport-change (lambda (bid range headers)
-             (set-buffer-option! bid "indent-width" (+ 1 (get-buffer-option bid "indent-width")))))"#,
+        r#"(register-hook! 'on-viewport-change (lambda (pane range headers)
+             (set-buffer-option! pane "indent-width" (+ 1 (get-buffer-option pane "indent-width")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -917,8 +917,8 @@ fn a_pending_debounced_viewport_change_does_not_fire_for_a_pane_that_went_backgr
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(register-hook! 'on-viewport-change (lambda (bid range headers)
-             (set-buffer-option! bid "indent-width" (+ 1 (get-buffer-option bid "indent-width")))))"#,
+        r#"(register-hook! 'on-viewport-change (lambda (pane range headers)
+             (set-buffer-option! pane "indent-width" (+ 1 (get-buffer-option pane "indent-width")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);

@@ -61,10 +61,10 @@ fn requests_without_a_supersede_key_do_not_cancel_each_other() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "test-cmd" "" (lambda (bid)
-             (lsp-request! bid "textDocument/completion" (hashmap (make-default-comparator))
+        r#"(define-typed-command! "test-cmd" "" (lambda (pane)
+             (lsp-request! pane "textDocument/completion" (hashmap (make-default-comparator))
                (lambda (err result) (log! 'trace (string-append "marker-" (json-ref result "marker")))))
-             (lsp-request! bid "textDocument/completion" (hashmap (make-default-comparator))
+             (lsp-request! pane "textDocument/completion" (hashmap (make-default-comparator))
                (lambda (err result) (log! 'trace (string-append "marker-" (json-ref result "marker")))))))"#,
         tmp.path(),
     );
@@ -105,8 +105,8 @@ fn lsp_stop_completes_a_superseding_delivery() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "test-cmd" "" (lambda (bid)
-             (lsp-request! bid "textDocument/completion" (hashmap (make-default-comparator))
+        r#"(define-typed-command! "test-cmd" "" (lambda (pane)
+             (lsp-request! pane "textDocument/completion" (hashmap (make-default-comparator))
                (lambda (err result) (log! 'trace "fired"))
                #:supersede (lsp-supersede-key))))"#,
         tmp.path(),
@@ -144,10 +144,10 @@ fn response_delivers_a_handle_to_callback() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "test-cmd" "" (lambda (bid)
-             (lsp-request! bid "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result)
+        r#"(define-typed-command! "test-cmd" "" (lambda (pane)
+             (lsp-request! pane "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result)
                (when (equal? (json-ref result "contents") "hi")
-                 (call! "move-right" bid))))))"#,
+                 (call! "move-right" pane))))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -180,10 +180,10 @@ fn request_delivers_an_opaque_handle_not_a_hashmap() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "test-cmd" "" (lambda (bid)
-             (lsp-request! bid "textDocument/completion" (hashmap (make-default-comparator)) (lambda (err result)
+        r#"(define-typed-command! "test-cmd" "" (lambda (pane)
+             (lsp-request! pane "textDocument/completion" (hashmap (make-default-comparator)) (lambda (err result)
                (when (not (hashmap? result))
-                 (call! "move-right" bid))))))"#,
+                 (call! "move-right" pane))))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -213,10 +213,10 @@ fn request_with_a_null_response_gives_the_null_symbol() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "test-cmd" "" (lambda (bid)
-             (lsp-request! bid "textDocument/completion" (hashmap (make-default-comparator)) (lambda (err result)
+        r#"(define-typed-command! "test-cmd" "" (lambda (pane)
+             (lsp-request! pane "textDocument/completion" (hashmap (make-default-comparator)) (lambda (err result)
                (when (eq? result 'null)
-                 (call! "move-right" bid))))))"#,
+                 (call! "move-right" pane))))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -244,10 +244,10 @@ fn protocol_error_delivers_err_hashmap_to_callback() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "test-cmd" "" (lambda (bid)
-             (lsp-request! bid "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result)
+        r#"(define-typed-command! "test-cmd" "" (lambda (pane)
+             (lsp-request! pane "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result)
                (when (and (hashmap? err) (equal? (hashmap-ref err 'code) -32601))
-                 (call! "move-right" bid))))))"#,
+                 (call! "move-right" pane))))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -275,10 +275,10 @@ fn timeout_delivers_a_timeout_err_to_callback() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "test-cmd" "" (lambda (bid)
-             (lsp-request! bid "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result)
+        r#"(define-typed-command! "test-cmd" "" (lambda (pane)
+             (lsp-request! pane "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result)
                (when (eq? (hashmap-ref err 'kind) 'timeout)
-                 (call! "move-right" bid))))))"#,
+                 (call! "move-right" pane))))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -447,11 +447,11 @@ fn callback_calling_lsp_request_does_not_reenter_synchronously() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "test-cmd" "" (lambda (bid)
-             (lsp-request! bid "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result)
-               (call! "move-right" bid)
-               (lsp-request! bid "textDocument/definition" (hashmap (make-default-comparator)) (lambda (err2 result2)
-                 (call! "move-right" bid)))))))"#,
+        r#"(define-typed-command! "test-cmd" "" (lambda (pane)
+             (lsp-request! pane "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result)
+               (call! "move-right" pane)
+               (lsp-request! pane "textDocument/definition" (hashmap (make-default-comparator)) (lambda (err2 result2)
+                 (call! "move-right" pane)))))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -486,8 +486,8 @@ fn callback_error_lands_in_message_log_not_a_crash() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "test-cmd" "" (lambda (bid)
-             (lsp-request! bid "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result)
+        r#"(define-typed-command! "test-cmd" "" (lambda (pane)
+             (lsp-request! pane "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result)
                (car '())))))"#,
         tmp.path(),
     );
@@ -512,7 +512,7 @@ fn lsp_request_with_no_attached_server_fires_callback_with_err() {
     // exist.
     let tmp = tempfile::tempdir().unwrap();
     let mut rig = setup_with(tmp.path(), "-[a]>bcdef\n", |_b, _sid| {});
-    // Clearing the buffer's language detaches its server, so `bid` resolves
+    // Clearing the buffer's language detaches its server, so `pane` resolves
     // to no server: the resolution-failure path this test targets.
     rig.probe(r#"(set-buffer-option! pane "language" "")"#);
     rig.probe(r#"(log! 'warning (text-of (lsp-servers pane)))"#);
@@ -552,10 +552,10 @@ fn lsp_request_against_a_crashed_server_fires_callback_with_err() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "test-cmd" "" (lambda (bid)
-             (lsp-request! bid "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result)
+        r#"(define-typed-command! "test-cmd" "" (lambda (pane)
+             (lsp-request! pane "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result)
                (when (eq? (hashmap-ref err 'kind) 'unavailable)
-                 (call! "move-right" bid))))))"#,
+                 (call! "move-right" pane))))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -600,8 +600,8 @@ fn lsp_request_rejects_false_as_params_instead_of_sending_it_on_the_wire() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "test-cmd" "" (lambda (bid)
-             (lsp-request! bid "textDocument/hover" #f (lambda (err result) (if #f #f)))))"#,
+        r#"(define-typed-command! "test-cmd" "" (lambda (pane)
+             (lsp-request! pane "textDocument/hover" #f (lambda (err result) (if #f #f)))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -621,7 +621,7 @@ fn lsp_request_rejects_false_as_params_instead_of_sending_it_on_the_wire() {
 /// on by the time the response arrives: the one Rust-side check every
 /// cursor-anchored async opener (hover, signature help, a code-action menu)
 /// shares, rather than each plugin re-implementing its own
-/// `(equal? bid (focused-pane))` guard.
+/// `(equal? pane (focused-pane))` guard.
 #[test]
 fn require_focus_drops_the_callback_after_a_buffer_switch() {
     let tmp = tempfile::tempdir().unwrap();
@@ -634,8 +634,8 @@ fn require_focus_drops_the_callback_after_a_buffer_switch() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "test-cmd" "" (lambda (bid)
-             (lsp-request! bid "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result) (call! "move-right" bid))
+        r#"(define-typed-command! "test-cmd" "" (lambda (pane)
+             (lsp-request! pane "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result) (call! "move-right" pane))
                #:require-focus #t)))"#,
         tmp.path(),
     );
@@ -680,8 +680,8 @@ fn require_focus_drops_the_callback_after_a_pane_split_on_the_same_buffer() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "test-cmd" "" (lambda (bid)
-             (lsp-request! bid "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result) (log! 'trace "callback-fired"))
+        r#"(define-typed-command! "test-cmd" "" (lambda (pane)
+             (lsp-request! pane "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result) (log! 'trace "callback-fired"))
                #:require-focus #t)))"#,
         tmp.path(),
     );
@@ -709,8 +709,8 @@ fn require_focus_drops_the_callback_after_a_pane_split_on_the_same_buffer() {
 /// completion, diagnostics) must keep delivering regardless of focus.
 ///
 /// Proved via `log!`, not a native `call!`: a native command now requires
-/// its `bid` to be the *focused* buffer (`run_command_sync`'s own contract),
-/// so a callback that ran `(call! "move-right" bid)` against the requesting
+/// its `pane` to be the *focused* buffer (`run_command_sync`'s own contract),
+/// so a callback that ran `(call! "move-right" pane)` against the requesting
 /// buffer after focus moved elsewhere would correctly error instead of
 /// moving anything, which would prove the wrong thing here. `log!` has no
 /// such buffer-targeting constraint, so it isolates "did the callback fire
@@ -727,8 +727,8 @@ fn no_require_focus_still_delivers_after_a_buffer_switch() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "test-cmd" "" (lambda (bid)
-             (lsp-request! bid "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result) (log! 'trace "callback-fired")))))"#,
+        r#"(define-typed-command! "test-cmd" "" (lambda (pane)
+             (lsp-request! pane "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result) (log! 'trace "callback-fired")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -782,10 +782,10 @@ fn queued_callback_reanchors_against_an_earlier_sibling_in_the_same_batch() {
         &mut ed,
         &mut host,
         &format!(
-            r#"(define-typed-command! "test-cmd" "" (lambda (bid)
-                 (lsp-request! bid "textDocument/hover" (hashmap (make-default-comparator))
-                   (lambda (err result) (switch-to-buffer! bid (open-buffer! {other_path}))))
-                 (lsp-request! bid "textDocument/completion" (hashmap (make-default-comparator))
+            r#"(define-typed-command! "test-cmd" "" (lambda (pane)
+                 (lsp-request! pane "textDocument/hover" (hashmap (make-default-comparator))
+                   (lambda (err result) (switch-to-buffer! pane (open-buffer! {other_path}))))
+                 (lsp-request! pane "textDocument/completion" (hashmap (make-default-comparator))
                    (lambda (err result) (log! 'trace "b-fired"))
                    #:require-focus #t)))"#
         ),
@@ -808,9 +808,9 @@ fn queued_callback_reanchors_against_an_earlier_sibling_in_the_same_batch() {
     );
 }
 
-/// The staleness counterpart of the test above: callback 1 edits `bid` (bumping its
-/// the text version), callback 2 has no `#:allow-stale`. Both land in the same
-/// drain, both admitted at drain time (neither has run, so `bid`'s
+/// The staleness counterpart of the test above: callback 1 edits the buffer (bumping its
+/// text version), callback 2 has no `#:allow-stale`. Both land in the same
+/// drain, both admitted at drain time (neither has run, so
 /// the text version still matches both anchors). Only a re-check at dequeue,
 /// after callback 1's edit has actually landed, catches the staleness.
 #[test]
@@ -835,10 +835,10 @@ fn queued_callback_restales_against_an_earlier_siblings_edit_in_the_same_batch()
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "test-cmd" "" (lambda (bid)
-             (lsp-request! bid "test/edit" (hashmap (make-default-comparator))
-               (lambda (err res) (apply-text-edits! bid (json-list res))))
-             (lsp-request! bid "textDocument/completion" (hashmap (make-default-comparator))
+        r#"(define-typed-command! "test-cmd" "" (lambda (pane)
+             (lsp-request! pane "test/edit" (hashmap (make-default-comparator))
+               (lambda (err res) (apply-text-edits! pane (json-list res))))
+             (lsp-request! pane "textDocument/completion" (hashmap (make-default-comparator))
                (lambda (err result) (log! 'trace "b-fired")))))"#,
         tmp.path(),
     );

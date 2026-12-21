@@ -156,8 +156,8 @@ fn hook_feedback_loop_is_cut_off_by_drain_cap() {
     let mut mock = MockHost::new();
     host.eval_source(
         r#"(register-hook! 'on-language-set
-             (lambda (bid lang)
-               (set-buffer-option! bid "language" (if (equal? lang "aaa") "bbb" "aaa"))))"#,
+             (lambda (buffer lang)
+               (set-buffer-option! buffer "language" (if (equal? lang "aaa") "bbb" "aaa"))))"#,
         &mut mock,
     )
     .unwrap();
@@ -203,9 +203,9 @@ fn amplifying_hook_cascade_is_cut_off_by_drain_cap() {
     let mut mock = MockHost::new();
     host.eval_source(
         r#"(register-hook! 'on-language-set
-             (lambda (bid lang)
-               (set-buffer-option! bid "language" "a")
-               (set-buffer-option! bid "language" "b")))"#,
+             (lambda (buffer lang)
+               (set-buffer-option! buffer "language" "a")
+               (set-buffer-option! buffer "language" "b")))"#,
         &mut mock,
     )
     .unwrap();
@@ -253,7 +253,7 @@ fn queued_hooks_require_explicit_settle() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-buffer-open (lambda (bid) (call! "move-right" (focused-pane))))"#,
+        r#"(register-hook! 'on-buffer-open (lambda (buffer) (call! "move-right" (focused-pane))))"#,
         &mut mock,
     )
     .unwrap();
@@ -305,8 +305,8 @@ fn on_buffer_open_queued_after_on_language_set() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-language-set (lambda (bid lang) (call! "move-right" (focused-pane))))
-           (register-hook! 'on-buffer-open (lambda (bid) (call! "move-right" (focused-pane))))"#,
+        r#"(register-hook! 'on-language-set (lambda (buffer lang) (call! "move-right" (focused-pane))))
+           (register-hook! 'on-buffer-open (lambda (buffer) (call! "move-right" (focused-pane))))"#,
         &mut mock,
     )
     .unwrap();
@@ -363,8 +363,8 @@ fn startup_buffer_announces_on_buffer_open_after_on_language_set() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-language-set (lambda (bid lang) (call! "move-right" (focused-pane))))
-           (register-hook! 'on-buffer-open (lambda (bid) (call! "move-right" (focused-pane))))"#,
+        r#"(register-hook! 'on-language-set (lambda (buffer lang) (call! "move-right" (focused-pane))))
+           (register-hook! 'on-buffer-open (lambda (buffer) (call! "move-right" (focused-pane))))"#,
         &mut mock,
     )
     .unwrap();

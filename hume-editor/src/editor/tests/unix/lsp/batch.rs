@@ -16,16 +16,16 @@ fn unanswered_batch_rig(tmp: &std::path::Path) -> (LspRig, RealRuntimeDirs) {
     );
     rig.eval(
         r#"(define batch-key (call! "stdlib/lsp-batch-key"))
-           (define (send-batch bid n)
-             (call! "stdlib/lsp-batch" bid
+           (define (send-batch pane n)
+             (call! "stdlib/lsp-batch" pane
                (map (lambda (_)
                       (lambda (key done)
-                        (lsp-request! bid "textDocument/completion" (hashmap (make-default-comparator)) done #:supersede key)))
+                        (lsp-request! pane "textDocument/completion" (hashmap (make-default-comparator)) done #:supersede key)))
                     (iota n))
                (lambda (all) (log! 'trace "batch-done"))
                (hashmap (make-default-comparator) 'supersede batch-key)))
-           (define-typed-command! "batch-two" "" (lambda (bid) (send-batch bid 2)))
-           (define-typed-command! "batch-one" "" (lambda (bid) (send-batch bid 1)))"#,
+           (define-typed-command! "batch-two" "" (lambda (pane) (send-batch pane 2)))
+           (define-typed-command! "batch-one" "" (lambda (pane) (send-batch pane 1)))"#,
     );
     (rig, guard)
 }

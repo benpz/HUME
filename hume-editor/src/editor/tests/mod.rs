@@ -519,7 +519,7 @@ fn pending_calls(
 }
 
 /// `StatusElement::Custom(name)`'s rendered text for the focused buffer:
-/// the render side of `(set-statusline-text! bid name text)`.
+/// the render side of `(set-statusline-text! buffer name text)`.
 fn custom_text(ed: &Editor, name: &str) -> String {
     let colors = crate::statusline::colors::EditorColors::default();
     let statusline = ed.statusline();
@@ -898,7 +898,7 @@ fn open_live_test_picker(ed: &mut Editor) {
 fn completion_source(name: &str, items: &str, extra: &str) -> String {
     format!(
         r#"(register-completion-source! "{name}"
-             (lambda (id bid prefix) (completion-emit! id {items}))
+             (lambda (id pane prefix) (completion-emit! id {items}))
              #:target 'buffer {extra})"#
     )
 }
@@ -2056,7 +2056,7 @@ fn bind_insert_key(ed: &mut Editor, tmp: &std::path::Path, key: &str, body: &str
 
 /// Runs `body` as a script command; the command moves the cursor iff `body`'s
 /// own assertion (embedded in the Scheme source) held. `body` may reference
-/// `bid`, the buffer the probe command was dispatched against.
+/// `pane`, the pane the probe command was dispatched through.
 fn run_probe(
     ed: &mut Editor,
     host: hume_scripting::SchemeHost,
@@ -2064,7 +2064,7 @@ fn run_probe(
     body: &str,
 ) -> bool {
     let source = format!(
-        r#"(define-typed-command! "probe" "" (lambda (bid) (when (begin {body}) (call! "move-right" bid))))"#
+        r#"(define-typed-command! "probe" "" (lambda (pane) (when (begin {body}) (call! "move-right" pane))))"#
     );
     install_source(ed, host, &source, tmp);
     let before = state(ed);
@@ -2076,10 +2076,10 @@ fn run_probe(
 /// logs `expr`'s value via `log! 'info`, dispatches it, and returns the
 /// resulting status message, for a test that wants one Scheme
 /// expression's value read back, not a boolean signal. `expr` may
-/// reference `bid`, the buffer the check command was dispatched against.
+/// reference `pane`, the pane the check command was dispatched through.
 fn log_probe(ed: &mut Editor, tmp: &std::path::Path, expr: &str) -> String {
     let source =
-        format!(r#"(define-typed-command! "check" "" (lambda (bid) (log! 'info {expr})))"#);
+        format!(r#"(define-typed-command! "check" "" (lambda (pane) (log! 'info {expr})))"#);
     run(ed, tmp, &source);
     type_cmd(ed, ":check");
     ed.state.status_msg.text().unwrap().to_owned()

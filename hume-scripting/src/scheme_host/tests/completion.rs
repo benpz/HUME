@@ -11,7 +11,7 @@ use crate::host::{EmittedWord, PendingCompletionSource, PendingTarget, RankedCom
 use crate::testing::recording_host::{Call, RecordingHost};
 use crate::types::TriggerScope;
 
-const THREE: &str = "(lambda (id bid prefix) 1)";
+const THREE: &str = "(lambda (id pane prefix) 1)";
 
 /// The first line of the report of `source`, run as init code.
 fn init_refusal(source: &str) -> String {

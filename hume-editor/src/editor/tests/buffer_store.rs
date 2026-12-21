@@ -53,7 +53,7 @@ fn p6_close_buffer_redirects_to_mru() {
 
 /// `close_buffer` on the last buffer frees its slot and opens a fresh
 /// scratch buffer under a new `BufferId` (Case C), not a content swap
-/// under the closed id, which a captured `bid` could then alias.
+/// under the closed id, which a captured value could then alias.
 #[test]
 fn p6_close_last_buffer_becomes_scratch() {
     let mut ed = Editor::for_testing(BufferText::from("only\n"));
@@ -76,7 +76,7 @@ fn p6_close_last_buffer_becomes_scratch() {
     );
 }
 
-/// A bid captured before `:bd` on the last buffer must read as dead
+/// A pane value captured before `:bd` on the last buffer must read as dead
 /// afterward. A same-slot in-place replace would defeat every
 /// `LiveBid`-checked builtin here, since the closed id would still `try_get`
 /// successfully against unrelated scratch content.
@@ -88,16 +88,16 @@ fn p6_close_last_buffer_becomes_scratch() {
 fn p6_bid_captured_before_last_buffer_close_reads_dead_afterward() {
     let mut ed = Editor::for_testing(BufferText::from("only\n"));
     let tmp = tempfile::tempdir().unwrap();
-    // `bid` is the typed command's own injected leading param, the only
-    // buffer, so it's the one `close-buffer!` below closes. Reusing that
-    // same captured Scheme value afterward is exactly "a bid captured
+    // `pane` is the typed command's own injected leading param, on the only
+    // buffer, so that buffer is the one `close-buffer!` below closes. Reusing
+    // the same captured Scheme value afterward is exactly "a value captured
     // before the close, read after".
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "close-and-probe" "" (lambda (bid)
-             (close-buffer! bid)
-             (get-buffer-option bid "indent-width")))"#,
+        r#"(define-typed-command! "close-and-probe" "" (lambda (pane)
+             (close-buffer! pane)
+             (get-buffer-option pane "indent-width")))"#,
     );
     type_cmd(&mut ed, ":close-and-probe");
 
@@ -518,8 +518,8 @@ fn p6_reload_keeps_every_selection() {
 // instead of discarding history. `u` reverts to the pre-reload buffer (full
 // prior tree intact beneath); `Ctrl-r` re-applies the reload.
 
-/// `(buffer-live? bid)`: the non-raising idiom for a timer/debounce/async
-/// continuation to check its captured `bid` before acting on it. `#t` for
+/// `(buffer-live? pane)`: the non-raising idiom for a timer/debounce/async
+/// continuation to check its captured value before acting on it. `#t` for
 /// an open buffer, `#f` for one that closed since. Never raises either
 /// way, unlike a `LiveBid`-checked builtin.
 #[test]
@@ -534,10 +534,10 @@ fn buffer_live_reflects_open_and_closed_state() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "probe" "" (lambda (bid)
-             (log! 'trace (string-append "before: " (text-of (buffer-live? bid))))
-             (close-buffer! bid)
-             (log! 'trace (string-append "after: " (text-of (buffer-live? bid))))))"#,
+        r#"(define-typed-command! "probe" "" (lambda (pane)
+             (log! 'trace (string-append "before: " (text-of (buffer-live? pane))))
+             (close-buffer! pane)
+             (log! 'trace (string-append "after: " (text-of (buffer-live? pane))))))"#,
     );
     type_cmd(&mut ed, ":probe");
 

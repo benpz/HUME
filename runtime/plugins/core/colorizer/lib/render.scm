@@ -30,20 +30,20 @@
   (names? colorizer/state-names?)
   (ranges colorizer/state-ranges))
 
-(define (colorizer/entry pane)
-  (hashmap-ref/default (unbox colorizer/*buffers*) (pane-buffer pane) #f))
+(define (colorizer/entry buffer)
+  (hashmap-ref/default (unbox colorizer/*buffers*) (pane-buffer buffer) #f))
 
-(define (colorizer/put-entry! pane entry)
+(define (colorizer/put-entry! buffer entry)
   (set-box! colorizer/*buffers*
-            (hashmap-set (unbox colorizer/*buffers*) (pane-buffer pane) entry)))
+            (hashmap-set (unbox colorizer/*buffers*) (pane-buffer buffer) entry)))
 
-(define (colorizer/track-buffer! pane options)
-  (unless (colorizer/entry pane)
-    (colorizer/put-entry! pane (colorizer/state (colorizer/options-enabled? options) #f #f #f))))
+(define (colorizer/track-buffer! buffer options)
+  (unless (colorizer/entry buffer)
+    (colorizer/put-entry! buffer (colorizer/state (colorizer/options-enabled? options) #f #f #f))))
 
-(define (colorizer/remove-buffer! pane)
+(define (colorizer/remove-buffer! buffer)
   (set-box! colorizer/*buffers*
-            (hashmap-delete (unbox colorizer/*buffers*) (pane-buffer pane))))
+            (hashmap-delete (unbox colorizer/*buffers*) (pane-buffer buffer))))
 
 (define (colorizer/toggle-enabled! pane)
   (let* ([state (colorizer/entry pane)]
@@ -74,25 +74,25 @@
 
 ;; ── Rendering ─────────────────────────────────────────────────────────────────
 
-(define (colorizer/render-pieces pane ranges names? budget)
+(define (colorizer/render-pieces buffer ranges names? budget)
   (colorizer/scan (map (lambda (range)
-                         (colorizer/group (buffer-lines pane #:range range)
-                                          (line->char-offset pane (hashmap-ref range 'start-line))))
+                         (colorizer/group (buffer-lines buffer #:range range)
+                                          (line->char-offset buffer (hashmap-ref range 'start-line))))
                        ranges)
                   budget
                   names?))
 
-(define (colorizer/highlight! pane spans)
+(define (colorizer/highlight! buffer spans)
   (guard (err (#t (if (string-contains (error-text err) "too many distinct scope names")
           #f
           (raise err))))
-    (begin (set-extra-highlights! pane colorizer/source spans) #t)))
+    (begin (set-extra-highlights! buffer colorizer/source spans) #t)))
 
-(define (colorizer/paint! pane options ranges names?)
+(define (colorizer/paint! buffer options ranges names?)
   (let* ([background? (eq? (colorizer/options-mode options) 'background)]
          [prefix (if background? "colorizer.bg." "colorizer.fg.")]
          [full? (unbox colorizer/*full*)])
-    (let loop ([ps (colorizer/render-pieces pane ranges names?
+    (let loop ([ps (colorizer/render-pieces buffer ranges names?
                                             (colorizer/options-max-render-chars options))]
                [spans '()]
                [fresh (hash)])
@@ -102,14 +102,14 @@
               (set-scope-styles!
                 (map (lambda (hex) (colorizer/style (hashmap-ref fresh hex) hex background?)) hexes)))
             (cond
-              [full? (set-extra-highlights! pane colorizer/source spans)]
-              [(colorizer/highlight! pane spans)
+              [full? (set-extra-highlights! buffer colorizer/source spans)]
+              [(colorizer/highlight! buffer spans)
                (for-each (lambda (hex) (colorizer/box-insert! colorizer/*sent* hex (hashmap-ref fresh hex)))
                          hexes)]
               [else
                (set-box! colorizer/*full* #t)
                (log! 'warning colorizer/full-warning)
-               (colorizer/paint! pane options ranges names?)]))
+               (colorizer/paint! buffer options ranges names?)]))
           (let* ([piece (car ps)]
                  [hex (caddr piece)]
                  [sent (hashmap-ref/default (unbox colorizer/*sent*) hex #f)]
@@ -138,30 +138,30 @@
         taken))
 
 ;; Claim order: README.md, "Render budget".
-(define (colorizer/shown-ranges pane)
-  (let loop ([ranges (append (map viewport-range (buffer-panes pane))
-                             (hashmap-ref (buffer-viewport-ranges pane) 'headers))]
+(define (colorizer/shown-ranges buffer)
+  (let loop ([ranges (append (map viewport-range (buffer-panes buffer))
+                             (hashmap-ref (buffer-viewport-ranges buffer) 'headers))]
              [taken '()])
     (if (null? ranges)
         (reverse taken)
         (loop (cdr ranges) (append-reverse (colorizer/untaken (car ranges) taken) taken)))))
 
-(define (colorizer/render-buffer! pane options)
-  (when (buffer-live? pane)
-    (colorizer/track-buffer! pane options)
-    (let ([state (colorizer/entry pane)])
+(define (colorizer/render-buffer! buffer options)
+  (when (buffer-live? buffer)
+    (colorizer/track-buffer! buffer options)
+    (let ([state (colorizer/entry buffer)])
       (when (colorizer/state-enabled? state)
-        (let* ([ranges (colorizer/shown-ranges pane)]
-               [generation (buffer-generation pane)]
-               [names? (and (member (get-buffer-option pane "language")
+        (let* ([ranges (colorizer/shown-ranges buffer)]
+               [generation (buffer-generation buffer)]
+               [names? (and (member (get-buffer-option buffer "language")
                                     (colorizer/options-named-languages options))
                             #t)])
           (unless (or (null? ranges)
                       (and (equal? generation (colorizer/state-generation state))
                            (eq? names? (colorizer/state-names? state))
                            (equal? ranges (colorizer/state-ranges state))))
-            (colorizer/paint! pane options ranges names?)
-            (colorizer/put-entry! pane (colorizer/state #t generation names? ranges))))))))
+            (colorizer/paint! buffer options ranges names?)
+            (colorizer/put-entry! buffer (colorizer/state #t generation names? ranges))))))))
 
 (define (colorizer/clear! pane)
   (set-extra-highlights! pane colorizer/source '()))

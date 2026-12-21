@@ -256,8 +256,8 @@ fn jump_to_end_then(then: &str, render: bool) -> Editor {
     attach_script(
         &mut ed,
         &format!(
-            r#"(define-command! "end-then" "" (lambda (bid) (call! "goto-last-line" bid) (call! "{then}" bid)))
-               (define-command! "then" "" (lambda (bid) (call! "{then}" bid)))"#
+            r#"(define-command! "end-then" "" (lambda (pane) (call! "goto-last-line" pane) (call! "{then}" pane)))
+               (define-command! "then" "" (lambda (pane) (call! "{then}" pane)))"#
         ),
     );
     ed.render_to_buf(rect);

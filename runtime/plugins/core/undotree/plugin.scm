@@ -45,8 +45,8 @@
 (define (undotree/session-drawer? drawer)
   (and undotree/*session* (equal? (undotree/session-drawer undotree/*session*) drawer)))
 
-(define (undotree/shows-buffer? session pane)
-  (and session (equal? (pane-buffer pane) (pane-buffer (undotree/session-pane session)))))
+(define (undotree/shows-buffer? session buffer)
+  (and session (equal? (pane-buffer buffer) (pane-buffer (undotree/session-pane session)))))
 
 ;;; Makes `drawer` the session before the diff draws — see README.md's "Session".
 (define (undotree/commit! drawer pane rendered)

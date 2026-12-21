@@ -392,8 +392,8 @@ fn configuring_a_language_defined_earlier_in_the_same_init_succeeds() {
 
 #[test]
 fn the_startup_buffer_announces_on_language_set_before_on_buffer_open() {
-    let init = r#"(register-hook! 'on-language-set (lambda (bid lang) (log! 'warning "on-language-set")))
-                  (register-hook! 'on-buffer-open (lambda (bid) (log! 'warning "on-buffer-open")))"#;
+    let init = r#"(register-hook! 'on-language-set (lambda (buffer lang) (log! 'warning "on-language-set")))
+                  (register-hook! 'on-buffer-open (lambda (buffer) (log! 'warning "on-buffer-open")))"#;
     let fixture = stage(TSX_LANGUAGES, &[TSX_BUNDLED], init, "");
     let mut ed = boot_with_file("main.tsx", fixture.dirs(), &fixture);
     ed.settle();

@@ -461,7 +461,7 @@ fn goto_to_an_unopened_file_detects_its_language() {
 }
 
 /// A wire `Location`'s server encoding must come from the buffer that sent
-/// the request (`bid`, captured by `lsp/goto-request` before the request
+/// the request (`pane`, captured by `lsp/goto-request` before the request
 /// went out), never from whatever is focused when the response callback
 /// happens to run. An LSP round-trip is async, so the user is free to
 /// switch buffers while it's in flight.
@@ -707,7 +707,7 @@ fn goto_into_another_file_raises_exactly_one_on_buffer_enter() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(register-hook! 'on-buffer-enter (lambda (bid) (log! 'trace "entered")))"#,
+        r#"(register-hook! 'on-buffer-enter (lambda (pane) (log! 'trace "entered")))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);

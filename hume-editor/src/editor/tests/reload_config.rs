@@ -281,7 +281,7 @@ fn reset_clears_buffer_overrides() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "widen-tabs" "" (lambda (bid) (set-buffer-option! bid "indent-width" 8)))"#,
+        r#"(define-typed-command! "widen-tabs" "" (lambda (pane) (set-buffer-option! pane "indent-width" 8)))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -374,9 +374,9 @@ fn reset_clears_plugin_decorations() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "mark" "" (lambda (bid)
-             (register-sign-source! bid "linter" 7)
-             (set-signs! bid "linter" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "warn-scope")))))"#,
+        r#"(define-typed-command! "mark" "" (lambda (pane)
+             (register-sign-source! pane "linter" 7)
+             (set-signs! pane "linter" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "warn-scope")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -931,8 +931,8 @@ fn resync_refires_buffer_open_for_every_open_buffer() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(register-hook! 'on-buffer-open (lambda (bid)
-             (set-buffer-option! bid "indent-width" (+ 1 (get-buffer-option bid "indent-width")))))"#,
+        r#"(register-hook! 'on-buffer-open (lambda (buffer)
+             (set-buffer-option! buffer "indent-width" (+ 1 (get-buffer-option buffer "indent-width")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -991,8 +991,8 @@ fn resync_does_not_refire_buffer_open_for_a_buffer_opened_by_this_reload() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(register-hook! 'on-buffer-open (lambda (bid)
-             (set-buffer-option! bid "indent-width" (+ 1 (get-buffer-option bid "indent-width")))))"#,
+        r#"(register-hook! 'on-buffer-open (lambda (buffer)
+             (set-buffer-option! buffer "indent-width" (+ 1 (get-buffer-option buffer "indent-width")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -1075,9 +1075,9 @@ fn resync_refires_diagnostics_changed_from_the_surviving_cache() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(register-hook! 'on-diagnostics-changed (lambda (bid)
-             (register-sign-source! bid "diag" 1)
-             (set-signs! bid "diag" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "diag")))))"#,
+        r#"(register-hook! 'on-diagnostics-changed (lambda (buffer)
+             (register-sign-source! buffer "diag" 1)
+             (set-signs! buffer "diag" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "diag")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -1150,9 +1150,9 @@ fn resync_refires_diagnostics_changed_for_a_crashed_servers_surviving_cache() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(register-hook! 'on-diagnostics-changed (lambda (bid)
-             (register-sign-source! bid "diag" 1)
-             (set-signs! bid "diag" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "diag")))))"#,
+        r#"(register-hook! 'on-diagnostics-changed (lambda (buffer)
+             (register-sign-source! buffer "diag" 1)
+             (set-signs! buffer "diag" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "diag")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -1213,8 +1213,8 @@ fn resync_refires_viewport_change_once_per_pane_on_a_surviving_buffer() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(register-hook! 'on-viewport-change (lambda (bid range headers)
-             (set-buffer-option! bid "indent-width" (+ 1 (get-buffer-option bid "indent-width")))))"#,
+        r#"(register-hook! 'on-viewport-change (lambda (pane range headers)
+             (set-buffer-option! pane "indent-width" (+ 1 (get-buffer-option pane "indent-width")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -1263,8 +1263,8 @@ fn resync_does_not_refire_viewport_change_for_a_pane_on_a_buffer_absent_from_the
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(register-hook! 'on-viewport-change (lambda (bid range headers)
-             (set-buffer-option! bid "indent-width" (+ 1 (get-buffer-option bid "indent-width")))))"#,
+        r#"(register-hook! 'on-viewport-change (lambda (pane range headers)
+             (set-buffer-option! pane "indent-width" (+ 1 (get-buffer-option pane "indent-width")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -1315,8 +1315,8 @@ fn resync_refires_buffer_enter_for_the_focused_buffer() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(register-hook! 'on-buffer-enter (lambda (bid)
-             (set-buffer-option! bid "indent-width" (+ 1 (get-buffer-option bid "indent-width")))))"#,
+        r#"(register-hook! 'on-buffer-enter (lambda (pane)
+             (set-buffer-option! pane "indent-width" (+ 1 (get-buffer-option pane "indent-width")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);

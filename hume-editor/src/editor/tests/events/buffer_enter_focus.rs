@@ -19,7 +19,7 @@ fn startup_buffer_fires_on_buffer_enter_on_the_first_settle() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-buffer-enter (lambda (bid) (log! 'trace "entered")))"#,
+        r#"(register-hook! 'on-buffer-enter (lambda (pane) (log! 'trace "entered")))"#,
         &mut mock,
     )
     .unwrap();
@@ -56,7 +56,7 @@ fn settle_with_no_focus_change_raises_no_further_on_buffer_enter() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-buffer-enter (lambda (bid) (log! 'trace "entered")))"#,
+        r#"(register-hook! 'on-buffer-enter (lambda (pane) (log! 'trace "entered")))"#,
         &mut mock,
     )
     .unwrap();
@@ -95,7 +95,7 @@ fn consecutive_switches_before_settle_coalesce_into_one_event_for_the_final_buff
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-buffer-enter (lambda (bid) (log! 'trace "entered")))"#,
+        r#"(register-hook! 'on-buffer-enter (lambda (pane) (log! 'trace "entered")))"#,
         &mut mock,
     )
     .unwrap();
@@ -147,7 +147,7 @@ fn pane_focus_write_and_buffer_write_in_one_pass_coalesce_into_one_event() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-buffer-enter (lambda (bid) (log! 'trace "entered")))"#,
+        r#"(register-hook! 'on-buffer-enter (lambda (pane) (log! 'trace "entered")))"#,
         &mut mock,
     )
     .unwrap();
@@ -216,11 +216,11 @@ fn handler_driven_switch_produces_a_second_on_buffer_enter_in_the_same_settle_ca
         &format!(
             r#"(define switched #f)
                (register-hook! 'on-buffer-enter
-                 (lambda (bid)
+                 (lambda (pane)
                    (log! 'trace "entered")
                    (when (not switched)
                      (set! switched #t)
-                     (switch-to-buffer! bid (open-buffer! {other_path})))))"#
+                     (switch-to-buffer! pane (open-buffer! {other_path})))))"#
         ),
         tmp.path(),
     );

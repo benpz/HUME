@@ -31,8 +31,8 @@
 
 ;; ── Rendering ─────────────────────────────────────────────────────────────────
 
-(define (md-preview/track! pane)
-  (md-preview/track-buffer! pane md-preview/enabled-default))
+(define (md-preview/track! buffer)
+  (md-preview/track-buffer! buffer md-preview/enabled-default))
 
 (define (md-preview/render! pane)
   (md-preview/render-buffer! pane md-preview/rule-width))

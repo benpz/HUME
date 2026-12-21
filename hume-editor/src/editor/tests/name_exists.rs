@@ -13,7 +13,7 @@ fn exists(ed: &mut Editor, tmp: &std::path::Path, setup: &str, names: &[&str]) -
         .join(" ");
     let source = format!(
         r#"{setup}
-           (define-typed-command! "check" "" (lambda (bid) (log! 'info (text-of (list {calls})))))"#
+           (define-typed-command! "check" "" (lambda (pane) (log! 'info (text-of (list {calls})))))"#
     );
     let host = bare_host(&Dirs {
         data: Some(tmp.to_path_buf()),
@@ -111,7 +111,7 @@ fn typed_only_command_does_not_exist() {
     let got = exists(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "typed-only" "" (lambda (bid) (+ 1 0)))"#,
+        r#"(define-typed-command! "typed-only" "" (lambda (pane) (+ 1 0)))"#,
         &["typed-only"],
     );
     assert_eq!(got, [false]);

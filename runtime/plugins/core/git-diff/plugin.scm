@@ -16,8 +16,8 @@
 ;; ── Lifecycle ─────────────────────────────────────────────────────────────────
 
 ;;; #t when the buffer was untracked — see docs/architecture.md's "Tracking a buffer".
-(define (git-diff/track! pane)
-  (git-diff/ensure-entry! pane git-diff/signs-default git-diff/inline-default))
+(define (git-diff/track! buffer)
+  (git-diff/ensure-entry! buffer git-diff/signs-default git-diff/inline-default))
 
 (register-hook! 'on-buffer-open
   (lambda (buffer)

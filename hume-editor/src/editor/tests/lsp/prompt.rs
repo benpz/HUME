@@ -1,5 +1,5 @@
 // Scheme minibuffer prompt: (prompt! label
-// on-confirm #:prefill text), (symbol-under-cursor bid).
+// on-confirm #:prefill text), (symbol-under-cursor pane).
 
 use super::*;
 use hume_platform::dirs::Dirs;
@@ -313,7 +313,7 @@ fn prompt_from_search_restores_pre_search_selection_and_clears_the_pattern() {
 /// same as a hook or async LSP callback would) must be a no-op: it has no
 /// `Insert` layer to end, so it must not cancel an unrelated `Prompt`
 /// session that happens to be the current mode layer. `cmd_exit_insert` is
-/// a registered mappable command reachable via `(call! "exit-insert" bid)` from
+/// a registered mappable command reachable via `(call! "exit-insert" pane)` from
 /// any mode, not gated on Insert actually being current.
 ///
 /// `end_insert_session` must look up the `Insert` layer by kind. Truncating
@@ -357,7 +357,7 @@ fn symbol_under_cursor_on_a_word_char_returns_the_whole_word() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("foo -[b]>ar baz\n");
     assert_eq!(
-        log_probe(&mut ed, tmp.path(), "(symbol-under-cursor bid)"),
+        log_probe(&mut ed, tmp.path(), "(symbol-under-cursor pane)"),
         "bar"
     );
 }
@@ -367,7 +367,7 @@ fn symbol_under_cursor_on_a_word_ending_in_a_combining_mark_returns_the_whole_wo
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("foo caf-[e\u{0301}]> baz\n");
     assert_eq!(
-        log_probe(&mut ed, tmp.path(), "(symbol-under-cursor bid)"),
+        log_probe(&mut ed, tmp.path(), "(symbol-under-cursor pane)"),
         "cafe\u{0301}"
     );
 }
@@ -380,7 +380,7 @@ fn symbol_under_cursor_on_whitespace_is_false() {
         log_probe(
             &mut ed,
             tmp.path(),
-            r#"(if (eq? (symbol-under-cursor bid) #f) "none" "some")"#
+            r#"(if (eq? (symbol-under-cursor pane) #f) "none" "some")"#
         ),
         "none"
     );
@@ -394,7 +394,7 @@ fn symbol_under_cursor_on_punctuation_is_false() {
         log_probe(
             &mut ed,
             tmp.path(),
-            r#"(if (eq? (symbol-under-cursor bid) #f) "none" "some")"#
+            r#"(if (eq? (symbol-under-cursor pane) #f) "none" "some")"#
         ),
         "none"
     );
@@ -405,8 +405,8 @@ fn symbol_under_cursor_finds_a_word_in_a_non_focused_pane() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("foo -[b]>ar baz\n");
 
-    // Open a second buffer in a second pane, then focus that pane. `bid`
-    // stays open (with its "bar" cursor) in the now-unfocused first pane.
+    // Open a second buffer in a second pane, then focus that pane. The first
+    // buffer stays open (with its "bar" cursor) in the now-unfocused first pane.
     let extra = tmp.path().join("other.rs");
     std::fs::write(&extra, "fn other() {}\n").unwrap();
     let other_bid = ed
@@ -419,7 +419,7 @@ fn symbol_under_cursor_finds_a_word_in_a_non_focused_pane() {
         &mut ed,
         bare_host(&Dirs::none()),
         tmp.path(),
-        r#"(let* ((hidden (car (filter (lambda (b) (not (equal? (pane-buffer b) (pane-buffer bid)))) (buffers))))
+        r#"(let* ((hidden (car (filter (lambda (b) (not (equal? (pane-buffer b) (pane-buffer pane)))) (buffers))))
                   (shown (car (buffer-panes hidden))))
              (equal? (symbol-under-cursor shown) "bar"))"#,
     );

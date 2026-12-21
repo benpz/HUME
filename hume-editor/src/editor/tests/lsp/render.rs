@@ -240,8 +240,8 @@ fn extra_highlight_gets_its_runtime_interned_scope() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (set-extra-highlights! bid "linter" (list (hashmap (make-default-comparator) 'start-char 1 'end-char 4 'scope "unused")))))"#,
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (set-extra-highlights! pane "linter" (list (hashmap (make-default-comparator) 'start-char 1 'end-char 4 'scope "unused")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -275,10 +275,10 @@ fn extra_highlight_scope_is_cached_not_reinterned() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm-a" "" (lambda (bid)
-             (set-extra-highlights! bid "a" (list (hashmap (make-default-comparator) 'start-char 0 'end-char 1 'scope "shared")))))
-           (define-typed-command! "arm-b" "" (lambda (bid)
-             (set-extra-highlights! bid "b" (list (hashmap (make-default-comparator) 'start-char 2 'end-char 3 'scope "shared")))))"#,
+        r#"(define-typed-command! "arm-a" "" (lambda (pane)
+             (set-extra-highlights! pane "a" (list (hashmap (make-default-comparator) 'start-char 0 'end-char 1 'scope "shared")))))
+           (define-typed-command! "arm-b" "" (lambda (pane)
+             (set-extra-highlights! pane "b" (list (hashmap (make-default-comparator) 'start-char 2 'end-char 3 'scope "shared")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -314,10 +314,10 @@ fn overlapping_extra_highlights_from_two_sources_resolve_alphabetically() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm-zzz" "" (lambda (bid)
-             (set-extra-highlights! bid "zzz" (list (hashmap (make-default-comparator) 'start-char 1 'end-char 4 'scope "zzz-scope")))))
-           (define-typed-command! "arm-aaa" "" (lambda (bid)
-             (set-extra-highlights! bid "aaa" (list (hashmap (make-default-comparator) 'start-char 1 'end-char 4 'scope "aaa-scope")))))"#,
+        r#"(define-typed-command! "arm-zzz" "" (lambda (pane)
+             (set-extra-highlights! pane "zzz" (list (hashmap (make-default-comparator) 'start-char 1 'end-char 4 'scope "zzz-scope")))))
+           (define-typed-command! "arm-aaa" "" (lambda (pane)
+             (set-extra-highlights! pane "aaa" (list (hashmap (make-default-comparator) 'start-char 1 'end-char 4 'scope "aaa-scope")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -364,8 +364,8 @@ fn extra_highlight_style_resolves_correctly_on_the_frame_it_is_first_interned() 
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (set-extra-highlights! bid "linter"
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (set-extra-highlights! pane "linter"
                (list (hashmap (make-default-comparator) 'start-char 0 'end-char 8 'scope "diagnostic.warning.qa-regression-marker")))))"#,
         tmp.path(),
     );
@@ -417,8 +417,8 @@ fn search_match_beats_extra_highlight_in_overlapping_region() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (set-extra-highlights! bid "linter" (list (hashmap (make-default-comparator) 'start-char 0 'end-char 8 'scope "diagnostic.warning")))))"#,
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (set-extra-highlights! pane "linter" (list (hashmap (make-default-comparator) 'start-char 0 'end-char 8 'scope "diagnostic.warning")))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);

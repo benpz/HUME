@@ -11,8 +11,8 @@
 ;;; Each buffer's round of hint requests is one batch under this key.
 (define lsp/inlay-batch (call! "stdlib/lsp-batch-key"))
 
-(define (lsp/inlay-on? pane)
-  (hashmap-ref/default lsp/*inlay-overrides* (pane-buffer pane) lsp/inlay-default))
+(define (lsp/inlay-on? buffer)
+  (hashmap-ref/default lsp/*inlay-overrides* (pane-buffer buffer) lsp/inlay-default))
 
 (define (lsp/inlay-hint-text hint)
   (let ((label (json-ref hint "label")))
@@ -73,18 +73,18 @@
         (lsp/set-round-hints! pane (map cons ranges results))))
     (hash 'supersede lsp/inlay-batch)))
 
-;; `pane` is any pane of the buffer, or its buffer value. See docs/decorations.md, "Inlay hints".
+;; See docs/decorations.md, "Inlay hints".
 (define lsp/request-hints
   (debounce-by 200
-    (lambda (pane)
-      (let ((pane (lsp/resolve-pane pane)))
+    (lambda (buffer)
+      (let ((pane (lsp/resolve-pane buffer)))
         (when (and pane (lsp/inlay-on? pane))
           (lsp/request-round! pane (hashmap-ref (buffer-viewport-ranges pane) 'ranges)))))
     #:key (lambda (p . _) (pane-buffer p))))
 
-(define (lsp/refresh-hints pane)
-  (when (and (lsp/inlay-on? pane) (lsp/resolve-pane pane))
-    (lsp/request-hints pane)))
+(define (lsp/refresh-hints buffer)
+  (when (and (lsp/inlay-on? buffer) (lsp/resolve-pane buffer))
+    (lsp/request-hints buffer)))
 
 (register-hook! 'on-viewport-change
   (lambda (pane range headers) (lsp/refresh-hints pane)))

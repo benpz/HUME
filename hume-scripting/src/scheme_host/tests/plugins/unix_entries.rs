@@ -80,12 +80,12 @@ fn failed_secondary_entry_keeps_the_main_entrys_footprint() {
             (
                 "plugin.scm",
                 r#"(define-command! "main-cmd" "doc" (lambda () 0))
-               (register-hook! 'on-buffer-save (lambda (bid) 0))"#,
+               (register-hook! 'on-buffer-save (lambda (buffer) 0))"#,
             ),
             (
                 "extra.scm",
                 r#"(define-command! "extra-cmd" "doc" (lambda () 0))
-               (register-hook! 'on-buffer-open (lambda (bid) 0))
+               (register-hook! 'on-buffer-open (lambda (buffer) 0))
                (error "extra fails")"#,
             ),
         ],

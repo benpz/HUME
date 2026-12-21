@@ -624,7 +624,7 @@ fn hook_registered_before_failure_is_rolled_back() {
     let path = write_plugin(
         &dir,
         "hook_fail.scm",
-        r#"(register-hook! 'on-buffer-save (lambda (bid) 0))
+        r#"(register-hook! 'on-buffer-save (lambda (buffer) 0))
                (error "intentional mid-body error")"#,
     );
     let id = plugin_id("core:hookfail");
@@ -712,7 +712,7 @@ fn nested_activation_hook_survives_enclosing_plugin_failure() {
     let path_c = write_plugin(
         &dir,
         "hook_c.scm",
-        r#"(register-hook! 'on-buffer-save (lambda (bid) 0))
+        r#"(register-hook! 'on-buffer-save (lambda (buffer) 0))
                (define-command! "hc-cmd" "doc" (lambda () 0))"#,
     );
     let path_b = write_plugin(
@@ -784,7 +784,7 @@ fn registrations_a_called_command_makes_in_a_failing_body_are_rolled_back() {
         "setup_a.scm",
         r#"(define-command! "a-setup" "doc"
              (lambda ()
-               (register-hook! 'on-buffer-save (lambda (bid) 0))
+               (register-hook! 'on-buffer-save (lambda (buffer) 0))
                (define-command! "a-made" "doc" (lambda () 0))))"#,
     );
     let path_b = write_plugin(

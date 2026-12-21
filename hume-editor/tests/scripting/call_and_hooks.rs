@@ -163,7 +163,7 @@ fn register_hook_fires_on_buffer_open() {
 
     h.eval_source(
         r#"(register-hook! 'on-buffer-open
-              (lambda (bid) (call! "move-right" (car (buffer-panes bid)))))"#,
+              (lambda (buffer) (call! "move-right" (car (buffer-panes buffer)))))"#,
         &mut mock,
     )
     .unwrap();
@@ -191,7 +191,7 @@ fn register_hook_fires_on_buffer_close() {
 
     h.eval_source(
         r#"(register-hook! 'on-buffer-close
-              (lambda (bid) (call! "move-left" (car (buffer-panes bid)))))"#,
+              (lambda (buffer) (call! "move-left" (car (buffer-panes buffer)))))"#,
         &mut mock,
     )
     .unwrap();
@@ -219,7 +219,7 @@ fn register_hook_fires_on_buffer_save() {
 
     h.eval_source(
         r#"(register-hook! 'on-buffer-save
-              (lambda (bid) (call! "move-right" (car (buffer-panes bid)))))"#,
+              (lambda (buffer) (call! "move-right" (car (buffer-panes buffer)))))"#,
         &mut mock,
     )
     .unwrap();
@@ -298,8 +298,8 @@ fn register_hook_multiple_handlers_all_fire() {
 
     h.eval_source(
         r#"
-(register-hook! 'on-buffer-save (lambda (bid) (call! "move-right" (car (buffer-panes bid)))))
-(register-hook! 'on-buffer-save (lambda (bid) (call! "move-left" (car (buffer-panes bid)))))
+(register-hook! 'on-buffer-save (lambda (buffer) (call! "move-right" (car (buffer-panes buffer)))))
+(register-hook! 'on-buffer-save (lambda (buffer) (call! "move-left" (car (buffer-panes buffer)))))
 "#,
         &mut mock,
     )
@@ -329,7 +329,7 @@ fn register_hook_errors_in_command_mode() {
     // Define a command that tries to register a hook (not allowed in command mode).
     h.eval_source(
         r#"(define-command! "bad-cmd" "" (lambda ()
-             (register-hook! 'on-buffer-open (lambda (bid) #f))))"#,
+             (register-hook! 'on-buffer-open (lambda (buffer) #f))))"#,
         &mut mock,
     )
     .unwrap();

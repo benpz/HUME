@@ -236,7 +236,7 @@ fn run_command_sync_selection_updates_sel() {
 
 // ── Native command arguments ──────────────────────────────────────────────────
 
-/// `(call! "move-right" bid #:count 5)` moves the cursor five positions before
+/// `(call! "move-right" pane #:count 5)` moves the cursor five positions before
 /// the call returns: `call_keywords` reads `#:count 5` as a typed count of five,
 /// which `run_command_sync` receives in its `NativeCall`.
 #[test]
@@ -245,7 +245,7 @@ fn call_bang_count_arg_dispatches_synchronously() {
 
     attach_script(
         &mut ed,
-        r#"(define-command! "move-right-5" "" (lambda (bid) (call! "move-right" bid #:count 5)))"#,
+        r#"(define-command! "move-right-5" "" (lambda (pane) (call! "move-right" pane #:count 5)))"#,
     );
     ed.execute_keymap_command("move-right-5", Count::typed(1), false);
 
@@ -261,7 +261,7 @@ fn call_bang_count_arg_dispatches_synchronously() {
     assert_eq!(
         idx,
         co(5),
-        "cursor must be at position 5 after (call! \"move-right\" bid #:count 5)"
+        "cursor must be at position 5 after (call! \"move-right\" pane #:count 5)"
     );
 }
 
@@ -298,7 +298,7 @@ fn a_native_command_is_reached_through_call_bang_only() {
     assert_eq!(warning_log(&ed), ["ac"]);
 }
 
-/// `(call! "move-right" bid "garbage")` raises and leaves the cursor where it
+/// `(call! "move-right" pane "garbage")` raises and leaves the cursor where it
 /// was: `move-right` takes no operand, so `run_command_sync` refuses the call
 /// before the command runs.
 #[test]
@@ -307,7 +307,7 @@ fn call_bang_malformed_arg_to_native_cmd_errors_without_side_effect() {
 
     attach_script(
         &mut ed,
-        r#"(define-command! "move-right-bad" "" (lambda (bid) (call! "move-right" bid "garbage")))"#,
+        r#"(define-command! "move-right-bad" "" (lambda (pane) (call! "move-right" pane "garbage")))"#,
     );
 
     // execute_keymap_command reports errors to the status bar rather than panicking;
@@ -323,13 +323,13 @@ fn call_bang_malformed_arg_to_native_cmd_errors_without_side_effect() {
 
 // ── Case B integration test ───────────────────────────────────────────────────
 
-/// **Case B**: a script function can observe the effect of `(move-down bid)` in
-/// the same eval via `(pane-cursor-line bid)`.
+/// **Case B**: a script function can observe the effect of `(move-down pane)` in
+/// the same eval via `(pane-cursor-line pane)`.
 ///
 /// The discriminating logic:
-/// - Start on line 1.  Call `(move-down bid)`.
+/// - Start on line 1.  Call `(move-down pane)`.
 /// - Cursor is immediately on line 2 (index 1), so the `(when (=
-///   (pane-cursor-line bid) 1) ...)` arm fires and calls `(move-down bid)`
+///   (pane-cursor-line pane) 1) ...)` arm fires and calls `(move-down pane)`
 ///   a second time → final line 3.
 #[test]
 fn case_b_sync_cursor_read_reflects_motion() {
@@ -339,10 +339,10 @@ fn case_b_sync_cursor_read_reflects_motion() {
     attach_script(
         &mut ed,
         r#"(define-command! "test-case-b" "Case B probe"
-                 (lambda (bid)
-                   (call! "move-down" bid)
-                   (when (= (pane-cursor-line bid) 1)
-                     (call! "move-down" bid))))"#,
+                 (lambda (pane)
+                   (call! "move-down" pane)
+                   (when (= (pane-cursor-line pane) 1)
+                     (call! "move-down" pane))))"#,
     );
 
     ed.execute_keymap_command("test-case-b", Count::typed(1), false);
@@ -351,7 +351,7 @@ fn case_b_sync_cursor_read_reflects_motion() {
     // Both moves ran inside the lambda → cursor on line 3, "a\nb\n-[c]>\n".
     assert_eq!(
         final_state, "a\nb\n-[c]>\n",
-        "sync dispatch: (pane-cursor-line bid) must reflect (call! \"move-down\") effect within same eval"
+        "sync dispatch: (pane-cursor-line pane) must reflect (call! \"move-down\") effect within same eval"
     );
 }
 
@@ -479,7 +479,7 @@ fn call_target_agrees_with_the_registry() {
 // Each test verifies that a command dispatched from Scheme via (call!)
 // produces the same bookkeeping as a direct keypress on the same command.
 
-/// **Register prefix**: `(set-register-prefix! "0") (call! "yank" bid)` must
+/// **Register prefix**: `(set-register-prefix! "0") (call! "yank" pane)` must
 /// route the yank to register `0`, not to the kill ring or clipboard.
 #[test]
 fn script_call_native_respects_register_prefix() {
@@ -489,9 +489,9 @@ fn script_call_native_respects_register_prefix() {
     attach_script(
         &mut ed,
         r#"(define-command! "yank-to-0" ""
-                 (lambda (bid)
+                 (lambda (pane)
                    (set-register-prefix! "0")
-                   (call! "yank" bid)))"#,
+                   (call! "yank" pane)))"#,
     );
     ed.execute_keymap_command("yank-to-0", Count::typed(1), false);
 
@@ -520,14 +520,14 @@ fn script_call_repeatable_cmd_sets_dot_repeat() {
     attach_script(
         &mut ed,
         r#"(define-command! "script-delete" ""
-                 (lambda (bid) (call! "delete" bid)))"#,
+                 (lambda (pane) (call! "delete" pane)))"#,
     );
 
     ed.execute_keymap_command("script-delete", Count::typed(1), false);
     // `delete` is repeatable, so the recorded change must be set.
     assert!(
         ed.state.last_action().is_some(),
-        "the recorded change must be set after script (call! \"delete\" bid)"
+        "the recorded change must be set after script (call! \"delete\" pane)"
     );
     assert_eq!(
         ed.state.last_action().map(|a| a.command.as_ref()),
@@ -558,7 +558,7 @@ fn script_call_jump_cmd_records_jump_entry() {
     attach_script(
         &mut ed,
         r#"(define-command! "script-goto-end" ""
-                 (lambda (bid) (call! "goto-last-line" bid)))"#,
+                 (lambda (pane) (call! "goto-last-line" pane)))"#,
     );
 
     let pane_id = ed.view.focused_pane();
@@ -574,12 +574,12 @@ fn script_call_jump_cmd_records_jump_entry() {
         .entries_for_buffer(bid);
     assert!(
         !had_entries_before && has_entries_after,
-        "jump list must gain entries after script (call! \"goto-last-line\" bid)"
+        "jump list must gain entries after script (call! \"goto-last-line\" pane)"
     );
 }
 
-/// **Paste session**: `(call! "paste-after" bid)` followed by
-/// `(call! "move-down" bid)` in one body must commit the paste session so that
+/// **Paste session**: `(call! "paste-after" pane)` followed by
+/// `(call! "move-down" pane)` in one body must commit the paste session so that
 /// one undo step reverts the paste cleanly.
 ///
 /// The commit happens in `commands::run`'s `step_paste_commit`.
@@ -593,9 +593,9 @@ fn script_call_paste_then_motion_commits_paste_session() {
     attach_script(
         &mut ed,
         r#"(define-command! "paste-and-move" ""
-                 (lambda (bid)
-                   (call! "paste-after" bid)
-                   (call! "move-down" bid)))"#,
+                 (lambda (pane)
+                   (call! "paste-after" pane)
+                   (call! "move-down" pane)))"#,
     );
     ed.execute_keymap_command("paste-and-move", Count::typed(1), false);
 
@@ -614,7 +614,7 @@ fn script_call_paste_then_motion_commits_paste_session() {
     );
 }
 
-/// **Source order**: a script body `(call! my-script-cmd) (call! "delete" bid)`
+/// **Source order**: a script body `(call! my-script-cmd) (call! "delete" pane)`
 /// must execute the script command first, then the delete, not reversed.
 ///
 /// Under the in-script dispatch model: `script-move-right` is applied inline as a Scheme
@@ -629,11 +629,11 @@ fn script_call_source_order_native_after_script() {
     attach_script(
         &mut ed,
         r#"(define-command! "script-move-right" ""
-                 (lambda (bid) (call! "move-right" bid)))
+                 (lambda (pane) (call! "move-right" pane)))
                (define-command! "order-test" ""
-                 (lambda (bid)
-                   (call! "script-move-right" bid)
-                   (call! "delete" bid)))"#,
+                 (lambda (pane)
+                   (call! "script-move-right" pane)
+                   (call! "delete" pane)))"#,
     );
     ed.execute_keymap_command("order-test", Count::typed(1), false);
 
@@ -647,7 +647,7 @@ fn script_call_source_order_native_after_script() {
 /// **Native count preserved across plugin→native chain**: a native
 /// command that follows a plugin command in the same body must use its own count.
 ///
-/// `noop-script` is applied inline (no effect); `(call! "move-down" bid #:count 3)`
+/// `noop-script` is applied inline (no effect); `(call! "move-down" pane #:count 3)`
 /// reaches `run_command_sync` through `%call-native!` with the typed count of
 /// three `call_keywords` reads, and moves down three lines.
 #[test]
@@ -661,9 +661,9 @@ fn script_native_via_call_preserves_own_count() {
         &mut ed,
         r#"(define-command! "noop-script" "" (lambda () #t))
                (define-command! "count-chain-test" ""
-                 (lambda (bid)
+                 (lambda (pane)
                    (call! "noop-script")
-                   (call! "move-down" bid #:count 3)))"#,
+                   (call! "move-down" pane #:count 3)))"#,
     );
     ed.execute_keymap_command("count-chain-test", Count::typed(1), false);
 
@@ -690,10 +690,10 @@ fn script_unknown_cmd_raises_and_stops_the_body() {
     attach_script(
         &mut ed,
         r#"(define-command! "warn-test" ""
-                 (lambda (bid)
-                   (call! "move-right" bid)
+                 (lambda (pane)
+                   (call! "move-right" pane)
                    (call! "this-command-does-not-exist")
-                   (call! "move-right" bid)))"#,
+                   (call! "move-right" pane)))"#,
     );
     ed.execute_keymap_command("warn-test", Count::typed(1), false);
 
@@ -740,7 +740,7 @@ fn a_script_command_called_with_count_and_extend_receives_them() {
     );
 }
 
-/// A `(lambda (bid count extend))` command receives the leading bid, the
+/// A `(lambda (pane count extend))` command receives the leading pane, the
 /// keymap count, and the extend flag.
 #[test]
 fn script_lambda_receives_bid_count_and_extend() {
@@ -750,7 +750,7 @@ fn script_lambda_receives_bid_count_and_extend() {
     attach_script(
         &mut ed,
         r#"(define-command! "step-right" ""
-             (lambda (bid count extend) (call! "move-right" bid #:count count #:extend extend)))"#,
+             (lambda (pane count extend) (call! "move-right" pane #:count count #:extend extend)))"#,
     );
 
     // Dispatch with count=4: cursor must land at position 4.
@@ -792,9 +792,9 @@ fn script_lambda_receives_bid_count_and_extend() {
 fn script_zero_arity_lambda_ignores_injection() {
     let mut ed = editor_from("-[a]>bc\n");
 
-    // 0-arg lambda: always moves right 1. No `bid` parameter in scope (arity 0
+    // 0-arg lambda: always moves right 1. No `pane` parameter in scope (arity 0
     // means dispatch injects nothing), so the native `move-right` call reads
-    // `(focused-pane)` for its own required bid argument instead.
+    // `(focused-pane)` for its own required pane argument instead.
     attach_script(
         &mut ed,
         r#"(define-command! "fixed-right" "" (lambda () (call! "move-right" (focused-pane))))"#,
@@ -835,9 +835,9 @@ fn script_zero_arity_lambda_ignores_injection() {
     );
 }
 
-/// A `(lambda (bid))` command receives only the leading bid: no count, no
-/// extend. `bid` is the leading slot at every non-zero arity, so arity 1
-/// means "receives bid", never "receives count".
+/// A `(lambda (pane))` command receives only the leading pane: no count, no
+/// extend. `pane` is the leading slot at every non-zero arity, so arity 1
+/// means "receives pane", never "receives count".
 #[test]
 fn script_arity_1_lambda_receives_bid_only() {
     let mut ed = editor_from("-[a]>bc\n");
@@ -845,7 +845,7 @@ fn script_arity_1_lambda_receives_bid_only() {
     attach_script(
         &mut ed,
         r#"(define-command! "step-bid-only" ""
-             (lambda (bid) (get-buffer-option bid "language") (call! "move-right" bid)))"#,
+             (lambda (pane) (get-buffer-option pane "language") (call! "move-right" pane)))"#,
     );
 
     // Dispatch with count=5: an arity-1 lambda ignores count (it isn't
@@ -875,7 +875,7 @@ fn script_arity_1_lambda_receives_bid_only() {
         "arity-1 lambda must ignore count and move exactly 1; got {after:?}"
     );
 
-    // No arity error was produced, and `bid` resolved to a real buffer id,
+    // No arity error was produced, and `pane` named a live buffer,
     // since the `get-buffer-option` call above errors on any other value.
     assert!(
         ed.state
@@ -886,7 +886,7 @@ fn script_arity_1_lambda_receives_bid_only() {
     );
 }
 
-/// A `(lambda (bid count))` command receives the leading bid and the keymap
+/// A `(lambda (pane count))` command receives the leading pane and the keymap
 /// count, but no extend.
 #[test]
 fn script_arity_2_lambda_receives_bid_and_count() {
@@ -895,7 +895,7 @@ fn script_arity_2_lambda_receives_bid_and_count() {
     attach_script(
         &mut ed,
         r#"(define-command! "step-count-only" ""
-             (lambda (bid count) (get-buffer-option bid "language") (call! "move-right" bid #:count count)))"#,
+             (lambda (pane count) (get-buffer-option pane "language") (call! "move-right" pane #:count count)))"#,
     );
 
     // Dispatch with count=3: cursor must land 3 positions to the right.
@@ -989,7 +989,7 @@ fn a_lambda_with_an_optional_fourth_argument_runs_from_a_key() {
 /// `(delete)` while Extend mode is active must exit Extend, even though
 /// `ScriptBacked.clears_extend` is always `false`.
 ///
-/// The mechanism: `(call! "delete" bid)` routes through `run_command_sync` →
+/// The mechanism: `(call! "delete" pane)` routes through `run_command_sync` →
 /// `commands::run`, which runs `delete`'s own `step_clear_extend` with
 /// `clears_extend=true`.  Mode is still `Extend` when the inner pipeline fires,
 /// so it flips to Normal.  The outer script dispatch branch omits
@@ -1000,7 +1000,7 @@ fn script_call_delete_in_extend_exits_extend_mode() {
 
     attach_script(
         &mut ed,
-        r#"(define-command! "wrap-delete" "" (lambda (bid) (call! "delete" bid)))"#,
+        r#"(define-command! "wrap-delete" "" (lambda (pane) (call! "delete" pane)))"#,
     );
     ed.state.input.set_extend(true);
 
@@ -1009,7 +1009,7 @@ fn script_call_delete_in_extend_exits_extend_mode() {
     assert_eq!(
         ed.state.mode(),
         Mode::Normal,
-        "script wrapping (call! \"delete\" bid) must exit Extend via inner command's clears_extend"
+        "script wrapping (call! \"delete\" pane) must exit Extend via inner command's clears_extend"
     );
     // Also confirm the delete actually ran: the selection "hell" must be gone.
     assert_eq!(
@@ -1028,7 +1028,7 @@ fn script_call_delete_in_extend_exits_extend_mode() {
 // `(call! …)` wrapper leaves IDENTICAL `BookkeepingSnapshot` state.
 
 /// **Parity: repeatable edit**: `delete` dispatched via a bare keypress vs via
-/// Scheme `(call! "delete" bid)`, which names no count either, must produce the
+/// Scheme `(call! "delete" pane)`, which names no count either, must produce the
 /// same `last_repeatable`.
 #[test]
 fn parity_delete_bookkeeping_keypress_vs_script() {
@@ -1038,11 +1038,11 @@ fn parity_delete_bookkeeping_keypress_vs_script() {
     ed_key.execute_keymap_command("delete", Count::UNTYPED, false);
     let snap_key = snapshot_bookkeeping(&ed_key);
 
-    // Path B: Scheme (call! "delete" bid).
+    // Path B: Scheme (call! "delete" pane).
     let mut ed_script = editor_from("-[f]>oo\n");
     attach_script(
         &mut ed_script,
-        r#"(define-command! "script-delete" "" (lambda (bid) (call! "delete" bid)))"#,
+        r#"(define-command! "script-delete" "" (lambda (pane) (call! "delete" pane)))"#,
     );
     let before_script = snapshot_bookkeeping(&ed_script);
     ed_script.execute_keymap_command("script-delete", Count::typed(1), false);
@@ -1062,7 +1062,7 @@ fn parity_delete_bookkeeping_keypress_vs_script() {
 }
 
 /// **Parity: explicit jump command**: `goto-last-line` dispatched via keypress vs
-/// via Scheme `(call! "goto-last-line" bid)` must push the same number of jump entries.
+/// via Scheme `(call! "goto-last-line" pane)` must push the same number of jump entries.
 #[test]
 fn parity_jump_bookkeeping_keypress_vs_script() {
     let content = "-[l]>ine1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10\n";
@@ -1072,11 +1072,11 @@ fn parity_jump_bookkeeping_keypress_vs_script() {
     ed_key.execute_keymap_command("goto-last-line", Count::typed(1), false);
     let snap_key = snapshot_bookkeeping(&ed_key);
 
-    // Path B: Scheme (call! "goto-last-line" bid).
+    // Path B: Scheme (call! "goto-last-line" pane).
     let mut ed_script = editor_from(content);
     attach_script(
         &mut ed_script,
-        r#"(define-command! "script-goto-end" "" (lambda (bid) (call! "goto-last-line" bid)))"#,
+        r#"(define-command! "script-goto-end" "" (lambda (pane) (call! "goto-last-line" pane)))"#,
     );
     ed_script.execute_keymap_command("script-goto-end", Count::typed(1), false);
     let snap_script = snapshot_bookkeeping(&ed_script);
@@ -1117,7 +1117,7 @@ fn parity_script_branch_cluster_vs_native() {
     let mut ed_script = editor_from("-[f]>oo\n");
     attach_script(
         &mut ed_script,
-        r#"(define-command! "script-del" "" (lambda (bid) (call! "delete" bid)) #:repeatable #t)"#,
+        r#"(define-command! "script-del" "" (lambda (pane) (call! "delete" pane)) #:repeatable #t)"#,
     );
     ed_script.execute_keymap_command("script-del", Count::typed(1), false);
     let snap_script = snapshot_bookkeeping(&ed_script);
@@ -1183,11 +1183,11 @@ fn parity_script_branch_cluster_vs_native() {
 }
 
 /// **Parity: Extend-exit via inner native dispatch**: `delete` from Extend mode
-/// dispatched via keypress vs via a Scheme `(call! "delete" bid)` wrapper must both
+/// dispatched via keypress vs via a Scheme `(call! "delete" pane)` wrapper must both
 /// land in `Mode::Normal`. This is the mode-exit parity test that gives the
 /// `BookkeepingSnapshot.mode` field its teeth.
 ///
-/// Inner mechanism: `(call! "delete" bid)` routes through `run_command_sync` →
+/// Inner mechanism: `(call! "delete" pane)` routes through `run_command_sync` →
 /// `commands::run`, which runs `step_clear_extend` with `delete`'s
 /// `clears_extend=true`. Mode is `Extend` when the inner pipeline fires, so both
 /// paths exit to Normal.
@@ -1199,12 +1199,12 @@ fn parity_extend_exit_keypress_vs_script() {
     ed_key.execute_keymap_command("delete", Count::UNTYPED, false);
     let snap_key = snapshot_bookkeeping(&ed_key);
 
-    // Path B: Scheme (call! "delete" bid).
+    // Path B: Scheme (call! "delete" pane).
     let mut ed_script = editor_from("-[f]>oo\n");
     ed_script.state.input.set_extend(true);
     attach_script(
         &mut ed_script,
-        r#"(define-command! "script-delete" "" (lambda (bid) (call! "delete" bid)))"#,
+        r#"(define-command! "script-delete" "" (lambda (pane) (call! "delete" pane)))"#,
     );
     ed_script.execute_keymap_command("script-delete", Count::typed(1), false);
     let snap_script = snapshot_bookkeeping(&ed_script);
@@ -1217,7 +1217,7 @@ fn parity_extend_exit_keypress_vs_script() {
 
 /// **Parity: typed-run invalidation from Insert mode**: a motion reached
 /// while still in Insert mode must clear a pinned typed run identically via
-/// native dispatch and via a Scheme `(call! "move-left" bid)` wrapper.
+/// native dispatch and via a Scheme `(call! "move-left" pane)` wrapper.
 /// `with_jump` (`jump_list.rs`) is the shared funnel this
 /// pins on: every route into a native command (key press, Scheme `call!`, a
 /// hook, `run_command_sync`) clears the run identically, so Esc never goes
@@ -1235,13 +1235,13 @@ fn parity_typed_run_invalidation_keypress_vs_script() {
         "sanity: native dispatch must clear the pinned typed run"
     );
 
-    // Path B: Scheme (call! "move-left" bid) while in Insert mode.
+    // Path B: Scheme (call! "move-left" pane) while in Insert mode.
     let mut ed_script = editor_from("-[h]>ello\n");
     ed_script.handle_key(key('i'));
     ed_script.handle_key(key('X'));
     attach_script(
         &mut ed_script,
-        r#"(define-command! "script-move-left" "" (lambda (bid) (call! "move-left" bid)))"#,
+        r#"(define-command! "script-move-left" "" (lambda (pane) (call! "move-left" pane)))"#,
     );
     ed_script.execute_keymap_command("script-move-left", Count::typed(1), false);
     let snap_script = snapshot_bookkeeping(&ed_script);
@@ -1262,7 +1262,7 @@ fn parity_typed_run_invalidation_keypress_vs_script() {
 /// the inner command's effect via a state read in the same body.
 ///
 /// `inner-move` is applied inline, in the run that called it, so the cursor
-/// is on line 2 by the time `(pane-cursor-line bid)` is evaluated → the
+/// is on line 2 by the time `(pane-cursor-line pane)` is evaluated → the
 /// `(when …)` branch fires → second move-down → line 3.
 ///
 /// This depends on `call!` applying a script command's procedure itself
@@ -1280,10 +1280,10 @@ fn plugin_calls_plugin_cursor_read_is_live() {
         r#"(define-command! "inner-move" ""
                  (lambda () (call! "move-down" (focused-pane))))
                (define-command! "outer-cmd" ""
-                 (lambda (bid)
+                 (lambda (pane)
                    (call! "inner-move")
-                   (when (> (pane-cursor-line bid) 0)
-                     (call! "move-down" bid))))"#,
+                   (when (> (pane-cursor-line pane) 0)
+                     (call! "move-down" pane))))"#,
     );
     ed.execute_keymap_command("outer-cmd", Count::typed(1), false);
 
@@ -1370,7 +1370,7 @@ fn a_script_command_takes_the_register_typed_before_its_key() {
     attach_script(
         &mut ed,
         r#"(define-command! "yank-it" ""
-                 (lambda (bid) (call! "yank" bid)))"#,
+                 (lambda (pane) (call! "yank" pane)))"#,
     );
     bind_z(&mut ed, "yank-it");
     ed.feed_keys([key('"'), key('0'), key('Z')]);

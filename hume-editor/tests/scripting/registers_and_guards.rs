@@ -35,7 +35,7 @@ fn set_register_prefix_passed_to_dispatch() {
     );
 }
 
-/// `(call! "paste-after" bid #:count 0)` must decode to an untyped count at the
+/// `(call! "paste-after" pane #:count 0)` must decode to an untyped count at the
 /// `run_command_sync` boundary: `0` is the Scheme spelling of "no count
 /// typed" (`call_keywords`), distinct from a typed count of one even
 /// though both apply the command once.
@@ -232,8 +232,8 @@ fn language_builtins_error_on_stale_buffer_id() {
     let mut mock = MockHost::new();
     let bid = default_pane_value();
 
-    let source = r#"(define-command! "q-lang" "" (lambda (bid) (get-buffer-option bid "language")))
-           (define-command! "set-lang" "" (lambda (bid) (set-buffer-option! bid "language" "rust")))"#;
+    let source = r#"(define-command! "q-lang" "" (lambda (pane) (get-buffer-option pane "language")))
+           (define-command! "set-lang" "" (lambda (pane) (set-buffer-option! pane "language" "rust")))"#;
     h.eval_source(source, &mut mock).unwrap();
     // The report places the refusal at the call that made it.
     let refused_at = |line_number: usize, call: &str| {

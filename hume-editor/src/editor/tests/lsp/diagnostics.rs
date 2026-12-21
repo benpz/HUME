@@ -527,7 +527,7 @@ fn close_buffer_prunes_stored_diagnostics_and_decorations() {
     );
 }
 
-/// The Scheme `(close-buffer! bid)` entry point must apply the exact same
+/// The Scheme `(close-buffer! pane)` entry point must apply the exact same
 /// cleanup as `Editor::close_buffer` above (both go through the shared
 /// `buffer::lifecycle::close_buffer_and_notify` chokepoint), plus fire
 /// `OnBufferClose`, which the direct-Rust-call test above never exercises.
@@ -541,12 +541,12 @@ fn script_close_buffer_prunes_diagnostics_decorations_and_fires_hook() {
     let (mut rig, sid, bid, uri) = plain_rig(&tmp, "one two three\n");
     seed_diagnostic_and_hint(&mut rig.ed, sid, bid, &uri);
     rig.eval(
-        r#"(register-hook! 'on-buffer-close (lambda (bid) (log! 'warning "close-hook-fired")))
-           (define-typed-command! "go" "" (lambda (bid) (close-buffer! bid)))"#,
+        r#"(register-hook! 'on-buffer-close (lambda (buffer) (log! 'warning "close-hook-fired")))
+           (define-typed-command! "go" "" (lambda (pane) (close-buffer! pane)))"#,
     );
 
-    // `bid` is the focused buffer here, and `:go` receives it as its own
-    // leading parameter.
+    // `bid` is the focused buffer here, and `:go` receives its pane as its
+    // own leading parameter.
     type_cmd(&mut rig.ed, ":go");
     // Hooks queued during dispatch fire on an explicit drain, not automatically
     // (`Editor::step`, which `type_cmd` rides, doesn't drain).

@@ -370,11 +370,11 @@ fn core_stdlib_lsp_batch_drops_a_replaced_batch() {
   (let ([batch-key (call! "stdlib/lsp-batch-key")]
         [stale (box #f)]
         [calls (box '())])
-    (call! "stdlib/lsp-batch" bid
+    (call! "stdlib/lsp-batch" pane
       (list (lambda (key done) (set-box! stale done)))
       (lambda (all) (set-box! calls (cons 'replaced (unbox calls))))
       (hashmap (make-default-comparator) 'supersede batch-key))
-    (call! "stdlib/lsp-batch" bid
+    (call! "stdlib/lsp-batch" pane
       (list (lambda (key done) (done #f 'answer)))
       (lambda (all) (set-box! calls (cons 'newer (unbox calls))))
       (hashmap (make-default-comparator) 'supersede batch-key))
@@ -401,7 +401,7 @@ fn core_stdlib_lsp_batch_keeps_another_buffers_batch() {
   (let ([batch-key (call! "stdlib/lsp-batch-key")]
         [pending (box #f)]
         [calls (box '())])
-    (call! "stdlib/lsp-batch" bid
+    (call! "stdlib/lsp-batch" pane
       (list (lambda (key done) (set-box! pending done)))
       (lambda (all) (set-box! calls (cons 'first (unbox calls))))
       (hashmap (make-default-comparator) 'supersede batch-key))
@@ -422,7 +422,7 @@ fn core_stdlib_lsp_batch_keeps_another_buffers_batch() {
 /// string, and return `#f` plus a `cmd`-naming warning when neither is
 /// available.
 ///
-/// `bid` only exists as a dispatched command's own injected leading
+/// `pane` only exists as a dispatched command's own injected leading
 /// parameter (an `Init` session eval has no dispatch to inject it from), so
 /// unlike the other `stdlib` function tests this defines a throwaway probe
 /// command and dispatches it via `:`, the same shape `run_probe`
@@ -445,13 +445,13 @@ fn core_stdlib_resolve_lang_arg_falls_back_then_warns() {
 
     let define_probe = r#"
 (define-typed-command! "probe-resolve-lang-arg" ""
-  (lambda (bid)
-    (unless (equal? (call! "stdlib/resolve-lang-arg" bid "probe-cmd" "rust") "rust")
+  (lambda (pane)
+    (unless (equal? (call! "stdlib/resolve-lang-arg" pane "probe-cmd" "rust") "rust")
       (error "resolve-lang-arg: typed string argument must win"))
-    (unless (equal? (call! "stdlib/resolve-lang-arg" bid "probe-cmd" 1) #f)
+    (unless (equal? (call! "stdlib/resolve-lang-arg" pane "probe-cmd" 1) #f)
       (error "resolve-lang-arg: no typed arg and no buffer language must return #f"))
-    (set-buffer-option! bid "language" "python")
-    (unless (equal? (call! "stdlib/resolve-lang-arg" bid "probe-cmd" 1) "python")
+    (set-buffer-option! pane "language" "python")
+    (unless (equal? (call! "stdlib/resolve-lang-arg" pane "probe-cmd" 1) "python")
       (error "resolve-lang-arg: non-string arg must fall back to the buffer's language"))))
 "#;
     eval(&mut ed, &mut host, define_probe).expect("define probe-resolve-lang-arg command");
@@ -483,7 +483,7 @@ fn core_stdlib_resolve_lang_arg_falls_back_then_warns() {
 /// caller fetches and passes itself (the SSOT concern a bare `split-words`
 /// call site would otherwise have to manage by hand). Each expected token
 /// list is hand-written from the literal input.
-/// `bid` only exists as a dispatched command's own injected leading
+/// `pane` only exists as a dispatched command's own injected leading
 /// parameter, unavailable during init evaluation, so this runs the
 /// assertions from inside a typed command (`:probe-split-words`), the same
 /// shape `core_stdlib_resolve_lang_arg_falls_back_then_warns` uses above.
@@ -493,12 +493,12 @@ fn core_stdlib_split_words_uses_the_buffers_own_word_chars() {
 
     let define_probe = r#"
 (define-typed-command! "probe-split-words" ""
-  (lambda (bid)
-    (unless (equal? (call! "stdlib/split-words" bid "foo-bar baz")
+  (lambda (pane)
+    (unless (equal? (call! "stdlib/split-words" pane "foo-bar baz")
                     (list "foo" "bar" "baz"))
       (error "split-words: default word-chars must split on '-'"))
-    (set-buffer-option! bid "word-chars" "-")
-    (unless (equal? (call! "stdlib/split-words" bid "foo-bar baz")
+    (set-buffer-option! pane "word-chars" "-")
+    (unless (equal? (call! "stdlib/split-words" pane "foo-bar baz")
                     (list "foo-bar" "baz"))
       (error "split-words: must pick up the buffer's own word-chars setting"))))
 "#;

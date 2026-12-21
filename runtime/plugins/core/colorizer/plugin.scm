@@ -19,8 +19,8 @@
 
 ;; ── Rendering ─────────────────────────────────────────────────────────────────
 
-(define (colorizer/render! pane)
-  (colorizer/render-buffer! pane colorizer/opts))
+(define (colorizer/render! buffer)
+  (colorizer/render-buffer! buffer colorizer/opts))
 
 (define colorizer/render-soon!
   (debounce-by 50 colorizer/render!))
