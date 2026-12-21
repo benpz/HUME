@@ -210,8 +210,8 @@ impl Editor {
                     push_match_highlight_lines(text, piece, search_scope, &mut spans);
                 }
             }
-            // The provider reads by line, and the header ranges lie above the viewport's.
-            spans.sort_by_key(|&(line, start, ..)| (line, start));
+            // The provider reads by line: painted lines come in text order.
+            debug_assert!(spans.is_sorted_by_key(|&(line, start, ..)| (line, start)));
             self.state.panes.entries[pid].render.set_search(spans);
         }
 

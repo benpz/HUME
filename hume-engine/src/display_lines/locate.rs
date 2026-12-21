@@ -74,8 +74,9 @@ impl<'a> DisplayLineMap<'a> {
             located.extend(probe.finish(end).into_iter().map(|col| (at, col)));
             return;
         }
+        let idx = self.ensure_layout(line);
         for &pos in positions {
-            let (sub, display_col) = self.locate_wrapped(line, pos);
+            let (sub, display_col) = self.locate_wrapped(idx, pos);
             located.push((DisplayLinePos::new(line, before + sub), display_col));
         }
     }
@@ -91,8 +92,8 @@ impl<'a> DisplayLineMap<'a> {
         );
     }
 
-    /// Which content display line of the wrapped `line` holds `pos`, and at
-    /// what column, read off the line's layout.
+    /// Which content display line of the wrapped line laid out at `idx`
+    /// holds `pos`, and at what column, read off that layout.
     ///
     /// A display line holds the bytes from its first cell's up to the next
     /// display line's first cell's; the first starts at byte 0 and the last
@@ -100,9 +101,8 @@ impl<'a> DisplayLineMap<'a> {
     /// the display line whose cells precede it (the first one when it opens
     /// the line), and sits at the column of the first cell after it there, or
     /// at that display line's end.
-    fn locate_wrapped(&mut self, line: ContentLine, pos: ClusterStart) -> (usize, DisplayLineCol) {
+    fn locate_wrapped(&self, idx: usize, pos: ClusterStart) -> (usize, DisplayLineCol) {
         let (_, target_byte) = hume_rope::lines::char_to_line_byte(self.rope, pos.offset());
-        let idx = self.ensure_layout(line);
         let format = self.format_at(idx);
         let lines = &format.display_lines;
         let graphemes = &format.graphemes;
@@ -230,10 +230,9 @@ impl<'a> DisplayLineMap<'a> {
             return (DisplayLineCol::new(0), 0);
         };
         let graphemes = &format.graphemes[dline.graphemes.clone()];
-        let Some(first) = graphemes.first() else {
+        let (Some(first), Some(last)) = (graphemes.first(), graphemes.last()) else {
             return (DisplayLineCol::new(0), 0);
         };
-        let last = graphemes.last().expect("non-empty checked above");
         let indent = first.display_col;
         let span = last
             .display_col
@@ -281,8 +280,8 @@ impl<'a> DisplayLineMap<'a> {
             self.rope,
             pos.offset(),
         ));
-        let (sub, dline_display_col) = self.locate_wrapped(line, pos);
         let idx = self.ensure_layout(line);
+        let (sub, dline_display_col) = self.locate_wrapped(idx, pos);
         let (dline_indent, _) = self.display_line_shape(idx, sub);
         let preceding: u32 = (0..sub).map(|j| self.display_line_shape(idx, j).1).sum();
         BufferLineCol::new(preceding + dline_display_col.cells_since(dline_indent))

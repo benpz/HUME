@@ -323,14 +323,8 @@ pub(crate) fn scan_line<S: ScanSink>(
 
         // ── Track word-break position ─────────────────────────────────────
         // Recorded after the emit above (the grapheme and, for a two-column
-        // cluster, its `WidthContinuation`) so `graphemes_out.len()` already
-        // points one past every cell this whitespace grapheme occupies. A
-        // tab landing on a 2-column stop pushes both its own cell and a
-        // continuation cell; recording the boundary before either was pushed
-        // (as a bare `+ 1`) assumed one cell per whitespace grapheme and left
-        // a split at this boundary stranding the continuation as the next
-        // display line's first cell while the tab itself stayed on the
-        // previous display line.
+        // cluster, its `WidthContinuation`) so `graphemes_out.len()` points
+        // one past every cell this whitespace grapheme occupies.
         state.note_ws(is_ws, graphemes_out.len());
 
         // Handed over only here, the cluster's cell whole and after any
@@ -493,8 +487,8 @@ impl WrapOwner {
 
 // Wrap state
 
-/// Mutable state for the word-wrap / soft-wrap pass inside `format_buffer_line`
-/// and `format_virtual_lines`.
+/// Mutable state for the word-wrap / soft-wrap pass inside `scan_line` and
+/// `format_virtual_lines`.
 ///
 /// Grouping these fields avoids threading them as separate `&mut`
 /// parameters through `maybe_wrap`.

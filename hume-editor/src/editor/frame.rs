@@ -611,7 +611,7 @@ impl Editor {
                 ctx.cursor_content_pos = cursor_screen;
             }
             let horizontal_offset = viewport.horizontal_offset();
-            let shown = super::geometry::ShownLines::read(
+            let shown_lines = super::geometry::ShownLines::read(
                 &mut dlm,
                 viewport,
                 text.content_line_count(),
@@ -636,7 +636,9 @@ impl Editor {
 
             // A change in the lines shown arms the `OnViewportChange`
             // debounce timer; the hook fires later from the timer drain.
-            if self.last_shown_lines.insert(pid, (buf_id, shown)) != Some((buf_id, shown)) {
+            if self.last_shown_lines.insert(pid, (buf_id, shown_lines))
+                != Some((buf_id, shown_lines))
+            {
                 self.debounce_viewport_change(pid);
             }
         }

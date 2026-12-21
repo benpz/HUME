@@ -82,22 +82,9 @@ impl LineFormat {
     /// capacity below the current length.
     pub fn reset_and_shrink(&mut self) {
         self.reset();
-        self.shrink_oversized();
-    }
-
-    /// Shrink any buffer that has grown past its ceiling back down to it.
-    fn shrink_oversized(&mut self) {
-        // `Vec` and `String` share no trait carrying `capacity`/`shrink_to`.
-        macro_rules! shrink {
-            ($buf:expr, $ceiling:expr) => {
-                if $buf.capacity() > $ceiling {
-                    $buf.shrink_to($ceiling);
-                }
-            };
-        }
-        shrink!(self.display_lines, DISPLAY_LINES_CEILING);
-        shrink!(self.graphemes, GRAPHEMES_CEILING);
-        shrink!(self.texts, TEXTS_CEILING);
+        self.display_lines.shrink_to(DISPLAY_LINES_CEILING);
+        self.graphemes.shrink_to(GRAPHEMES_CEILING);
+        self.texts.shrink_to(TEXTS_CEILING);
     }
 
     /// Whether this format is the line's layout cut to `h_window`.
@@ -166,12 +153,8 @@ impl VirtualFormat {
         self.base_scopes.clear();
         self.graphemes.clear();
         self.texts.clear();
-        if self.graphemes.capacity() > GRAPHEMES_CEILING {
-            self.graphemes.shrink_to(GRAPHEMES_CEILING);
-        }
-        if self.texts.capacity() > TEXTS_CEILING {
-            self.texts.shrink_to(TEXTS_CEILING);
-        }
+        self.graphemes.shrink_to(GRAPHEMES_CEILING);
+        self.texts.shrink_to(TEXTS_CEILING);
     }
 }
 

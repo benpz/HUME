@@ -180,11 +180,11 @@ pub(super) fn apply_visual_vertical(
     mode: MotionMode,
     unit: VerticalMove,
 ) {
-    // Every unit now resolves its column through `DisplayLineMap`
+    // Every unit resolves its column through `DisplayLineMap`
     // (`ContentDisplayLine` via `display_line_target`'s display-line walk,
     // `BufferLine` (`9j`/`9k`) via `buffer_line_target`'s direct line jump), so
     // both latch a column from the same authority. `StickyDisplayCol`'s two
-    // variants still distinguish what the column is measured *from*: a
+    // variants distinguish what the column is measured *from*: a
     // wrapped `DisplayLine` latch is display-line-relative and a
     // `BufferLine` latch is buffer-line-relative, and the two coincide only
     // when nothing wraps (see `StickyDisplayCol`'s own doc).

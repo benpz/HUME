@@ -229,10 +229,9 @@ fn scroll_into_view(
     // finds already done: both work through this pane's one store.
     let (mut dlm, viewport) =
         pane.display_lines_and_viewport(doc.text().rope(), layout_key.inputs());
-    // A collapsed split has nothing to scroll and nowhere to put a cursor.
-    // Checked before `locate`, which would otherwise format the cursor's
-    // line for an answer no one can use, and before `geometry`, which
-    // returns `None` for exactly this case.
+    // A collapsed split has nothing to scroll and nowhere to put a cursor:
+    // `geometry` is `None` for it. Checked before `locate`, which would
+    // otherwise format the cursor's line for an answer no one can use.
     let Some(geo) = layout_key.geometry(doc.syntax_source()) else {
         return ScrollOutcome {
             settled: None,
