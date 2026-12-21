@@ -6,11 +6,11 @@
 - New `:ro` command and `read-only` buffer option make a buffer read-only, and writable again.
 - New `:reflow` command rewraps the selected paragraphs, keeping comment markers, quotes and list items intact.
 - Enter, `o`, `O`, `J` and `:reflow` treat the ` * ` that starts a line inside a `/* … */` or `(* … *)` comment like a comment marker.
-- Insert mode highlights the bracket matching the one beside the cursor, so typing `)` shows the `(` it closes.
+- Insert mode highlights the bracket matching the one beside the cursor.
 - A `"` register applies only to the command right after it, as a count does.
 - `"q` names the macro register like any other: `"qy` yanks into it and `"qp` pastes it. `read-register` and `write-register!` take it too.
-- `p` and `P` take a count: `3p` pastes the text three times.
-- A recorded macro is stored in its register as text such as `wbc<esc>`, so `"qp` pastes it and `"qy` stores edited text back. See [Macros](user-manual/docs/copy-and-paste.md#macros). A session saved by an earlier version is not restored.
+- `p` and `P` take a count.
+- A recorded macro is stored in its register as text, so it can be pasted, edited and yanked back. See [Macros](user-manual/docs/copy-and-paste.md#macros). A session saved by an earlier version is not restored.
 - `_` drops the selections that hold only whitespace.
 - `s` can split selections on a regex, and keep or drop the selections that match one.
 - `#` pairs tags as the language's grammar parses them, where the grammar supports tags.
@@ -23,38 +23,38 @@
 - New `Ctrl-p z` zooms the focused pane to fill its tab, and back. The default statusline shows when a tab is zoomed.
 - After a key such as `g` or `m`, a box lists the keys that can follow. The new `key-hints` option turns it off.
 - The `:` prompt lists the matching commands as you type, then shows the help of the command you named.
-- `core:pickers` adds `H`, a picker over the editor commands with their keys and descriptions. `Enter` runs the selected one as its key would.
+- `core:pickers` adds `H`, a picker that lists the editor commands with their keys and runs the selected one.
 - `:q` closes a split or tab a picker opened on a read-only buffer, rather than showing the file the picker was opened over.
 - A saved session leaves out a pane showing a scratch buffer or a read-only view, such as `:help`'s, instead of reopening that pane on another file.
-- New `core:help` plugin: `:help write`, `:help g d`, or `:help` on selected text, shows the user manual's entry for a command, function, setting or key inside HUME, and its links can be followed. Every help page links to a list of the manual's pages. See [core:help](user-manual/docs/core-plugins/help.md).
-- Completion menus and popups no longer cover the line being typed: in a short pane they open over the pane beside it, and on a small terminal they shrink to fit. A menu or popup that cannot be drawn beside the text it belongs to, for lack of room or because that text is scrolled out of view, closes as if dismissed instead of taking keys unseen. At the `:` prompt, Tab still cycles through the completions in the line itself.
+- New `core:help` plugin: `:help` shows the user manual's entry for a command, function, setting or key inside HUME. See [core:help](user-manual/docs/core-plugins/help.md).
+- Completion menus and popups no longer cover the line being typed, and one that cannot be drawn beside its text closes.
 - A hover popup arriving while the `:` prompt is open no longer hides the prompt or closes its completion menu.
 
 ### Plugins & scripting
 - `define-typed-command!` takes `#:usage`, shown in the command's help at the `:` prompt.
 - `show-read-only-buffer!` is replaced by `read-only-buffer!` and the new `split-pane!`. Write `(switch-to-buffer! pane (read-only-buffer! name text))` instead.
 - New `open-tab!` opens a tab on a buffer.
-- A `stdlib/picker-keymap` handler takes a second argument, the procedure that shows the picked buffer: call it in place of `switch-to-buffer!`. `stdlib/with-tab`, `stdlib/with-vsplit` and `stdlib/with-split` take that buffer instead of a handler.
+- A `stdlib/picker-keymap` handler takes a second argument: call it in place of `switch-to-buffer!`. `stdlib/with-tab`, `stdlib/with-vsplit` and `stdlib/with-split` take a buffer instead of a handler.
 - New `focus-pane!` focuses a pane, and `buffer-panes` takes `#:active-tab` to list only the current tab's panes. `core:stdlib`'s new `stdlib/open-externally!` opens a URL or a file in the system's app for it.
 - New `key-commands` lists the editor commands a key can run, and `run-command-as-key!` runs one as its key would.
-- New `define-function!` defines a script function: a procedure other plugins and `init.scm` reach by name with `call!`, which no key runs. `declare-plugin!` lists them under `#:functions`. `core:stdlib`'s helpers, `git-diff/render-diff` and the other procedures the core plugins share are script functions now: in your own plugin, define such a procedure with `define-function!` and list it under `#:functions` instead of `#:commands`.
+- New `define-function!` defines a script function, a procedure reached by name with `call!` that no key runs. The procedures the core plugins share, such as `core:stdlib`'s helpers, are script functions now: in your own plugin, define such a procedure with `define-function!` and list it under `#:functions` instead of `#:commands`.
 - The editor commands `insert-before`, `insert-after`, `delete-selection` and `surround-paren`/`-bracket`/`-brace`/`-angle` are removed. Use `insert-at-selection-start`, `insert-at-selection-end`, `delete-char-forward` and `surround-select` with the character, as in `(call! "surround-select" pane #\()`.
 - `define-typed-command!` refuses `#:complete` on a procedure that takes no argument: give the procedure an `arg` parameter, or drop `#:complete`.
-- `define-command!` and `define-typed-command!` raise for a procedure that needs more than three arguments, rather than failing when the command runs. An editor command whose arguments after `(pane count extend)` are optional now runs from a key: make a procedure that needs more a script function with `define-function!`.
+- `define-command!` and `define-typed-command!` raise for a procedure that needs more than three arguments: make it a script function with `define-function!`. An editor command whose arguments after `(pane count extend)` are optional now runs from a key.
 - `write-register!` with no text empties the register, and `read-register` then answers `#f`.
 - `read-register` answers a recorded macro's keys as text, and `write-register!` can write a macro.
 - `bind-key!` and `--keys` take the `super-`, `hyper-` and `meta-` modifiers, function keys past `f12`, and names for the lock, media and modifier keys. Lists of keys show Enter as `ret`.
 - In `--keys`, a line break presses Enter and a tab presses Tab, and any other control character is an error: write that key's name in angle brackets instead.
 - An `on-paste` handler that returns `""` leaves that selection as it is, rather than deleting it.
 - `core:markdown`'s `m i |` and `m |` select a blank cell's whole width, rather than its last blank.
-- `core:markdown`'s `Enter` starts the next list item only at the end of the item's line. In the middle of its text, the rest of the line moves to a new line of the same item.
+- `core:markdown`'s `Enter` starts the next list item only at the end of the item's line, and elsewhere breaks the line within the item.
 - `core:markdown` draws a horizontal rule written longer than `'rule-width` at its own length.
-- A buffer and a pane are now two kinds of value. `(buffers)`, `open-buffer!`, `read-only-buffer!` and the hooks about a buffer give a buffer value, which a call that acts through a pane refuses: pick a pane with `(buffer-panes buffer)`. `buffer-key` is replaced by `pane-buffer`. See [Buffer and pane values](user-manual/docs/reference/plugin-api.md#buffer-and-pane-values).
+- A buffer and a pane are now two kinds of value, and a call that acts through a pane refuses a buffer: pick a pane with `(buffer-panes buffer)`. `buffer-key` is replaced by `pane-buffer`. See [Buffer and pane values](user-manual/docs/reference/plugin-api.md#buffer-and-pane-values).
 - `diff-lines`, `diff-buffer-lines`, `buffer-revision-diff` and `diff-words` return the list of hunks itself: drop the `(hashmap-ref … 'hunks)` around them. A diagnostic's missing `'code` or `'source` and `symbol-under-cursor` off a word are `#f`, and `completion-top` items have symbol keys.
-- The grammar-install calls, the shell-dialect calls, `replace-dir!`, `first-path-outside`, `stems-with-suffix`, `try-lock-file!` and `unlock-file!` are in libraries a script imports: add `(import (hume grammars))`, `(import (hume shells))` or `(import (hume install))` at the top level of `init.scm`, or of your plugin's entry file before the files it includes. See [Importable Libraries](user-manual/docs/reference/libraries.md).
-- A `show-menu!` callback takes `(payload token)`, as a drawer's does: add the second parameter. `close-menu!` and `close-drawer!` call the callback with `#f`, as `Esc` does. `update-drawer-list!` takes the row to select as `#:selected`, and keeps the selected row without it.
+- The grammar-install calls, the shell-dialect calls, `replace-dir!`, `first-path-outside`, `stems-with-suffix`, `try-lock-file!` and `unlock-file!` are in libraries a script imports: add `(import (hume grammars))`, `(import (hume shells))` or `(import (hume install))`. See [Importable Libraries](user-manual/docs/reference/libraries.md).
+- A `show-menu!` callback takes `(payload token)`: add the second parameter. `close-menu!` and `close-drawer!` call the callback with `#f`. `update-drawer-list!` takes the row to select as `#:selected`, and keeps the selected row without it.
 - A popup's text formatter is registered with the new `register-text-formatter!`, and a lazy plugin lists its languages under `#:text-formatters`. A script function named `format-text/<language>` does nothing for popups: register its procedure instead.
-- `call!` takes the count and the extend flag of an editor command as keywords, after the other arguments: write `(call! "find-forward" pane #\x #:count 2)` and `(call! "goto-line-end" pane #:extend #t)`. With no `#:count` the command runs as when no count is typed, so `(call! "move-down" pane)` moves like a bare `j`: write `#:count 1` for one buffer line.
+- `call!` takes the count and the extend flag of an editor command as keywords, after the other arguments: write `(call! "find-forward" pane #\x #:count 2)` and `(call! "goto-line-end" pane #:extend #t)`. With no `#:count` the command runs as when no count is typed: write `#:count 1` for a count of one.
 - Renamed: `buffer-selections` → `pane-selections`, `buffer-cursor-line` → `pane-cursor-line`, `command-exists?` → `name-exists?`.
 - `command-plugin` answers `#f`, not `"hume"`, for a name that is neither a command nor a script function.
 - A second `define-language!` or `configure-language!` from `init.scm`, or from a plugin, replaces the first, where it was ignored with a warning: delete the one you don't want.
@@ -64,13 +64,13 @@
 - Files with very long lines, such as minified JSON, draw and scroll much faster when `wrap-mode` is `none`.
 
 ### Fixes
-- `core:markdown` numbers an item from 1 when indenting it starts a nested list, as `>` on `10.` under `9.` does.
+- `core:markdown` numbers an item from 1 when indenting it starts a nested list.
 - `core:markdown` follows a link to an absolute path, and turns a pasted absolute path into a link, in a buffer that has no file yet.
 - The structural keys such as `g f` and `m i f` say when the buffer has no syntax tree, or its grammar doesn't describe that kind, rather than "no match".
 - The quote text objects and `m s` select a string by the grammar's own quotes, raw, triple-quoted and multi-line strings included, and skip a quote escaped with `\`.
 - Enter, `o`, `O` and `J` keep a repeated comment marker such as `;;` or `///` whole, rather than continuing or dropping only its first part.
 - `S` leaves the line break out of the last line's selection, as it does for every other line.
-- `:wq!` keeps the buffer open when the write fails, so its unsaved changes are not lost.
+- `:wq!` keeps the buffer open when the write fails.
 - `Tab` on a `:` argument typed in full keeps it, rather than replacing it with the only longer match.
 - A count, `"` register or half-typed keys pending when a picker, prompt or menu opens on its own are dropped, rather than applying to the first command after it closes.
 - A `"` that gets no register name drops the count or register typed before it, as `Esc` does.
@@ -81,7 +81,10 @@
 - `p` after a yank that included a cursor on the buffer's last line break adds a copy beside the other selections, rather than pasting over them.
 - When the system clipboard can't be written, `p` and `"cp` paste the yanked text, rather than the clipboard's old text.
 - `&` lines up selections with tabs inside or between them, such as tab-separated columns.
-- The `s` preview keeps its selections while the pattern is briefly invalid, as after typing the `\` of `\b`, rather than flashing back to the original selection.
+- The `s` preview keeps its selections while the pattern is briefly invalid, rather than flashing back to the original selection.
+- When `s` drops the primary selection, the next selection becomes the primary, rather than the first in the buffer.
+- An unbound `Ctrl` key drops the count typed before it on every terminal, not only those with the kitty keyboard protocol.
+- Replacing the text of a syntax-highlighted read-only view with a shorter one no longer crashes the editor.
 
 ## [0.24.0] - 2026-12-12
 
