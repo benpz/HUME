@@ -44,7 +44,7 @@ regex-cursor.workspace = true
 # Text-only clipboard: `default-features = false` drops `image-data`, which
 # otherwise pulls in a JPEG/TIFF decoder and an ICC colour-management engine
 # (`image`, `tiff`, `zune-jpeg`, `moxcms`, ...) that `clipboard.rs` never uses.
-arboard = { version = "3", default-features = false }
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 nucleo-matcher = "0.3.1"
 
 [features]
