@@ -26,6 +26,7 @@
 - [x] Buffer-words completion source — shipped as `core:buffer-words`, a Scheme source, built on the plugin-facing `register-completion-source!`/`completion-emit!` API so that API has an in-tree caller; the native minibuffer sources already exercise the Rust-internal machinery.
 - [x] `:earlier` / `:later` undo-tree time travel — count + relative-age specs over the redo path; cross-branch jumps and history browsing ship in `core:undotree`.
 - [x] **[breaking]** Fully rebindable picker keys — a picker answers only the keys its keymap binds, `Enter` and `Esc` included, and the plugin that opens it passes that keymap; `core:stdlib`'s `stdlib/picker-keymap` is the one default set, reused whole or with keys overridden.
+- [ ] `.editorconfig` support — read a project's `.editorconfig` files when a buffer opens and set `indent-style`, `indent-width`, `line-ending` and `reflow-width` from the sections that match its path. Built into the editor rather than a plugin: a project's settings should beat the user's per-language scripts and lose to `:set buffer`, and a plugin's buffer override ranks below anything the user's own code sets. Undecided: how that rank fits `ConfigOrigin`, what to do when `indent_size` and `tab_width` differ (HUME has one `indent-width`), and whether to honour `trim_trailing_whitespace`, which has no option today.
 
 ## Editor — fixes & optimizations
 
