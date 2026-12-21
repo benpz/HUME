@@ -1,63 +1,78 @@
-//! # Plugin manifest command-list drift
+//! # Plugin manifest clause drift
 //!
-//! A plugin's `manifest.scm` (`#:commands '(...)` / `#:typed-commands '(...)`)
-//! is the zero-argument `(declare-plugin! "core:foo")` activation list,
-//! hand-maintained, and duplicated nowhere else the compiler checks. The two
-//! clauses feed mutually exclusive lookups (`get_mappable` vs `get_typed`), so
-//! a command added to a feature file without a matching manifest entry
-//! silently never triggers lazy activation (the plugin loads, but the command
-//! looks unbound until something else activates it); a stale manifest entry
-//! for a deleted command is dead weight; and a name listed under the *wrong*
-//! clause registers a stub the matching lookup never returns: the plugin
-//! never activates for it at all, with nothing at build or run time to say
-//! why.
+//! A plugin's `manifest.scm` lists what activates the plugin lazily, one
+//! clause per kind: `#:commands`, `#:typed-commands`, `#:functions` and
+//! `#:text-formatters`. The lists are hand-maintained, and duplicated nowhere
+//! else the compiler checks. Each clause feeds a lookup of its own, so a name
+//! a file defines without a matching manifest entry never triggers lazy
+//! activation (the plugin loads, but the name looks unbound until something
+//! else activates it); a stale manifest entry for a deleted definition is
+//! dead weight; and a name listed under the *wrong* clause registers a stub
+//! the lookup of its own kind never returns: the plugin never activates for
+//! it at all, with nothing at build or run time to say why.
 //!
-//! `plugin_manifest_commands_match_defined_commands` scans every
-//! `runtime/plugins/core/*/manifest.scm` present, and for both
-//! `#:commands`/`define-command!` and `#:typed-commands`/`define-typed-command!`
-//! asserts the manifest clause, unioned over every `declare-plugin!` in the
-//! manifest, is the exact same set (both directions) as the matching
-//! `define-*!` calls found across that plugin's own `*.scm` files. A
-//! declaration with `#:entry` additionally owns only the commands defined in
-//! that entry file or the files it `include`s, directly or transitively: a
-//! stub claimed by one entry and defined by another would activate the wrong
-//! file, and so would a module that two entries both reach. A
-//! name declared in one clause but defined by the other kind's `define-*!` is
-//! reported once, as a wrong-clause violation, rather than as an unpaired
-//! "missing" and "stale" entry on each side. A plugin directory with no
-//! `manifest.scm` (no zero-arg `declare-plugin!` activation defined) is
-//! skipped, not a violation.
+//! `plugin_manifest_clauses_match_what_the_plugin_defines` scans every
+//! `runtime/plugins/core/*/manifest.scm` present, and for each entry of
+//! `KINDS` asserts the manifest clause, unioned over every `declare-plugin!`
+//! in the manifest, is the exact same set (both directions) as the first
+//! arguments of the matching calls found across that plugin's own `*.scm`
+//! files: a command's, typed command's or script function's name, or the
+//! language of a `register-text-formatter!`. A declaration with `#:entry`
+//! additionally owns only the names defined in that entry file or the files
+//! it `include`s, directly or transitively: a stub claimed by one entry and
+//! defined by another would activate the wrong file, and so would a module
+//! that two entries both reach. A name one clause lists and another kind's
+//! call defines is reported once, as a wrong-clause violation, rather than as
+//! an unpaired "missing" and "stale" entry on each side. A plugin directory
+//! with no `manifest.scm` (no zero-arg `declare-plugin!` activation defined)
+//! is skipped, not a violation.
 
 use arch_lints::{quoted_strings, workspace_root};
 
-/// One manifest clause paired with the `define-*!` call that must back it.
-/// Bundling them in one constant (rather than two independently-indexed
-/// lists) means a call site can't accidentally check `#:typed-commands`
-/// against `define-command!`.
-struct CommandKind {
+/// One manifest clause paired with the call that must back each name it
+/// lists: the call's first argument is that name. Bundling them in one
+/// constant (rather than two independently-indexed lists) means a call site
+/// can't accidentally check `#:typed-commands` against `define-command!`.
+#[derive(Debug, PartialEq)]
+struct ClauseKind {
     clause: &'static str,
     definer: &'static str,
 }
 
-const KINDS: [CommandKind; 2] = [
-    CommandKind {
-        clause: "#:commands",
-        definer: "define-command!",
-    },
-    CommandKind {
-        clause: "#:typed-commands",
-        definer: "define-typed-command!",
-    },
-];
+const COMMANDS: ClauseKind = ClauseKind {
+    clause: "#:commands",
+    definer: "define-command!",
+};
+
+const TYPED_COMMANDS: ClauseKind = ClauseKind {
+    clause: "#:typed-commands",
+    definer: "define-typed-command!",
+};
+
+const FUNCTIONS: ClauseKind = ClauseKind {
+    clause: "#:functions",
+    definer: "define-function!",
+};
+
+/// The names are languages: the first argument of the call.
+const TEXT_FORMATTERS: ClauseKind = ClauseKind {
+    clause: "#:text-formatters",
+    definer: "register-text-formatter!",
+};
+
+const KINDS: [ClauseKind; 4] = [COMMANDS, TYPED_COMMANDS, FUNCTIONS, TEXT_FORMATTERS];
+
+/// One set of names per entry of `KINDS`, in its order.
+type NamesByKind = Vec<std::collections::BTreeSet<String>>;
 
 /// The string literals inside `manifest.scm`'s `clause '(...)` list, scoped
 /// to that one clause so `#:languages`/the plugin name's own quoted strings
-/// elsewhere in the file are never mistaken for commands. `"#:typed-commands"`
-/// does not contain `"#:commands"` as a substring, so searching for either
-/// literal independently can't cross-match the other's clause. Empty (not a
-/// violation by itself) if the manifest declares no such clause at all.
-/// `src` must be comment-free (see `code_only`): every `manifest.scm` opens
-/// with a `;`-comment header that mentions both clauses in prose.
+/// elsewhere in the file are never mistaken for its names. No clause of
+/// `KINDS` contains another as a substring (`"#:typed-commands"` does not
+/// contain `"#:commands"`), so searching for each literal independently can't
+/// cross-match another's clause. Empty (not a violation by itself) if the
+/// manifest declares no such clause at all. `src` must be comment-free (see
+/// `code_only`): a `;`-comment may mention a clause in prose.
 fn manifest_clause_names(src: &str, clause: &str) -> Vec<String> {
     let Some(after) = src.find(clause) else {
         return Vec::new();
@@ -129,23 +144,143 @@ fn scm_files(dir: &std::path::Path) -> Vec<String> {
     files
 }
 
-/// Every name in a `(definer "name" ...)` call, across `files` inside `dir`.
-/// The match is anchored on the opening paren (`(define-typed-command!`, not
-/// the bare word) so a call that mentions the definer only as a quoted
-/// string argument is never mistaken for a defining call.
-fn defined_commands(dir: &std::path::Path, files: &[String], definer: &str) -> Vec<String> {
-    let mut names = Vec::new();
+/// Every name in a `(definer "name" ...)` call of comment-free `src`. The
+/// match is anchored on the opening paren (`(define-typed-command!`, not the
+/// bare word) so a call that mentions the definer only as a quoted string
+/// argument is never mistaken for a defining call.
+fn defined_names(src: &str, definer: &str) -> Vec<String> {
     let needle = format!("({definer}");
-    for file in files {
-        let src = read_scm(dir, file);
-        for (idx, _) in src.match_indices(&needle) {
-            let after = &src[idx + needle.len()..];
-            if let Some(name) = quoted_strings(after).into_iter().next() {
-                names.push(name);
+    src.match_indices(&needle)
+        .filter_map(|(idx, _)| {
+            quoted_strings(&src[idx + needle.len()..])
+                .into_iter()
+                .next()
+        })
+        .collect()
+}
+
+/// What each kind's clause lists, unioned over `forms`, the manifest's
+/// `declare-plugin!` forms.
+fn declared_by_kind(forms: &[String]) -> NamesByKind {
+    KINDS
+        .iter()
+        .map(|kind| {
+            forms
+                .iter()
+                .flat_map(|form| manifest_clause_names(form, kind.clause))
+                .collect()
+        })
+        .collect()
+}
+
+/// What each kind's definer defines across the comment-free `sources`.
+fn defined_by_kind(sources: &[String]) -> NamesByKind {
+    KINDS
+        .iter()
+        .map(|kind| {
+            sources
+                .iter()
+                .flat_map(|src| defined_names(src, kind.definer))
+                .collect()
+        })
+        .collect()
+}
+
+/// One name on which a manifest and its plugin's files disagree.
+#[derive(Debug, PartialEq)]
+enum Drift {
+    /// Listed in `listed`'s clause, defined by `defined`'s definer.
+    WrongClause {
+        name: String,
+        listed: &'static ClauseKind,
+        defined: &'static ClauseKind,
+    },
+    /// Listed in `kind`'s clause, defined by nothing.
+    Undefined {
+        name: String,
+        kind: &'static ClauseKind,
+    },
+    /// Defined by `kind`'s definer, listed nowhere.
+    Unlisted {
+        name: String,
+        kind: &'static ClauseKind,
+    },
+}
+
+impl std::fmt::Display for Drift {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Drift::WrongClause {
+                name,
+                listed,
+                defined,
+            } => write!(
+                f,
+                "\"{name}\" is listed in manifest.scm's {} but is defined by {}: \
+                 it belongs in {}",
+                listed.clause, defined.definer, defined.clause
+            ),
+            Drift::Undefined { name, kind } => write!(
+                f,
+                "\"{name}\" is in manifest.scm's {} but no {} defines it",
+                kind.clause, kind.definer
+            ),
+            Drift::Unlisted { name, kind } => write!(
+                f,
+                "\"{name}\" is defined via {} but missing from manifest.scm's {}",
+                kind.definer, kind.clause
+            ),
+        }
+    }
+}
+
+/// Where what a manifest lists (`declared`) and what its plugin's files
+/// define (`defined`) disagree. A name one kind's clause lists without a
+/// definition and another kind's definer defines without a listing is one
+/// [`Drift::WrongClause`], not an unpaired `Undefined` and `Unlisted` on each
+/// side.
+fn clause_drift(declared: &NamesByKind, defined: &NamesByKind) -> Vec<Drift> {
+    let undefined: Vec<Vec<&String>> = declared
+        .iter()
+        .zip(defined)
+        .map(|(declared, defined)| declared.difference(defined).collect())
+        .collect();
+    let unlisted: Vec<Vec<&String>> = declared
+        .iter()
+        .zip(defined)
+        .map(|(declared, defined)| defined.difference(declared).collect())
+        .collect();
+    let mut drift = Vec::new();
+    for (i, kind) in KINDS.iter().enumerate() {
+        for &name in &undefined[i] {
+            let definers: Vec<&'static ClauseKind> = KINDS
+                .iter()
+                .zip(&unlisted)
+                .filter(|(_, unlisted)| unlisted.contains(&name))
+                .map(|(definer, _)| definer)
+                .collect();
+            if definers.is_empty() {
+                drift.push(Drift::Undefined {
+                    name: name.clone(),
+                    kind,
+                });
+            }
+            drift.extend(definers.into_iter().map(|defined| Drift::WrongClause {
+                name: name.clone(),
+                listed: kind,
+                defined,
+            }));
+        }
+        for &name in &unlisted[i] {
+            if !undefined.iter().any(|names| names.contains(&name)) {
+                drift.push(Drift::Unlisted {
+                    name: name.clone(),
+                    kind,
+                });
             }
         }
     }
-    names
+    drift
 }
 
 /// The paths in `(include "x.scm")` forms of `src`, relative to the including file.
@@ -203,9 +338,9 @@ fn form_entry(form: &str) -> String {
 }
 
 /// The entries other than `entry` whose closure also defines `name`. Each item
-/// pairs an entry file with every command name its closure defines. A module
-/// shared by two closures runs under whichever entry loads first, so a command
-/// defined there is claimed by the wrong entry half the time.
+/// pairs an entry file with every name of one kind its closure defines. A
+/// module shared by two closures runs under whichever entry loads first, so a
+/// name defined there is claimed by the wrong entry half the time.
 fn other_entries_defining<'a>(
     entries: &'a [(String, std::collections::BTreeSet<String>)],
     entry: &str,
@@ -218,11 +353,12 @@ fn other_entries_defining<'a>(
         .collect()
 }
 
-/// A command defined by a plugin but absent from its manifest is reported
-/// as missing. A typed command listed under `#:commands` (or the reverse)
-/// is reported once, as being in the wrong clause.
+/// A name a plugin defines and its manifest leaves out is reported as
+/// missing. A name listed under another kind's clause, such as a typed
+/// command under `#:commands`, is reported once, as being in the wrong
+/// clause.
 #[test]
-fn plugin_manifest_commands_match_defined_commands() {
+fn plugin_manifest_clauses_match_what_the_plugin_defines() {
     let workspace_root = workspace_root();
     let plugins_root = workspace_root.join("runtime/plugins/core");
 
@@ -254,26 +390,9 @@ fn plugin_manifest_commands_match_defined_commands() {
         let forms = declare_forms(&manifest_src);
         let files = scm_files(&dir);
 
-        // Both clauses' declared/defined sets are gathered up front so the
-        // loop below can check each kind against the *other* kind's sets to
-        // detect a name in the wrong clause, not just missing/stale.
-        let declared: Vec<std::collections::BTreeSet<String>> = KINDS
-            .iter()
-            .map(|k| {
-                forms
-                    .iter()
-                    .flat_map(|form| manifest_clause_names(form, k.clause))
-                    .collect()
-            })
-            .collect();
-        let defined: Vec<std::collections::BTreeSet<String>> = KINDS
-            .iter()
-            .map(|k| {
-                defined_commands(&dir, &files, k.definer)
-                    .into_iter()
-                    .collect()
-            })
-            .collect();
+        let sources: Vec<String> = files.iter().map(|file| read_scm(&dir, file)).collect();
+        let declared = declared_by_kind(&forms);
+        let defined = defined_by_kind(&sources);
 
         let closures: Vec<(String, Vec<String>)> = forms
             .iter()
@@ -288,8 +407,9 @@ fn plugin_manifest_commands_match_defined_commands() {
             let per_entry: Vec<(String, std::collections::BTreeSet<String>)> = closures
                 .iter()
                 .map(|(entry, closure)| {
-                    let in_entry = defined_commands(&dir, closure, kind.definer)
-                        .into_iter()
+                    let in_entry = closure
+                        .iter()
+                        .flat_map(|file| defined_names(&read_scm(&dir, file), kind.definer))
                         .collect();
                     (entry.clone(), in_entry)
                 })
@@ -314,47 +434,20 @@ fn plugin_manifest_commands_match_defined_commands() {
             }
         }
 
-        for (i, kind) in KINDS.iter().enumerate() {
-            let other = 1 - i;
-
-            for missing in declared[i].difference(&defined[i]) {
-                if defined[other].contains(missing) {
-                    violations.push(format!(
-                        "  {plugin_name}: \"{missing}\" is listed in manifest.scm's \
-                         {} but is defined by {}: it belongs in {}",
-                        kind.clause, KINDS[other].definer, KINDS[other].clause
-                    ));
-                } else {
-                    violations.push(format!(
-                        "  {plugin_name}: \"{missing}\" is in manifest.scm's {} \
-                         but no {} defines it",
-                        kind.clause, kind.definer
-                    ));
-                }
-            }
-            for extra in defined[i].difference(&declared[i]) {
-                // Already reported (from the other kind's pass) as a
-                // wrong-clause violation. Skip so one mistake yields one line.
-                if declared[other].contains(extra) {
-                    continue;
-                }
-                violations.push(format!(
-                    "  {plugin_name}: \"{extra}\" is defined via {} but missing \
-                     from manifest.scm's {}",
-                    kind.definer, kind.clause
-                ));
-            }
-        }
+        violations.extend(
+            clause_drift(&declared, &defined)
+                .iter()
+                .map(|drift| format!("  {plugin_name}: {drift}")),
+        );
     }
 
     assert!(
         violations.is_empty(),
-        "\nPlugin manifest.scm #:commands/#:typed-commands drifted from its own \
-         define-command!/define-typed-command! calls.\n\
-         A missing manifest entry means that command never triggers lazy activation;\n\
+        "\nPlugin manifest.scm clauses drifted from what the plugin's own files define.\n\
+         A missing manifest entry means that name never triggers lazy activation;\n\
          a stale one is dead weight; a name in the wrong clause registers a stub the\n\
-         matching lookup (get_mappable vs get_typed) never returns, so the command\n\
-         never activates. Keep manifest and definitions in sync.\n\
+         lookup of its own kind never returns, so the plugin never activates for it.\n\
+         Keep manifest and definitions in sync.\n\
          Violations:\n{}\n",
         violations.join("\n")
     );
@@ -396,4 +489,85 @@ fn other_entries_defining_finds_a_name_shared_through_another_closure() {
     );
     assert!(other_entries_defining(&entries, "x.scm", "d").is_empty());
     assert!(other_entries_defining(&entries, "plugin.scm", "a").is_empty());
+}
+
+/// The drift between a manifest and the one source file of its plugin.
+fn drift_of(manifest: &str, source: &str) -> Vec<Drift> {
+    clause_drift(
+        &declared_by_kind(&declare_forms(manifest)),
+        &defined_by_kind(&[source.to_string()]),
+    )
+}
+
+#[test]
+fn a_formatter_the_manifest_lists_and_no_file_registers_is_undefined() {
+    assert_eq!(
+        drift_of(
+            "(declare-plugin! \"p\" #:text-formatters '(\"markdown\"))",
+            "(define x 1)",
+        ),
+        vec![Drift::Undefined {
+            name: "markdown".to_string(),
+            kind: &TEXT_FORMATTERS,
+        }]
+    );
+}
+
+#[test]
+fn a_formatter_a_file_registers_and_the_manifest_leaves_out_is_unlisted() {
+    assert_eq!(
+        drift_of(
+            "(declare-plugin! \"p\" #:languages '(\"markdown\"))",
+            "(register-text-formatter! \"markdown\"\n  (lambda (text parsed) (hash)))",
+        ),
+        vec![Drift::Unlisted {
+            name: "markdown".to_string(),
+            kind: &TEXT_FORMATTERS,
+        }]
+    );
+}
+
+#[test]
+fn a_function_listed_under_commands_is_in_the_wrong_clause() {
+    assert_eq!(
+        drift_of(
+            "(declare-plugin! \"p\" #:commands '(\"p/helper\"))",
+            "(define-function! \"p/helper\" \"Help.\" (lambda () 1))",
+        ),
+        vec![Drift::WrongClause {
+            name: "p/helper".to_string(),
+            listed: &COMMANDS,
+            defined: &FUNCTIONS,
+        }]
+    );
+}
+
+#[test]
+fn a_name_one_kind_lists_and_defines_hides_no_other_kinds_drift() {
+    assert_eq!(
+        drift_of(
+            "(declare-plugin! \"p\" #:typed-commands '(\"markdown\"))",
+            "(define-typed-command! \"markdown\" \"Preview.\" (lambda () 1))\n\
+             (register-text-formatter! \"markdown\" (lambda (text parsed) (hash)))",
+        ),
+        vec![Drift::Unlisted {
+            name: "markdown".to_string(),
+            kind: &TEXT_FORMATTERS,
+        }]
+    );
+}
+
+#[test]
+fn a_manifest_that_lists_what_its_files_define_has_no_drift() {
+    assert_eq!(
+        drift_of(
+            "(declare-plugin! \"p\" #:commands '(\"p/run\") #:typed-commands '(\"run\")\n\
+             #:functions '(\"p/helper\") #:text-formatters '(\"markdown\"))",
+            "(define-command! \"p/run\" \"Run.\" (lambda (pane) 1))\n\
+             (define-typed-command! \"run\" \"Run.\" (lambda (pane) 1))\n\
+             (define-function! \"p/helper\" \"Help.\" (lambda () 1))\n\
+             (register-text-formatter! \"markdown\" (lambda (text parsed) (hash)))",
+        ),
+        vec![]
+    );
 }

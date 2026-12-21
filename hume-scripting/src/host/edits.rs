@@ -6,7 +6,7 @@
 
 use std::rc::Rc;
 
-use hume_core::{BufferId, PaneHandle};
+use hume_core::{BufferId, BufferTarget, PaneRef};
 use hume_platform::path::AbsolutePath;
 use hume_rope::position_encoding::PositionEncoding;
 use termina::event::KeyEvent;
@@ -48,7 +48,7 @@ pub struct PasteAudience {
 /// cursor).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PasteQuestion {
-    pub pane: PaneHandle,
+    pub pane: PaneRef,
     pub requests: Vec<(String, Option<String>)>,
 }
 
@@ -65,31 +65,31 @@ pub trait PasteReads {
 /// Edits of a buffer's text, jumps to a location or a revision, and keys
 /// and pastes sent to the focused pane.
 pub trait EditWrites {
-    /// `(apply-text-edits! pane edits #:expect-generation gen)` applies wire
+    /// `(apply-text-edits! buffer edits #:expect-generation gen)` applies wire
     /// range edits as one undo step. Editing through no pane carries every
     /// pane's selections and is refused while any session is open on the
     /// buffer.
     fn apply_text_edits(
         &mut self,
-        pane: PaneHandle,
+        target: BufferTarget,
         edits: Vec<WireTextEdit>,
         expect_gen: Option<u64>,
     ) -> Result<(), String>;
 
-    /// `(apply-workspace-edit! pane edit #:expect-generation gen)`: `edit` is
+    /// `(apply-workspace-edit! buffer edit #:expect-generation gen)`: `edit` is
     /// an LSP `WorkspaceEdit` wire JSON value, borrowed from the builtin's
     /// argument. Every position in it is counted in `encoding`, the
     /// argument's tagged producing-server encoding. Each file is edited as
     /// [`EditWrites::apply_text_edits`] edits its buffer. Reports and returns the
     /// number of buffers modified.
     ///
-    /// `expect_gen` is the requesting pane's buffer generation when the
+    /// `expect_gen` is the generation of `target`'s buffer when the
     /// request was sent, checked before any file's changeset is built, so an
     /// edit computed against since-changed text fails with an error instead
     /// of applying to the wrong text.
     fn apply_workspace_edit(
         &mut self,
-        pane: PaneHandle,
+        target: BufferTarget,
         edit: &serde_json::Value,
         encoding: PositionEncoding,
         expect_gen: Option<u64>,
@@ -107,7 +107,7 @@ pub trait EditWrites {
         pane: ShownHandle,
         loc: &serde_json::Value,
         encoding: PositionEncoding,
-    ) -> Result<Option<PaneHandle>, String>;
+    ) -> Result<Option<PaneRef>, String>;
 
     /// `(goto-location! pane target)` for a hashmap `'target 'line 'char-col`
     /// path target, made absolute against the working directory, already
@@ -121,7 +121,7 @@ pub trait EditWrites {
         path: AbsolutePath,
         line: usize,
         char_col: usize,
-    ) -> Result<Option<PaneHandle>, String>;
+    ) -> Result<Option<PaneRef>, String>;
 
     /// `(goto-location! pane target)` for a hashmap `'target 'char-offset`
     /// buffer target. `Err` when `char_offset` is past the buffer's end:
@@ -131,11 +131,11 @@ pub trait EditWrites {
         pane: ShownHandle,
         target: BufferId,
         char_offset: usize,
-    ) -> Result<PaneHandle, String>;
+    ) -> Result<PaneRef, String>;
 
     /// `(goto-revision! pane revision)`: moves `pane`'s buffer to revision
     /// `revision` of its undo history, across branches, as one undo walk.
-    /// `revision` comes from `(buffer-undo-tree pane)` and is validated here.
+    /// `revision` comes from `(buffer-undo-tree buffer)` and is validated here.
     /// `Err` for a revision the buffer lacks (never recorded, or trimmed
     /// away) or a read-only buffer, so a refusal never reads as a jump.
     fn goto_revision(&mut self, pane: ShownHandle, revision: usize) -> Result<(), String>;
@@ -171,15 +171,15 @@ pub trait EditWrites {
     /// session is in the way, or a `[`/`]` lost the session it cycles.
     fn apply_paste(&mut self, answers: Vec<Option<String>>) -> Option<Result<(), String>>;
 
-    /// `(edit-text! pane edits #:expect-generation gen)`: applies `edits`,
-    /// all positioned against the text before the call, to `pane`'s buffer
+    /// `(edit-text! buffer edits #:expect-generation gen)`: applies `edits`,
+    /// all positioned against the text before the call, to `target`'s buffer
     /// as one undo step, carrying every selection through the change. An
     /// empty list changes nothing and is checked for nothing. Otherwise
     /// `Err` for an offset past the end, a reversed or overlapping range, a
     /// read-only buffer, or a buffer whose generation is not `expect_gen`.
     fn edit_text(
         &mut self,
-        pane: PaneHandle,
+        target: BufferTarget,
         edits: Vec<CharTextEdit>,
         expect_gen: Option<u64>,
     ) -> Result<(), String>;
@@ -188,12 +188,12 @@ pub trait EditWrites {
 /// LSP-driven text edits, workspace edits and go-to-location, accessed
 /// through [`EditorHost::edits`](super::EditorHost::edits).
 ///
-/// A method acts through `pane`'s pane, not the focused one, so a response
-/// that lands after the user switched panes still reaches the pane the
-/// request came from. [`EditWrites::apply_text_edits`],
-/// [`EditWrites::apply_workspace_edit`] and [`EditWrites::edit_text`] take any `pane`
-/// and edit through it while it shows the edited buffer, through no pane
-/// otherwise.
+/// A method acts through the pane it is given, not the focused one, so a
+/// response that lands after the user switched panes still reaches the pane
+/// the request came from. [`EditWrites::apply_text_edits`],
+/// [`EditWrites::apply_workspace_edit`] and [`EditWrites::edit_text`] take a
+/// `target` and edit through its pane while that shows the edited buffer,
+/// through no pane otherwise.
 pub trait EditHost: PasteReads + EditWrites {}
 
 impl<T: PasteReads + EditWrites + ?Sized> EditHost for T {}

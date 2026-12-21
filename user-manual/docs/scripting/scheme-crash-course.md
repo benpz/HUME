@@ -52,12 +52,12 @@ A procedure returns the value of the last expression in its body. There is no `r
 Where a `define` sits decides who sees its name. At the top of a file, the whole file sees it. At the start of a procedure's body, only that body does:
 
 ```scheme
-(define (file-stem name)
-  (define dot (string-index name (lambda (c) (char=? c #\.))))
-  (substring name 0 dot))
+(define (shout text)
+  (define loud (string-upcase text))
+  (string-append loud "!"))
 
-(file-stem "notes.md")          ; → "notes"
-dot                             ; error: dot is not defined here
+(shout "hello")                 ; → "HELLO!"
+loud                            ; error: loud is not defined here
 ```
 
 `let` also names values, but only for the expressions inside its own parentheses. The names are gone after its closing parenthesis, and the whole `let` gives back the value of its last expression:
@@ -75,12 +75,12 @@ A `define` is not an expression, so it cannot go where a value is expected. A `l
                  (number->string (+ n 1))))   ; → "line 42"
 ```
 
-`let*` works like `let`, but sets its names one after another, so a later name can use an earlier one. This computes the same as `file-stem` above:
+`let*` works like `let`, but sets its names one after another, so a later name can use an earlier one:
 
 ```scheme
-(let* ((name "notes.md")
-       (dot (string-index name (lambda (c) (char=? c #\.)))))
-  (substring name 0 dot))       ; → "notes"
+(let* ((width 4)
+       (doubled (* 2 width)))
+  (+ width doubled))            ; → 12
 ```
 
 As a rule, `define` what a whole file or a whole procedure uses, and `let` a value that only one expression needs.
@@ -104,9 +104,9 @@ Only `#f` is false. Every other value counts as true, `0`, `""` and `'()` includ
 
 ```scheme
 (register-hook! 'on-language-set
-  (lambda (pane lang)
+  (lambda (buffer lang)
     (when (equal? lang "go")
-      (set-buffer-option! pane "indent-style" "hard"))))
+      (set-buffer-option! buffer "indent-style" "hard"))))
 ```
 
 `and` returns its first false value, or its last value when none is false. `or` returns its first true value, or `#f`. So they do more than combine tests:
@@ -117,7 +117,7 @@ Only `#f` is false. Every other value counts as true, `0`, `""` and `'()` includ
 (or #f "fallback")              ; → "fallback"
 ```
 
-A hook that returns either a new value or `#f` often reads `(and previous (string-append previous ": " pasted))`: `#f` when there is no `previous`, the new text when there is.
+An [`on-paste`](../writing-plugins/hooks.md#rewriting-a-paste) handler, which returns either new text or `#f`, can read `(and previous (string-append previous ": " pasted))`: `#f` when there is no `previous`, the new text when there is.
 
 ## Equality
 
@@ -270,6 +270,42 @@ Most list work goes through procedures that take a procedure and call it on each
 (apply string-append '("a" "b" "c"))                ; → "abc"
 ```
 
+## Optional and rest arguments
+
+A parameter after a dot takes every argument that is left, as a list. A procedure written this way accepts any number of them:
+
+```scheme
+(define (total first . others)
+  (apply + first others))
+
+(total 5)                       ; → 5
+(total 5 10 20)                 ; → 35
+```
+
+`case-lambda` makes a procedure with one body for each number of arguments:
+
+```scheme
+(define area
+  (case-lambda
+    ((side) (* side side))
+    ((width height) (* width height))))
+
+(area 3)                        ; → 9
+(area 3 4)                      ; → 12
+```
+
+In HUME, a parameter written `(name default)` is optional, and takes its default when the call leaves it out:
+
+```scheme
+(define (indent text (width 2))
+  (string-append (make-string width #\space) text))
+
+(indent "x")                    ; → "  x"
+(indent "x" 4)                  ; → "    x"
+```
+
+[Keyword arguments](../scripting.md#keyword-arguments) covers these and the arguments passed by name, such as `#:prompt "files: "`.
+
 ## Loops
 
 Scheme has no `for` or `while`. A loop is a procedure that calls itself, and a *named let* writes one in place: it names the loop, gives its variables their first values, and each call to the name starts the next round with new values:
@@ -302,6 +338,8 @@ Many loops are a list procedure in disguise. `(map (lambda (i) (* i i)) (iota 4 
 (string->number "seventeen")                    ; → #f
 (substring "hello world" 6 11)                  ; → "world"
 (string-length "héllo")                         ; → 5
+(string-ref "hello" 1)                          ; → #\e
+(make-string 3 #\#)                             ; → "###"
 (string-upcase "todo")                          ; → "TODO"
 (string-split "a,b,c" ",")                      ; → ("a" "b" "c")
 (string-join '("a" "b" "c") ", ")               ; → "a, b, c"
@@ -320,7 +358,7 @@ Positions and lengths count characters, not bytes, and start at 0. `substring` t
 (define saves 0)
 
 (register-hook! 'on-buffer-save
-  (lambda (pane)
+  (lambda (buffer)
     (set! saves (+ saves 1))
     (log! 'info "saves this session:" saves)))
 ```
@@ -394,7 +432,7 @@ To keep a hashmap that grows over time, keep it in a variable and `set!` the var
 (define opened (hash))
 
 (register-hook! 'on-language-set
-  (lambda (pane lang)
+  (lambda (buffer lang)
     (set! opened (hashmap-update/default opened lang (lambda (n) (+ n 1)) 0))))
 ```
 
@@ -484,6 +522,39 @@ Use a record for values your own code makes and reads, when you know their field
 (list-sort string<? '("pear" "apple"))    ; → ("apple" "pear")
 (list-sort (lambda (a b) (> (cdr a) (cdr b)))
            '(("a" . 1) ("b" . 3) ("c" . 2)))  ; → (("b" . 3) ("c" . 2) ("a" . 1))
+```
+
+## Errors
+
+`error` raises an error from a message and the values it is about. An error that nothing catches stops the script and is reported in `:messages`.
+
+```scheme
+(define (parse-width text)
+  (or (string->number text)
+      (error "not a number:" text)))
+
+(parse-width "12")              ; → 12
+(parse-width "wide")            ; error: not a number: "wide"
+```
+
+`guard` catches an error. It names the raised value, then lists clauses as `cond` does, then the expressions to try. This one logs a warning and gives 4 in place of the width:
+
+```scheme
+(guard (e (#t (log! 'warning "bad width:" (error-text e))
+              4))
+  (parse-width "wide"))         ; → 4
+```
+
+- `e` is the name the clauses use for what was raised.
+- Each clause is a test and the expressions to run when it is true. The first true test wins, and its last expression is the value of the whole `guard`. A `#t` test catches everything.
+- When no test is true, the error goes on as if the `guard` were not there.
+- When nothing is raised, the `guard` gives the value of the last expression after the clauses.
+
+`error-text` gives the text HUME reports for a raised value. A test can also pick out one kind of error, such as `file-error?` for a file that can't be read:
+
+```scheme
+(guard (e ((file-error? e) ""))
+  (read-file "notes.txt"))      ; → "", when the file can't be read
 ```
 
 ## Where next

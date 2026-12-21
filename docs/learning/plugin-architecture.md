@@ -69,7 +69,7 @@ by the plugin's author, who chooses the default entry points. A plugin can
 have several entries, each naming a different file with its own entry points,
 so a heavy part loads only when the feature that needs it is used.
 
-Each entry has up to five optional lists:
+Each entry has up to six optional lists:
 
 | Keyword | Meaning |
 |---------|---------|
@@ -78,12 +78,13 @@ Each entry has up to five optional lists:
 | `#:functions` | Script function names the plugin will register |
 | `#:events` | Lifecycle hooks that should trigger loading, as quoted symbols |
 | `#:languages` | Buffer languages that should trigger loading, and the only ones the plugin then works in |
+| `#:text-formatters` | Languages whose popup text the plugin formats, so a popup showing one should trigger loading |
 
 When one of those is used for the first time (a listed command is
-dispatched, a listed hook fires, a listed language is set), HUME loads the
-plugin body. The body runs once. It typically calls `define-command!`,
-`register-hook!` and `bind-key!`, and what it sets up stays until
-`:reload-config` rebuilds everything from scratch.
+dispatched, a listed hook fires, a listed language is set, a popup shows text
+of a listed language), HUME loads the plugin body. The body runs once. It
+typically calls `define-command!`, `register-hook!` and `bind-key!`, and what
+it sets up stays until `:reload-config` rebuilds everything from scratch.
 
 ## Activation entries
 
@@ -196,12 +197,12 @@ the plugin rather than tracking who drew what:
 ; alice/rust-tools/plugin.scm
 (define checked (hash))     ; per-buffer state
 (register-hook! 'on-buffer-open
-  (lambda (pane) (set! checked (hashmap-set checked (buffer-key pane) #f))))
+  (lambda (buffer) (set! checked (hashmap-set checked buffer #f))))
 (register-hook! 'on-buffer-close
-  (lambda (pane)
-    (set! checked (hashmap-delete checked (buffer-key pane)))
-    (when (buffer-live? pane)                    ; a language change, not a close
-      (unregister-sign-source! pane "rust-tools"))))
+  (lambda (buffer)
+    (set! checked (hashmap-delete checked buffer))
+    (when (buffer-live? buffer)                    ; a language change, not a close
+      (unregister-sign-source! buffer "rust-tools"))))
 ```
 
 ## Environments
@@ -231,12 +232,12 @@ One plugin calls another's script function by name:
 
 ```scheme
 ; alice/linter/plugin.scm registers a script function
-(define-function! "lint/buffer" "Lint a buffer" (lambda (pane strict) ...))
+(define-function! "lint/buffer" "Lint a buffer" (lambda (buffer strict) ...))
 
 ; bob/on-save-lint/plugin.scm calls it
 (register-hook! 'on-buffer-save
-  (lambda (pane)
-    (call! "lint/buffer" pane #t)))
+  (lambda (buffer)
+    (call! "lint/buffer" buffer #t)))
 ```
 
 If the function belongs to a lazy plugin that hasn't loaded yet, `call!` loads

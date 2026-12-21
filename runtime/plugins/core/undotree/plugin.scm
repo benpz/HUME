@@ -23,12 +23,12 @@
 (define undotree/release-command "git-diff/release-diff")
 
 (define (undotree/diff-available?)
-  (and (command-exists? undotree/diff-command) (command-exists? undotree/release-command)))
+  (and (name-exists? undotree/diff-command) (name-exists? undotree/release-command)))
 
 (define (undotree/draw-diff! pane node)
   (let ([parent (hashmap-ref node 'parent)])
     (call! undotree/diff-command pane undotree/*source*
-           (if parent (hashmap-ref (buffer-revision-diff pane parent) 'hunks) '()))))
+           (if parent (buffer-revision-diff pane parent) '()))))
 
 (define (undotree/clear-diff! session)
   (let ([pane (undotree/session-pane session)])
@@ -45,8 +45,8 @@
 (define (undotree/session-drawer? drawer)
   (and undotree/*session* (equal? (undotree/session-drawer undotree/*session*) drawer)))
 
-(define (undotree/shows-buffer? session pane)
-  (and session (equal? (buffer-key pane) (buffer-key (undotree/session-pane session)))))
+(define (undotree/shows-buffer? session buffer)
+  (and session (equal? (pane-buffer buffer) (pane-buffer (undotree/session-pane session)))))
 
 ;;; Makes `drawer` the session before the diff draws — see README.md's "Session".
 (define (undotree/commit! drawer pane rendered)
@@ -88,7 +88,7 @@
                [kept (and (undotree/shows-buffer? session pane)
                           ((undotree/rendered-row-of rendered) (hashmap-ref (car selection) 'id)))]
                [highlight (or kept (undotree/rendered-current rendered))])
-          (if (update-drawer-list! drawer (undotree/rendered-nodes rendered) undotree/on-select highlight
+          (if (update-drawer-list! drawer (undotree/rendered-nodes rendered) undotree/on-select #:selected highlight
                                    #:render (undotree/rendered-render rendered))
               (undotree/commit! drawer pane rendered)
               (undotree/end-session!))))))
@@ -131,8 +131,8 @@
 ;; ── Hooks ────────────────────────────────────────────────────────────────────
 
 (register-hook! 'on-undo-history-changed
-  (lambda (pane)
-    (when (undotree/shows-buffer? undotree/*session* pane)
+  (lambda (buffer)
+    (when (undotree/shows-buffer? undotree/*session* buffer)
       (undotree/show!))))
 
 (register-hook! 'on-buffer-enter

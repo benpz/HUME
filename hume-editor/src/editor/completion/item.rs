@@ -349,31 +349,35 @@ impl CompletionItem {
         self.text_edit.is_none() && self.additional_text_edits.is_empty()
     }
 
-    /// `source` is the contributing source's name. `session.rs` pairs each
-    /// item with its source's index into its own source list rather than
-    /// storing the name on `Self`, so the caller (the only one that knows
-    /// it) passes it in for the script-visible `"source"` key
-    /// `completion-top` surfaces.
-    pub(super) fn to_json(&self, source: &str) -> serde_json::Value {
-        serde_json::json!({
-            "label": &self.label,
-            "kind": self.kind,
-            "detail": self.detail.as_deref(),
-            "source": source,
-        })
+    /// This item as `completion-top` lists it. `source` is the contributing
+    /// source's name. `session.rs` pairs each item with its source's index
+    /// into its own source list rather than storing the name on `Self`, so
+    /// the caller (the only one that knows it) passes it in.
+    pub(super) fn ranked(&self, source: &str) -> hume_scripting::host::RankedCompletion {
+        hume_scripting::host::RankedCompletion {
+            label: self.label.clone(),
+            kind: self
+                .kind
+                .and_then(|kind| serde_json::to_value(kind).ok())
+                .and_then(|number| number.as_i64()),
+            detail: self.detail.clone(),
+            source: source.to_owned(),
+        }
     }
 
     /// This item's menu row: `label` as the main column, `detail` (when
     /// non-empty and `with_detail`) as the right-aligned trailing one.
     /// `with_detail` is false while the documentation box shows `detail`
     /// instead (`completion-docs`). Reads both directly
-    /// rather than going through [`Self::to_json`], since the menu never
+    /// rather than going through [`Self::ranked`], since the menu never
     /// needs `kind`. Column layout/alignment is `resolve_menu`'s job
-    /// (`hume_ui::popup`), not this store's. Called fresh every frame the
-    /// menu is open (`SlotSet::rows_in`), but only for the
-    /// handful of rows in the visible window, and a clone per row per frame
-    /// there is cheaper than paying an `Arc<str>` conversion for
-    /// every parsed item, most of which are never scrolled into view.
+    /// (`hume_ui::menu`), not this store's. Called fresh every frame a menu
+    /// is open: a completion menu (`SlotSet::rows_in`) formats only the
+    /// rows in its visible window, where a clone per row per frame is
+    /// cheaper than paying an `Arc<str>` conversion for every parsed item,
+    /// most of which are never scrolled into view; the `:` line's command
+    /// menu (`EditorState::command_line_help`) formats every command it
+    /// lists.
     pub(super) fn menu_row(&self, with_detail: bool) -> hume_ui::menu::MenuRow {
         hume_ui::menu::MenuRow {
             main: hume_ui::list_row::ListRow::plain(self.label.clone()),

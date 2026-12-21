@@ -28,6 +28,7 @@ pub mod attribution;
 pub mod command_name;
 mod command_procs;
 mod dirs;
+pub(crate) mod formatters;
 pub(crate) mod hooks;
 pub mod host;
 mod ids;
@@ -82,6 +83,9 @@ use lazy::LazyRegistry;
 pub(crate) struct ScriptingRegistries {
     /// Persistent hook registry: handlers registered by `(register-hook! …)`.
     pub(crate) hooks: HookRegistry,
+    /// Each language's text formatter, registered by
+    /// `(register-text-formatter! …)`.
+    pub(crate) text_formatters: formatters::TextFormatters,
     /// Lazy plugin registry: populated by `declare-plugin!` during init;
     /// activation maps consulted by command dispatch, event firing, and language-set.
     pub(crate) lazy_registry: LazyRegistry,

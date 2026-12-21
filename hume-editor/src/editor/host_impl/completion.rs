@@ -8,6 +8,7 @@ use hume_core::{AnswerEnd, HostToken, Severity};
 
 use super::EditorHostImpl;
 use hume_scripting::host::{CompletionReads, CompletionWrites, EmittedWord};
+use hume_scripting::json::WireOrigin;
 
 impl crate::editor::Editor {
     /// Applies a queued `Effect::RegisterCompletionSource`: a Scheme
@@ -70,7 +71,7 @@ impl crate::editor::Editor {
 }
 
 impl<'a> CompletionReads for EditorHostImpl<'a> {
-    fn completion_top(&self, n: usize) -> Vec<serde_json::Value> {
+    fn completion_top(&self, n: usize) -> Vec<hume_scripting::host::RankedCompletion> {
         let sources = &self.state.config.completion_sources;
         self.state
             .input
@@ -100,10 +101,16 @@ impl<'a> CompletionWrites for EditorHostImpl<'a> {
         // depends on both `hume_lsp` and this store's `CompletionItem`.
         let mut incomplete = incomplete;
         let mut parsed = Vec::new();
-        for part in parts {
+        for (index, part) in parts.into_iter().enumerate() {
             let value = part.value();
             let is_item = value.is_string() || value.get("label").is_some();
             if is_item {
+                // An item a script built is held to the protocol's fields;
+                // a server's own item keeps the lenient decode below.
+                if value.is_object() && part.origin() == WireOrigin::Local {
+                    hume_lsp::completion_item::check_item(value)
+                        .map_err(|e| format!("item {index}: {e}"))?;
+                }
                 self.parse_item(value, part.clone(), None, &mut parsed);
                 continue;
             }

@@ -580,10 +580,7 @@ impl EditorState {
     /// Trace a write from `op` that a higher origin's `subject` left without
     /// effect.
     pub(in crate::editor) fn report_shadowed(&mut self, op: &str, subject: impl std::fmt::Display) {
-        self.report(
-            Severity::Trace,
-            format!("{op}: a higher origin's {subject} applies"),
-        );
+        self.report(Severity::Trace, hume_core::shadowed_message(op, subject));
     }
 
     /// Report a message, routing it based on severity:

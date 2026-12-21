@@ -5,7 +5,7 @@
 use std::process::ExitStatus;
 use std::sync::Arc;
 
-use hume_core::{Count, HostToken, OptionValue, PaneHandle};
+use hume_core::{BufferId, Count, HostToken, OptionValue, PaneRef};
 use hume_editing::hunk::ChangeHunk;
 use hume_rope::line::ContentLine;
 use hume_rope::offset::{CharOffset, ExclusiveRange};
@@ -34,7 +34,10 @@ pub enum ScriptValue {
     StringKeyed(Vec<(&'static str, ScriptValue)>),
     /// A dotted pair. A list `cdr` makes a list, as `cons` does.
     Pair(Box<ScriptValue>, Box<ScriptValue>),
-    Pane(PaneHandle),
+    /// A buffer value.
+    Buffer(BufferId),
+    /// A pane value.
+    Pane(PaneRef),
     Server(ServerRef),
     /// A document's URI, or a position or range in it, left unencoded until
     /// a request carrying it is sent.
@@ -45,8 +48,6 @@ pub enum ScriptValue {
         value: Arc<serde_json::Value>,
         origin: WireOrigin,
     },
-    /// A JSON `null`, the symbol `null` to a script.
-    Null,
     /// A token for an object the editor keeps, as the integer a script holds.
     Token(HostToken),
     /// An LSP request's `err`: a hashmap `'kind k 'message m`, with `'code`

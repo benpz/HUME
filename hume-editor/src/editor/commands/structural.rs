@@ -28,8 +28,8 @@ use super::super::buffer::Buffer;
 use super::super::error::CommandError;
 use super::super::registry::StructuralBody;
 use super::super::syntax::{SyntaxUse, ensure_syntax_current};
-use super::seek_buffer_motion;
 use super::target::CommandPane;
+use super::{seek_buffer_motion, seek_pane_motion};
 
 /// The spans this body probes.
 ///
@@ -119,16 +119,14 @@ pub(super) fn seek_structural(
         buf,
         SyntaxUse::TextObjects(selector),
     );
-    // Collected before `seek_buffer_motion`'s call below, which needs
+    // Collected before `seek_pane_motion`'s call below, which needs
     // `&state.buffers` and `&mut state.panes.entries` at once. `ObjectSpans`
     // is owned so its tree borrow ends here, before that call.
     let spans = object_spans(state.buffers.get(buf), selector);
-    seek_buffer_motion(state, view, t, |_, st| body.apply(st, count, mode, &spans)).map_err(
-        |no_match| {
-            body.unfindable_in(state.buffers.get(buf), &spans)
-                .unwrap_or(no_match)
-        },
-    )
+    seek_pane_motion(state, view, t, |st| body.apply(st, count, mode, &spans)).map_err(|no_match| {
+        body.unfindable_in(state.buffers.get(buf), &spans)
+            .unwrap_or(no_match)
+    })
 }
 
 /// The spans `#` pairs tags by: the tag elements `goto-next-tag` navigates.

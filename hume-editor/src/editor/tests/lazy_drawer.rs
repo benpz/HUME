@@ -51,7 +51,7 @@ fn open(ed: &mut Editor, tmp: &Path, keys: &str, render_proc: &str) {
             r#"{PRELUDE}
 (define-typed-command! "go" "" (lambda (pane)
   (set! drawer (show-drawer-list! pane {keys} on-select #:render {render_proc}))))
-(define (swap keys) (update-drawer-list! drawer keys on-select 0 #:render render))
+(define (swap keys) (update-drawer-list! drawer keys on-select #:selected 0 #:render render))
 (define-typed-command! "swap-big" "" (lambda (pane) (swap (iota (- 130 100) 100))))
 (define-typed-command! "swap-small" "" (lambda (pane) (swap (iota (- 204 200) 200))))"#
         ),
@@ -555,7 +555,7 @@ fn a_render_proc_can_diff_a_buffer() {
         tmp.path(),
         "(iota 2)",
         r#"(lambda (rows budget)
-             (let ([hunks (hashmap-ref (diff-buffer-lines (focused-pane) "xbc\n") 'hunks)])
+             (let ([hunks (diff-buffer-lines (focused-pane) "xbc\n")])
                (map (lambda (k) (string-append "hunks " (number->string (length hunks))))
                     rows)))"#,
     );
@@ -598,7 +598,7 @@ fn updated_long_row(render: Option<&str>) -> String {
   (set! drawer (show-drawer-list! pane {first} (lambda (row tok) (if #f #f)) {render}
                                   #:truncate 'head))))
 (define-typed-command! "swap" "" (lambda (pane)
-  (update-drawer-list! drawer {second} (lambda (row tok) (if #f #f)) 0 {render})))"#
+  (update-drawer-list! drawer {second} (lambda (row tok) (if #f #f)) #:selected 0 {render})))"#
         ),
     );
     type_cmd(&mut ed, ":go");
@@ -625,9 +625,9 @@ fn update_drawer_list_switches_between_given_and_rendered_rows() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "to-given" "" (lambda (pane)
-  (update-drawer-list! drawer (list (cons "given a" 0) (cons "given b" 1)) on-select 0)))
+  (update-drawer-list! drawer (list (cons "given a" 0) (cons "given b" 1)) on-select #:selected 0)))
 (define-typed-command! "to-rendered" "" (lambda (pane)
-  (update-drawer-list! drawer (iota (- 12 10) 10) on-select 0 #:render render)))"#,
+  (update-drawer-list! drawer (iota (- 12 10) 10) on-select #:selected 0 #:render render)))"#,
     );
     frame(&mut ed, WIDTH, HEIGHT);
     assert_eq!(view_rows(&ed), vec![row(0), row(1)]);

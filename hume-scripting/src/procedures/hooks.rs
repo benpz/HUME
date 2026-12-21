@@ -1,6 +1,6 @@
 //! The hook procedures.
 
-use hume_core::HostToken;
+use hume_core::{HostToken, Severity, WriteOutcome, shadowed_message};
 
 use crate::host::EventShape;
 use crate::run_state::RunState;
@@ -42,6 +42,32 @@ pub(crate) fn register_entry(
     run.registries
         .hooks
         .register(name, handler, activation, visibility, keys, takes_done);
+    Ok(())
+}
+
+/// Makes `proc` the text formatter of `language`, run as the code that
+/// registered it, unless the language's formatter outranks it, which is
+/// traced. It leaves with the plugin body running then if that body fails.
+pub(crate) fn register_text_formatter(
+    run: &mut RunState<'_>,
+    language: &str,
+    proc: Callback,
+) -> Result<(), String> {
+    run.check_write()?;
+    let activation = run.activation();
+    let outcome = run
+        .registries
+        .text_formatters
+        .register(language, proc, activation);
+    if outcome == WriteOutcome::Shadowed {
+        run.log(
+            Severity::Trace,
+            shadowed_message(
+                "register-text-formatter!",
+                format_args!("'{language}' formatter"),
+            ),
+        );
+    }
     Ok(())
 }
 

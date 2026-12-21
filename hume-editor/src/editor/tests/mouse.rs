@@ -969,6 +969,8 @@ fn click_with_menu_open_cancels_it_and_falls_through() {
         ),
     );
 
+    let token = ed.state.input.menu().expect("the menu is open").token();
+
     draw(&mut ed);
     ed.handle_input(mouse_left_down(3, 0));
 
@@ -978,7 +980,10 @@ fn click_with_menu_open_cancels_it_and_falls_through() {
     );
     assert_eq!(
         pending_calls(&ed),
-        vec![(marker("menu-cb"), vec![ScriptValue::Bool(false)])]
+        vec![(
+            marker("menu-cb"),
+            vec![ScriptValue::Bool(false), ScriptValue::Token(token)]
+        )]
     );
     assert_eq!(
         ed.current_view().primary().head().offset(),

@@ -159,7 +159,7 @@ The wire shape (`{uri, range}` versus `{targetUri, targetRange}`) is decoded by 
 - **Session.** One session exists at a time, since the drawer is one slot. It holds the
   drawer token, the request's `track-position!` token, the request pane, method
   and params shape, the "nothing found" message, a sequence counter, whether the rows are
-  stale, and, keyed by `buffer-key`, each listed buffer's line count and the lines its rows
+  stale, and, keyed by buffer, each listed buffer's line count and the lines its rows
   sit on. The position is recorded before the request is sent and passed with `#:tracked`,
   so the editor forgets it once the callback has run unless the drawer opened and called
   `keep-tracked-position!`.

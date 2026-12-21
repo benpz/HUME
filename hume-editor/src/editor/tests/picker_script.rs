@@ -1483,7 +1483,7 @@ fn widget_token_builtins_treat_a_false_token_as_stale_not_an_error() {
              (close-drawer! #f)
              (picker-close! #f)
              (call! "move-right" pane)
-             (when (not (update-drawer-list! #f (map (lambda (row) (cons row row)) (list "a")) (lambda (x tok) x) 0))
+             (when (not (update-drawer-list! #f (map (lambda (row) (cons row row)) (list "a")) (lambda (x tok) x) #:selected 0))
                (call! "move-right" pane))
              (when (not (drawer-selection #f))
                (call! "move-right" pane))

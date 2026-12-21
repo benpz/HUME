@@ -63,9 +63,9 @@ fn buffer_panes_with_active_tab_leaves_out_other_tabs() {
     let counts = log_probe(
         &mut ed,
         tmp.path(),
-        r#"(string-append (number->string (length (buffer-panes bid)))
+        r#"(string-append (number->string (length (buffer-panes pane)))
                           " "
-                          (number->string (length (buffer-panes bid #:active-tab #t))))"#,
+                          (number->string (length (buffer-panes pane #:active-tab #t))))"#,
     );
 
     assert_eq!(counts, "3 2", "three panes in all, two in the active tab");

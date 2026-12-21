@@ -1,7 +1,7 @@
 //! A popup's text as the box shows it (`show-popup! #:lang`, the completion
 //! documentation box): parsed once, highlighted from that parse, and drawn
-//! with the conceals, highlights and line backgrounds a `format-text/<lang>`
-//! command returns for it, through the layout and style stages a pane draws
+//! with the conceals, highlights and line backgrounds a text formatter
+//! returns for it, through the layout and style stages a pane draws
 //! its lines with, into the lines `hume_ui::popup::wrap_styled` wraps.
 //!
 //! The text never changes after it is parsed, so there is nothing to
@@ -28,7 +28,6 @@ use crate::editor::host_impl::{
     EditorHostImpl, conceal_entries, line_background_entries, scoped_highlight_entries,
 };
 use crate::editor::input_stack::{BufferCompletionLayer, InputStack, PopupLayer};
-use crate::editor::registry::ScriptFunction;
 use crate::editor::syntax::GrammarLoads;
 
 /// Synchronously parses `text` through the grammar named `lang`, loading it
@@ -220,7 +219,7 @@ fn popup_content(
     ))
 }
 
-/// What a `format-text/<lang>` function returned for a text, checked against
+/// What a text formatter returned for a text, checked against
 /// that text's parse as the decoration setters check theirs, scopes
 /// interned, and held by the providers a pane draws its own decorations
 /// with.
@@ -295,53 +294,46 @@ impl Editor {
         self.format_markup(MarkupSite::DocBox);
     }
 
-    /// Formats the text at `site` with its grammar's `format-text/<lang>`
-    /// script function, activating the lazy plugin that declares it first.
-    /// The function runs read-only, lent the text's parse, and its result is
-    /// checked against the text. With no such function, or a failed one,
-    /// the text keeps its highlighted source; a failure is reported.
+    /// Formats the text at `site` with the text formatter of its grammar's
+    /// language, activating the lazy plugins that declare one first. The
+    /// formatter runs read-only, lent the text's parse, and its result is
+    /// checked against the text. With no formatter, or a failed one, the
+    /// text keeps its highlighted source; a failure is reported.
     fn format_markup(&mut self, site: MarkupSite) {
-        let Some(name) = site
+        let Some(language) = site
             .markup(&mut self.state.input)
             .and_then(|markup| markup.pending_language(&self.state.config.languages))
-            .map(|lang| format!("format-text/{lang}"))
+            .map(str::to_owned)
         else {
             return;
         };
-        if let Some(plugin) = self.state.config.registry.lazy_owner(&name).cloned() {
-            self.activate_lazy_plugin(&plugin, &name);
-        }
-        let proc = match self.state.config.registry.get_function(&name) {
-            Some(ScriptFunction::Defined { body, .. }) => {
-                Some(hume_scripting::CommandProc::Function(body.proc.clone()))
-            }
-            Some(ScriptFunction::Lazy { .. }) | None => None,
-        };
+        self.activate_lazy_formatter_plugins(&language);
         let Some(syntax) = site
             .markup(&mut self.state.input)
             .and_then(Markup::begin_format)
         else {
             return;
         };
-        let format = match (proc, self.scripting.as_mut()) {
-            (Some(proc), Some(scripting)) => {
-                let token = HostToken::mint();
-                let mut host =
-                    EditorHostImpl::new(&mut self.state, &mut self.view).lending(token, &syntax);
-                let spec = scripting.format_text(&proc, &syntax.text, token, &mut host);
-                self.flush_script_messages();
-                match spec
-                    .and_then(|spec| TextFormat::checked(spec, &syntax, &mut self.view.registry))
-                {
-                    Ok(format) => Some(format),
-                    Err(message) => {
-                        self.report(Severity::Error, format!("{name}: {message}"));
-                        None
-                    }
+        let format = self.scripting.as_mut().and_then(|scripting| {
+            let token = HostToken::mint();
+            let mut host =
+                EditorHostImpl::new(&mut self.state, &mut self.view).lending(token, &syntax);
+            scripting.format_text(&language, &syntax.text, token, &mut host)
+        });
+        let format = format.and_then(|spec| {
+            self.flush_script_messages();
+            match spec.and_then(|spec| TextFormat::checked(spec, &syntax, &mut self.view.registry))
+            {
+                Ok(format) => Some(format),
+                Err(message) => {
+                    self.report(
+                        Severity::Error,
+                        format!("text formatter of {language}: {message}"),
+                    );
+                    None
                 }
             }
-            _ => None,
-        };
+        });
         site.markup(&mut self.state.input)
             .expect("a read-only formatter cannot close its popup")
             .end_format(syntax, format, &mut self.view.theme, &self.view.registry);

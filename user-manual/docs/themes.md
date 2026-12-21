@@ -2,6 +2,8 @@
 
 HUME colors its interface and your code from a theme: a TOML file in the Helix theme format. Set the active one with the `theme` option (see [Settings](reference/settings.md#global-options)) or `:theme <name>`.
 
+A theme gives a style to each **scope**: a dotted name for one kind of thing HUME draws, such as `keyword` for a language's keywords, `comment`, or `ui.cursor` for the cursor. A scope without a style of its own takes its parent's, so `comment.line` falls back to `comment`. [Theme scopes](#theme-scopes) lists the ones HUME adds.
+
 ```scheme
 (set-option! "theme" "sand")
 ```

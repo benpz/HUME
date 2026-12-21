@@ -12,8 +12,8 @@ fn goto_location_pane_target_takes_a_char_offset() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "go" "" (lambda (bid)
-             (goto-location! bid (hashmap (make-default-comparator) 'target bid 'char-offset 3))))"#,
+        r#"(define-typed-command! "go" "" (lambda (pane)
+             (goto-location! pane (hashmap (make-default-comparator) 'target pane 'char-offset 3))))"#,
     );
     let before = state(&ed);
     type_cmd(&mut ed, ":go");
@@ -35,8 +35,8 @@ fn goto_location_noop_does_not_clobber_forward_history() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "go" "" (lambda (bid)
-             (goto-location! bid (hashmap (make-default-comparator) 'target bid 'char-offset 0))))"#,
+        r#"(define-typed-command! "go" "" (lambda (pane)
+             (goto-location! pane (hashmap (make-default-comparator) 'target pane 'char-offset 0))))"#,
     );
 
     // `%`: jump-flagged, moves elsewhere, records a jump.
@@ -85,8 +85,8 @@ fn goto_location_other_open_buffer_by_path_string() {
         &mut ed,
         tmp.path(),
         &format!(
-            r#"(define-typed-command! "go" "" (lambda (bid)
-                 (goto-location! bid (hashmap (make-default-comparator) 'target {:?} 'line 0 'char-col 1))))"#,
+            r#"(define-typed-command! "go" "" (lambda (pane)
+                 (goto-location! pane (hashmap (make-default-comparator) 'target {:?} 'line 0 'char-col 1))))"#,
             file.to_str().unwrap()
         ),
     );
@@ -106,8 +106,8 @@ fn goto_location_unopened_path_opens_it() {
         &mut ed,
         tmp.path(),
         &format!(
-            r#"(define-typed-command! "go" "" (lambda (bid)
-                 (goto-location! bid (hashmap (make-default-comparator) 'target {:?} 'line 0 'char-col 2))))"#,
+            r#"(define-typed-command! "go" "" (lambda (pane)
+                 (goto-location! pane (hashmap (make-default-comparator) 'target {:?} 'line 0 'char-col 2))))"#,
             file.to_str().unwrap()
         ),
     );
@@ -125,8 +125,8 @@ fn goto_location_pane_offset_at_the_buffer_end_lands_on_the_last_char() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "go" "" (lambda (bid)
-             (goto-location! bid (hashmap (make-default-comparator) 'target bid 'char-offset 7))))"#,
+        r#"(define-typed-command! "go" "" (lambda (pane)
+             (goto-location! pane (hashmap (make-default-comparator) 'target pane 'char-offset 7))))"#,
     );
     type_cmd(&mut ed, ":go");
     let len_chars = ed.doc().text().end();
@@ -148,8 +148,8 @@ fn goto_location_pane_offset_inside_a_character_lands_on_its_start() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "go" "" (lambda (bid)
-             (goto-location! bid (hashmap (make-default-comparator) 'target bid 'char-offset 2))))"#,
+        r#"(define-typed-command! "go" "" (lambda (pane)
+             (goto-location! pane (hashmap (make-default-comparator) 'target pane 'char-offset 2))))"#,
     );
     type_cmd(&mut ed, ":go");
     assert_eq!(ed.current_view().primary().head().offset(), co(1));
@@ -160,8 +160,8 @@ fn goto_location_pane_offset_inside_a_character_lands_on_its_start() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "go" "" (lambda (bid)
-             (goto-location! bid (hashmap (make-default-comparator) 'target bid 'char-offset 3))))"#,
+        r#"(define-typed-command! "go" "" (lambda (pane)
+             (goto-location! pane (hashmap (make-default-comparator) 'target pane 'char-offset 3))))"#,
     );
     type_cmd(&mut ed, ":go");
     assert_eq!(ed.current_view().primary().head().offset(), co(1));
@@ -176,8 +176,8 @@ fn goto_location_pane_offset_past_the_end_raises() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "go" "" (lambda (bid)
-             (goto-location! bid (hashmap (make-default-comparator) 'target bid 'char-offset 8))))"#,
+        r#"(define-typed-command! "go" "" (lambda (pane)
+             (goto-location! pane (hashmap (make-default-comparator) 'target pane 'char-offset 8))))"#,
     );
     let before = state(&ed);
     type_cmd(&mut ed, ":go");
@@ -204,7 +204,7 @@ fn goto_location_path_target_past_the_last_line_answers_false() {
         &mut ed,
         tmp.path(),
         &format!(
-            r#"(text-of (goto-location! bid (hashmap (make-default-comparator) 'target {target} 'line 2 'char-col 0)))"#
+            r#"(text-of (goto-location! pane (hashmap (make-default-comparator) 'target {target} 'line 2 'char-col 0)))"#
         ),
     );
     assert_eq!(answer, "#f");
@@ -232,10 +232,10 @@ fn goto_location_answers_the_pane_after_a_jump_and_keeps_an_open_buffer_on_false
         &mut ed,
         tmp.path(),
         &format!(
-            r#"(define-typed-command! "missing" "" (lambda (bid)
-                 (log! 'info (text-of (goto-location! bid (hashmap (make-default-comparator) 'target {target} 'line 5 'char-col 0))))))
-               (define-typed-command! "hit" "" (lambda (bid)
-                 (log! 'info (buffer-name (goto-location! bid (hashmap (make-default-comparator) 'target {target} 'line 1 'char-col 1))))))"#
+            r#"(define-typed-command! "missing" "" (lambda (pane)
+                 (log! 'info (text-of (goto-location! pane (hashmap (make-default-comparator) 'target {target} 'line 5 'char-col 0))))))
+               (define-typed-command! "hit" "" (lambda (pane)
+                 (log! 'info (buffer-name (goto-location! pane (hashmap (make-default-comparator) 'target {target} 'line 1 'char-col 1))))))"#
         ),
     );
 
@@ -282,8 +282,8 @@ fn goto_location_centers_by_display_line_not_buffer_line_under_wrap() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "go" "" (lambda (bid)
-             (goto-location! bid (hashmap (make-default-comparator) 'target bid 'char-offset 520))))"#,
+        r#"(define-typed-command! "go" "" (lambda (pane)
+             (goto-location! pane (hashmap (make-default-comparator) 'target pane 'char-offset 520))))"#,
     );
     type_cmd(&mut ed, ":go");
 
@@ -320,8 +320,8 @@ fn goto_location_directory_target_errors_with_no_jump_entry() {
         &mut ed,
         tmp.path(),
         &format!(
-            r#"(define-typed-command! "go" "" (lambda (bid)
-             (goto-location! bid (hashmap (make-default-comparator) 'target {dir_target} 'line 0 'char-col 0))))"#
+            r#"(define-typed-command! "go" "" (lambda (pane)
+             (goto-location! pane (hashmap (make-default-comparator) 'target {dir_target} 'line 0 'char-col 0))))"#
         ),
     );
     let before = state(&ed);
@@ -358,9 +358,9 @@ fn goto_location_wire_shape_decodes_with_the_responses_encoding() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "go" "" (lambda (bid)
-             (lsp-request! bid "test/gotoTarget" (hashmap (make-default-comparator)) (lambda (err res)
-               (goto-location! bid res)))))"#,
+        r#"(define-typed-command! "go" "" (lambda (pane)
+             (lsp-request! pane "test/gotoTarget" (hashmap (make-default-comparator)) (lambda (err res)
+               (goto-location! pane res)))))"#,
     );
     type_cmd(&mut ed, ":go");
     ed.drain_lsp();
@@ -396,9 +396,9 @@ fn goto_location_names_itself_once_in_a_decode_error() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "go" "" (lambda (bid)
-             (lsp-request! bid "test/gotoTarget" (hashmap (make-default-comparator)) (lambda (err res)
-               (goto-location! bid res)))))"#,
+        r#"(define-typed-command! "go" "" (lambda (pane)
+             (lsp-request! pane "test/gotoTarget" (hashmap (make-default-comparator)) (lambda (err res)
+               (goto-location! pane res)))))"#,
     );
     type_cmd(&mut ed, ":go");
     ed.drain_lsp();
@@ -437,9 +437,9 @@ fn goto_location_wire_shape_past_the_last_line_answers_false() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "go" "" (lambda (bid)
-             (lsp-request! bid "test/gotoTarget" (hashmap (make-default-comparator)) (lambda (err res)
-               (log! 'info (text-of (goto-location! bid res)))))))"#,
+        r#"(define-typed-command! "go" "" (lambda (pane)
+             (lsp-request! pane "test/gotoTarget" (hashmap (make-default-comparator)) (lambda (err res)
+               (log! 'info (text-of (goto-location! pane res)))))))"#,
     );
     type_cmd(&mut ed, ":go");
     ed.drain_lsp();
@@ -464,8 +464,8 @@ fn goto_missing_path_opens_new_file_buffer() {
         &mut ed,
         tmp.path(),
         &format!(
-            r#"(define-typed-command! "go" "" (lambda (bid)
-             (goto-location! bid (hashmap (make-default-comparator) 'target {target_str} 'line 0 'char-col 0))))"#
+            r#"(define-typed-command! "go" "" (lambda (pane)
+             (goto-location! pane (hashmap (make-default-comparator) 'target {target_str} 'line 0 'char-col 0))))"#
         ),
     );
     let start_bid = ed.focused_buffer_id();
@@ -493,8 +493,8 @@ fn goto_path_takes_a_variable_sigil_literally() {
         &mut ed,
         tmp.path(),
         &format!(
-            r#"(define-typed-command! "go" "" (lambda (bid)
-             (goto-location! bid (hashmap (make-default-comparator) 'target {target_str} 'line 0 'char-col 0))))"#
+            r#"(define-typed-command! "go" "" (lambda (pane)
+             (goto-location! pane (hashmap (make-default-comparator) 'target {target_str} 'line 0 'char-col 0))))"#
         ),
     );
 

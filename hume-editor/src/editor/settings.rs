@@ -31,7 +31,7 @@ use std::fmt;
 use std::hash::Hash;
 use std::num::NonZeroUsize;
 
-use hume_core::{BufferIntrinsicOption, Claim, ConfigOrigin, DiagSeverity, LaterWins, OptionInput};
+use hume_core::{BufferIntrinsicOption, Claim, ConfigOrigin, DiagSeverity, OptionInput};
 use hume_editing::tab_style::TabStyle;
 use hume_editing::text::LineEnding;
 use hume_engine::builtins::line_number::LineNumberStyle;
@@ -95,7 +95,7 @@ pub(in crate::editor) trait SettingText: Sized {
 /// recorded one is shadowed, and one from the same or a higher origin
 /// replaces it.
 #[derive(Clone, Debug)]
-pub(in crate::editor::settings) struct SettingOrigins<K>(FxHashMap<K, Claim<LaterWins>>);
+pub(in crate::editor::settings) struct SettingOrigins<K>(FxHashMap<K, Claim>);
 
 impl<K> Default for SettingOrigins<K> {
     fn default() -> Self {
@@ -110,13 +110,13 @@ impl<K: Copy + Eq + Hash> SettingOrigins<K> {
     }
 
     /// `key`'s slot as it stands, for [`Self::restore`].
-    pub(in crate::editor::settings) fn slot(&self, key: K) -> Claim<LaterWins> {
+    pub(in crate::editor::settings) fn slot(&self, key: K) -> Claim {
         self.0.get(&key).copied().unwrap_or_default()
     }
 
     /// Put back what [`Self::slot`] read for `key` before a write that is
     /// being undone.
-    pub(in crate::editor::settings) fn restore(&mut self, key: K, slot: Claim<LaterWins>) {
+    pub(in crate::editor::settings) fn restore(&mut self, key: K, slot: Claim) {
         self.0.insert(key, slot);
     }
 }

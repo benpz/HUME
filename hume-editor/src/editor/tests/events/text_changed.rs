@@ -18,8 +18,8 @@ fn typing_one_character_fires_on_text_changed_once() {
     let mut mock = MockHost::new();
     host.eval_source(
         r#"(register-hook! 'on-text-changed
-             (lambda (bid changes)
-               (log! 'trace (if (equal? (buffer-key bid) (buffer-key (focused-pane))) "correct-bid" "wrong-bid"))))"#,
+             (lambda (buffer changes)
+               (log! 'trace (if (equal? (pane-buffer buffer) (pane-buffer (focused-pane))) "correct-bid" "wrong-bid"))))"#,
         &mut mock,
     )
     .unwrap();
@@ -104,7 +104,7 @@ fn several_edits_before_one_settle_coalesce_into_one_event() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-text-changed (lambda (bid changes) (log! 'trace "changed")))"#,
+        r#"(register-hook! 'on-text-changed (lambda (buffer changes) (log! 'trace "changed")))"#,
         &mut mock,
     )
     .unwrap();
@@ -144,7 +144,7 @@ fn undo_fires_but_a_no_op_undo_at_root_does_not() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-text-changed (lambda (bid changes) (log! 'trace "changed")))"#,
+        r#"(register-hook! 'on-text-changed (lambda (buffer changes) (log! 'trace "changed")))"#,
         &mut mock,
     )
     .unwrap();
@@ -192,8 +192,8 @@ fn editor_with_history_hooks(input: &str) -> Editor {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-text-changed (lambda (bid changes) (log! 'trace "text")))
-           (register-hook! 'on-undo-history-changed (lambda (bid) (log! 'trace "history")))"#,
+        r#"(register-hook! 'on-text-changed (lambda (buffer changes) (log! 'trace "text")))
+           (register-hook! 'on-undo-history-changed (lambda (buffer) (log! 'trace "history")))"#,
         &mut mock,
     )
     .unwrap();

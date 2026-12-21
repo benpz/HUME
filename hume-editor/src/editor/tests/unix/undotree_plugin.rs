@@ -24,7 +24,7 @@ fn node(id: usize, parent: Option<usize>, age_secs: u64, current: bool, saved: b
     }
 }
 
-/// A Scheme list of the `(buffer-undo-tree pane)` hashmaps for `nodes`.
+/// A Scheme list of the `(buffer-undo-tree buffer)` hashmaps for `nodes`.
 fn scheme_nodes(nodes: &[UndoNode]) -> String {
     let hashmaps: Vec<String> = nodes
         .iter()

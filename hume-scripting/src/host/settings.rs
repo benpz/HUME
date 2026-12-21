@@ -42,13 +42,13 @@ pub trait SettingsWrites {
 
 /// A buffer's option values. Live: a config's top level has no buffer.
 pub trait BufferOptionReads {
-    /// `(get-buffer-option pane key)`: the effective value of `key` for
-    /// `pane`'s buffer: its buffer override if one is set, else the global
+    /// `(get-buffer-option buffer key)`: the effective value of `key` for
+    /// `buffer`: its buffer override if one is set, else the global
     /// default, or the value the buffer stores itself for `line-ending`.
     /// `Err` for a stale buffer, same guard as `set_buffer_option`: a closed
     /// buffer has no override to read, and falling back to the global value
     /// would hide a caller acting on a buffer that went away. The idiomatic
-    /// caller is a hook handler that received the target pane as an explicit
+    /// caller is a hook handler that received the buffer as an explicit
     /// argument (e.g. `on-language-set`, whose buffer may differ from the
     /// focused one).
     fn get_buffer_option(&self, key: &str, bid: BufferId) -> Result<OptionValue, String>;
@@ -56,12 +56,12 @@ pub trait BufferOptionReads {
 
 /// The changes to a buffer's options.
 pub trait BufferOptionWrites {
-    /// `(set-buffer-option! pane key value)`: writes `key` on `pane`'s
-    /// buffer: its per-buffer override, or for `line-ending` the line ending
+    /// `(set-buffer-option! buffer key value)`: writes `key` on `buffer`:
+    /// its per-buffer override, or for `line-ending` the line ending
     /// a save writes. A `language` value is returned as the change it names,
     /// for the builtin to queue. `Err` for a stale buffer, a bad value, or a
-    /// read-only buffer's line ending. Only the buffer matters: the builtin
-    /// resolves its `pane` to the `bid` of a live buffer.
+    /// read-only buffer's line ending. The builtin resolves its `buffer` to
+    /// the `bid` of a live buffer.
     /// It ranks as `origin` against the buffer's own value, as
     /// `set_global_option` does against the global value.
     fn set_buffer_option(

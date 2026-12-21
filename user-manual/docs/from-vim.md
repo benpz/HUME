@@ -101,10 +101,10 @@ Vim's per-filetype `autocmd FileType go set …` becomes an `on-language-set` ho
 
 ```scheme
 (register-hook! 'on-language-set
-  (lambda (pane lang)
+  (lambda (buffer lang)
     (when (equal? lang "go")
-      (set-buffer-option! pane "indent-width" 8)
-      (set-buffer-option! pane "indent-style" "hard"))))
+      (set-buffer-option! buffer "indent-width" 8)
+      (set-buffer-option! buffer "indent-style" "hard"))))
 ```
 
 `bind-key!` takes a command *name* (listed in [Editor Commands](reference/editor-commands.md)), not a key sequence: there's no key-to-key remapping.

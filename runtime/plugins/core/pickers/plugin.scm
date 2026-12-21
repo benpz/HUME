@@ -89,7 +89,7 @@
                                     'scope "diagnostic.warning.message-text"
                                     'selected-scope "diagnostic.warning.message"))
                  'selected-scope "diagnostic.warning.message")]
-          [(equal? (buffer-key buffer) current)
+          [(equal? buffer current)
            (hash 'text text
                  'spans (list (hash 'start-char 0 'end-char (string-length text) 'scope "markup.bold")))]
           [else text])))
@@ -97,7 +97,7 @@
 (define-command! "pickers/buffers"
   "Fuzzy-pick an open buffer and switch to it."
   (lambda (pane)
-    (let ([current (buffer-key pane)])
+    (let ([current (pane-buffer pane)])
       (picker! pane (map (lambda (buffer)
                            (cons (or (buffer-display-path buffer) (buffer-name buffer)) buffer))
                          (buffers))

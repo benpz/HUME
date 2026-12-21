@@ -23,7 +23,6 @@ const CMD: &[&str] = &[
     "attach-keymap!",
     "buffer-changes-since",
     "buffer-char-count",
-    "buffer-cursor-line",
     "buffer-dirty?",
     "buffer-display-path",
     "buffer-generation",
@@ -36,7 +35,6 @@ const CMD: &[&str] = &[
     "buffer-read-only?",
     "buffer-revision-diff",
     "buffer-search",
-    "buffer-selections",
     "buffer-text",
     "buffer-undo-tree",
     "buffer-viewport-ranges",
@@ -92,7 +90,9 @@ const CMD: &[&str] = &[
     "on-next-char!",
     "open-buffer!",
     "open-tab!",
+    "pane-cursor-line",
     "pane-live?",
+    "pane-selections",
     "panes",
     "parsed-text-captures",
     "paste-text!",
@@ -160,6 +160,7 @@ const CONFIG: &[&str] = &[
     "register-completion-source!",
     "register-hook!",
     "register-lsp-notification-hook!",
+    "register-text-formatter!",
 ];
 
 /// How a procedure is gated by where the run is.
@@ -261,13 +262,19 @@ fn ending(
     }
 }
 
+/// Whether the report `report` is of a name with no binding, which ends a
+/// call before it reaches the procedure it lists.
+fn unbound(report: &str) -> bool {
+    report.starts_with("unbound variable")
+}
+
 /// A host whose scripts import every library a call of [`CALLS`] needs.
 fn matrix_host() -> SchemeHost {
     let (mut host, _) = host();
     run_on(
         &mut host,
         &mut RecordingHost::new(),
-        "(import (hume editor) (hume %editor) (hume fs) (hume platform) (hume process) (hume text) (srfi 128))",
+        "(import (hume editor) (hume %editor) (hume fs) (hume install) (hume platform) (hume process) (hume text) (srfi 128))",
     );
     host
 }
@@ -294,9 +301,9 @@ fn every_call_ends_in_the_gate_of_its_kind_in_each_mode() {
             let ended = ending(&mut host, &mut editor, mode, call);
             let as_expected = match refusal {
                 Some(text) => ended.as_deref() == Some(text),
-                None => ended
-                    .as_deref()
-                    .is_none_or(|line| line != CMD_REFUSAL && line != CONFIG_REFUSAL),
+                None => ended.as_deref().is_none_or(|line| {
+                    line != CMD_REFUSAL && line != CONFIG_REFUSAL && !unbound(line)
+                }),
             };
             if !as_expected {
                 wrong.push(format!("{call} in {mode:?} ends in {ended:?}"));
@@ -334,6 +341,9 @@ fn no_call_changes_the_editor_inside_an_on_paste_handler() {
     for &(_, call) in CALLS {
         let mut editor = recording(&mut host, &dir);
         let free = run_session_on(&mut host, &mut editor, call);
+        if let Err(Halted::Error(report)) = &free.outcome {
+            assert!(!unbound(report), "{call} ends in {report:?}");
+        }
         let writes = !editor.calls.is_empty() || !free.effects.is_empty();
 
         let mut editor = recording(&mut host, &dir);

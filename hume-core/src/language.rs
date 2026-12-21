@@ -6,11 +6,7 @@ use std::path::{Path, PathBuf};
 
 use globset::Glob;
 
-use crate::{BlockCommentTokens, LaterWins, LineCommentTokens};
-
-/// A buffer's language: a later write from one origin replaces the earlier,
-/// whether the editor applies it or a script reads it back before then.
-pub type BufferLanguageTie = LaterWins;
+use crate::{BlockCommentTokens, LineCommentTokens};
 
 /// A glob of a language's detection data, matched against a file's whole
 /// absolute path as Helix matches the `languages.toml` data it

@@ -110,11 +110,11 @@ impl EditorState {
             hume_core::PopupLayout::Cursor => ResolvedPopupLayout::Cursor,
             hume_core::PopupLayout::Docked => ResolvedPopupLayout::Docked,
             hume_core::PopupLayout::Fit => {
-                let bounds = FocusedBox::new(self, view, &base);
+                let focused = FocusedBox::new(self, view, &base);
                 if hume_ui::popup::fits_cursor_box(
                     popup.content(),
-                    bounds.pane_rect.height,
-                    bounds.content_width(),
+                    focused.bounds.height,
+                    focused.content_width(),
                 ) {
                     ResolvedPopupLayout::Cursor
                 } else {
@@ -333,7 +333,7 @@ impl ShownLines {
 }
 
 /// The lines pane `pid` shows between frames, for `(viewport-range pane)`,
-/// `(buffer-viewport-ranges pane)` and the `OnViewportChange` payload, read
+/// `(buffer-viewport-ranges buffer)` and the `OnViewportChange` payload, read
 /// from the settled view (`settle::settled_pane_rows`).
 pub(in crate::editor) fn shown_lines(
     state: &mut EditorState,

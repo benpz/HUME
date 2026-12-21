@@ -17,7 +17,7 @@ fn a_read_opened_outside_the_change_mid_insert_ends_the_change() {
         tmp.path(),
         r#"(define armed #t)
            (register-hook! 'on-text-changed
-             (lambda (bid changes)
+             (lambda (buffer changes)
                (when armed
                  (set! armed #f)
                  (on-next-char! (lambda (c) (+ 1 0))))))"#,
@@ -147,7 +147,7 @@ fn dismiss_a_recorded_menu_with(key: KeyEvent) -> Editor {
         r#"(define-command! "menu" ""
              (lambda (pane)
                (show-menu! pane (list (cons "one" #\o))
-                 (lambda (c) (when c (call! "replace" pane c)))))
+                 (lambda (c token) (when c (call! "replace" pane c)))))
              #:repeatable #t)"#,
     );
     ed.execute_keymap_command("menu", Count::typed(1), false);

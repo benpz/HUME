@@ -510,12 +510,10 @@ impl KillRing {
             }
             self.entries.remove(pos);
         }
-        let head_is_ws = self
-            .entries
-            .front()
-            .is_some_and(|head| entry_is_whitespace(head));
-        if head_is_ws && let Some(slot) = self.entries.front_mut() {
-            *slot = values;
+        if let Some(head) = self.entries.front_mut()
+            && entry_is_whitespace(head)
+        {
+            *head = values;
             return;
         }
         self.entries.push_front(values);

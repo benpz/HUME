@@ -188,6 +188,7 @@ pub(crate) fn declare_plugin(
     names: DeclaredNames,
     events: Vec<String>,
     languages: Vec<String>,
+    formatters: Vec<String>,
 ) -> Result<(), String> {
     run.require_top_level()?;
     let plugin_id = PluginId::parse(name)?;
@@ -260,10 +261,10 @@ pub(crate) fn declare_plugin(
     check_names_free(run, &names)?;
 
     // Hard error: nothing declared at all.
-    if names.is_empty() && events.is_empty() && languages.is_empty() {
+    if names.is_empty() && events.is_empty() && languages.is_empty() && formatters.is_empty() {
         return Err(format!(
             "'{name}' declares no activation entries; it could never be activated. \
-             Add #:commands/#:typed-commands/#:functions/#:events/#:languages."
+             Add #:commands/#:typed-commands/#:functions/#:events/#:languages/#:text-formatters."
         ));
     }
 
@@ -306,7 +307,7 @@ pub(crate) fn declare_plugin(
     run.registries.plugin_records.note_declared(&entry_id);
     run.registries
         .lazy_registry
-        .declare(entry_id, path, events, languages);
+        .declare(entry_id, path, events, languages, formatters);
 
     Ok(())
 }
@@ -391,7 +392,7 @@ pub(crate) fn load_plugin(
     if let Some(path) = entry_path(run.dirs, &main)? {
         run.registries
             .lazy_registry
-            .declare(main, path, Vec::new(), Vec::new());
+            .declare(main, path, Vec::new(), Vec::new(), Vec::new());
         return Ok(LoadStep::Activate);
     }
     Err(format!(
@@ -495,7 +496,8 @@ pub(crate) fn begin_lazy_activation(
 }
 
 /// Rolls a failed body's footprint back and records `failure`: the entry
-/// turns `Failed`, and the commands and hooks it registered are removed.
+/// turns `Failed`, and the commands, hooks and text formatters it registered
+/// are removed.
 fn fail_activation_body(
     run: &mut RunState<'_>,
     failures: &mut Failures,
@@ -505,6 +507,7 @@ fn fail_activation_body(
     fail_plugin_activation(run, &id);
     activation_commands(run).unregister_commands_registered_in(&id);
     run.registries.hooks.remove_registered_in(&id);
+    run.registries.text_formatters.remove_registered_in(&id);
     failures.push((id, failure));
 }
 

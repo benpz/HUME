@@ -134,11 +134,11 @@ impl<'a> UiWrites for EditorHostImpl<'a> {
     }
 
     /// Idempotent: a no-op if no menu is open, or if `token` doesn't match
-    /// the open menu's own (the caller's menu was replaced since). Excises at the menu's own
-    /// ref rather than only when it's `top()`: a `Popup` (non-modal) can now
-    /// land above it, so being buried is an ordinary state, not a mistake.
-    /// `MenuLayer::removal_scope` is `SelfOnly` for exactly this reason,
-    /// same as `close_drawer` below.
+    /// the open menu's own (the caller's menu was replaced since). Excises
+    /// at the menu's own ref rather than only when it's `top()`: a `Popup`
+    /// (non-modal) can land above it, so being buried is an ordinary state,
+    /// not a mistake. `MenuLayer::removal_scope` is `SelfOnly` for this
+    /// reason, same as `close_drawer` below.
     fn close_menu(&mut self, token: HostToken) -> Result<(), String> {
         if self.state.input.menu().is_some_and(|m| m.token() == token) {
             self.state.retire::<MenuLayer>(self.view);
@@ -205,7 +205,7 @@ impl<'a> UiWrites for EditorHostImpl<'a> {
         token: HostToken,
         items: DrawerItems,
         callback: hume_scripting::Callback,
-        selected: usize,
+        selected: Option<usize>,
     ) -> Result<bool, SetError> {
         let rows = DrawerRows::script(items, callback, &mut self.view.registry)?;
         Ok(self.state.set_drawer_items(token, rows, selected))

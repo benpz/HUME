@@ -2,7 +2,7 @@
 //! go-to-location, `insert-key!`, `paste-text!` with the paste its
 //! `on-paste` handlers rewrite, and `edit-text!`.
 
-use hume_core::{BufferId, NonEmpty, PaneHandle};
+use hume_core::{BufferId, BufferTarget, NonEmpty, PaneRef};
 use hume_platform::path::AbsolutePath;
 use hume_rope::column::CharCol;
 use termina::event::KeyEvent;
@@ -29,7 +29,7 @@ impl<'a> EditWrites for EditorHostImpl<'a> {
     // ── Edit + navigation primitives ────────────────────────────────────
     fn apply_text_edits(
         &mut self,
-        pane: PaneHandle,
+        target: BufferTarget,
         edits: Vec<hume_scripting::host::WireTextEdit>,
         expect_gen: Option<u64>,
     ) -> Result<(), String> {
@@ -47,7 +47,7 @@ impl<'a> EditWrites for EditorHostImpl<'a> {
         crate::editor::lsp::edits::apply_text_edits(
             self.state,
             &self.view.panes,
-            pane,
+            target,
             &edits.map_ref(|e| (e.range, e.new_text.as_str())),
             expect_gen,
             encoding,
@@ -56,7 +56,7 @@ impl<'a> EditWrites for EditorHostImpl<'a> {
 
     fn apply_workspace_edit(
         &mut self,
-        pane: PaneHandle,
+        target: BufferTarget,
         edit: &serde_json::Value,
         encoding: hume_rope::position_encoding::PositionEncoding,
         expect_gen: Option<u64>,
@@ -68,7 +68,7 @@ impl<'a> EditWrites for EditorHostImpl<'a> {
         let we: lsp_types::WorkspaceEdit = serde::Deserialize::deserialize(edit)
             .map_err(|e: serde_json::Error| format!("malformed WorkspaceEdit: {e}"))?;
         let summary = crate::editor::lsp::edits::apply_workspace_edit(
-            self.state, self.view, pane, we, encoding, expect_gen,
+            self.state, self.view, target, we, encoding, expect_gen,
         )?;
         Ok(summary.buffers_modified)
     }
@@ -78,7 +78,7 @@ impl<'a> EditWrites for EditorHostImpl<'a> {
         pane: ShownHandle,
         loc: &serde_json::Value,
         encoding: hume_rope::position_encoding::PositionEncoding,
-    ) -> Result<Option<PaneHandle>, String> {
+    ) -> Result<Option<PaneRef>, String> {
         let t = self.shown(pane)?;
         let wl = hume_lsp::location::decode_location(loc)?;
         let target = crate::editor::lsp::edits::GotoTarget::Wire {
@@ -95,7 +95,7 @@ impl<'a> EditWrites for EditorHostImpl<'a> {
         path: AbsolutePath,
         line: usize,
         char_col: usize,
-    ) -> Result<Option<PaneHandle>, String> {
+    ) -> Result<Option<PaneRef>, String> {
         let t = self.shown(pane)?;
         let target = crate::editor::lsp::edits::GotoTarget::Path {
             path,
@@ -110,7 +110,7 @@ impl<'a> EditWrites for EditorHostImpl<'a> {
         pane: ShownHandle,
         target: BufferId,
         char_offset: usize,
-    ) -> Result<PaneHandle, String> {
+    ) -> Result<PaneRef, String> {
         let t = self.shown(pane)?;
         crate::editor::lsp::edits::goto_buffer_offset(self.state, self.view, t, target, char_offset)
     }
@@ -179,14 +179,15 @@ impl<'a> EditWrites for EditorHostImpl<'a> {
 
     fn edit_text(
         &mut self,
-        pane: PaneHandle,
+        target: BufferTarget,
         edits: Vec<CharTextEdit>,
         expect_gen: Option<u64>,
     ) -> Result<(), String> {
         if edits.is_empty() {
             return Ok(());
         }
-        let buf = crate::editor::lsp::edits::checked_buffer(self.state, pane.buffer(), expect_gen)?;
+        let buf =
+            crate::editor::lsp::edits::checked_buffer(self.state, target.buffer(), expect_gen)?;
         let text = buf.text();
         let char_edits = edits
             .iter()
@@ -197,7 +198,12 @@ impl<'a> EditWrites for EditorHostImpl<'a> {
                 Ok((widened_to_clusters(text, range), e.text.as_str()))
             })
             .collect::<Result<Vec<_>, String>>()?;
-        crate::editor::lsp::edits::commit_char_edits(self.state, &self.view.panes, pane, char_edits)
-            .map(|_| ())
+        crate::editor::lsp::edits::commit_char_edits(
+            self.state,
+            &self.view.panes,
+            target,
+            char_edits,
+        )
+        .map(|_| ())
     }
 }

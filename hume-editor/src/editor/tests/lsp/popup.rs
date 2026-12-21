@@ -1,7 +1,7 @@
 // Cursor-anchored popup widget: `show-popup!` /
 // `close-popup!`, and the `sync_popup_view` write side that resolves
-// geometry (wrap + flip/clamp) fresh every frame from the focused pane's
-// current rect.
+// geometry (wrap + flip/clamp) fresh every frame from the pane area and
+// the cursor's cell.
 
 use hume_grid::Rect;
 use std::sync::Arc;
@@ -181,6 +181,61 @@ fn show_popup_scrollable_does_not_land_above_an_open_picker() {
         ed.state.input.picker().is_some(),
         "the picker must survive untouched"
     );
+}
+
+/// A 6-row terminal leaves 5 pane rows. With the cursor on the middle one,
+/// neither side of it has room for a frame around one row, so a popup at
+/// the cursor closes, whether it asked for the cursor or fit there.
+#[test]
+fn popup_with_no_room_beside_the_cursor_row_closes() {
+    for anchor in ["cursor", "fit"] {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut ed = editor_from("a\nb\n-[c]>\nd\ne\n");
+        run(
+            &mut ed,
+            tmp.path(),
+            &format!(
+                r#"(define-typed-command! "go" "" (lambda (pane) (show-popup! pane "hello" #:anchor '{anchor})))"#
+            ),
+        );
+        type_cmd(&mut ed, ":go");
+        assert!(ed.state.input.popup().is_some(), "sanity: {anchor} open");
+
+        frame(&mut ed, 40, 6);
+
+        assert!(
+            ed.state.input.popup().is_none(),
+            "{anchor} popup still open"
+        );
+        assert!(popup_view(&ed).is_none(), "{anchor} popup still shown");
+    }
+}
+
+/// A view parked away from the cursor leaves a popup at the cursor nowhere
+/// to be drawn, so it closes.
+#[test]
+fn popup_with_the_cursor_off_screen_closes() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ed = unwrapped_editor(&numbered_lines(60), 0);
+    seek_to_line(&mut ed, 40);
+    run(
+        &mut ed,
+        tmp.path(),
+        r#"(define-typed-command! "go" "" (lambda (pane) (show-popup! pane "hello" #:anchor 'cursor)))"#,
+    );
+    type_cmd(&mut ed, ":go");
+    frame(&mut ed, 80, 20);
+    assert!(popup_view(&ed).is_some(), "sanity: drawn");
+
+    park_view_at_top(&mut ed);
+    let ctx = frame(&mut ed, 80, 20);
+
+    assert!(
+        ctx.cursor_content_pos.is_none(),
+        "premise: the cursor is off screen"
+    );
+    assert!(ed.state.input.popup().is_none());
+    assert!(popup_view(&ed).is_none());
 }
 
 // ── Docked layout (`#:anchor 'bottom`) ──────────────────────────────────────

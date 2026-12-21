@@ -162,8 +162,8 @@ fn viewport_range_in_the_script_call_that_opened_a_drawer_counts_the_drawer() {
         &mut ed,
         tmp.path(),
         r#"(begin
-             (show-drawer-list! bid (map (lambda (row) (cons row row)) (list "a")) (lambda (row tok) (if #f #f)))
-             (text-of (hashmap-ref (viewport-range bid) 'end-line)))"#,
+             (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "a")) (lambda (row tok) (if #f #f)))
+             (text-of (hashmap-ref (viewport-range pane) 'end-line)))"#,
     );
 
     // The viewport starts at line 0, so its end is the pane's row count.
@@ -239,7 +239,7 @@ fn centring_in_the_script_call_that_grew_a_drawer_counts_the_new_rows() {
              (set! *tok* (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "a")) (lambda (row tok) (if #f #f))))))
            (define-typed-command! "grow" "" (lambda (pane)
              (begin
-               (update-drawer-list! *tok* (map (lambda (row) (cons row row)) (list "a" "b" "c")) (lambda (row tok) (if #f #f)) 0)
+               (update-drawer-list! *tok* (map (lambda (row) (cons row row)) (list "a" "b" "c")) (lambda (row tok) (if #f #f)) #:selected 0)
                (call! "center-view-on-cursor" pane))))"#,
     );
     ed.execute_typed("goto", Some("150")).unwrap();

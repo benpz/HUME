@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compile the user manual's pages into plain Markdown for HUME's `:help`.
 
-Usage: compile-manual.py <docs-dir> <dest-dir>
+Usage: compile-manual.py <docs-dir> <dest-dir> <sidebar-json>
 
 Rewrites the VitePress-only markup the manual uses into Markdown a terminal
 editor can show, and writes every page to the same relative path under
@@ -9,8 +9,13 @@ editor can show, and writes every page to the same relative path under
 level 4 heading, laid out to read on an 80-column screen. Markup it does not
 know stops it with the page and line, so a new construct in the manual is
 handled here before a release ships it.
+
+<sidebar-json> is the website's sidebar. A help buffer has no sidebar, so the
+compiler writes the same list as a contents page and opens every page with a
+link to it.
 """
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -26,6 +31,8 @@ DEMO_TOKEN = re.compile(r'<span class="(sel|head)">|</span>|&nbsp;|[<&]|[^<&]+')
 TABLE_SEPARATOR = re.compile(r"^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$")
 CELL_BORDER = re.compile(r"(?<!\\)\|")
 ROW_HEADING = re.compile(r"^#{4}\s")
+
+CONTENTS = "contents.md"
 
 BOX_TITLES = {"info": "Info", "tip": "Tip", "warning": "Warning", "danger": "Danger"}
 SELECTION_OPEN, SELECTION_CLOSE = "«", "»"
@@ -260,22 +267,72 @@ def compile_page(text, src_dir, name):
     return "\n".join(out) + ("\n" if text.endswith("\n") else "")
 
 
-def compile_manual(src_dir, dest_dir):
-    dest_dir.mkdir(parents=True)
-    for page in sorted(src_dir.rglob("*.md")):
-        rel = page.relative_to(src_dir)
+def sidebar_page(entry):
+    """The page a sidebar entry links, as its path under the docs folder."""
+    link = entry["link"]
+    return "index.md" if link == "/" else f"{link.strip('/')}.md"
+
+
+def contents_page(sidebar):
+    """The contents page's lines and the pages it lists, in sidebar order.
+
+    A top-level entry with no link is a group: a heading over its entries.
+    """
+    lines, pages = ["# Contents"], []
+
+    def items(entries, depth):
+        for entry in entries:
+            page = sidebar_page(entry)
+            pages.append(page)
+            lines.append(f"{'  ' * depth}- [{entry['text']}]({page})")
+            items(entry.get("items", []), depth + 1)
+
+    in_list = False
+    for entry in sidebar:
+        if "link" in entry:
+            if not in_list:
+                lines.append("")
+            items([entry], 0)
+        else:
+            lines += ["", f"## {entry['text']}", ""]
+            items(entry["items"], 0)
+        in_list = "link" in entry
+    return lines, pages
+
+
+def compile_manual(src_dir, dest_dir, sidebar_path):
+    sidebar = json.loads(sidebar_path.read_text(encoding="utf-8"))
+    contents, listed = contents_page(sidebar)
+    sources = sorted(page.relative_to(src_dir) for page in src_dir.rglob("*.md"))
+    names = [rel.as_posix() for rel in sources]
+    if CONTENTS in names:
+        raise ManualError(f"{CONTENTS}: the name of the contents page the compiler writes")
+    for name in names:
+        if name not in listed:
+            raise ManualError(f"{name}: a page the sidebar ({sidebar_path.name}) does not list")
+    for name in listed:
+        if name not in names:
+            raise ManualError(f"{sidebar_path.name}: lists {name}, which is no page of the manual")
+
+    def write(rel, text):
         target = dest_dir / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        text = compile_page(page.read_text(encoding="utf-8"), src_dir, rel.as_posix())
         with open(target, "w", encoding="utf-8", newline="\n") as out:
             out.write(text)
 
+    dest_dir.mkdir(parents=True)
+    for rel in sources:
+        text = compile_page((src_dir / rel).read_text(encoding="utf-8"), src_dir, rel.as_posix())
+        up = "../" * (len(rel.parts) - 1)
+        write(rel, f"[Contents]({up}{CONTENTS})\n\n{text}")
+    write(Path(CONTENTS), "\n".join(contents) + "\n")
+
 
 def main(argv):
-    if len(argv) != 3:
+    if len(argv) != 4:
         sys.exit(__doc__)
     try:
-        compile_manual(Path(argv[1]), Path(argv[2]))
+        compile_manual(Path(argv[1]), Path(argv[2]), Path(argv[3]))
     except ManualError as err:
         sys.exit(f"compile-manual: {err}")
 

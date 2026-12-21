@@ -1,19 +1,19 @@
-// End-to-end coverage for `(command-exists? name)`.
+// End-to-end coverage for `(name-exists? name)`.
 
 use super::*;
 use hume_platform::dirs::Dirs;
 
-/// Defines the fixtures, then a `:check` command that logs `(command-exists? name)`
+/// Defines the fixtures, then a `:check` command that logs `(name-exists? name)`
 /// for each of `names`, and returns the logged values in order.
 fn exists(ed: &mut Editor, tmp: &std::path::Path, setup: &str, names: &[&str]) -> Vec<bool> {
     let calls: String = names
         .iter()
-        .map(|n| format!(r#"(command-exists? "{n}")"#))
+        .map(|n| format!(r#"(name-exists? "{n}")"#))
         .collect::<Vec<_>>()
         .join(" ");
     let source = format!(
         r#"{setup}
-           (define-typed-command! "check" "" (lambda (bid) (log! 'info (text-of (list {calls})))))"#
+           (define-typed-command! "check" "" (lambda (pane) (log! 'info (text-of (list {calls})))))"#
     );
     let host = bare_host(&Dirs {
         data: Some(tmp.to_path_buf()),
@@ -75,7 +75,10 @@ fn lazy_plugin_command_exists_without_activating_the_plugin() {
     );
     assert_eq!(got, [true]);
     assert!(
-        ed.state.config.registry.lazy_owner("lazy-cmd").is_some(),
+        matches!(
+            ed.state.config.registry.holder("lazy-cmd"),
+            Some(hume_scripting::host::CommandHolder::Lazy { .. })
+        ),
         "probing must leave the lazy stub in place"
     );
 }
@@ -108,7 +111,7 @@ fn typed_only_command_does_not_exist() {
     let got = exists(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "typed-only" "" (lambda (bid) (+ 1 0)))"#,
+        r#"(define-typed-command! "typed-only" "" (lambda (pane) (+ 1 0)))"#,
         &["typed-only"],
     );
     assert_eq!(got, [false]);

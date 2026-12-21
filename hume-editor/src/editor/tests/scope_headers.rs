@@ -598,7 +598,7 @@ fn defaults_show_headers() {
         log_probe(
             &mut ed,
             tmp.path(),
-            r#"(if (get-buffer-option bid "context-outer-level") "true" "false")"#
+            r#"(if (get-buffer-option pane "context-outer-level") "true" "false")"#
         ),
         "false"
     );
@@ -625,8 +625,8 @@ fn buffer_viewport_ranges_name_the_header_lines_apart() {
         log_probe(
             &mut ed,
             tmp.path(),
-            r#"(let ([shown (buffer-viewport-ranges bid)])
-                 (if (and (equal? (hashmap-ref shown 'ranges) (list (viewport-range bid)))
+            r#"(let ([shown (buffer-viewport-ranges pane)])
+                 (if (and (equal? (hashmap-ref shown 'ranges) (list (viewport-range pane)))
                           (equal? (hashmap-ref shown 'headers)
                                   (list (hashmap (make-default-comparator) 'start-line 0 'end-line 2))))
                      "headers apart"
@@ -662,7 +662,7 @@ fn buffer_viewport_ranges_leave_out_header_lines_a_range_covers() {
         log_probe(
             &mut ed,
             tmp.path(),
-            r#"(text-of (hashmap-ref (buffer-viewport-ranges bid) 'headers))"#
+            r#"(text-of (hashmap-ref (buffer-viewport-ranges pane) 'headers))"#
         ),
         "()"
     );
@@ -704,7 +704,7 @@ fn buffer_viewport_ranges_join_header_lines_across_panes() {
         log_probe(
             &mut ed,
             tmp.path(),
-            r#"(let ([headers (hashmap-ref (buffer-viewport-ranges bid) 'headers)])
+            r#"(let ([headers (hashmap-ref (buffer-viewport-ranges pane) 'headers)])
                  (if (equal? headers
                              (list (hashmap (make-default-comparator) 'start-line 0 'end-line 2)
                                    (hashmap (make-default-comparator) 'start-line 34 'end-line 35)))
@@ -736,7 +736,7 @@ fn viewport_range_starts_on_the_line_under_the_first_header_row() {
         log_probe(
             &mut ed,
             tmp.path(),
-            r#"(number->string (hashmap-ref (viewport-range bid) 'start-line))"#
+            r#"(number->string (hashmap-ref (viewport-range pane) 'start-line))"#
         ),
         top_line(&ed, pid).to_string()
     );
@@ -1030,7 +1030,7 @@ fn on_viewport_change_fires_when_only_the_header_rows_change() {
         tmp.path(),
         r#"(define fires 0)
            (register-hook! 'on-viewport-change (lambda (pane range headers) (set! fires (+ fires 1))))
-           (define-typed-command! "fires" "" (lambda (bid) (log! 'info (number->string fires))))"#,
+           (define-typed-command! "fires" "" (lambda (pane) (log! 'info (number->string fires))))"#,
     );
     let fires = |ed: &mut Editor| -> usize {
         type_cmd(ed, ":fires");

@@ -120,8 +120,8 @@ fn reload_config_repopulates_statusline_text_pushed_from_on_buffer_enter() {
     // This test reloads the same `init.scm` unchanged, unlike every other
     // fixture user, which rewrites it via `write_init` before reloading.
     let fixture = ReloadFixture::new(
-        r#"(register-hook! 'on-buffer-enter (lambda (bid)
-             (set-statusline-text! bid "greeting" "hello")))"#,
+        r#"(register-hook! 'on-buffer-enter (lambda (pane)
+             (set-statusline-text! pane "greeting" "hello")))"#,
     );
     let mut ed = editor_from("-[a]>b\n");
     ed.state.dirs = fixture.dirs();
@@ -391,8 +391,8 @@ fn reload_config_under_no_config_errors() {
 #[test]
 fn reload_config_reapplies_on_language_set_buffer_overrides() {
     let init_scm = r#"(define-language! "rust" '("rs") '() '())
-        (register-hook! 'on-language-set (lambda (bid lang)
-          (when (equal? lang "rust") (set-buffer-option! bid "indent-width" 7))))"#;
+        (register-hook! 'on-language-set (lambda (buffer lang)
+          (when (equal? lang "rust") (set-buffer-option! buffer "indent-width" 7))))"#;
     let fixture = ReloadFixture::new(init_scm);
 
     let file_tmp = tempfile::tempdir().unwrap();
@@ -479,8 +479,8 @@ fn reload_config_does_not_double_fire_buffer_open_for_a_plugin_opened_buffer() {
     std::fs::write(
         plugin_dir.join("plugin.scm"),
         format!(
-            r#"(register-hook! 'on-buffer-open (lambda (bid)
-                 (set-buffer-option! bid "indent-width" (+ 1 (get-buffer-option bid "indent-width")))))
+            r#"(register-hook! 'on-buffer-open (lambda (buffer)
+                 (set-buffer-option! buffer "indent-width" (+ 1 (get-buffer-option buffer "indent-width")))))
                (open-buffer! {companion_str})"#
         ),
     )

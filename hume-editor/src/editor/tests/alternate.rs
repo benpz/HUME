@@ -19,7 +19,7 @@ fn alternate_buffer_none_with_single_buffer() {
 /// toggle back, since B's own touches are now part of that same history.
 #[test]
 fn buffer_goto_alternate_on_a_remote_pane_uses_the_global_history_and_toggles_on_repeat() {
-    use hume_core::PaneHandle;
+    use hume_core::PaneRef;
     use hume_editing::text::BufferText;
     use hume_engine::pipeline::Direction;
 
@@ -58,7 +58,7 @@ fn buffer_goto_alternate_on_a_remote_pane_uses_the_global_history_and_toggles_on
     let ran = live_host!(ed)
         .run_command_sync(
             "buffer-goto-alternate",
-            PaneHandle::with_pane(baz_bid, pid_b),
+            PaneRef::new(baz_bid, pid_b),
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
@@ -82,7 +82,7 @@ fn buffer_goto_alternate_on_a_remote_pane_uses_the_global_history_and_toggles_on
     let ran = live_host!(ed)
         .run_command_sync(
             "buffer-goto-alternate",
-            PaneHandle::with_pane(bar_bid, pid_b),
+            PaneRef::new(bar_bid, pid_b),
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()

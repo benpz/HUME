@@ -105,5 +105,56 @@ pub fn completion_response_items(
     }
 }
 
+/// The fields of a `CompletionItem`, as the protocol spells them.
+const ITEM_FIELDS: [&str; 18] = [
+    "label",
+    "labelDetails",
+    "kind",
+    "detail",
+    "documentation",
+    "deprecated",
+    "preselect",
+    "sortText",
+    "filterText",
+    "insertText",
+    "insertTextFormat",
+    "insertTextMode",
+    "textEdit",
+    "additionalTextEdits",
+    "command",
+    "commitCharacters",
+    "data",
+    "tags",
+];
+
+/// Checks an item a script built by hand, which has no server's drift from
+/// the spec to tolerate: `Err` for a key that is no `CompletionItem` field,
+/// or a value its field's type refuses, naming the key.
+pub fn check_item(item: &serde_json::Value) -> Result<(), String> {
+    use serde::Deserialize;
+
+    let fields = item.as_object().into_iter().flatten();
+    if let Some((key, _)) = fields
+        .clone()
+        .find(|(key, _)| !ITEM_FIELDS.contains(&key.as_str()))
+    {
+        return Err(format!("\"{key}\" is not a CompletionItem field"));
+    }
+    let Err(whole) = lsp_types::CompletionItem::deserialize(item) else {
+        return Ok(());
+    };
+    // The error of the whole item names no key, so each field is decoded
+    // again beside a label to find the one that was refused.
+    for (key, value) in fields {
+        let mut alone = serde_json::Map::new();
+        alone.insert("label".to_owned(), serde_json::Value::String(String::new()));
+        alone.insert(key.clone(), value.clone());
+        if let Err(e) = lsp_types::CompletionItem::deserialize(serde_json::Value::Object(alone)) {
+            return Err(format!("\"{key}\": {e}"));
+        }
+    }
+    Err(whole.to_string())
+}
+
 #[cfg(test)]
 mod tests;

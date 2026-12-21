@@ -16,7 +16,7 @@ fn event_trigger_activates_on_first_fire() {
 
     let (mut ed, _dir) = setup_lazy_editor(
         r#"(declare-plugin! "user/tp" #:events '(on-buffer-save))"#,
-        r#"(register-hook! 'on-buffer-save (lambda (bid) (call! "move-right" (focused-pane))))"#,
+        r#"(register-hook! 'on-buffer-save (lambda (buffer) (call! "move-right" (focused-pane))))"#,
     );
     let id = PluginId::User {
         user: "user".to_string(),
@@ -83,7 +83,7 @@ fn event_trigger_idempotent_on_second_fire() {
 
     let (mut ed, _dir) = setup_lazy_editor(
         r#"(declare-plugin! "user/tp" #:events '(on-buffer-save))"#,
-        r#"(register-hook! 'on-buffer-save (lambda (bid) (call! "move-right" (focused-pane))))"#,
+        r#"(register-hook! 'on-buffer-save (lambda (buffer) (call! "move-right" (focused-pane))))"#,
     );
     let id = PluginId::User {
         user: "user".to_string(),
@@ -167,14 +167,14 @@ fn event_trigger_one_to_many_activates_all() {
     std::fs::create_dir_all(&dir_a).unwrap();
     std::fs::write(
         dir_a.join("plugin.scm"),
-        r#"(register-hook! 'on-buffer-save (lambda (bid) (call! "move-right" (focused-pane))))"#,
+        r#"(register-hook! 'on-buffer-save (lambda (buffer) (call! "move-right" (focused-pane))))"#,
     )
     .unwrap();
     let dir_b = dir.path().join("plugins").join("user").join("tp2");
     std::fs::create_dir_all(&dir_b).unwrap();
     std::fs::write(
         dir_b.join("plugin.scm"),
-        r#"(register-hook! 'on-buffer-save (lambda (bid) (call! "move-right" (focused-pane))))"#,
+        r#"(register-hook! 'on-buffer-save (lambda (buffer) (call! "move-right" (focused-pane))))"#,
     )
     .unwrap();
     let init_path = dir.path().join("init.scm");
@@ -832,7 +832,7 @@ fn plugin_hook_rolled_back_on_failed_activation() {
     let (mut ed, _dir) = setup_lazy_editor(
         r#"(declare-plugin! "user/tp" #:commands '("bar"))
            (define-typed-command! "trigger" "doc" (lambda () (call! "bar")))"#,
-        r#"(register-hook! 'on-buffer-save (lambda (bid) 0)) (error "boom")"#,
+        r#"(register-hook! 'on-buffer-save (lambda (buffer) 0)) (error "boom")"#,
     );
 
     type_cmd(&mut ed, ":trigger");
@@ -1249,7 +1249,7 @@ fn a_handler_of_a_paste_a_plugin_body_asks_for_cannot_register_a_hook() {
         r#"(declare-plugin! "user/tp" #:commands '("tp-go"))
            (register-hook! 'on-paste
              (lambda (pane pasted previous)
-               (register-hook! 'on-buffer-save (lambda (bid) #t))
+               (register-hook! 'on-buffer-save (lambda (buffer) #t))
                "Y"))
            (define-command! "probe" "" (lambda (pane) (call! "tp-go" pane)))"#,
         r#"(paste-text! (focused-pane) "X")

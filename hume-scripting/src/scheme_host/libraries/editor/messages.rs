@@ -1,5 +1,5 @@
 //! The messages and errors group of `(hume editor)`: `error-text`, `log!` and
-//! `command-exists?`, and the report `editor.scm` logs a failure it contains
+//! `name-exists?`, and the report `editor.scm` logs a failure it contains
 //! with.
 
 use hume_core::Severity;
@@ -12,7 +12,7 @@ use crate::scheme_host::{ScriptCtx, convert, decode, report};
 pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[
     HostNative::new("error-text", Arity::Exactly(1), error_text),
     HostNative::new("log!", Arity::AtLeast(2), log),
-    HostNative::new("command-exists?", Arity::Exactly(1), command_exists),
+    HostNative::new("name-exists?", Arity::Exactly(1), name_exists),
 ];
 
 pub(in crate::scheme_host) const PRIVATE: &[HostNative] = &[HostNative::new(
@@ -47,9 +47,9 @@ fn log(ctx: &mut ScriptCtx<'_>, heap: &mut Heap, arguments: &[Value]) -> Result<
     Ok(Value::Unspecified)
 }
 
-/// `(command-exists? name)`: whether `name` is a command a script can
+/// `(name-exists? name)`: whether `name` is a command a script can
 /// `call!` or a name a library of HUME the script can import exports. Nothing is evaluated.
-fn command_exists(
+fn name_exists(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     arguments: &[Value],

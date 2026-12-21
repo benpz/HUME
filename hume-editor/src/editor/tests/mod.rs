@@ -151,12 +151,10 @@ fn editor_from_kitty(input: &str) -> Editor {
     ed
 }
 
-/// `ed`'s focused pane, as the `PaneHandle` a `%call-native!`/builtin call
-/// site (`run_command_sync`, a direct builtin call) now takes in place of a
-/// bare `BufferId`: the test-harness counterpart of what dispatch injects
-/// for a real keypress.
-fn focused_pane(ed: &Editor) -> hume_core::PaneHandle {
-    hume_core::PaneHandle::with_pane(ed.focused_buffer_id(), ed.view.focused_pane())
+/// `ed`'s focused pane paired with the buffer it shows: the pane a test
+/// hands a command or a pane-taking host call, as dispatch does for a key.
+fn focused_pane(ed: &Editor) -> hume_core::PaneRef {
+    hume_core::PaneRef::new(ed.focused_buffer_id(), ed.view.focused_pane())
 }
 
 /// The width of each of `panes` on screen.
@@ -521,7 +519,7 @@ fn pending_calls(
 }
 
 /// `StatusElement::Custom(name)`'s rendered text for the focused buffer:
-/// the render side of `(set-statusline-text! bid name text)`.
+/// the render side of `(set-statusline-text! buffer name text)`.
 fn custom_text(ed: &Editor, name: &str) -> String {
     let colors = crate::statusline::colors::EditorColors::default();
     let statusline = ed.statusline();
@@ -900,7 +898,7 @@ fn open_live_test_picker(ed: &mut Editor) {
 fn completion_source(name: &str, items: &str, extra: &str) -> String {
     format!(
         r#"(register-completion-source! "{name}"
-             (lambda (id bid prefix) (completion-emit! id {items}))
+             (lambda (id pane prefix) (completion-emit! id {items}))
              #:target 'buffer {extra})"#
     )
 }
@@ -914,7 +912,7 @@ fn menu_labels(ed: &Editor) -> Vec<String> {
         .map(|s| {
             s.top(20, &ed.state.config.completion_sources)
                 .iter()
-                .map(|v| v["label"].as_str().unwrap().to_string())
+                .map(|v| v.label.clone())
                 .collect()
         })
         .unwrap_or_default()
@@ -1349,6 +1347,17 @@ fn seek_to_line(ed: &mut Editor, line: usize) {
     set_cursor(ed, head);
 }
 
+/// Parks the focused pane's view on line 0 without moving the cursor, as
+/// no scroll command does: each one carries the cursor along.
+fn park_view_at_top(ed: &mut Editor) {
+    let pid = ed.view.focused_pane();
+    ed.pane_viewport_mut(pid)
+        .seed_top_for_test(hume_engine::display_lines::DisplayLinePos::new(
+            hume_rope::line::ContentLine::new(0),
+            0,
+        ));
+}
+
 /// `name`'s already-interned `ScopeId`. Panics if a setter hasn't interned
 /// it yet, so a test asserting against the wrong scope name fails loudly
 /// here rather than passing on a coincidental default.
@@ -1464,7 +1473,7 @@ fn vsplit_focused(ed: &mut Editor) -> PaneId {
 /// never reused, as opposed to the reused-slot case, which needs its own,
 /// different setup.
 pub(super) fn close_pane_leaving_slot_vacant(ed: &mut Editor) -> (PaneId, BufferId) {
-    use hume_core::PaneHandle;
+    use hume_core::PaneRef;
 
     let pid_a = ed.view.focused_pane();
     let bid = ed.focused_buffer_id();
@@ -1475,7 +1484,7 @@ pub(super) fn close_pane_leaving_slot_vacant(ed: &mut Editor) -> (PaneId, Buffer
     live_host!(ed)
         .run_command_sync(
             "pane-close",
-            PaneHandle::with_pane(bid, pid_a),
+            PaneRef::new(bid, pid_a),
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()
@@ -2047,7 +2056,7 @@ fn bind_insert_key(ed: &mut Editor, tmp: &std::path::Path, key: &str, body: &str
 
 /// Runs `body` as a script command; the command moves the cursor iff `body`'s
 /// own assertion (embedded in the Scheme source) held. `body` may reference
-/// `bid`, the buffer the probe command was dispatched against.
+/// `pane`, the pane the probe command was dispatched through.
 fn run_probe(
     ed: &mut Editor,
     host: hume_scripting::SchemeHost,
@@ -2055,7 +2064,7 @@ fn run_probe(
     body: &str,
 ) -> bool {
     let source = format!(
-        r#"(define-typed-command! "probe" "" (lambda (bid) (when (begin {body}) (call! "move-right" bid))))"#
+        r#"(define-typed-command! "probe" "" (lambda (pane) (when (begin {body}) (call! "move-right" pane))))"#
     );
     install_source(ed, host, &source, tmp);
     let before = state(ed);
@@ -2067,10 +2076,10 @@ fn run_probe(
 /// logs `expr`'s value via `log! 'info`, dispatches it, and returns the
 /// resulting status message, for a test that wants one Scheme
 /// expression's value read back, not a boolean signal. `expr` may
-/// reference `bid`, the buffer the check command was dispatched against.
+/// reference `pane`, the pane the check command was dispatched through.
 fn log_probe(ed: &mut Editor, tmp: &std::path::Path, expr: &str) -> String {
     let source =
-        format!(r#"(define-typed-command! "check" "" (lambda (bid) (log! 'info {expr})))"#);
+        format!(r#"(define-typed-command! "check" "" (lambda (pane) (log! 'info {expr})))"#);
     run(ed, tmp, &source);
     type_cmd(ed, ":check");
     ed.state.status_msg.text().unwrap().to_owned()
@@ -2244,14 +2253,12 @@ mod bracket_match_highlight;
 mod bracketed_paste;
 mod buffer;
 mod buffer_search_script;
-mod buffer_selections;
 mod buffer_store;
 mod buffer_text_script;
 mod builtin_pane_needs;
 mod busy_buffer;
 mod callback_arity;
 mod command_arg;
-mod command_exists;
 mod command_keymap;
 mod command_mode;
 mod commands;
@@ -2303,6 +2310,7 @@ mod macros;
 mod messages;
 mod mouse;
 mod multi_pane;
+mod name_exists;
 mod native_call_targeting;
 mod object_jump_align;
 mod on_paste;
@@ -2310,6 +2318,7 @@ mod page_scroll;
 mod painted_highlights;
 mod pane_focus;
 mod pane_script;
+mod pane_selections;
 mod pane_sync;
 mod paste;
 mod paste_text;

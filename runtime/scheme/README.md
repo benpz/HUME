@@ -36,9 +36,10 @@ compiled into HUME, which need no file here.
 `(hume prelude)`, `(hume shells)` and `(hume grammars)`. A file starts with its `(import …)`,
 then an `(export …)` of the names `init.scm` and plugins may use, and holds its definitions in
 one `(begin …)`. A name a file defines and does not export stays the library's own. Loading a
-library runs its body once, and from then on `init.scm` and every plugin find the library
-imported. `languages.scm` is no library: its forms run in an environment HUME's runtime scripts
-share, and it defines nothing.
+library runs its body once. From then on `init.scm` and every plugin find `(hume prelude)`
+imported, and import `(hume shells)` and `(hume grammars)` by name: `LIBRARIES` marks those two
+`on_request`, as it does `(hume install)`. `languages.scm` is no library: its forms run in an
+environment HUME's runtime scripts share, and it defines nothing.
 
 Each file is read from the runtime directory. A missing runtime directory is reported as a
 warning each time the configuration loads, since the `core:*` plugins live there too; a missing file is skipped

@@ -21,23 +21,20 @@ impl<'a> CommandReads for EditorHostImpl<'a> {
         self.state.config.registry.script_proc(name)
     }
 
-    /// The plugin owning `name`'s `Lazy` stub, of any kind.
-    /// See [`crate::editor::registry::CommandRegistry::lazy_owner`].
-    fn lazy_command_owner(&self, name: &str) -> Option<hume_scripting::attribution::EntryId> {
-        self.state.config.registry.lazy_owner(name).cloned()
-    }
-
     fn call_target(&self, name: &str) -> Result<CallTarget, String> {
         let registry = &self.state.config.registry;
         if let Some(function) = registry.get_function(name) {
             return Ok(match function {
-                ScriptFunction::Defined { body, .. } => CallTarget::Script(body.proc.clone()),
+                ScriptFunction::Defined { body, .. } => CallTarget::Function(body.proc.clone()),
                 ScriptFunction::Lazy { plugin, .. } => CallTarget::Lazy(plugin.clone()),
             });
         }
         Ok(match registry.callable_by_script(name)? {
             MappableCommand::Native(_) => CallTarget::Native,
-            MappableCommand::ScriptBacked(cmd) => CallTarget::Script(cmd.body.proc.clone()),
+            MappableCommand::ScriptBacked(cmd) => CallTarget::Command {
+                proc: cmd.body.proc.clone(),
+                params: cmd.body.params,
+            },
             MappableCommand::Lazy { plugin, .. } => CallTarget::Lazy(plugin.clone()),
         })
     }
@@ -175,7 +172,7 @@ impl<'a> CommandDispatch for EditorHostImpl<'a> {
     fn run_command_sync(
         &mut self,
         name: &str,
-        pane: hume_core::PaneHandle,
+        pane: hume_core::PaneRef,
         hume_scripting::host::NativeCall {
             count,
             extend,
@@ -183,16 +180,17 @@ impl<'a> CommandDispatch for EditorHostImpl<'a> {
             arg,
         }: hume_scripting::host::NativeCall,
     ) -> Result<bool, String> {
-        let cmd = self.state.config.registry.callable_by_script(name)?.clone();
-        let MappableCommand::Native(cmd) = cmd else {
+        let MappableCommand::Native(cmd) = self.state.config.registry.callable_by_script(name)?
+        else {
             return Err(format!(
                 "{name} is not a native command; use call! instead of call-native!"
             ));
         };
-        // `count` came from `parse_native_args`, which decodes a script-side
-        // count of 0 to `Count::UNTYPED`, the script's way of asking for "as if no
-        // count was typed" (move-down/move-up read this as visual-line
-        // movement instead of buffer-line movement).
+        let cmd = cmd.clone();
+        // A `call!` that names no count, or a count of 0, arrives as
+        // `Count::UNTYPED`: "as if no count was typed", which
+        // move-down/move-up read as visual-line movement instead of
+        // buffer-line movement.
         let ctx = crate::editor::dispatch::CmdCtx {
             count,
             register,

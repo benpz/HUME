@@ -634,13 +634,13 @@ impl BufferSession {
         &self,
         n: usize,
         sources: &SourceRegistry,
-    ) -> Vec<serde_json::Value> {
+    ) -> Vec<hume_scripting::host::RankedCompletion> {
         self.core.top(n, sources)
     }
 
     /// Row content for the candidates at `range` in ranked order: the only
     /// way rows leave this session, and `range` is `menu_window`'s own
-    /// window (`hume_ui::popup`), so a frame formats at most `MAX_MENU_ROWS`
+    /// window (`hume_ui::menu`), so a frame formats at most `MAX_MENU_ROWS`
     /// rows and never the whole ranked list. `with_detail` as
     /// [`CompletionItem::menu_row`] takes it.
     pub(in crate::editor) fn rows_in(

@@ -367,7 +367,7 @@ fn a_non_repeatable_insert_bindings_prompt_ends_the_change() {
 fn dot_repeats_a_commands_menu_choice() {
     let mut ed = record_rd(
         r#"(show-menu! pane (list (cons "one" #\o) (cons "two" #\t))
-             (lambda (c) (when c (call! "replace" pane c))))"#,
+             (lambda (c token) (when c (call! "replace" pane c))))"#,
         &[key('j'), key_enter()],
     );
     assert_eq!(ed.doc().text().to_string(), "tello\nworld\n");
@@ -385,7 +385,7 @@ fn dot_repeats_a_styled_menu_choice_by_its_text() {
                                  (cons (hashmap (make-default-comparator) 'text "two" 'spans
                                              (list (hashmap (make-default-comparator) 'start-char 0 'end-char 1 'scope "keyword")))
                                        #\t))
-             (lambda (c) (when c (call! "replace" pane c))))"#,
+             (lambda (c token) (when c (call! "replace" pane c))))"#,
         &[key('j'), key_enter()],
     );
     assert_eq!(ed.doc().text().to_string(), "tello\nworld\n");
@@ -395,18 +395,75 @@ fn dot_repeats_a_styled_menu_choice_by_its_text() {
     assert_eq!(ed.doc().text().to_string(), "tello\ntorld\n");
 }
 
-/// A menu `close-menu!` closed before it was answered: `.` opens nothing
-/// for it and runs no callback, and the rest of the command repeats.
+/// A menu its own command closed with `close-menu!` is dismissed: its
+/// callback hears `#f` after the command's body, and `.` hands it `#f`
+/// again without opening a menu.
 #[test]
-fn dot_replays_a_menu_closed_unanswered_as_nothing() {
+fn dot_replays_a_menu_its_command_closed_as_dismissed() {
     let mut ed = record_rd(
         r#"(let ((tok (show-menu! pane (list (cons "one" 'one))
-                        (lambda (c) (call! "replace" pane #\x)))))
+                        (lambda (c token) (unless c (call! "replace" pane #\x))))))
              (close-menu! tok)
              (call! "delete" pane))"#,
         &[],
     );
-    assert_eq!(ed.doc().text().to_string(), "ello\nworld\n");
+    assert_eq!(ed.doc().text().to_string(), "xllo\nworld\n");
+    assert!(
+        matches!(
+            ed.state.last_action().map(|a| a.answers.as_slice()),
+            Some([Answer::Menu(None)])
+        ),
+        "got: {:?}",
+        ed.state.last_action()
+    );
+    ed.feed_key(key('.'));
+    ed.settle();
+    assert!(ed.state.input.menu().is_none(), "`.` must not open a menu");
+    assert_eq!(ed.doc().text().to_string(), "xllo\nxrld\n");
+}
+
+/// A menu's callback gets the menu's token live. `.` opens no menu, so it
+/// hands the callback `#f` in the token's place.
+#[test]
+fn dot_hands_a_menu_callback_false_for_its_token() {
+    let mut ed = record_rd(
+        r#"(let ((tok #f))
+             (set! tok (show-menu! pane (list (cons "one" #\o) (cons "two" #\t))
+               (lambda (c token)
+                 (log! 'warning (cond ((not token) "no token")
+                                      ((equal? token tok) "own token")
+                                      (else "another token")))
+                 (when c (call! "replace" pane c))))))"#,
+        &[key('j'), key_enter()],
+    );
+    assert_eq!(ed.doc().text().to_string(), "tello\nworld\n");
+    assert_eq!(warning_log(&ed), ["own token"]);
+
+    ed.feed_key(key('.'));
+    ed.settle();
+    assert_eq!(ed.doc().text().to_string(), "tello\ntorld\n");
+    assert_eq!(warning_log(&ed), ["own token", "no token"]);
+}
+
+/// A reload drops a menu still open from a repeatable command without
+/// calling it back, so the change records that input unanswered: `.` repeats
+/// the rest of the command, opening no menu and running no callback.
+#[test]
+fn dot_replays_an_unanswered_input_as_nothing() {
+    const RD: &str = r#"(define-command! "rd" ""
+         (lambda (pane)
+           (call! "delete" pane)
+           (show-menu! pane (list (cons "one" 'one))
+             (lambda (c token) (call! "replace" pane #\x))))
+         #:repeatable #t)"#;
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ed = editor_from("-[h]>ello\nworld\n");
+    run(&mut ed, tmp.path(), RD);
+    ed.execute_keymap_command("rd", Count::typed(1), false);
+    ed.settle();
+    assert!(ed.state.input.menu().is_some(), "sanity: menu open");
+    ed.reset_config_state();
+    run(&mut ed, tmp.path(), RD);
     assert!(
         matches!(
             ed.state.last_action().map(|a| a.answers.as_slice()),
@@ -415,10 +472,16 @@ fn dot_replays_a_menu_closed_unanswered_as_nothing() {
         "got: {:?}",
         ed.state.last_action()
     );
+    assert_eq!(ed.doc().text().to_string(), "ello\nworld\n");
+
+    ed.feed_key(key('j'));
+    ed.feed_key(key('g'));
+    ed.feed_key(key('h'));
     ed.feed_key(key('.'));
     ed.settle();
-    assert!(ed.state.input.menu().is_none(), "`.` must not open a menu");
     assert_eq!(ed.doc().text().to_string(), "ello\norld\n");
+    assert!(ed.state.input.menu().is_none(), "`.` must not open a menu");
+    assert_eq!(status(&ed), "");
 }
 
 /// A drawer is not an input of the command that opened it: picking a row
@@ -457,7 +520,7 @@ fn dot_refuses_a_menu_choice_missing_from_the_rerun_menu() {
            (define-command! "rd" ""
              (lambda (pane)
                (show-menu! pane items
-                 (lambda (c) (when c (call! "replace" pane #\t))))
+                 (lambda (c token) (when c (call! "replace" pane #\t))))
                (set! items (list (cons "three" 'three))))
              #:repeatable #t)"#,
     );
@@ -483,7 +546,7 @@ fn dot_refuses_a_menu_choice_missing_from_the_rerun_menu() {
 fn dot_repeats_the_second_of_two_menu_items_with_the_same_text() {
     let mut ed = record_rd(
         r#"(show-menu! pane (list (cons "dup" #\a) (cons "dup" #\b))
-             (lambda (c) (when c (call! "replace" pane c))))"#,
+             (lambda (c token) (when c (call! "replace" pane c))))"#,
         &[key('j'), key_enter()],
     );
     assert_eq!(ed.doc().text().to_string(), "bello\nworld\n");

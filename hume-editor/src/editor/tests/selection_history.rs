@@ -558,7 +558,7 @@ fn extending_then_copying_in_a_script_keeps_the_selection_it_started_from() {
     attach_script(
         &mut ed,
         r#"(define-command! "grow-and-copy" "" (lambda (pane)
-             (call! "move-right" pane 1 #t)
+             (call! "move-right" pane #:count 1 #:extend #t)
              (call! "copy-selection-on-next-line" pane)))"#,
     );
     press(&mut ed, "x");

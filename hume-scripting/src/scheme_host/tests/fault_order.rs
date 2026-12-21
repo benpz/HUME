@@ -50,8 +50,8 @@ const ENTRIES: &[(&str, &[Argument])] = &[
     ("buffer-line-count", &[PANE]),
     ("buffer-char-count", &[PANE]),
     ("buffer-lines", &[PANE, ("#:range #f", Some("#:range 101"))]),
-    ("buffer-cursor-line", &[PANE]),
-    ("buffer-selections", &[PANE]),
+    ("pane-cursor-line", &[PANE]),
+    ("pane-selections", &[PANE]),
     ("char-offset->line", &[PANE, ("0", Some("\"x\""))]),
     ("line->char-offset", &[PANE, ("0", Some("\"x\""))]),
     (
@@ -263,7 +263,7 @@ const ENTRIES: &[(&str, &[Argument])] = &[
         &[
             PANE,
             ("(list (cons \"a\" 'a))", Some("101")),
-            ("(lambda (i) i)", Some("102")),
+            ("(lambda (i t) i)", Some("102")),
         ],
     ),
     (

@@ -47,7 +47,7 @@ pub use commands::{
 };
 pub use completion::{
     CompletionHost, CompletionReads, CompletionSourceTarget, CompletionWrites, EmittedWord,
-    PendingCompletionSource, PendingTarget,
+    PendingCompletionSource, PendingTarget, RankedCompletion,
 };
 pub use cursor::{CursorHost, SelectionInfo};
 pub use decorations::{

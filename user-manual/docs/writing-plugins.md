@@ -15,6 +15,52 @@ A plugin is a directory with a `plugin.scm`, the entry point HUME loads. An opti
 
 This registers `:hello`, typed at the `:` prompt.
 
+## Trying your plugin
+
+A plugin named `you/hello` is the directory `plugins/you/hello/` in HUME's data directory, by default `~/.local/share/hume/` on macOS and Linux (see [File locations](configuration.md#file-locations)). A plugin installed from GitHub lands in the same place, so one you write there loads like any other:
+
+1. Create `plugins/you/hello/` in the data directory, and save the code above in it as `plugin.scm`. The name has two parts with one `/` between them: yours, then the plugin's.
+2. Add `(load-plugin! "you/hello")` to your `init.scm`.
+3. Run `:reload-config`. `:hello` now prints the greeting.
+4. After each change to the plugin's files, run `:reload-config` again.
+5. When something is wrong, `:plugin-status` shows whether the plugin loaded or failed, and `:messages` has the error with its file and line.
+
+To try a few lines before making a directory for them, write them in `init.scm`: the same code runs there.
+
+With [PLUM](core-plugins/plum.md) loaded, its commands see the directory too:
+
+- `:plum-cleanup-plugins` deletes every plugin directory that `init.scm` doesn't name, so keep the `load-plugin!` line while you work on the plugin.
+- `:plum-update-plugins` runs `git` in every plugin directory. It reports an error for one that is not a git clone and leaves its files as they are. In one that is your own clone, it checks out the latest commit of `origin`'s default branch, or the `#:ref` you pinned, as a detached HEAD.
+- `:plum-install-plugins` leaves a directory that is already there alone.
+
+Published as the GitHub repository `you/hello`, the plugin installs for anyone with the same `load-plugin!` line and `:plum-install-plugins`.
+
+## What every page assumes
+
+### The plugin body
+
+The code at the top level of a plugin's files is its *body*. It runs once, when the plugin loads, and registers what the plugin offers: commands, hooks, key bindings, completion sources. The procedures it registers run later, when a key, an event or a callback calls them.
+
+### Buffer and pane values
+
+Almost every editor function takes a buffer or a pane first, as one of two opaque values:
+
+- A *pane value*, written `pane` in these pages, names a pane and the buffer it shows. A command gets one as its first argument, and `(focused-pane)` returns one.
+- A *buffer value*, written `buffer`, names a buffer. Most hooks hand their handler one, since a buffer can change while no pane shows it.
+
+A call that reads or changes a buffer, such as `buffer-text`, takes either: a pane value stands for its buffer. A call that acts through a pane, such as opening a picker, takes a pane value only.
+
+Pass on the value you were given rather than asking for the focused pane: a hook can fire for a buffer that isn't focused.
+
+[Buffer and pane values](reference/plugin-api.md#buffer-and-pane-values) in the Plugin API has the full rules.
+
+### Where a call may run
+
+- **Registrations** belong in the body, or at the top level of `init.scm`: `define-command!`, `define-typed-command!`, `define-function!`, `register-hook!`, `register-completion-source!`, and `bind-key!` without `#:keymap`. They raise inside a command, a hook or a callback.
+- **Calls that read or change a buffer, a pane, a selection or a widget such as a picker** raise at the top level of `init.scm` and in the body of a plugin loaded at startup, since nothing is on screen then. Make them from a command, a hook or a callback.
+
+[Where a call may run](reference/plugin-api.md#where-a-call-may-run) lists every case.
+
 ## Topics
 
 - [Commands](writing-plugins/commands.md): defining commands, running other commands, registers and dot-repeat

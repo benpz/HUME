@@ -34,6 +34,7 @@ fn declare_entry_for(host: &mut SchemeHost, languages: &[&str]) {
             .iter()
             .map(|language| (*language).to_owned())
             .collect(),
+        Vec::new(),
     );
 }
 
@@ -45,11 +46,50 @@ fn pane_is_true_for_a_pane_value_and_for_nothing_else() {
         &mut host,
         &mut editor,
         r#"(and (eq? (pane? (open-pane)) #t)
-                (eq? (pane? (car (buffers))) #t)
-                (eq? (pane? (buffer-key (open-pane))) #f)
+                (eq? (pane? (car (buffers))) #f)
+                (eq? (pane? (pane-buffer (open-pane))) #f)
                 (eq? (pane? 1) #f)
                 (eq? (pane? #f) #f))"#,
     );
+}
+
+#[test]
+fn buffer_is_true_for_a_buffer_value_and_for_nothing_else() {
+    let mut host = editor_host();
+    let mut editor = RecordingHost::new();
+    holds_on(
+        &mut host,
+        &mut editor,
+        r#"(and (eq? (buffer? (car (buffers))) #t)
+                (eq? (buffer? (pane-buffer (open-pane))) #t)
+                (eq? (buffer? (open-pane)) #f)
+                (eq? (buffer? 1) #f)
+                (eq? (buffer? #f) #f))"#,
+    );
+}
+
+#[test]
+fn a_buffer_parameter_takes_a_pane_value_and_a_pane_parameter_refuses_a_buffer_value() {
+    let mut host = editor_host();
+    let mut editor = RecordingHost::new();
+    holds_on(
+        &mut host,
+        &mut editor,
+        r#"(and (equal? (buffer-name (open-pane)) "*scratch*")
+                (equal? (buffer-name (car (buffers))) "*scratch*")
+                (equal? (buffer-name (pane-buffer (open-pane))) "*scratch*"))"#,
+    );
+    for call in [
+        "(pane-cursor-line (car (buffers)))",
+        "(pane-live? (car (buffers)))",
+        r#"(show-popup! (car (buffers)) "text")"#,
+    ] {
+        let text = refusal_on(&mut host, &mut editor, call);
+        assert!(
+            text.starts_with("pane: expected a pane #<buffer "),
+            "{call}: {text}"
+        );
+    }
 }
 
 #[test]
@@ -85,19 +125,19 @@ fn a_selection_reader_refuses_what_is_no_entry() {
         ("(selection-head 5)", "sel: expected a proper list 5"),
         (
             "(selection-start-char '(1 2 3))",
-            "sel: expected a buffer-selections entry (anchor head start end primary?) (1 2 3)",
+            "sel: expected a pane-selections entry (anchor head start end primary?) (1 2 3)",
         ),
         (
             "(selection-end-char '(1 2 3 4 #t 6))",
-            "sel: expected a buffer-selections entry (anchor head start end primary?) (1 2 3 4 #t 6)",
+            "sel: expected a pane-selections entry (anchor head start end primary?) (1 2 3 4 #t 6)",
         ),
         (
             "(selection-primary? '(1 2 -3 4 #t))",
-            "sel: expected a buffer-selections entry (anchor head start end primary?) (1 2 -3 4 #t)",
+            "sel: expected a pane-selections entry (anchor head start end primary?) (1 2 -3 4 #t)",
         ),
         (
             "(selection-anchor '(1 2 3 4 1))",
-            "sel: expected a buffer-selections entry (anchor head start end primary?) (1 2 3 4 1)",
+            "sel: expected a pane-selections entry (anchor head start end primary?) (1 2 3 4 1)",
         ),
     ] {
         assert_eq!(refusal_on(&mut host, &mut editor, call), text, "{call}");
@@ -105,7 +145,7 @@ fn a_selection_reader_refuses_what_is_no_entry() {
 }
 
 #[test]
-fn buffer_selections_lists_the_entries_the_readers_read() {
+fn pane_selections_lists_the_entries_the_readers_read() {
     let mut host = editor_host();
     let mut editor = RecordingHost::new();
     editor.selections = vec![
@@ -127,7 +167,7 @@ fn buffer_selections_lists_the_entries_the_readers_read() {
     holds_on(
         &mut host,
         &mut editor,
-        r#"(let ((sels (buffer-selections (open-pane))))
+        r#"(let ((sels (pane-selections (open-pane))))
              (and (equal? sels '((9 3 3 10 #t) (12 12 12 13 #f)))
                   (equal? (map selection-head sels) '(3 12))
                   (equal? (map selection-primary? sels) '(#t #f))))"#,
@@ -163,7 +203,7 @@ fn a_call_is_refused_for_a_pane_that_is_not_shown_where_it_acts_through_the_pane
     run_on(
         &mut host,
         &mut editor,
-        "(import (hume text)) (define p (car (buffers)))",
+        "(import (hume text)) (define p (stale-pane))",
     );
     let calls = pane_calls_needing_a_shown_pane();
     assert!(!calls.is_empty());
@@ -172,6 +212,26 @@ fn a_call_is_refused_for_a_pane_that_is_not_shown_where_it_acts_through_the_pane
             refusal_on(&mut host, &mut editor, call),
             "the pane does not show the buffer",
             "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_call_that_acts_through_a_pane_refuses_a_buffer_value() {
+    let mut host = editor_host();
+    let mut editor = RecordingHost::new();
+    run_on(
+        &mut host,
+        &mut editor,
+        "(import (hume text)) (define p (car (buffers)))",
+    );
+    let calls = pane_calls_needing_a_shown_pane();
+    assert!(!calls.is_empty());
+    for (name, call) in calls {
+        let text = refusal_on(&mut host, &mut editor, call);
+        assert!(
+            text.starts_with("pane: expected a pane #<buffer "),
+            "{name}: {text}"
         );
     }
 }
@@ -238,7 +298,7 @@ fn buffers_and_panes_list_what_the_caller_sees_in_open_order() {
         &mut editor,
         r#"(and (equal? (map buffer-name (buffers)) '("*scratch*" "lib.rs"))
                 (equal? (map buffer-name (panes)) '("*scratch*" "*scratch*" "lib.rs"))
-                (equal? (map pane? (buffers)) '(#t #t)))"#,
+                (equal? (map buffer? (buffers)) '(#t #t)))"#,
     );
     declare_entry_for(&mut host, &["rust"]);
     holds_on(
@@ -267,7 +327,7 @@ fn buffer_panes_lists_the_panes_of_the_buffer_focused_first() {
 }
 
 #[test]
-fn the_buffer_key_of_two_panes_of_one_buffer_is_equal() {
+fn the_buffer_of_two_panes_of_one_buffer_is_equal() {
     let mut host = editor_host();
     let mut editor = editor_with_two_buffers();
     holds_on(
@@ -275,25 +335,37 @@ fn the_buffer_key_of_two_panes_of_one_buffer_is_equal() {
         &mut editor,
         r#"(let ((all (panes)))
              (and (eq? (equal? (car all) (cadr all)) #f)
-                  (equal? (buffer-key (car all)) (buffer-key (cadr all)))
-                  (eq? (equal? (buffer-key (car all)) (buffer-key (list-ref all 2))) #f)
-                  (equal? (buffer-key (car all)) (buffer-key (car (buffers))))))"#,
+                  (equal? (pane-buffer (car all)) (pane-buffer (cadr all)))
+                  (eq? (equal? (pane-buffer (car all)) (pane-buffer (list-ref all 2))) #f)
+                  (equal? (pane-buffer (car all)) (car (buffers)))))"#,
     );
 }
 
 #[test]
-fn the_buffer_key_of_a_pane_of_a_closed_buffer_is_made_and_is_no_pane() {
+fn pane_buffer_answers_a_buffer_value_with_itself() {
+    let mut host = editor_host();
+    let mut editor = editor_with_two_buffers();
+    holds_on(
+        &mut host,
+        &mut editor,
+        r#"(let ((lib (cadr (buffers))))
+             (and (equal? (pane-buffer lib) lib)
+                  (eq? (buffer? (pane-buffer lib)) #t)))"#,
+    );
+}
+
+#[test]
+fn the_buffer_of_a_pane_of_a_closed_buffer_is_made() {
     let mut host = editor_host();
     let mut editor = RecordingHost::new();
     holds_on(
         &mut host,
         &mut editor,
-        r#"(and (eq? (pane? (buffer-key (closed-pane))) #f)
-                (equal? (buffer-key (closed-pane)) (buffer-key (closed-pane))))"#,
+        "(equal? (pane-buffer (closed-pane)) (pane-buffer (closed-pane)))",
     );
     assert_eq!(
-        refusal_on(&mut host, &mut editor, "(buffer-key 1)"),
-        "pane: expected a pane 1"
+        refusal_on(&mut host, &mut editor, "(pane-buffer 1)"),
+        "pane: expected a buffer or a pane 1"
     );
 }
 
@@ -376,12 +448,12 @@ fn buffer_live_and_pane_live_answer_for_a_closed_buffer_and_never_raise() {
         r#"(and (eq? (buffer-live? (open-pane)) #t)
                 (eq? (pane-live? (open-pane)) #t)
                 (eq? (buffer-live? (car (buffers))) #t)
-                (eq? (pane-live? (car (buffers))) #f)
                 (eq? (buffer-live? (closed-pane)) #f)
+                (eq? (buffer-live? (pane-buffer (closed-pane))) #f)
                 (eq? (pane-live? (closed-pane)) #f))"#,
     );
     assert_eq!(
         refusal_on(&mut host, &mut editor, "(buffer-live? 1)"),
-        "pane: expected a pane 1"
+        "buffer: expected a buffer or a pane 1"
     );
 }

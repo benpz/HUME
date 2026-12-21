@@ -7,15 +7,29 @@ Every command in this manual is one of two kinds, each reachable only its own wa
 - **Typed commands**: everything on this page. Reached only from the `:` prompt. Each takes a text argument, a `!`, both or neither, as its entry shows, and refuses one it doesn't take.
 - **Editor commands**: everything in the [Editor Commands](editor-commands.md) reference. Reached only from a key or a plugin (including your `init.scm`), never by name at the `:` prompt.
 
-Most typed commands have a short alias; the tables list both. Command names ignore case.
-
-A name ends at the first character that is not a letter, digit, `-` or `_`, so put a space before an argument: `:e 1.txt`, not `:e1.txt`. `:b2` is the one exception: `:b` followed only by digits switches to that buffer.
-
-As you type a command name, a menu above the prompt lists the commands it could be, each with its aliases and a one-line description. An alias counts only when typed in full: `:ls` lists `list-buffers`. Once the name is followed by a space or a `!`, the menu gives way to that command's help: how to type it, what it does and its aliases. In that help, `[!]` means the command takes a `!`, square brackets mark an optional argument, and `|` separates alternatives: `:write[!] [<path>]`, `:edit [<path>] | :edit!`.
-
-Press `Tab` at any point to complete names and, where it makes sense, arguments. On a command name whose matches the menu already lists, the first `Tab` fills in the first of them, and each further `Tab` the next. Elsewhere, when several candidates match, the first `Tab` completes the text they share and opens the candidate list; another `Tab` picks the first candidate and `Shift-Tab` the last. `:set global command-completion=first-candidate` makes that first `Tab` fill in the first candidate at once instead.
-
 For running HUME from a shell instead, see [Command-line Flags](../cli.md).
+
+## The prompt
+
+### Names
+
+- Most typed commands have a short alias; the tables list both.
+- Command names ignore case.
+- A name ends at the first character that is not a letter, digit, `-` or `_`, so put a space before an argument: `:e 1.txt`, not `:e1.txt`.
+- `:b2` is the one exception: `:b` followed only by digits switches to that buffer.
+
+### The menu above the prompt
+
+- As you type a command name, a menu above the prompt lists the commands it could be, each with its aliases and a one-line description. An alias counts only when typed in full: `:ls` lists `list-buffers`.
+- Once the name is followed by a space or a `!`, the menu gives way to that command's help: how to type it, what it does and its aliases.
+- In that help, `[!]` means the command takes a `!`, square brackets mark an optional argument, and `|` separates alternatives: `:write[!] [<path>]`, `:edit [<path>] | :edit!`.
+
+### Completion
+
+- `Tab` completes names and, where it makes sense, arguments.
+- On a command name whose matches the menu already lists, the first `Tab` fills in the first of them, and each further `Tab` the next.
+- Elsewhere, when several candidates match, the first `Tab` completes the text they share and opens the candidate list. Another `Tab` picks the first candidate and `Shift-Tab` the last.
+- `:set global command-completion=first-candidate` makes that first `Tab` fill in the first candidate at once instead.
 
 ## Quitting and saving
 
@@ -25,8 +39,8 @@ For running HUME from a shell instead, see [Command-line Flags](../cli.md).
 | `:q!` | Same, discarding unsaved changes |
 | `:qa`, `:quit-all` | Quit everything. Refuses if any buffer has unsaved changes, and shows the first one: in a pane or tab already showing it, or else in the focused pane |
 | `:qa!` | Quit everything, discarding unsaved changes |
-| `:w`, `:write` | Save |
-| `:w <path>` | Save as |
+| `:w`, `:write` | Save the current buffer to disk |
+| `:w <path>` | Save the current buffer under a different name/path |
 | `:w!` | Save, retrying with a permission change if the first attempt is refused; also overwrites a file changed on disk since it was last read or saved |
 | `:wa`, `:write-all` | Save every modified buffer, skipping read-only ones |
 | `:wa!` | Save every modified buffer as `:w!` does, including those whose file changed on disk |

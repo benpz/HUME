@@ -88,21 +88,19 @@ pub use comment::{
 pub use completion::{AnswerEnd, FirstTab, MatchKind, NamedPrefix};
 #[cfg(any(test, feature = "test-util"))]
 pub use ids::fresh_ids;
-pub use ids::{BufferId, HostToken, PaneHandle, PaneId};
+pub use ids::{BufferId, BufferTarget, HostToken, PaneId, PaneRef};
 pub use keymap::BindMode;
 pub use language::{
-    BufferLanguageTie, FileExtension, FileGlob, GrammarSource, InvalidExtension,
-    InvalidShebangInterpreter, LanguageField, LanguageFields, LanguageIdentity, OptionalQuery,
-    QueryFile, QueryFiles, ShebangInterpreter,
+    FileExtension, FileGlob, GrammarSource, InvalidExtension, InvalidShebangInterpreter,
+    LanguageField, LanguageFields, LanguageIdentity, OptionalQuery, QueryFile, QueryFiles,
+    ShebangInterpreter,
 };
 pub use lsp::{
     FeatureFilter, InvalidServerName, LanguageLists, ListEntry, ListTier, LspFeature,
-    LspFeatureSet, LspServerConfig, ServerName, ServerRegistrationTie,
+    LspFeatureSet, LspServerConfig, ServerName,
 };
 pub use non_empty::NonEmpty;
-pub use origin::{
-    ByOrigin, Claim, ConfigOrigin, FirstWins, LaterWins, Ranked, TiePolicy, WriteOutcome, Written,
-};
+pub use origin::{ByOrigin, Claim, ConfigOrigin, Ranked, WriteOutcome, Written, shadowed_message};
 pub use os_wait::OsWait;
 pub use picker::TruncateEnd;
 pub use popup::PopupLayout;

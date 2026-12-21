@@ -92,7 +92,7 @@ definitions:
 (call! "git-diff/render-diff" pane "my-source" hunks)
 ```
 
-`hunks` is the `'hunks` list `diff-buffer-lines` and `buffer-revision-diff` return.
+`hunks` is the list `diff-buffer-lines` and `buffer-revision-diff` return.
 Each call replaces everything that `source` drew for the buffer, so an empty list draws
 nothing. Signs are not part of it.
 

@@ -23,7 +23,8 @@ The file holds, in order:
 - **The registry**: `register-shell-dialect!` and the list it fills. A dialect is found by the
   file name of the `shell` program, its directory, case and `.exe` aside. The dialect registered
   last wins, so `init.scm` and plugins, which run after `shells.scm`, replace a shipped one by
-  registering the same name or claiming the same program.
+  registering the same name or claiming the same program. A script imports `(hume shells)` by
+  name before it calls `register-shell-dialect!` or a shipped dialect's procedures.
 - **Shared scanning**: `%shell-scan` walks the line once with a dialect's `%shell-rules` (its
   escape character and the quotes it works inside, its quotes, operators, the operators and
   keywords after which a program name follows, its directory separators, whether `~` names the

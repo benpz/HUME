@@ -10,7 +10,7 @@ use hume_editing::hunk::{ChangeHunk, LineSpan, WordSpans};
 use hume_rope::offset::{CharOffset, ExclusiveRange};
 use hume_scheme::{Heap, Value};
 
-use crate::ids::ScriptPane;
+use crate::ids::{ScriptBuffer, ScriptPane};
 use crate::json::{Crossing, cross_root};
 use crate::procedures::shapes::{
     END_CHAR, END_CHAR_COL, END_LINE, START_CHAR, START_CHAR_COL, START_LINE,
@@ -61,13 +61,13 @@ pub(super) fn script_value(heap: &mut Heap, value: ScriptValue) -> Value {
             let cdr = script_value(heap, *cdr);
             Value::Pair(heap.alloc_pair(car, cdr))
         }
+        ScriptValue::Buffer(buffer) => heap.alloc_opaque(ScriptBuffer(buffer)),
         ScriptValue::Pane(pane) => heap.alloc_opaque(ScriptPane(pane)),
         ScriptValue::Server(server) => heap.alloc_opaque(server),
         ScriptValue::Doc(DocSpan::Uri(uri)) => heap.alloc_opaque(uri),
         ScriptValue::Doc(DocSpan::Pos(pos)) => heap.alloc_opaque(pos),
         ScriptValue::Doc(DocSpan::Range(range)) => heap.alloc_opaque(range),
         ScriptValue::Json { value, origin } => crossing(heap, cross_root(&value, origin)),
-        ScriptValue::Null => Value::Symbol(heap.intern("null")),
         ScriptValue::Token(token) => Value::Fixnum(token.raw() as i64),
         ScriptValue::LspErr {
             kind,

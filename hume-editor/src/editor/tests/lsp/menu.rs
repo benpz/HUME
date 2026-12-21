@@ -16,7 +16,7 @@ fn arm_three_items(ed: &mut Editor, tmp: &Path) {
              (show-menu! pane (list (cons "Extract function" 'extract)
                                     (cons "Inline variable" 'inline)
                                     (cons "Rename" 'rename))
-               (lambda (choice) (log! 'info (text-of choice))))))"#,
+               (lambda (choice token) (log! 'info (text-of choice))))))"#,
     );
     type_cmd(ed, ":go");
 }
@@ -29,7 +29,7 @@ fn show_menu_refuses_a_false_payload_and_opens_nothing() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (show-menu! pane (list (cons "No payload" #f)) (lambda (choice) (if #f #f)))))"#,
+             (show-menu! pane (list (cons "No payload" #f)) (lambda (choice token) (if #f #f)))))"#,
     );
     type_cmd(&mut ed, ":go");
     ed.settle();
@@ -56,7 +56,7 @@ fn show_menu_rows_take_spans_and_a_selected_scope() {
                                                     'selected-scope "string")))
                            'rename)
                      (cons "Inline" 'inline))
-               (lambda (choice) (if #f #f)))))"#,
+               (lambda (choice token) (if #f #f)))))"#,
     );
     type_cmd(&mut ed, ":go");
     ed.settle();
@@ -85,7 +85,7 @@ fn show_menu_raises_on_a_span_past_its_text_and_opens_nothing() {
              (show-menu! pane
                (list (cons (hashmap (make-default-comparator) 'text "ab" 'spans (list (hashmap (make-default-comparator) 'start-char 0 'end-char 5 'scope "keyword")))
                            'a))
-               (lambda (choice) (if #f #f)))))"#,
+               (lambda (choice token) (if #f #f)))))"#,
     );
     type_cmd(&mut ed, ":go");
     ed.settle();
@@ -109,7 +109,7 @@ fn show_menu_with_empty_items_raises_and_opens_nothing() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (show-menu! pane (list) (lambda (choice) (if #f #f)))))"#,
+             (show-menu! pane (list) (lambda (choice token) (if #f #f)))))"#,
     );
     type_cmd(&mut ed, ":go");
     ed.settle();
@@ -134,7 +134,7 @@ fn show_menu_on_an_unfocused_pane_raises_and_opens_nothing() {
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
              (let ((other (cadr (buffer-panes pane))))
-               (show-menu! other (list (cons "Rename" 'rename)) (lambda (choice) (if #f #f))))))"#,
+               (show-menu! other (list (cons "Rename" 'rename)) (lambda (choice token) (if #f #f))))))"#,
     );
     type_cmd(&mut ed, ":go");
     ed.settle();
@@ -179,6 +179,50 @@ fn esc_calls_back_with_false() {
 
     assert_eq!(ed.state.status_msg.text().unwrap().to_owned(), "#f");
     assert!(ed.state.input.menu().is_none());
+}
+
+/// A 6-row terminal leaves 5 pane rows. With the cursor on the middle one,
+/// neither side of it has room for a frame around one row, so the menu
+/// closes as Esc closes it and calls back with `#f`.
+#[test]
+fn menu_with_no_room_beside_the_cursor_row_calls_back_with_false() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ed = editor_from("a\nb\n-[c]>\nd\ne\n");
+    arm_three_items(&mut ed, tmp.path());
+    ed.settle();
+    assert!(ed.state.input.menu().is_some(), "sanity: open");
+
+    frame(&mut ed, 40, 6);
+    ed.settle();
+
+    assert!(ed.state.input.menu().is_none());
+    assert!(ed.state.views.menu.read().is_none());
+    assert_eq!(ed.state.status_msg.text().unwrap().to_owned(), "#f");
+}
+
+/// A view parked away from the cursor leaves the menu's anchor off screen:
+/// the menu closes as Esc closes it and calls back with `#f`.
+#[test]
+fn menu_with_the_cursor_off_screen_calls_back_with_false() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ed = unwrapped_editor(&numbered_lines(60), 0);
+    seek_to_line(&mut ed, 40);
+    arm_three_items(&mut ed, tmp.path());
+    ed.settle();
+    frame(&mut ed, 80, 20);
+    assert!(ed.state.views.menu.read().is_some(), "sanity: drawn");
+
+    park_view_at_top(&mut ed);
+    let ctx = frame(&mut ed, 80, 20);
+    ed.settle();
+
+    assert!(
+        ctx.cursor_content_pos.is_none(),
+        "premise: the cursor is off screen"
+    );
+    assert!(ed.state.input.menu().is_none());
+    assert!(ed.state.views.menu.read().is_none());
+    assert_eq!(ed.state.status_msg.text().unwrap().to_owned(), "#f");
 }
 
 #[test]
@@ -257,44 +301,72 @@ fn stray_key_dismisses_the_menu_and_still_executes() {
 
 // ── close-menu! ────────────────────────────────────────────────────────────────
 
+/// A widget callback, `probe`, that logs a warning per call: the payload it
+/// got, and whether the token it got is the one its opener stored in
+/// `*tok*`. A test reads its calls back with `warning_log`.
+pub(super) const OWN_TOKEN_PROBE: &str = r##"(define *tok* #f)
+(define (probe choice token)
+  (log! 'warning (string-append (or choice "#f") ":" (if (equal? token *tok*) "own" "other"))))"##;
+
+/// Commands that open a menu whose callback is [`OWN_TOKEN_PROBE`]'s `probe`.
+const MENU_TOKEN_COMMANDS: &str = r##"(define (open! pane) (set! *tok* (show-menu! pane (list (cons "Rename" "rename")) probe)))
+(define-typed-command! "go" "" open!)
+(define-typed-command! "open-and-close" "" (lambda (pane) (open! pane) (close-menu! *tok*)))"##;
+
+/// An editor over one line with [`OWN_TOKEN_PROBE`] and
+/// [`MENU_TOKEN_COMMANDS`] defined.
+fn menu_token_editor(tmp: &Path) -> Editor {
+    let mut ed = editor_from("-[x]>abcdefgh\n");
+    run(&mut ed, tmp, OWN_TOKEN_PROBE);
+    run(&mut ed, tmp, MENU_TOKEN_COMMANDS);
+    ed
+}
+
 #[test]
-fn close_menu_drops_the_callback_without_invoking_it() {
-    // Driven directly through the host, not `type_cmd`: typing the `:` to
-    // invoke a `:close`-style command is itself a "stray key" that would
-    // dismiss the menu (with `#f`) before the command even runs. This
-    // test wants to isolate `close_menu`'s own behavior from `menu_input`'s
-    // stray-key handling.
+fn a_choice_passes_the_menus_token() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ed = menu_token_editor(tmp.path());
+    type_cmd(&mut ed, ":go");
+    ed.settle();
+
+    ed.feed_key(key_enter());
+    ed.settle();
+
+    assert_eq!(warning_log(&ed), ["rename:own"]);
+}
+
+#[test]
+fn close_menu_calls_the_callback_once_with_false_and_the_menus_token() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ed = menu_token_editor(tmp.path());
+    type_cmd(&mut ed, ":open-and-close");
+    ed.settle();
+
+    assert!(ed.state.input.menu().is_none());
+    assert_eq!(warning_log(&ed), ["#f:own"]);
+}
+
+#[test]
+fn close_menu_with_a_token_the_open_menu_does_not_carry_leaves_it_open() {
     use crate::editor::host_impl::EditorHostImpl;
     use hume_scripting::host::UiWrites;
 
     let mut ed = editor_from("-[x]>abcdefgh\n");
     let pane = focused_pane(&ed);
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
-    let token = host
-        .show_menu(
-            hume_scripting::host::FocusedHandle::for_test(pane),
-            script_rows(&["a", "b"]),
-            hume_scripting::Callback::for_test(hume_scripting::ScriptValue::Bool(false)),
-        )
-        .unwrap()
-        .expect("a menu opened from Normal is not dropped");
-    assert!(ed.state.input.menu().is_some(), "sanity: menu open");
+    host.show_menu(
+        hume_scripting::host::FocusedHandle::for_test(pane),
+        script_rows(&["a", "b"]),
+        hume_scripting::Callback::for_test(hume_scripting::ScriptValue::Bool(false)),
+    )
+    .unwrap()
+    .expect("a menu opened from Normal is not dropped");
 
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
     host.close_menu(hume_core::HostToken::mint()).unwrap();
-    assert!(
-        ed.state.input.menu().is_some(),
-        "a token the open menu doesn't carry must leave it open"
-    );
 
-    let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
-    host.close_menu(token).unwrap();
-
-    assert!(ed.state.input.menu().is_none());
-    assert!(
-        ed.state.config.pending_work.is_empty(),
-        "close_menu must not queue the callback"
-    );
+    assert!(ed.state.input.menu().is_some());
+    assert!(ed.state.config.pending_work.is_empty());
 }
 
 /// `show-menu!` from Insert never errors (it would abort the whole
@@ -459,48 +531,53 @@ fn show_menu_opens_over_an_open_drawer() {
 }
 
 /// A second `show-menu!` response while the first menu is still open (two
-/// `lsp-code-action` responses racing) must replace it (a refresh, not
-/// staleness), firing the outgoing menu's callback with `#f` via ordinary
-/// teardown, same shape `show-drawer-list!`'s own self-replace already has.
-///
-/// `open_menu`'s self-replace exception reads a `Menu` already open as a
-/// refresh, not staleness, and retires it through `take_firing_false`.
+/// `lsp-code-action` responses racing) replaces it: `open_menu` reads a
+/// `Menu` already open as a refresh, not staleness, and the outgoing menu's
+/// callback hears `#f` with that menu's own token, as a replaced drawer's
+/// does.
 #[test]
 fn show_menu_replaces_a_menu_already_open_and_fires_its_callback() {
     use crate::editor::host_impl::EditorHostImpl;
+    use hume_scripting::ScriptValue;
 
     let mut ed = editor_from("-[x]>abcdefgh\n");
     let pane = focused_pane(&ed);
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
-    host.show_menu(
-        hume_scripting::host::FocusedHandle::for_test(pane),
-        script_rows(&["old"]),
-        hume_scripting::Callback::for_test(hume_scripting::ScriptValue::Bool(false)),
-    )
-    .unwrap();
+    let old = host
+        .show_menu(
+            hume_scripting::host::FocusedHandle::for_test(pane),
+            script_rows(&["old"]),
+            hume_scripting::Callback::for_test(ScriptValue::Bool(false)),
+        )
+        .unwrap()
+        .expect("a menu opened from Normal is not dropped");
     assert!(ed.state.input.menu().is_some(), "sanity: first menu open");
 
     let pane = focused_pane(&ed);
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
-    let result = host.show_menu(
-        hume_scripting::host::FocusedHandle::for_test(pane),
-        script_rows(&["new-a", "new-b"]),
-        hume_scripting::Callback::for_test(hume_scripting::ScriptValue::Bool(false)),
-    );
+    let new = host
+        .show_menu(
+            hume_scripting::host::FocusedHandle::for_test(pane),
+            script_rows(&["new-a", "new-b"]),
+            hume_scripting::Callback::for_test(ScriptValue::Bool(false)),
+        )
+        .unwrap()
+        .expect("a menu replacing an open one is not dropped");
 
-    assert!(result.is_ok());
+    let open = ed.state.input.menu().unwrap();
     assert_eq!(
-        ed.state.input.menu().unwrap().rows().len(),
+        open.rows().len(),
         2,
         "the fresh item list must have replaced the old one"
     );
-    assert!(
-        matches!(
-            ed.state.config.pending_work.front(),
-            Some(crate::editor::event::PendingWork::Call { call, .. })
-                if matches!(call.args(), [hume_scripting::ScriptValue::Bool(false)])
-        ),
-        "the outgoing menu's callback must fire with #f"
+    assert_eq!(open.token(), new);
+    assert_eq!(
+        pending_calls(&ed),
+        [(
+            ScriptValue::Bool(false),
+            vec![ScriptValue::Bool(false), ScriptValue::Token(old)]
+        )],
+        "the outgoing menu's callback must fire once, with #f and its own token"
     );
 }
 
@@ -522,7 +599,7 @@ fn selected_row_renders_with_the_menu_selected_scope() {
         r#"(define-typed-command! "go" "" (lambda (pane)
              (show-menu! pane (list (cons "Extract function" 'extract)
                                     (cons "Inline variable" 'inline))
-               (lambda (choice) (if #f #f)))))"#,
+               (lambda (choice token) (if #f #f)))))"#,
     );
     type_cmd(&mut ed, ":go");
 

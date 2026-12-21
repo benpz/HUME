@@ -19,7 +19,7 @@ use crate::editor::tests::lsp::bridge::bridge_initialize_result;
 fn supersede_cancels_the_prior_request_under_the_same_key() {
     let tmp = tempfile::tempdir().unwrap();
     let mut rig = queued_supersede_rig(tmp.path());
-    rig.eval(r#"(define-typed-command! "test-cmd" "" (lambda (bid) (send bid) (send bid)))"#);
+    rig.eval(r#"(define-typed-command! "test-cmd" "" (lambda (pane) (send pane) (send pane)))"#);
     let sid = rig.sid("rust-analyzer");
     let ed = &mut rig.ed;
 
@@ -73,13 +73,13 @@ fn queued_supersede_rig(tmp: &std::path::Path) -> LspRig {
     let mut rig = LspRig::drained(tmp, RigSpec::rust("-[a]>bcdef\n"), b);
     rig.eval(
         r#"(define key (lsp-supersede-key))
-           (define (send bid)
-             (lsp-request! bid "textDocument/completion" (hashmap (make-default-comparator))
+           (define (send pane)
+             (lsp-request! pane "textDocument/completion" (hashmap (make-default-comparator))
                (lambda (err result) (log! 'trace (string-append "marker-" (json-ref result "marker"))))
                #:supersede key))
            (define-typed-command! "send-a" "" send)
            (define-typed-command! "send-b" "" send)
-           (define-typed-command! "cancel-key" "" (lambda (bid) (lsp-cancel! bid key)))"#,
+           (define-typed-command! "cancel-key" "" (lambda (pane) (lsp-cancel! pane key)))"#,
     );
     rig
 }
@@ -130,12 +130,12 @@ fn supersede_drops_the_callback_of_a_request_no_server_took() {
     let mut rig = LspRig::drained(tmp.path(), RigSpec::rust("-[a]>bcdef\n"), b);
     rig.eval(
         r#"(define key (lsp-supersede-key))
-           (define-typed-command! "test-cmd" "" (lambda (bid)
-             (lsp-request! bid "textDocument/inlayHint" (hashmap (make-default-comparator))
+           (define-typed-command! "test-cmd" "" (lambda (pane)
+             (lsp-request! pane "textDocument/inlayHint" (hashmap (make-default-comparator))
                (lambda (err result) (log! 'trace "marker-unavailable"))
                #:unavailable 'empty
                #:supersede key)
-             (lsp-request! bid "textDocument/completion" (hashmap (make-default-comparator))
+             (lsp-request! pane "textDocument/completion" (hashmap (make-default-comparator))
                (lambda (err result) (log! 'trace "marker-served"))
                #:supersede key)))"#,
     );
@@ -159,7 +159,7 @@ fn supersede_keeps_a_queued_callback_of_another_buffer() {
     let other = tmp.path().join("src/other.rs");
     std::fs::write(&other, "fn main() {}\n").unwrap();
     rig.eval(&format!(
-        r#"(define-typed-command! "send-other" "" (lambda (bid)
+        r#"(define-typed-command! "send-other" "" (lambda (pane)
              (lsp-request! (open-buffer! "{}") "textDocument/completion" (hashmap (make-default-comparator))
                (lambda (err result) #f)
                #:unavailable 'empty
@@ -201,9 +201,9 @@ fn callback_fires_normally_without_an_intervening_edit() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = setup_with_real_file(tmp.path(), |uri| {
         format!(
-            r#"(define-typed-command! "test-cmd" "" (lambda (bid)
-                 (lsp-request! bid "textDocument/hover" (hashmap (make-default-comparator) "textDocument" (hashmap (make-default-comparator) "uri" "{uri}")) (lambda (err result)
-                   (call! "move-right" bid)))))"#
+            r#"(define-typed-command! "test-cmd" "" (lambda (pane)
+                 (lsp-request! pane "textDocument/hover" (hashmap (make-default-comparator) "textDocument" (hashmap (make-default-comparator) "uri" "{uri}")) (lambda (err result)
+                   (call! "move-right" pane)))))"#
         )
     });
 
@@ -224,9 +224,9 @@ fn stale_response_is_dropped_without_allow_stale() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = setup_with_real_file(tmp.path(), |uri| {
         format!(
-            r#"(define-typed-command! "test-cmd" "" (lambda (bid)
-                 (lsp-request! bid "textDocument/hover" (hashmap (make-default-comparator) "textDocument" (hashmap (make-default-comparator) "uri" "{uri}")) (lambda (err result)
-                   (call! "move-right" bid)))))"#
+            r#"(define-typed-command! "test-cmd" "" (lambda (pane)
+                 (lsp-request! pane "textDocument/hover" (hashmap (make-default-comparator) "textDocument" (hashmap (make-default-comparator) "uri" "{uri}")) (lambda (err result)
+                   (call! "move-right" pane)))))"#
         )
     });
 
@@ -253,9 +253,9 @@ fn allow_stale_delivers_despite_buffer_moving_on() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = setup_with_real_file(tmp.path(), |uri| {
         format!(
-            r#"(define-typed-command! "test-cmd" "" (lambda (bid)
-                 (lsp-request! bid "textDocument/hover" (hashmap (make-default-comparator) "textDocument" (hashmap (make-default-comparator) "uri" "{uri}")) (lambda (err result)
-                   (call! "move-right" bid)) #:allow-stale #t)))"#
+            r#"(define-typed-command! "test-cmd" "" (lambda (pane)
+                 (lsp-request! pane "textDocument/hover" (hashmap (make-default-comparator) "textDocument" (hashmap (make-default-comparator) "uri" "{uri}")) (lambda (err result)
+                   (call! "move-right" pane)) #:allow-stale #t)))"#
         )
     });
 
@@ -277,15 +277,15 @@ fn allow_stale_delivers_despite_buffer_moving_on() {
 
 /// Same staleness drop as `stale_response_is_dropped_without_allow_stale`,
 /// but with params that carry no `textDocument` at all, proving the check
-/// is keyed off the request's own `bid` (mandatory on every `lsp-request!`),
+/// is keyed off the request's own buffer argument (mandatory on every `lsp-request!`),
 /// not off sniffing `params.textDocument.uri`.
 #[test]
 fn stale_response_without_text_document_is_dropped() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = setup_with_real_file(tmp.path(), |_uri| {
-        r#"(define-typed-command! "test-cmd" "" (lambda (bid)
-             (lsp-request! bid "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result)
-               (call! "move-right" bid)))))"#
+        r#"(define-typed-command! "test-cmd" "" (lambda (pane)
+             (lsp-request! pane "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result)
+               (call! "move-right" pane)))))"#
             .to_string()
     });
 
@@ -312,9 +312,9 @@ fn stale_response_without_text_document_is_dropped() {
 fn allow_stale_without_text_document_delivers() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = setup_with_real_file(tmp.path(), |_uri| {
-        r#"(define-typed-command! "test-cmd" "" (lambda (bid)
-             (lsp-request! bid "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result)
-               (call! "move-right" bid)) #:allow-stale #t)))"#
+        r#"(define-typed-command! "test-cmd" "" (lambda (pane)
+             (lsp-request! pane "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result)
+               (call! "move-right" pane)) #:allow-stale #t)))"#
             .to_string()
     });
 
@@ -380,11 +380,11 @@ fn didchange_reaches_the_wire_before_a_same_dispatch_request() {
         &format!(
             r#"{RUST_ANALYZER}
            (define stashed-edits (box #f))
-           (define-typed-command! "stash" "" (lambda (bid)
-             (lsp-request! bid "test/textEdits" (hashmap (make-default-comparator)) (lambda (err res) (set-box! stashed-edits res)))))
-           (define-typed-command! "test-cmd" "" (lambda (bid)
-             (apply-text-edits! bid (json-list (unbox stashed-edits)))
-             (lsp-request! bid "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result) (if #f #f)))))"#
+           (define-typed-command! "stash" "" (lambda (pane)
+             (lsp-request! pane "test/textEdits" (hashmap (make-default-comparator)) (lambda (err res) (set-box! stashed-edits res)))))
+           (define-typed-command! "test-cmd" "" (lambda (pane)
+             (apply-text-edits! pane (json-list (unbox stashed-edits)))
+             (lsp-request! pane "textDocument/hover" (hashmap (make-default-comparator)) (lambda (err result) (if #f #f)))))"#
         ),
         &root,
     );

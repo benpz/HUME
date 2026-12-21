@@ -67,18 +67,6 @@ pub(in crate::editor) enum PopupEviction {
     LayerOnly,
 }
 
-/// Why a layer is leaving the stack, as its caller states it:
-/// [`EditorState::truncate_layers`] and [`EditorState::take_layer`] tell the
-/// layer they were asked to remove apart from the collateral above it.
-pub(in crate::editor) enum Removal {
-    /// The layer the caller asked to remove, or the outgoing mode layer
-    /// [`EditorState::push_mode_layer`] replaces.
-    Explicit,
-    /// This layer merely sat above the one the caller asked to remove, and
-    /// is being swept away as a side effect.
-    Incidental,
-}
-
 /// What every concrete layer implements: its state, the mode it presents,
 /// what happens when it enters and leaves the stack, and what handles one
 /// event while it is the dispatch target. `handler`, `paste_handler` and
@@ -101,14 +89,13 @@ pub(in crate::editor) trait Layer: Any {
     /// and `SiftLayer` capture their pre-entry selection snapshot.
     fn setup(&mut self, _state: &mut EditorState, _view: &EngineView) {}
 
-    /// Runs when this layer leaves the stack, for any reason, seeing what is
-    /// left: teardown of a mode layer is its cancel. Most overrides fire no
-    /// script callback, since an explicit accept or cancel takes the layer
-    /// through `EditorState::take_layer` and fires its own. `MenuLayer` and
-    /// `DrawerLayer` read `why` to fire their callback when swept up as
-    /// collateral; `PickerLayer` and `PromptLayer` fire unconditionally,
-    /// since nothing has fired theirs when they reach here.
-    fn tear_down(self: Box<Self>, _state: &mut EditorState, _view: &EngineView, _why: Removal) {}
+    /// Runs when [`EditorState::truncate_layers`] or
+    /// [`EditorState::excise_layer`] removes this layer, or
+    /// [`EditorState::take_layer`] sweeps it from above its target, seeing
+    /// what is left: teardown of a mode layer is its cancel. A layer holding
+    /// a script callback (`MenuLayer`, `DrawerLayer`, `PickerLayer`,
+    /// `PromptLayer`, a `CharLayer` read) queues its closing call here.
+    fn tear_down(self: Box<Self>, _state: &mut EditorState, _view: &EngineView) {}
 
     /// The pane snapshot this layer restores on exit, so a text change can
     /// carry it. Every layer answers, so one that keeps a snapshot cannot
@@ -164,16 +151,6 @@ pub(in crate::editor) trait Layer: Any {
             popup.theme_changed(theme, registry);
         }
     }
-}
-
-/// A layer whose self-replace path takes the outgoing layer by value and
-/// fires its callback with `#f`. `take_layer` never tears down its own
-/// target, so this cannot double the `Removal::Incidental` fire in
-/// `tear_down`. Implemented by `MenuLayer` and `DrawerLayer`.
-pub(in crate::editor) trait FiresFalseOnReplace: Layer {
-    /// Queue the layer's closing call with `#f`, if it has a script owner to
-    /// tell.
-    fn close_firing_false(self: Box<Self>, state: &mut EditorState);
 }
 
 /// What retiring a layer ([`EditorState::retire`]) does to whatever sits
@@ -547,27 +524,30 @@ impl InputStack {
             .find_map(|(_, layer)| layer.minibuf_mut())
     }
 
-    /// Index of the top-most layer that is not a completion layer: a
-    /// completion layer draws above the command line without replacing it.
-    fn top_past_completion(&self) -> Option<usize> {
+    /// Index of the top-most layer that is not drawn over the command line
+    /// without taking it: a completion layer draws above it, and a popup
+    /// passes it every key but Ctrl-d/u.
+    fn top_past_line_overlays(&self) -> Option<usize> {
         self.layers.iter().rposition(|(_, layer)| {
-            !layer.is::<BufferCompletionLayer>() && !layer.is::<MinibufCompletionLayer>()
+            !layer.is::<BufferCompletionLayer>()
+                && !layer.is::<MinibufCompletionLayer>()
+                && !layer.is::<PopupLayer>()
         })
     }
 
     /// [`Self::top_minibuf_mut`], to read.
     #[cfg(test)]
     pub(in crate::editor) fn top_minibuf(&self) -> Option<&MiniBuffer> {
-        self.layers[self.top_past_completion()?].1.minibuf()
+        self.layers[self.top_past_line_overlays()?].1.minibuf()
     }
 
-    /// The minibuffer owned by `top()`, skipping completion layers: the one
-    /// the statusline row and the terminal cursor show. `None` when a
-    /// minibuf-mode layer is buried under a picker or menu: a buried layer
-    /// reads no keys, so showing it would show a dead prompt. A layer's own
-    /// handler can use [`Self::minibuf`], since it runs only while on top.
+    /// The minibuffer owned by `top()`, skipping completion and popup
+    /// layers: the one the statusline row and the terminal cursor show.
+    /// `None` when a minibuf-mode layer is buried under a picker: a buried
+    /// layer reads no keys, so showing it would show a dead prompt. A layer's
+    /// own handler can use [`Self::minibuf`], since it runs only while on top.
     pub(in crate::editor) fn top_minibuf_mut(&mut self) -> Option<&mut MiniBuffer> {
-        let i = self.top_past_completion()?;
+        let i = self.top_past_line_overlays()?;
         self.layers[i].1.minibuf_mut()
     }
 
@@ -707,18 +687,13 @@ impl EditorState {
     }
 
     /// Removes `r` and everything above it, running each removed layer's
-    /// [`Layer::tear_down`] top-first: the one teardown path for a
-    /// mode-layer exit and an overlay retirement. `r`'s own layer gets
-    /// [`Removal::Explicit`], the collateral above it
-    /// [`Removal::Incidental`]. An accept arm does its own work before
-    /// truncating, so every teardown here is the cancel case.
+    /// [`Layer::tear_down`] top-first, `r`'s own last: the one teardown path
+    /// for a mode-layer exit and an overlay retirement. An accept arm does
+    /// its own work before truncating, so every teardown here is the cancel
+    /// case.
     pub(in crate::editor) fn truncate_layers(&mut self, view: &EngineView, r: LayerRef) {
-        let mut removed = self.input.truncate(r);
-        if let Some(target) = removed.pop() {
-            for layer in removed {
-                layer.tear_down(self, view, Removal::Incidental);
-            }
-            target.tear_down(self, view, Removal::Explicit);
+        for layer in self.input.truncate(r) {
+            layer.tear_down(self, view);
         }
     }
 
@@ -738,22 +713,9 @@ impl EditorState {
             .downcast::<L>()
             .expect("caller names r's own concrete type");
         for layer in removed {
-            layer.tear_down(self, view, Removal::Incidental);
+            layer.tear_down(self, view);
         }
         taken
-    }
-
-    /// Takes `r`'s layer by value and fires its callback with `#f`: the
-    /// self-replace path of `show_menu`/`show_drawer_list`, so the outgoing
-    /// owner learns its widget is gone, and the drawer's `Esc` arm. An
-    /// explicit `close-*!` stays silent by going through [`Self::retire`].
-    pub(in crate::editor) fn take_firing_false<L: FiresFalseOnReplace>(
-        &mut self,
-        view: &EngineView,
-        r: LayerRef,
-    ) {
-        let old: Box<L> = self.take_layer(view, r);
-        old.close_firing_false(self);
     }
 
     /// Removes exactly `r` via [`InputStack::excise`], running its own
@@ -762,7 +724,7 @@ impl EditorState {
     /// layer. A no-op when `r` is already stale.
     pub(in crate::editor) fn excise_layer(&mut self, view: &EngineView, r: LayerRef) {
         if let Some(layer) = self.input.excise(r) {
-            layer.tear_down(self, view, Removal::Explicit);
+            layer.tear_down(self, view);
         }
     }
 

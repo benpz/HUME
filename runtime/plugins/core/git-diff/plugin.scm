@@ -16,13 +16,13 @@
 ;; ── Lifecycle ─────────────────────────────────────────────────────────────────
 
 ;;; #t when the buffer was untracked — see docs/architecture.md's "Tracking a buffer".
-(define (git-diff/track! pane)
-  (git-diff/ensure-entry! pane git-diff/signs-default git-diff/inline-default))
+(define (git-diff/track! buffer)
+  (git-diff/ensure-entry! buffer git-diff/signs-default git-diff/inline-default))
 
 (register-hook! 'on-buffer-open
-  (lambda (pane)
-    (git-diff/track! pane)
-    (git-diff/schedule-refresh! pane git-diff/ref)))
+  (lambda (buffer)
+    (git-diff/track! buffer)
+    (git-diff/schedule-refresh! buffer git-diff/ref)))
 
 ;;; Git can move the ref with no editor event — see docs/pipeline.md's "Hooks".
 (define (git-diff/refetch-ref! pane)
@@ -51,25 +51,25 @@
           (git-diff/schedule-branch-refresh! pane git-diff/branch-style))))))
 
 (register-hook! 'on-text-changed
-  (lambda (pane changes)
-    (git-diff/track! pane)
-    (when (git-diff/diffable-path pane (git-diff/buffer-entry pane))
-      (git-diff/schedule-refresh! pane git-diff/ref))))
+  (lambda (buffer changes)
+    (git-diff/track! buffer)
+    (when (git-diff/diffable-path buffer (git-diff/buffer-entry buffer))
+      (git-diff/schedule-refresh! buffer git-diff/ref))))
 
 (register-hook! 'on-buffer-save
-  (lambda (pane)
-    (git-diff/track! pane)
-    (git-diff/schedule-refresh! pane git-diff/ref)
-    (git-diff/schedule-branch-refresh! pane git-diff/branch-style)))
+  (lambda (buffer)
+    (git-diff/track! buffer)
+    (git-diff/schedule-refresh! buffer git-diff/ref)
+    (git-diff/schedule-branch-refresh! buffer git-diff/branch-style)))
 
 ;;; A buffer that stays open after its close — see docs/pipeline.md's "Hooks".
 (register-hook! 'on-buffer-close
-  (lambda (pane)
-    (git-diff/remove-buffer! pane)
-    (when (buffer-live? pane)
-      (unregister-sign-source! pane git-diff/*source*)
-      (git-diff/render-diff! pane git-diff/*source* '())
-      (set-statusline-text! pane "git-branch" ""))))
+  (lambda (buffer)
+    (git-diff/remove-buffer! buffer)
+    (when (buffer-live? buffer)
+      (unregister-sign-source! buffer git-diff/*source*)
+      (git-diff/render-diff! buffer git-diff/*source* '())
+      (set-statusline-text! buffer "git-branch" ""))))
 
 ;; ── Commands ──────────────────────────────────────────────────────────────────
 

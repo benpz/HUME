@@ -125,7 +125,7 @@ fn wrap_styled_splits_a_style_change_across_two_wrapped_rows() {
     assert_eq!(rows[1].runs, vec![("bbbb".to_string(), red())]);
 }
 
-// ── resolve_popup_geometry ────────────────────────────────────────────
+// ── vertical_slot / horizontal_slot ───────────────────────────────────
 
 fn rect(x: u16, y: u16, w: u16, h: u16) -> Rect {
     Rect::new(x, y, w, h)
@@ -134,8 +134,16 @@ fn rect(x: u16, y: u16, w: u16, h: u16) -> Rect {
 #[test]
 fn geometry_places_below_cursor_by_default() {
     let pane = rect(0, 0, 40, 20);
-    let (x, y, w, h) = resolve_popup_geometry(2, 1, (5, 5), pane);
-    assert_eq!((x, y, w, h), (5, 6, 2, 1), "one line below the cursor row");
+    assert_eq!(
+        vertical_slot(1, 5, pane),
+        Ok((6, 1)),
+        "one line below the cursor row"
+    );
+    assert_eq!(
+        horizontal_slot(2, 5, pane),
+        (5, 2),
+        "from the cursor column"
+    );
 }
 
 /// Content fits below the anchor even though there happens to be *more*
@@ -145,7 +153,7 @@ fn geometry_places_below_cursor_by_default() {
 #[test]
 fn geometry_stays_below_when_content_fits_even_with_more_room_above() {
     let pane = rect(0, 0, 40, 100);
-    let (_, y, _, _) = resolve_popup_geometry(5, 10, (5, 50), pane);
+    let (y, _) = vertical_slot(10, 50, pane).expect("room for the box");
     assert_eq!(
         y, 51,
         "content (height 10) fits in the 49 rows below: must not flip \
@@ -157,7 +165,7 @@ fn geometry_stays_below_when_content_fits_even_with_more_room_above() {
 fn geometry_flips_above_near_bottom_edge() {
     let pane = rect(0, 0, 40, 20);
     // Cursor near the bottom: only 2 rows below, 17 above, so flip.
-    let (_, y, _, _) = resolve_popup_geometry(5, 5, (5, 18), pane);
+    let (y, _) = vertical_slot(5, 18, pane).expect("room for the box");
     assert_eq!(y, 13, "flips to render entirely above the cursor row");
 }
 
@@ -168,7 +176,7 @@ fn geometry_clamps_horizontally_at_right_edge() {
     // enough to the right edge that placing the popup there unclamped
     // would overflow.
     let pane = rect(0, 0, 32, 20);
-    let (x, _, w, _) = resolve_popup_geometry(width, 1, (15, 5), pane);
+    let (x, w) = horizontal_slot(width, 15, pane);
     assert!(
         x + w <= pane.x + pane.width,
         "popup must not cross the pane's right edge, got x={x}, w={w}"
@@ -178,7 +186,8 @@ fn geometry_clamps_horizontally_at_right_edge() {
 #[test]
 fn geometry_never_escapes_pane_bounds_even_at_corner() {
     let pane = rect(2, 2, 10, 10);
-    let (x, y, w, _) = resolve_popup_geometry(5, 1, (2, 2), pane);
+    let (x, w) = horizontal_slot(5, 2, pane);
+    let (y, _) = vertical_slot(1, 2, pane).expect("room for the box");
     assert!(x >= pane.x && x + w <= pane.x + pane.width);
     assert!(y >= pane.y && y < pane.y + pane.height);
 }
@@ -190,7 +199,7 @@ fn geometry_never_escapes_pane_bounds_even_at_corner() {
 #[test]
 fn geometry_clamps_width_to_pane_when_content_is_wider() {
     let pane = rect(0, 0, 20, 20);
-    let (x, _, w, _) = resolve_popup_geometry(50, 1, (5, 5), pane);
+    let (x, w) = horizontal_slot(50, 5, pane);
     assert_eq!(w, 20, "width must clamp to the full pane width");
     assert_eq!(
         x, 0,
@@ -198,17 +207,37 @@ fn geometry_clamps_width_to_pane_when_content_is_wider() {
     );
 }
 
-/// Same as above for height: a box taller than a short/split pane must
-/// shrink to fit rather than being positioned off-bounds.
+/// A box taller than either side of its anchor shrinks to the roomier side
+/// and leaves the anchor row uncovered. In 8 rows of bounds, the anchor on
+/// row 3 has rows 4..8 below it (4 rows) against rows 0..3 above it, and
+/// the anchor on row 5 has rows 0..5 above it against rows 6..8 below it.
 #[test]
-fn geometry_clamps_height_to_pane_when_content_is_taller() {
-    let pane = rect(0, 0, 40, 8);
-    let (_, y, _, h) = resolve_popup_geometry(5, 20, (5, 3), pane);
-    assert_eq!(h, 8, "height must clamp to the full pane height");
-    assert_eq!(
-        y, 0,
-        "clamped box has nowhere to go but the pane's top edge"
-    );
+fn geometry_shrinks_into_the_roomier_side() {
+    let bounds = rect(0, 0, 40, 8);
+    for (anchor_row, expected) in [(3, (4, 4)), (5, (0, 5))] {
+        let (y, h) = vertical_slot(20, anchor_row, bounds).expect("room for the box");
+        assert_eq!((y, h), expected, "anchor on row {anchor_row}");
+        assert!(
+            !(y..y + h).contains(&anchor_row),
+            "the anchor row {anchor_row} stays visible"
+        );
+    }
+}
+
+/// Five rows of bounds with the anchor on row 2 leave 2 rows on each side:
+/// no room for a frame around one row, so no box at all.
+#[test]
+fn vertical_slot_has_no_room_when_neither_side_holds_a_framed_row() {
+    let bounds = rect(0, 0, 40, 5);
+    assert_eq!(vertical_slot(12, 2, bounds), Err(NoRoom));
+}
+
+/// The anchor on row 1 of the same bounds leaves rows 2..5 below it: room
+/// for a frame around one row.
+#[test]
+fn vertical_slot_takes_three_rows_below_the_anchor() {
+    let bounds = rect(0, 0, 40, 5);
+    assert_eq!(vertical_slot(12, 1, bounds), Ok((2, 3)));
 }
 
 // ── resolve_popup / fits_cursor_box ──────────────────────────────────
@@ -222,13 +251,28 @@ fn numbered(n: usize) -> PopupContent {
 }
 
 fn cursor_box(content: &PopupContent, pane_height: u16) -> PopupState {
+    cursor_box_at(content, pane_height, 0).expect("row 0 leaves room below")
+}
+
+fn cursor_box_at(
+    content: &PopupContent,
+    pane_height: u16,
+    anchor_row: u16,
+) -> Result<PopupState, NoRoom> {
     let pane = rect(0, 0, 80, pane_height);
     let placement = PopupPlacement {
-        anchor: (0, 0),
-        pane_rect: pane,
+        anchor: (0, anchor_row),
+        bounds: pane,
         content_width: 80,
     };
     resolve_popup(content, placement, 0, true)
+}
+
+/// A one-line popup on the middle row of a 5-row pane has 2 rows on each
+/// side of it: no box.
+#[test]
+fn cursor_box_has_no_room_on_the_middle_row_of_a_five_row_pane() {
+    assert_eq!(cursor_box_at(&numbered(1), 5, 2).err(), Some(NoRoom));
 }
 
 /// A third of a 23-row pane is 7 rows, 2 of them the frame.

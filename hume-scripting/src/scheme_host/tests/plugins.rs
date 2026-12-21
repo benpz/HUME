@@ -1,6 +1,7 @@
 use super::*;
 use crate::host::{CommandHolder, CommandKind, CommandReads};
 use crate::lazy::PluginStatus;
+use crate::testing::lazy_stub_owner;
 use crate::testing::null_host::CommandStoreHost;
 use crate::types::Effect;
 
@@ -168,7 +169,7 @@ fn a_manifest_declares_the_lazy_command_and_the_entry_loads_on_call() {
         "the entry and the file it loads share the definitions: {demo}"
     );
     assert!(
-        demo.ends_with("pane: expected a pane 5"),
+        demo.ends_with("buffer: expected a buffer or a pane 5"),
         "buffer-text is bound and called with no import: {demo}"
     );
     holds_on(
@@ -574,7 +575,7 @@ fn declare_plugin_refuses_a_config_no_trigger_and_a_declaration_outside_the_top_
     assert_eq!(
         refused_in_init(&mut host, &mut store, r#"(declare-plugin! "acme/refused")"#),
         "'acme/refused' declares no activation entries; it could never be activated. \
-         Add #:commands/#:typed-commands/#:functions/#:events/#:languages."
+         Add #:commands/#:typed-commands/#:functions/#:events/#:languages/#:text-formatters."
     );
     let refused = refused_in_init(
         &mut host,
@@ -765,47 +766,73 @@ fn an_environment_is_kept_only_once_its_import_has_run() {
 }
 
 #[test]
+fn a_plugin_body_imports_a_library_that_is_imported_on_request() {
+    let (mut host, _dir) = plugin_host(&[
+        (
+            "acme/bare/manifest.scm",
+            r#"(declare-plugin! "acme/bare" #:functions '("bare/bound?"))"#,
+        ),
+        (
+            "acme/bare/plugin.scm",
+            r#"(define bound
+                 (guard (e (#t (error-text e))) (procedure? replace-dir!)))
+               (define-function! "bare/bound?" "doc" (lambda () bound))"#,
+        ),
+        (
+            "acme/asks/manifest.scm",
+            r#"(declare-plugin! "acme/asks" #:functions '("asks/bound?"))"#,
+        ),
+        (
+            "acme/asks/plugin.scm",
+            r#"(import (hume install))
+               (define-function! "asks/bound?" "doc" (lambda () (procedure? replace-dir!)))"#,
+        ),
+    ]);
+    let mut store = CommandStoreHost::default();
+    init(
+        &mut host,
+        &mut store,
+        r#"(load-plugin! "acme/bare") (load-plugin! "acme/asks")"#,
+    )
+    .outcome
+    .expect("both manifests load");
+    let bare = text_on(&mut host, &mut store, r#"(call! "bare/bound?")"#).expect("a text");
+    assert!(bare.starts_with("unbound variable replace-dir!"), "{bare}");
+    holds_on(&mut host, &mut store, r#"(eq? (call! "asks/bound?") #t)"#);
+}
+
+#[test]
 fn every_layer_imports_into_one_environment() {
     let (mut host, _) = host();
-    let sets: Vec<String> = host
-        .layers
-        .import_sets()
-        .into_iter()
-        .map(|set| {
-            let parts: Vec<String> = set
-                .iter()
-                .map(|part| match part {
-                    LibraryNamePart::Identifier(name) => name.to_string(),
-                    LibraryNamePart::Integer(n) => n.to_string(),
-                })
-                .collect();
-            format!("'({})", parts.join(" "))
-        })
-        .collect();
-    holds(
-        &mut host,
-        &format!("(begin (environment {}) #t)", sets.join(" ")),
-    );
+    let import = host.layers.import_text();
+    host.eval("layers", &import, 1000, &mut NullHost)
+        .outcome
+        .unwrap_or_else(|halted| panic!("{import} halts: {halted:?}"));
 }
 
 #[test]
 fn the_layers_hold_every_provided_library_and_every_library_compiled_into_hume() {
     let (host, _) = host();
-    let layers = host.layers.import_sets();
+    let import = host.layers.import_text();
     for name in hume_scheme::provided_libraries() {
-        assert!(layers.iter().any(|set| set[..] == name[..]), "{name:?}");
+        let parts: Vec<String> = name
+            .iter()
+            .map(|part| match part {
+                LibraryNamePart::Identifier(name) => name.to_string(),
+                LibraryNamePart::Integer(n) => n.to_string(),
+            })
+            .collect();
+        let set = format!(" ({})", parts.join(" "));
+        assert!(import.contains(&set), "{set}");
     }
     for library in LIBRARIES {
-        let name: Vec<LibraryNamePart> = library
-            .name()
-            .iter()
-            .map(|part| LibraryNamePart::Identifier((*part).into()))
-            .collect();
+        let name = format!("({})", library.name().join(" "));
         assert_eq!(
-            layers.contains(&name),
+            import.contains(&name),
             library.runtime_file().is_none(),
-            "{:?}",
-            library.name()
+            "{name}"
         );
     }
+    assert!(import.contains(" (hume fs)"), "{import}");
+    assert!(import.contains(" (only (hume install))"), "{import}");
 }

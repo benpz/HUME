@@ -2,6 +2,12 @@
 
 Open several files, view one file in two places at once, and keep track of them all. This page teaches the commands for files, buffers, panes and tabs and how each behaves, plus what HUME does and doesn't guarantee about your data. [Command mode](reference/command-mode.md) lists every command with all its forms.
 
+Three terms run through the page:
+
+- A **buffer** is an open file, or text not yet saved to one.
+- A **pane** shows a buffer. Split the screen and several panes show several buffers, or the same one twice.
+- A **tab** holds a layout of panes, so each tab has its own splits.
+
 ## Opening files
 
 Open a file with `:edit <path>`, or `:e <path>` for short; `Tab` completes file paths. `:edit` with no argument reloads the current file, and `:edit!` discards unsaved changes first. See [Files](reference/command-mode.md#files).
@@ -18,19 +24,17 @@ A path that exists as typed, on disk or already open, always wins over splitting
 
 If something else creates a file at that path before you save, `:w` refuses to overwrite it. `:w!` saves anyway.
 
-### External changes
+## Saving
 
-If something else changes a file you have open (another program, a formatter, `git checkout`), HUME notices the next time you switch back to its window, switch to that buffer, or run `:checktime`, and asks whether to reload:
+`:write` (`:w`) saves the buffer to its file, and `:write <path>` saves it to another file.
 
-- **`r`** (reload) replaces the buffer's content but keeps it undoable (`u` brings back what you had).
-- **`k`** (keep) leaves the buffer as-is, and HUME doesn't ask again about that change. The file stays flagged as changed until you reload it or overwrite it with `:w!`.
-- **Any other key**, or `Esc`, dismisses the prompt without answering, and HUME asks again the next time you land on the buffer. A key other than `Esc` still does its usual job.
+- `:write-all` (`:wa`) saves every buffer with unsaved changes.
+- `:write-quit` (`:wq`) saves, then closes as [`:quit`](#quitting) does.
+- `:write!` saves even over a file that changed on disk since you last read or saved it, and retries with a permission change when the system refuses the first attempt.
 
-The prompt only appears when it can't interrupt something else. While you're typing at a prompt, in Insert mode, or partway through a command (a count, a `"` register or the first keys of a sequence), HUME warns instead and asks the next time you land on the buffer.
+[Quitting and saving](reference/command-mode.md#quitting-and-saving) lists every form. A `[+]` in the statusline means the buffer has unsaved changes. CRLF line endings are preserved on save (see [Persistence and safety](#persistence-and-safety)).
 
-Turn the prompt off with `:set global file-reload-prompt=false` (or `:set buffer file-reload-prompt=false` for the current buffer only). HUME still warns you, without asking.
-
-Either way, `:w` refuses to overwrite a file that changed since you last read or saved it. `:w!` saves anyway.
+HUME has one working directory, which `:print-working-directory` (`:pwd`) shows and `:change-directory` (`:cd`) changes. Relative paths in commands resolve against it, which isn't necessarily the shell's.
 
 ## The buffer list
 
@@ -49,7 +53,9 @@ To switch buffers from a key, bind the editor commands `buffer-goto-next`, `buff
 - `Enter` switches the focused pane to the highlighted buffer and leaves the list open.
 - `Esc` closes it.
 
-A theme can set rows apart. The row of a buffer with unsaved changes has the `diagnostic.warning.message-text` scope, and the whole row has `diagnostic.warning.message` when it is the selected row. Otherwise the row of the buffer you are in has `markup.bold`.
+::: details Styling the list in a theme
+The row of a buffer with unsaved changes has the `diagnostic.warning.message-text` scope, and the whole row has `diagnostic.warning.message` when it is the selected row. Otherwise the row of the buffer you are in has `markup.bold`.
+:::
 
 To fuzzy-search files and buffers by typing a few characters instead, see [Fuzzy Finder](pickers.md).
 
@@ -59,7 +65,7 @@ To fuzzy-search files and buffers by typing a few characters instead, see [Fuzzy
 
 ## Splits and panes
 
-A **pane** is a viewport onto a buffer. The buffer is the open file; a pane is where you view it. Two panes can show the same buffer at once, each with its own scroll position and, if pinned, its own wrap style.
+A **pane** is a viewport onto a buffer. The buffer is the open file; a pane is where you view it. Two panes can show the same buffer at once, each with its own scroll position and, if you set one for the pane, its own wrap style (see [Wrapping per pane](#wrapping-per-pane)).
 
 `:split` stacks a new pane below the focused one, and `:vsplit` puts one beside it (`:sp` and `:vsp` for short). Without a path, the new pane views the same buffer as the focused one; with a path, it opens that file.
 
@@ -73,19 +79,25 @@ From the keyboard, panes use the `Ctrl-p` prefix: press `Ctrl-p`, then a second 
 
 [Pane prefix](reference/default-keys.md#pane-prefix-ctrl-p) in Default Keys lists every pane key, and [Panes](reference/command-mode.md#panes) the pane commands.
 
+A divider is drawn between panes (the `pane-dividers` option, on by default), and panes without focus are dimmed.
+
 HUME refuses to split, with a message, when a pane would end up too small. Until you resize one of them, panes sharing a split axis stay the same size. Three `:vsplit`s in a row give three equal columns, not one half and two quarters, and closing a pane shares its space equally among the rest.
+
+### Resizing
 
 `Ctrl-p >` and `Ctrl-p <` widen and narrow the focused pane, and `Ctrl-p +` and `Ctrl-p -` make it taller and shorter. Each step is one column or row, or a count typed first (`5 Ctrl-p >`).
 
-The space comes from the next pane in the innermost row or column the focused pane belongs to, or from the one before when it is the last there. Panes further out keep their size. No pane shrinks below its minimum size.
+The space comes from the next pane in the innermost row or column the focused pane belongs to, or from the one before when it is the last there. Panes further out keep their size. No pane shrinks below its minimum size. With three panes side by side, widening the first narrows the second, and widening the third narrows the second too. A pane above or below that row keeps its size.
 
 With `pane-dividers` on, you can also drag the divider between two panes.
 
 Once a row or column has been resized, a split there halves the focused pane and leaves the other panes as they are, and closing a pane gives its space to the pane beside it. `Ctrl-p =` makes every row and column of the tab even again.
 
+### Zooming
+
 `Ctrl-p z` zooms: the focused pane fills the tab and the other panes are hidden. `Ctrl-p z` again brings the split back as it was. Moving focus to another pane, splitting, closing, rotating, resizing or evening out the panes shows the split first. Each tab keeps its own zoom, the statusline shows `⤢` while the tab is zoomed, and a saved session reopens with its panes unzoomed.
 
-A divider is drawn between panes (the `pane-dividers` option, on by default), and panes without focus are dimmed.
+### Wrapping per pane
 
 Wrap follows the buffer/global setting unless you pin it for a pane: `:toggle-soft-wrap` (`:wrap`) toggles it for the focused pane, and `:set pane wrap-mode=<value>` pins its style directly. Two panes on the same buffer then wrap independently. See [Text wrap](reference/settings.md#text-wrap).
 
@@ -104,27 +116,15 @@ Click a tab in the tab bar to switch to it. The bar scrolls when tabs overflow t
 
 Closing a tab, with `:tabclose` or with `:quit` on its last pane, leaves its buffers open in the buffer list. `:tabclose` refuses to close the only tab.
 
-## Saving
-
-`:write` (`:w`) saves the buffer to its file, and `:write <path>` saves it to another file.
-
-- `:write-all` (`:wa`) saves every buffer with unsaved changes.
-- `:write-quit` (`:wq`) saves, then closes as [`:quit`](#quitting) does.
-- `:write!` saves even over a file that changed on disk since you last read or saved it, and retries with a permission change when the system refuses the first attempt.
-
-[Quitting and saving](reference/command-mode.md#quitting-and-saving) lists every form. A `[+]` in the statusline means the buffer has unsaved changes. CRLF line endings are preserved on save (see [Persistence and safety](#persistence-and-safety)).
-
-HUME has one working directory, which `:print-working-directory` (`:pwd`) shows and `:change-directory` (`:cd`) changes. Relative paths in commands resolve against it, which isn't necessarily the shell's.
-
 ## Quitting
 
-On a read-only view such as `[messages]`, or a scratch buffer you haven't edited, `:quit` (`:q`) takes the pane back to the file or unsaved buffer it showed before, and keeps the pane and tab open. The view or scratch buffer closes once no pane shows it.
-
-On any other buffer, or when the pane showed no file or unsaved buffer before, `:quit` closes the smallest thing that is open:
+`:quit` (`:q`) closes the smallest thing that is open:
 
 - With several panes in the tab, it closes the focused pane. The buffer stays open.
 - On a tab's last pane, with other tabs open, it closes the tab. Its buffers stay open.
 - On the last pane of the last tab, it closes the buffer and shows the file or unsaved buffer the pane showed before, or else the one you viewed last. When no other file, and no other buffer with unsaved changes, is open, it quits HUME instead.
+
+A read-only view such as `[messages]`, and a scratch buffer you haven't edited, are the exception. There `:quit` takes the pane back to the file or unsaved buffer it showed before, and keeps the pane and tab open. The view or scratch buffer closes once no pane shows it. When the pane showed no file or unsaved buffer before, `:quit` closes as in the list above.
 
 Unsaved changes block closing a buffer or quitting. So does a running shell command (started with `|`) that closing would stop. `:quit!` discards the changes and stops the command. `:quit-all` (`:qa`) quits everything at once, and `:quit-all!` discards every unsaved change. See [Quitting and saving](reference/command-mode.md#quitting-and-saving).
 
@@ -150,13 +150,35 @@ The statusline shows `[RO]` for them, and editing commands are refused with a wa
 
 Any file or scratch buffer can be made read-only too: `:read-only` (`:ro`) turns it on, and `:read-only` again turns it off. `:set buffer read-only=on` does the same. A read-only buffer refuses every edit and every write: `:w`, `:w!` and `:w <path>` all fail until you turn it off, and `:wa` names it among the buffers it skips. `:e!` still reloads it from disk, and it stays read-only. A buffer can't be made read-only while a shell command started with `|` is running in it. A view such as `[messages]` is always read-only and can't be made writable.
 
+Files you open are always editable, whatever their permissions on disk. A write you aren't allowed to make fails at `:w` rather than being blocked up front.
+
+## Messages
+
+`:messages` (`:mes`) opens the message log in a read-only `[messages]` buffer: the warnings and errors that HUME, your config, plugins and language servers reported in this session.
+
+- The log is kept in memory only: at most 1000 entries, discarded on exit. To keep warnings or errors, copy them out of `[messages]` before quitting.
+- When the log is full, the oldest trace entry goes first, then the oldest warning, then the oldest error.
+- Set `messages-min-severity` to `trace` to also show the detail useful for debugging, or to `error` to show errors only (see [Global options](reference/settings.md#global-options)). The setting changes only what is shown, so lowering it also shows messages reported before.
+
 In `[messages]`, each entry's `[warning]`/`[error]`/`[trace]` tag and message text are colored by severity, and themes can restyle these independently of everything else.
 
 `[messages]` stays up to date while it is open: new messages appear at the end, and changing `messages-min-severity` shows or hides entries. Your cursor stays on its entry. If that entry is hidden or dropped from the log, the cursor moves to the next entry, or to the one before when it was the last.
 
 Messages count as read once the end of `[messages]` is on screen, and the statusline stops counting them.
 
-Files you open are always editable, whatever their permissions on disk. A write you aren't allowed to make fails at `:w` rather than being blocked up front.
+## External changes
+
+If something else changes a file you have open (another program, a formatter, `git checkout`), HUME notices the next time you switch back to its window, switch to that buffer, or run `:checktime`, and asks whether to reload:
+
+- **`r`** (reload) replaces the buffer's content but keeps it undoable (`u` brings back what you had).
+- **`k`** (keep) leaves the buffer as-is, and HUME doesn't ask again about that change. The file stays flagged as changed until you reload it or overwrite it with `:w!`.
+- **Any other key**, or `Esc`, dismisses the prompt without answering, and HUME asks again the next time you land on the buffer. A key other than `Esc` still does its usual job.
+
+The prompt only appears when it can't interrupt something else. While you're typing at a prompt, in Insert mode, or partway through a command (a count, a `"` register or the first keys of a sequence), HUME warns instead and asks the next time you land on the buffer.
+
+Turn the prompt off with `:set global file-reload-prompt=false` (or `:set buffer file-reload-prompt=false` for the current buffer only). HUME still warns you, without asking.
+
+Either way, `:w` refuses to overwrite a file that changed since you last read or saved it. `:w!` saves anyway.
 
 ## Persistence and safety
 
@@ -170,10 +192,7 @@ Files you open are always editable, whatever their permissions on disk. A write 
   - To convert a file, run `:set buffer line-ending=lf` or `:set buffer line-ending=crlf` and save.
   - Text arriving from anywhere else (a paste, a register, an edit from a language server) is normalized the same way, so a buffer's lines always end in LF.
   - A file with bare CR line endings (pre-OS X Mac) reads correctly, but HUME doesn't preserve that convention: it loads and saves as LF.
-- **No on-disk log file.** `:messages` is the whole logging surface: an in-memory ring capped at 1000 entries, discarded on exit. To keep warnings or errors, copy them out of `:messages` before quitting.
-  - When the ring is full, the oldest trace entry goes first, then the oldest warning, then the oldest error.
-  - `:messages` shows warnings and errors. Set `messages-min-severity` to `trace` to also show the detail useful for debugging, or to `error` to show errors only.
-  - The setting changes only what is shown, so lowering it also shows messages reported before.
+- **No on-disk log file.** The message log is kept in memory and discarded on exit; see [Messages](#messages).
 
 ### Saved undo history
 

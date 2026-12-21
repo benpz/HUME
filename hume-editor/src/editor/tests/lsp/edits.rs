@@ -60,9 +60,9 @@ fn apply_wire_text_edits(ed: &mut Editor, tmp: &std::path::Path, expect_gen_clau
         ed,
         tmp,
         &format!(
-            r#"(define-typed-command! "go" "" (lambda (bid)
-                 (lsp-request! bid "test/textEdits" (hashmap (make-default-comparator)) (lambda (err res)
-                   (apply-text-edits! bid (json-list res){expect_gen_clause})))))"#
+            r#"(define-typed-command! "go" "" (lambda (pane)
+                 (lsp-request! pane "test/textEdits" (hashmap (make-default-comparator)) (lambda (err res)
+                   (apply-text-edits! pane (json-list res){expect_gen_clause})))))"#
         ),
     );
     type_cmd(ed, ":go");
@@ -77,7 +77,7 @@ fn snap_generation(ed: &mut Editor, tmp: &std::path::Path) {
         ed,
         tmp,
         r#"(define snap #f)
-           (define-typed-command! "snap" "" (lambda (bid) (set! snap (buffer-generation bid))))"#,
+           (define-typed-command! "snap" "" (lambda (pane) (set! snap (buffer-generation pane))))"#,
     );
     type_cmd(ed, ":snap");
 }
@@ -442,8 +442,8 @@ fn apply_text_edits_rejects_a_hand_built_edit() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "go" "" (lambda (bid)
-             (apply-text-edits! bid
+        r#"(define-typed-command! "go" "" (lambda (pane)
+             (apply-text-edits! pane
                (list (hashmap (make-default-comparator) "range" (hashmap (make-default-comparator) "start" (hashmap (make-default-comparator) "line" 0 "character" 0)
                                        "end" (hashmap (make-default-comparator) "line" 0 "character" 1))
                       "newText" "X")))))"#,
@@ -477,9 +477,9 @@ fn apply_wire_workspace_edit(ed: &mut Editor, tmp: &std::path::Path) {
     run(
         ed,
         tmp,
-        r#"(define-typed-command! "go" "" (lambda (bid)
-             (lsp-request! bid "test/workspaceEdit" (hashmap (make-default-comparator)) (lambda (err res)
-               (apply-workspace-edit! bid res)))))"#,
+        r#"(define-typed-command! "go" "" (lambda (pane)
+             (lsp-request! pane "test/workspaceEdit" (hashmap (make-default-comparator)) (lambda (err res)
+               (apply-workspace-edit! pane res)))))"#,
     );
     type_cmd(ed, ":go");
     ed.drain_lsp();
@@ -678,7 +678,7 @@ fn apply_workspace_edit_one_invalid_file_aborts_the_whole_edit() {
 /// to issue the edit from.
 #[test]
 fn apply_workspace_edit_conflicting_session_on_another_pane_leaves_earlier_files_untouched() {
-    use hume_core::PaneHandle;
+    use hume_core::BufferTarget;
     use hume_editing::text::BufferText;
     use hume_engine::pipeline::Direction;
     use hume_scripting::host::EditWrites;
@@ -726,7 +726,7 @@ fn apply_workspace_edit_conflicting_session_on_another_pane_leaves_earlier_files
                      "newText": "Z"}]},
     ]});
 
-    let pane_b = PaneHandle::with_pane(other_bid, pid_b);
+    let pane_b = BufferTarget::with_pane(other_bid, pid_b);
     let result = live_host!(ed).apply_workspace_edit(
         pane_b,
         &wsedit,
@@ -759,7 +759,7 @@ fn apply_workspace_edit_conflicting_session_on_another_pane_leaves_earlier_files
 /// with nothing to apply a stale generation refuses nothing.
 #[test]
 fn apply_workspace_edit_skips_a_file_with_no_edits() {
-    use hume_core::PaneHandle;
+    use hume_core::BufferTarget;
     use hume_scripting::host::EditWrites;
 
     let tmp = tempfile::tempdir().unwrap();
@@ -773,7 +773,7 @@ fn apply_workspace_edit_skips_a_file_with_no_edits() {
     let mut ed = editor_from("-[x]>\n");
     let bid = ed.focused_buffer_id();
     let stale_gen = ed.state.buffers.get(bid).text().generation() + 1;
-    let pane = PaneHandle::with_pane(bid, ed.view.focused_pane());
+    let pane = BufferTarget::with_pane(bid, ed.view.focused_pane());
     let modified = live_host!(ed)
         .apply_workspace_edit(
             pane,
@@ -790,7 +790,7 @@ fn apply_workspace_edit_skips_a_file_with_no_edits() {
 /// file's changeset is committed.
 #[test]
 fn apply_workspace_edit_busy_file_leaves_earlier_files_untouched() {
-    use hume_core::PaneHandle;
+    use hume_core::BufferTarget;
     use hume_scripting::host::EditWrites;
 
     let tmp = tempfile::tempdir().unwrap();
@@ -817,7 +817,7 @@ fn apply_workspace_edit_busy_file_leaves_earlier_files_untouched() {
          "edits": [wire_edit((0, 0), (0, 1), "Z")]},
     ]});
 
-    let pane = PaneHandle::with_pane(busy_bid, ed.view.focused_pane());
+    let pane = BufferTarget::with_pane(busy_bid, ed.view.focused_pane());
     let err = live_host!(ed)
         .apply_workspace_edit(
             pane,
@@ -1055,8 +1055,8 @@ fn define_go_without_a_pane(ed: &mut Editor, tmp: &std::path::Path) {
         tmp,
         r#"(define (shown-buffer)
              (car (filter (lambda (b) (pair? (buffer-panes b))) (buffers))))
-           (define-typed-command! "go" "" (lambda (bid)
-             (lsp-request! bid "test/textEdits" (hashmap (make-default-comparator)) (lambda (err res)
+           (define-typed-command! "go" "" (lambda (pane)
+             (lsp-request! pane "test/textEdits" (hashmap (make-default-comparator)) (lambda (err res)
                (apply-text-edits! (shown-buffer) (json-list res))))))"#,
     );
 }
@@ -1160,10 +1160,10 @@ fn apply_workspace_edit_after_the_pane_switches_buffers_applies() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "go" "" (lambda (bid)
-             (let ((gen (buffer-generation bid)))
-               (lsp-request! bid "test/workspaceEdit" (hashmap (make-default-comparator)) (lambda (err res)
-                 (apply-workspace-edit! bid res #:expect-generation gen))))))"#,
+        r#"(define-typed-command! "go" "" (lambda (pane)
+             (let ((gen (buffer-generation pane)))
+               (lsp-request! pane "test/workspaceEdit" (hashmap (make-default-comparator)) (lambda (err res)
+                 (apply-workspace-edit! pane res #:expect-generation gen))))))"#,
     );
 
     switch_pane_before_reply(&mut ed);
@@ -1209,10 +1209,10 @@ fn apply_text_edits_through_a_pane_that_switched_buffers_edits_its_buffer() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "go" "" (lambda (bid)
-             (let ((gen (buffer-generation bid)))
-               (lsp-request! bid "test/textEdits" (hashmap (make-default-comparator)) (lambda (err res)
-                 (apply-text-edits! bid (json-list res) #:expect-generation gen))))))"#,
+        r#"(define-typed-command! "go" "" (lambda (pane)
+             (let ((gen (buffer-generation pane)))
+               (lsp-request! pane "test/textEdits" (hashmap (make-default-comparator)) (lambda (err res)
+                 (apply-text-edits! pane (json-list res) #:expect-generation gen))))))"#,
     );
 
     let requested = switch_pane_before_reply(&mut ed);

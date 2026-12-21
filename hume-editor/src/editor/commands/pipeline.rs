@@ -19,7 +19,7 @@ use crate::editor::registry::{
 use crate::editor::replay::{Answer, InputOpener, NewChange, SelectionStep, record_change};
 use crate::editor::selection_history::Record;
 use crate::editor::settings::ObjectJumpAlign;
-use hume_core::{CommandArg, PaneHandle, Severity};
+use hume_core::{CommandArg, PaneRef, Severity};
 use hume_ops::{MotionMode, WordCtx};
 
 use super::quote::seek_quote_pair;
@@ -57,7 +57,7 @@ impl Target {
     fn resolve(
         state: &EditorState,
         view: &EngineView,
-        handle: PaneHandle,
+        handle: PaneRef,
     ) -> Result<Self, TargetError> {
         let t = CommandPane::resolve(state, view, handle)?;
         Ok(match FocusedPane::of(t, view) {
@@ -266,7 +266,7 @@ impl std::fmt::Display for Missing {
 #[derive(Clone)]
 pub(in crate::editor) struct PendingDispatch {
     pub(in crate::editor) cmd: NativeCommand,
-    pub(in crate::editor) pane: PaneHandle,
+    pub(in crate::editor) pane: PaneRef,
     pub(in crate::editor) ctx: CmdCtx,
 }
 
@@ -439,7 +439,7 @@ impl BoundCommand {
         state: &EditorState,
         view: &EngineView,
         cmd: NativeCommand,
-        handle: PaneHandle,
+        handle: PaneRef,
         arg: Option<CommandArg>,
     ) -> Result<Self, BindError> {
         let name = cmd.name().clone();

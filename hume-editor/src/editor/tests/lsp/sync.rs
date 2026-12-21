@@ -539,10 +539,10 @@ fn none_sync_server_gets_no_didchange_but_diagnostics_still_remap() {
         &mut ed,
         tmp.path(),
         r#"(define stashed-edits (box #f))
-           (define-typed-command! "stash" "" (lambda (bid)
-             (lsp-request! bid "test/textEdits" (hashmap (make-default-comparator)) (lambda (err res) (set-box! stashed-edits res)))))
-           (define-typed-command! "go" "" (lambda (bid)
-             (apply-text-edits! bid (json-list (unbox stashed-edits)))))"#,
+           (define-typed-command! "stash" "" (lambda (pane)
+             (lsp-request! pane "test/textEdits" (hashmap (make-default-comparator)) (lambda (err res) (set-box! stashed-edits res)))))
+           (define-typed-command! "go" "" (lambda (pane)
+             (apply-text-edits! pane (json-list (unbox stashed-edits)))))"#,
     );
     type_cmd(&mut ed, ":stash");
     ed.drain_lsp();

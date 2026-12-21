@@ -612,11 +612,11 @@ const OTHER_SOURCE: &str = "other-diff";
 fn render_probe_source(hunks: &str) -> String {
     format!(
         r#"(define-typed-command! "render-probe" ""
-             (lambda (bid) (call! "git-diff/render-diff" bid "{OTHER_SOURCE}" {hunks})))
+             (lambda (pane) (call! "git-diff/render-diff" pane "{OTHER_SOURCE}" {hunks})))
            (define-typed-command! "render-clear" ""
-             (lambda (bid) (call! "git-diff/render-diff" bid "{OTHER_SOURCE}" (list))))
+             (lambda (pane) (call! "git-diff/render-diff" pane "{OTHER_SOURCE}" (list))))
            (define-typed-command! "render-release" ""
-             (lambda (bid) (call! "git-diff/release-diff" bid "{OTHER_SOURCE}")))"#
+             (lambda (pane) (call! "git-diff/release-diff" pane "{OTHER_SOURCE}")))"#
     )
 }
 
@@ -825,7 +825,7 @@ fn render_diff_under_the_own_source_raises_and_draws_nothing() {
     let tmp = tempfile::tempdir().unwrap();
     let probe = format!(
         r#"(define-typed-command! "render-own" ""
-             (lambda (bid) (call! "git-diff/render-diff" bid "{SOURCE}" {HUNK_WITH_WORDS})))"#
+             (lambda (pane) (call! "git-diff/render-diff" pane "{SOURCE}" {HUNK_WITH_WORDS})))"#
     );
     let (mut ed, _guard) = setup_with_source(tmp.path(), None, &probe);
     let dir = tempfile::tempdir().unwrap();
@@ -849,16 +849,16 @@ fn render_diff_under_the_own_source_raises_and_draws_nothing() {
 /// `call!`, the way a key binding or an `init.scm` command does.
 const TOGGLE_PROBES: &str = r#"
 (define-typed-command! "probe-inline" ""
-  (lambda (bid) (call! "git-diff/toggle-inline-diff" bid)))
+  (lambda (pane) (call! "git-diff/toggle-inline-diff" pane)))
 (define-typed-command! "probe-signs" ""
-  (lambda (bid) (call! "git-diff/toggle-git-signs" bid)))
+  (lambda (pane) (call! "git-diff/toggle-git-signs" pane)))
 (define-typed-command! "probe-show" ""
-  (lambda (bid) (call! "git-diff/show-inline-diff" bid "HEAD~1")))
+  (lambda (pane) (call! "git-diff/show-inline-diff" pane "HEAD~1")))
 (define-typed-command! "probe-show-bad" ""
-  (lambda (bid) (call! "git-diff/show-inline-diff" bid 7)))
+  (lambda (pane) (call! "git-diff/show-inline-diff" pane 7)))
 (define-typed-command! "probe-state" ""
-  (lambda (bid)
-    (log! 'info (if (call! "git-diff/inline-diff?" bid) "inline=on" "inline=off"))))
+  (lambda (pane)
+    (log! 'info (if (call! "git-diff/inline-diff?" pane) "inline=on" "inline=off"))))
 "#;
 
 /// Two commits, working tree equal to HEAD, buffer open and settled.

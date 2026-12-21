@@ -198,13 +198,24 @@ fn a_char_offset_and_a_line_convert_to_each_other_in_the_live_text() {
 fn the_cursor_line_and_the_symbol_are_what_the_host_reads_for_a_shown_pane() {
     let (mut host, mut editor) = host_reading("ab\ncd\nef\n");
     editor.cursor_line = ContentLine::new(2);
-    editor.symbol = "ef".to_owned();
+    editor.symbol = Some("ef".to_owned());
     holds_on(
         &mut host,
         &mut editor,
         r#"(let ((p (open-pane)))
-             (and (= (buffer-cursor-line p) 2)
+             (and (= (pane-cursor-line p) 2)
                   (equal? (symbol-under-cursor p) "ef")))"#,
+    );
+}
+
+#[test]
+fn the_symbol_is_false_when_the_host_reads_none_under_the_cursor() {
+    let (mut host, mut editor) = host_reading("ab\n");
+    editor.symbol = None;
+    holds_on(
+        &mut host,
+        &mut editor,
+        "(eq? (symbol-under-cursor (open-pane)) #f)",
     );
 }
 
@@ -357,7 +368,7 @@ fn the_undo_tree_is_a_hashmap_per_revision() {
 }
 
 #[test]
-fn open_buffer_opens_the_path_and_answers_a_pane_value_with_no_pane_of_its_own() {
+fn open_buffer_opens_the_path_and_answers_its_buffer_value() {
     let (mut host, mut editor) = host_reading("ab\n");
     let path = AbsolutePath::rooted("/work/new.rs");
     holds_on(
@@ -365,10 +376,10 @@ fn open_buffer_opens_the_path_and_answers_a_pane_value_with_no_pane_of_its_own()
         &mut editor,
         &format!(
             r#"(let ((opened (open-buffer! {path})))
-                 (and (pane? opened)
+                 (and (buffer? opened)
                       (equal? (buffer-path opened) {path})
                       (equal? (buffer-name opened) "new.rs")
-                      (eq? (pane-live? opened) #f)
+                      (eq? (buffer-live? opened) #t)
                       (equal? (open-buffer! {path}) opened)))"#,
             path = script_path_literal(&path)
         ),
@@ -421,7 +432,7 @@ fn close_buffer_refuses_unsaved_changes_unless_told_to_discard_them() {
         "#:discard-unsaved: expected a boolean 1"
     );
     let text = refusal_on(&mut host, &mut editor, "(close-buffer! (closed-pane))");
-    assert!(text.starts_with("pane: invalid buffer id "), "{text}");
+    assert!(text.starts_with("buffer: invalid buffer id "), "{text}");
 }
 
 #[test]
@@ -454,7 +465,7 @@ fn switch_to_buffer_points_the_pane_at_the_target_and_answers_the_pane() {
     assert!(text.starts_with("pane: invalid buffer id "), "{text}");
     assert_eq!(
         refusal_on(&mut host, &mut editor, "(switch-to-buffer! (open-pane) 1)"),
-        "target: expected a pane 1"
+        "target: expected a buffer or a pane 1"
     );
 }
 
@@ -517,7 +528,7 @@ fn open_tab_gives_the_host_the_target() {
     holds_on(
         &mut host,
         &mut editor,
-        "(equal? (buffer-key (open-tab! (cadr (buffers)))) (buffer-key (cadr (buffers))))",
+        "(equal? (pane-buffer (open-tab! (cadr (buffers)))) (cadr (buffers)))",
     );
     assert_eq!(editor.calls, [Call::OpenTab { target: lib }]);
 }
@@ -553,8 +564,8 @@ fn diff_buffer_lines_is_the_diff_from_the_reference_text_to_the_live_text() {
         &mut host,
         &mut editor,
         &format!(
-            r#"(and ({ONE_HUNK} (hashmap-ref (diff-buffer-lines (open-pane) "a\nb\n") 'hunks))
-                    (null? (hashmap-ref (diff-buffer-lines (open-pane) "a\nc\n") 'hunks)))"#
+            r#"(and ({ONE_HUNK} (diff-buffer-lines (open-pane) "a\nb\n"))
+                    (null? (diff-buffer-lines (open-pane) "a\nc\n")))"#
         ),
     );
     assert_eq!(
@@ -570,7 +581,7 @@ fn buffer_revision_diff_is_the_diff_from_the_revision_to_the_live_text() {
     holds_on(
         &mut host,
         &mut editor,
-        &format!("({ONE_HUNK} (hashmap-ref (buffer-revision-diff (open-pane) 0) 'hunks))"),
+        &format!("({ONE_HUNK} (buffer-revision-diff (open-pane) 0))"),
     );
     assert_eq!(
         refusal_on(

@@ -16,9 +16,12 @@ Or run `hume` with no arguments to open a scratch buffer.
 
 1. **Learn the keys:** type `:tutor` and press `Enter` to open the interactive tutorial. It is your own copy, so edit it freely.
 2. **Where am I?** The mode label (`NOR`, `INS`, `EXT`, …) sits on the right of the statusline; the file path and cursor position sit on the left.
-3. **Quit:** on a read-only view such as `[messages]`, or a scratch buffer you haven't edited, `:quit` (`:q`) goes back to the file the pane showed before. Otherwise it closes the focused pane, or its tab when it is the tab's last pane. In the last pane it closes the buffer, and quits HUME when no other file or unsaved buffer is open. `:quit!` discards unsaved changes, `:write-quit` (`:wq`) saves first, and `:quit-all` (`:qa`) quits everything.
+3. **Quit:** `:quit` (`:q`) closes the pane you are in. From the last pane it closes the file, and quits HUME once no other file is open. `:quit!` discards unsaved changes, `:write-quit` (`:wq`) saves first, and `:quit-all` (`:qa`) quits everything at once. [Quitting](files-and-buffers.md#quitting) has the full rules.
 4. **Turn on the extras (optional):** HUME starts lean. Language servers, fuzzy pickers, live git diff, the undo-history graph and the plugin manager stay off until you ask for them. Copy the bundled [starter config](configuration.md#example-init-scm) to `~/.config/hume/init.scm` (`%APPDATA%\hume\init.scm` on Windows) and they're all on from the next launch. The linked section says where to find it and what each plugin does.
-5. **Look things up:** with the starter config, `:help` shows this manual inside HUME. `:help write` shows a command's entry and `:help g d` a key's. See [core:help](core-plugins/help.md).
+5. **Look things up:** three tools tell you what a key or a command does.
+   - After a key that starts a sequence, such as `g`, `m`, `z` or `Ctrl-p`, a box in the bottom-right corner lists the keys that can follow, with a description of each.
+   - With the starter config, `H` lists every command with the keys that run it. Type part of a name or a description to narrow the list, and press `Enter` to run the command. See [Running commands](pickers.md#running-commands).
+   - With the starter config, `:help` shows this manual inside HUME. `:help write` shows a command's entry and `:help g d` a key's. The Contents link at the top of every help page lists the whole manual. See [core:help](core-plugins/help.md).
 
 ## The modal idea
 
@@ -69,7 +72,7 @@ Put all of the above together on a practice file. Run `hume practice.txt`; the f
 | Step | Keys | What happens |
 |------|------|--------------|
 | Type three lines | `i`, then type `apples are red`, `Enter`, `bananas are yellow`, `Enter`, `cherries are red`, then `Esc` | You're back in Normal mode, and what you typed stays selected |
-| Go to the end of the first line | `g g` `g l` | The cursor sits on the `d` of `red` |
+| Go to the end of the first line | `g g` `g l` | `g g` goes to the first line and `g l` to the end of the line: the cursor sits on the `d` of `red` |
 | Change `red` to `green` | `m i w` `c` `green` `Esc` | `m i w` selects the word, `c` deletes it and starts Insert mode |
 | Delete the second line | `j` `x` `d` | `x` selects the whole line, `d` deletes it |
 | Change every `are` to `were` | `%` `s` `are` `Enter` `c` `were` `Esc` | `%` selects the whole file, `s` keeps only the matches: one selection per `are`, all changed at once |
@@ -87,8 +90,8 @@ cherries were red
 
 - [Modes](modes.md): full description of each mode
 - [Moving Around](moving-around.md): navigating your file
+- [Selections](selections.md): selecting the text
 - [Editing](editing.md): edit your file
 - [Copy & Paste](copy-and-paste.md): yank, paste, and the kill ring
-- [Selections](selections.md): selecting the text
 - [Files & Buffers](files-and-buffers.md): opening, saving, and quitting
 - [Default Keys](reference/default-keys.md): every key by mode

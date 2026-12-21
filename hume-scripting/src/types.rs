@@ -44,6 +44,16 @@ impl LeadingParams {
         usize::from(self.0)
     }
 
+    /// The leading arguments the procedure is passed, of `pane`, `first`
+    /// and `second` (count and extend, or arg and force): the one list a
+    /// key press and a `call!` both build.
+    pub fn leading<T>(self, pane: T, first: T, second: T) -> Vec<T> {
+        [pane, first, second]
+            .into_iter()
+            .take(self.count())
+            .collect()
+    }
+
     /// The params of a procedure passed `count` leading arguments, for a
     /// test that builds a command body by hand. Panics past three.
     #[cfg(any(test, feature = "test-util"))]
@@ -226,7 +236,7 @@ pub struct ConcealSpecText {
     pub scope: Option<String>,
 }
 
-/// What a `format-text/<lang>` function returns for its text: the entries
+/// What a text formatter returns for its text: the entries
 /// `set-conceals!`, `set-line-backgrounds!` and `set-extra-highlights!` take,
 /// in char offsets and content lines of that text rather than of a buffer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -261,7 +271,7 @@ pub struct ScopedSpans {
 pub enum Effect {
     LanguageReg(PendingLanguageReg),
     LspServerOp(PendingLspServerOp),
-    /// `(set-buffer-option! pane "language" name)`: `None` clears the
+    /// `(set-buffer-option! buffer "language" name)`: `None` clears the
     /// language. The editor resolves the name when the effect applies, and
     /// drops it when a higher origin asserted the buffer's language.
     SetBufferLanguage {
@@ -276,7 +286,7 @@ pub enum Effect {
     GrammarSweep(String),
     LspRequest(PendingLspRequest),
     LspNotify(PendingLspNotify),
-    /// `(lsp-cancel! pane key)`: queued with the requests, so it cancels a
+    /// `(lsp-cancel! buffer key)`: queued with the requests, so it cancels a
     /// request the same evaluation queued before it.
     LspCancel {
         bid: BufferId,
@@ -309,13 +319,13 @@ pub enum Effect {
         keymap: crate::host::KeymapTarget,
         origin: ConfigOrigin,
     },
-    /// `(attach-keymap! pane name)`: the named keymap applies in `buffer`.
+    /// `(attach-keymap! buffer name)`: the named keymap applies in `buffer`.
     /// Queued so a same-eval bind-then-attach applies in order.
     AttachKeymap {
         buffer: BufferId,
         name: String,
     },
-    /// `(detach-keymap! pane name)`.
+    /// `(detach-keymap! buffer name)`.
     DetachKeymap {
         buffer: BufferId,
         name: String,
@@ -394,3 +404,6 @@ impl std::fmt::Display for EvalError {
         f.write_str(&self.message)
     }
 }
+
+#[cfg(test)]
+mod tests;

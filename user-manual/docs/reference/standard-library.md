@@ -1,8 +1,8 @@
 # Standard Library
 
-`core:stdlib` gives plugin authors small helpers that many plugins need: selections, directories, downloads and archives, git, system apps, command arguments, reports, word splitting, config validation, a picker keymap and batches of language server requests. Each one is a [script function](../writing-plugins/commands.md#sharing-functions) reached through `call!`, never a plain Scheme procedure.
+`core:stdlib` gives plugin authors small helpers that many plugins need: selections, directories, downloads and archives, git, system apps, command arguments, reports, word splitting, config validation, a picker keymap, buffers shown in a new tab or split, and batches of language server requests. Each one is a [script function](../writing-plugins/commands.md#sharing-functions) reached through `call!`, never a plain Scheme procedure. A script function may take an optional argument by position, where an editor function takes a keyword: each signature shows which.
 
-For lists, strings and files, use the procedures every script already has: [SRFI 1](https://srfi.schemers.org/srfi-1/srfi-1.html)'s `find` and `concatenate`, [SRFI 152](https://srfi.schemers.org/srfi-152/srfi-152.html)'s string procedures, and the [filesystem calls](plugin-api.md#filesystem-directories) `write-file!`, `remove-dir!`, `remove-file!`, `dir-entries` and `path-absolute?`.
+For lists, strings and files, use the procedures every script already has: [SRFI 1](https://srfi.schemers.org/srfi-1/srfi-1.html)'s `find` and `concatenate`, [SRFI 152](https://srfi.schemers.org/srfi-152/srfi-152.html)'s string procedures, and the [filesystem calls](plugin-api/files-and-processes.md#filesystem-directories) `write-file!`, `remove-dir!`, `remove-file!`, `dir-entries` and `path-absolute?`.
 
 ## Setup
 
@@ -21,7 +21,7 @@ For lists, strings and files, use the procedures every script already has: [SRFI
 | `stdlib/cursor-char-offset` | `(call! "stdlib/cursor-char-offset" sels)`{.sig} The char offset of the primary selection's cursor in `sels`, or `#f` |
 | `stdlib/primary-selection` | `(call! "stdlib/primary-selection" sels)`{.sig} The primary selection in `sels`, or `#f` |
 
-`sels` is the list of selections `(buffer-selections pane)` returns; read one selection with the [`selection-*` calls](plugin-api.md#buffers-panes-selections). All four return `#f` when `sels` is `#f`.
+`sels` is the list of selections `(pane-selections pane)` returns; read one selection with the [`selection-*` calls](plugin-api/buffers.md). All four return `#f` when `sels` is `#f`.
 
 ## Directories
 
@@ -38,9 +38,9 @@ For lists, strings and files, use the procedures every script already has: [SRFI
 | `stdlib/download!` | `(call! "stdlib/download!" url path [offset size])`{.sig} Download `url` to the file `path` with `curl`, or only `size` bytes starting at byte `offset`. Raises on an HTTP error |
 | `stdlib/verify-sha256!` | `(call! "stdlib/verify-sha256!" path hex)`{.sig} Raise unless the file at `path` has the SHA-256 `hex`, in upper or lower case |
 | `stdlib/find-extractor` | `(call! "stdlib/find-extractor" format)`{.sig} The program `stdlib/extract-archive!` runs for `format`, `"tar"` or `"zip"`, or `#f` when none is installed. Raises for any other format |
-| `stdlib/extract-archive!` | `(call! "stdlib/extract-archive!" format archive dir)`{.sig} Extract `archive`, a `"tar"` or `"zip"` archive, into `dir` (created if missing), and return the extracted regular files. Raises if the archive holds a symlink pointing outside `dir` |
+| `stdlib/extract-archive!` | `(call! "stdlib/extract-archive!" format archive dir)`{.sig} Extract `archive`, a `"tar"` or `"zip"` archive, into `dir` (created if missing), and return the paths of the regular files under `dir`, each starting with `dir`. Raises if the archive holds a symlink pointing outside `dir` |
 
-`stdlib/download!` and `stdlib/extract-archive!` run their program in the terminal, so call them only from a command or function defined with `#:inline-output #t` (see [Commands](plugin-api.md#commands)). Anywhere else they raise. `verify-sha256!` and `find-extractor` work anywhere.
+`stdlib/download!` and `stdlib/extract-archive!` run their program in the terminal, so call them only from a command or function defined with `#:inline-output #t` (see [Commands](plugin-api/commands.md#commands)). Anywhere else they raise. `verify-sha256!` and `find-extractor` work anywhere.
 
 The digest and the archives use the platform's own tools: `shasum` on macOS, `sha256sum` on Linux and `certutil` on Windows, and `tar` or `unzip`. `tar` reads gzip-compressed archives too. On Windows, both kinds of archive are extracted with Windows' own `tar`.
 
@@ -65,7 +65,7 @@ The system's opener runs whatever it is handed, a program file included, so open
 
 | Call | Effect |
 |------|--------|
-| `stdlib/resolve-lang-arg` | `(call! "stdlib/resolve-lang-arg" pane cmd arg)`{.sig} A typed language-name argument, else `pane`'s buffer's language, else `#f` after an info message naming `cmd` |
+| `stdlib/resolve-lang-arg` | `(call! "stdlib/resolve-lang-arg" buffer cmd arg)`{.sig} A typed language-name argument, else `buffer`'s language, else `#f` after an info message naming `cmd` |
 
 Use it for a typed command that takes an optional language name. `arg` is what the user typed after the command, or `#f` if they typed nothing.
 
@@ -78,14 +78,22 @@ Use it for a typed command that takes an optional language name. `arg` is what t
 
 Use these for a typed command that lists things, since a list longer than one line does not fit on the statusline. A later call with the same `name` replaces that buffer's text.
 
+`items` is a list of strings, and `sections` a list of the strings `stdlib/report-section` returns. `(call! "stdlib/report-section" "Grammars" '("rust" "toml") "installed")` returns:
+
+```text
+Grammars (2), installed
+  rust
+  toml
+```
+
 ## Word tokenization
 
 | Call | Effect |
 |------|--------|
-| `stdlib/split-words` | `(call! "stdlib/split-words" pane str)`{.sig} Every word in `str`, split by `pane`'s buffer's own `word-chars` setting |
+| `stdlib/split-words` | `(call! "stdlib/split-words" buffer str)`{.sig} Every word in `str`, split by `buffer`'s own `word-chars` setting |
 | `stdlib/whitespace-words` | `(call! "stdlib/whitespace-words" str)`{.sig} Every run of non-whitespace characters in `str` |
 
-`stdlib/split-words` is `(split-words str (get-buffer-option pane "word-chars"))`, so a word here is what the `w`/`b` motions and word text objects would select in that buffer.
+`stdlib/split-words` is `(split-words str (get-buffer-option buffer "word-chars"))`, so a word here is what the `w`/`b` motions and word text objects would select in that buffer.
 
 Use it when `str` is that buffer's own content, typically one of its lines. Call `split-words` directly for text not tied to a buffer, or to split words differently from that buffer's setting.
 
@@ -105,10 +113,7 @@ Use it when `str` is that buffer's own content, typically one of its lines. Call
 
 | Call | Effect |
 |------|--------|
-| `stdlib/picker-keymap` | `(call! "stdlib/picker-keymap" handler)`{.sig} A keymap for `picker!`/`live-picker!` that calls `handler` with the chosen item and where to show it; keys below |
-| `stdlib/with-tab` | `(call! "stdlib/with-tab" target [#:at loc])`{.sig} Show `target`'s buffer in a new tab, and return the pane value for it |
-| `stdlib/with-vsplit` | `(call! "stdlib/with-vsplit" target [#:at loc])`{.sig} Show `target`'s buffer in a new pane beside the focused one, and return the pane value for it, or `#f` when the pane is too small to split |
-| `stdlib/with-split` | `(call! "stdlib/with-split" target [#:at loc])`{.sig} The same, in a new pane below the focused one |
+| `stdlib/picker-keymap` | `(call! "stdlib/picker-keymap" handler)`{.sig} A keymap for `picker!`/`live-picker!` that calls `handler` with the chosen item and where to show it. Its keys are listed under [Picker keymap](#picker-keymap) |
 
 The keymap's keys:
 
@@ -117,9 +122,31 @@ The keymap's keys:
 - `Enter`/`Ctrl-o` close it and call `handler` with the selected item, to show it in the current pane.
 - `Ctrl-t`, `Ctrl-v` and `Ctrl-s` do the same in a new tab, a vertical split and a horizontal split.
 
-`handler` takes two arguments: the selected item's payload, or `#f` when nothing matches, and `place`, a procedure that shows a buffer where the key asks. `(place target)` shows `target`'s buffer and returns the pane value showing it. `(place target #:at loc)` also moves to `loc`, a location in that buffer in any form [`goto-location!`](plugin-api.md#going-to-a-location) takes. `place` returns `#f` when it shows nothing: the pane is too small to split, or `loc`'s line has gone from its file. `picker-keymap` returns a hashmap, so a plugin changes or adds a key with `hashmap-set` (see [Custom pickers](../writing-plugins/input.md#custom-pickers)).
+`handler` takes two arguments:
 
-A split or tab opens on the buffer itself, so `:q` there on a read-only buffer closes the split or tab. `with-tab`/`with-vsplit`/`with-split` are what `place` does for `Ctrl-t`, `Ctrl-v` and `Ctrl-s`, for a command of your own that shows a buffer the same way.
+- the selected item's payload, or `#f` when nothing matches;
+- `place`, a procedure that shows a buffer where the key asks.
+
+What `place` does:
+
+- `(place target)` shows the buffer `target` names, a buffer or pane value, and returns the pane value showing it.
+- `(place target #:at loc)` also moves to `loc`, a location in that buffer in any form [`goto-location!`](plugin-api/editing.md#going-to-a-location) takes.
+- It returns `#f` when it shows nothing: the pane is too small to split, or `loc`'s line has gone from its file.
+
+`picker-keymap` returns a hashmap, so a plugin changes or adds a key with `hashmap-set` (see [Custom pickers](../writing-plugins/input.md#custom-pickers)).
+
+## Showing a buffer
+
+| Call | Effect |
+|------|--------|
+| `stdlib/with-tab` | `(call! "stdlib/with-tab" target [#:at loc])`{.sig} Show the buffer `target` names, a buffer or pane value, in a new tab, and return the pane value for it |
+| `stdlib/with-vsplit` | `(call! "stdlib/with-vsplit" target [#:at loc])`{.sig} Show the buffer `target` names, a buffer or pane value, in a new pane beside the focused one, and return the pane value for it, or `#f` when the pane is too small to split |
+| `stdlib/with-split` | `(call! "stdlib/with-split" target [#:at loc])`{.sig} The same, in a new pane below the focused one |
+
+These are what `place` does for `Ctrl-t`, `Ctrl-v` and `Ctrl-s` in [`stdlib/picker-keymap`](#picker-keymap), for a command of your own that shows a buffer the same way.
+
+- With `#:at loc`, each also moves to `loc`, a location in that buffer in any form [`goto-location!`](plugin-api/editing.md#going-to-a-location) takes, and returns `#f` when `loc`'s line has gone from its file.
+- A split or tab opens on the buffer itself, so `:q` there on a read-only buffer closes the split or tab.
 
 ## Language server request batches
 

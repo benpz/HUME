@@ -37,53 +37,40 @@ Text from outside HUME, such as the system clipboard after another program wrote
 
 ## Smart paste
 
+`p` and `P` paste the newest entry of the kill ring, and the kill ring takes in what you last deleted, changed or yanked, and what you copied in another application. So `p` pastes the last text you took, wherever you took it, and `[` reaches the ones before it.
+
+For example, with a URL copied in your browser:
+
+| Keys | What happens |
+|------|--------------|
+| `x` `d` | Deletes a line. The line becomes the newest kill-ring entry, and the URL joins the ring just below it |
+| `p` | Pastes the line |
+| `[` | Swaps the pasted line for the URL |
+
+### What `p` pastes
+
 A bare `p` or `P` pastes the newest kill-ring entry. Right after a `d`, `c`, or `y`, that is the text it deleted, changed, or yanked. Right after a paste or a `[`/`]` cycle, it is the entry that paste or cycle used. Editing in between doesn't change that.
+
+With nothing on the kill ring and nothing new on the clipboard, `p` pastes nothing, and says why when the clipboard couldn't be read.
+
+### Text copied in other applications
 
 When the system clipboard holds text copied in another application, HUME adds it to the kill ring:
 
 - `p` first adds it as the newest entry, so that is what it pastes.
 - A `d`, `c`, or `y` adds it just below what it takes, so `d` then `p` still pastes what you deleted, and `[` reaches the copied text.
 
-Text is added once. After you cycle past it, `p` keeps pasting the entry you chose until you copy something new. What HUME writes to the clipboard itself, with `y` or `"cy`, is never added this way.
+Text is added once. After you cycle past it, `p` keeps pasting the entry you chose until you copy something new. What HUME itself writes to the clipboard when you yank is never added this way.
 
 The [`clipboard-joins-ring`](reference/settings.md) option sets when copied text is added:
 
+- `always`, the default: at your next `p`, `d`, `c` or `y`, as described above.
 - `paste`: only `p` adds it, so a `d` then `p` pastes the copied text and `[` brings back what you deleted.
-- `never`: copied text stays on the clipboard, and `"cp` pastes it.
+- `never`: copied text stays on the clipboard, and `"cp` pastes it (see [Register prefix](#register-prefix)).
 
-Whatever the option says, `y` writes both the kill ring and the clipboard, and `"cy` the clipboard alone.
-
-With nothing on the kill ring and nothing new on the clipboard, `p` pastes nothing, and says why when the clipboard couldn't be read.
-
-Yanking to an explicit register (`"0y`) leaves the clipboard and the kill ring untouched: a following bare `p` behaves as if the `"0y` hadn't happened. Use `"0p` to read the register back.
+### Cycling with `[` and `]`
 
 `[` and `]` only work inside a paste session, opened by a preceding `p` or `P`. Each cycle replaces the previous paste, as many times over as the paste's count, and the whole session is a single undo step. The entry the session ends on becomes the newest in the kill ring, so the next `p` pastes it again.
-
-After a paste from `"c` or a numbered register, the first `[` starts at the newest kill-ring entry. When the newest entry holds the pasted text (as after a `y`, which writes both), it starts at the one after it.
-
-Two editor commands, `paste-after` and `paste-before`, exist alongside `p`/`P` with no key bound by default. They always read the kill-ring head without adding new clipboard text to it, and always replace a real selection outright, with no same-text check. To stack a copy with them, collapse the selection (`;`) before pasting. [`core:classic-paste`](#gui-style-paste-core-plugin) binds them to `p` and `P`.
-
-## Clipboard over SSH
-
-In an SSH session, or when no clipboard server is available (a Linux machine without X11 or Wayland), HUME asks your terminal to set the clipboard instead (OSC 52). `y` then puts the text on the clipboard of the machine you are sitting at.
-
-- Your terminal must allow programs to set the clipboard. Some, iTerm2 for one, ask for this in their settings.
-- Inside `tmux`, add `set -g set-clipboard on` to your `tmux.conf`.
-- `p` pastes from the kill ring only, and `"cp` pastes what HUME last put on the clipboard. Terminals don't let programs read the clipboard back, so text copied in another application comes in through the terminal's own paste shortcut.
-
-## Pasting from the terminal
-
-Text pasted from outside HUME (your system clipboard via the terminal's paste shortcut, a mouse paste, or a paste from `tmux`/`screen`) lands in one step, however long it is.
-
-- In Insert mode, the text is inserted at the cursor. Auto-pairing doesn't run on pasted text, so pasted brackets and quotes are never doubled.
-- In Normal or Extend mode, a real selection is replaced; on a bare cursor the text is inserted in front of it.
-- On the `:` prompt, the Search and Sift prompts, and picker query fields, line breaks become spaces and a trailing line break is dropped, since those fields are single-line.
-
-## Whitespace and the kill ring
-
-When the kill-ring head is pure whitespace, the next delete, change, yank, or copied text added to the ring overwrites that slot instead of taking a fresh one. Pure whitespace means any whitespace characters, such as spaces, tabs and line breaks, and nothing else. To keep whitespace for later, yank it into a numbered register (`"0`–`"9`).
-
-The ring never holds two identical entries, meaning the same text with the same shape (whole lines or inline). Deleting, changing, yanking, or copying elsewhere text already in the ring moves that entry back to the front instead of adding a duplicate, so cycling with `[`/`]` never shows the same entry twice.
 
 ## Register prefix (`"`)
 
@@ -112,17 +99,47 @@ These registers are addressable via `"`:
 `"3y` and `Q 3` write to the same slot, and the last write wins: recording a macro into `3` overwrites text you stored there, and yanking into `3` replaces the macro. Keep the two uses on separate registers.
 :::
 
+Whatever the `clipboard-joins-ring` option says, `y` writes both the kill ring and the clipboard, and `"cy` the clipboard alone.
+
+Yanking to an explicit register (`"0y`) leaves the clipboard and the kill ring untouched: a following bare `p` behaves as if the `"0y` hadn't happened. Use `"0p` to read the register back.
+
+After a paste from `"c` or a numbered register, the first `[` starts at the newest kill-ring entry. When the newest entry holds the pasted text (as after a `y`, which writes both), it starts at the one after it.
+
 One further register exists but can't be named through the `"` prefix: `s`, the search register. It holds the last search pattern, written by `/`, `?`, `*` and `Ctrl-/`, and reused when you repeat the search.
+
+## Whitespace and the kill ring
+
+When the kill-ring head is pure whitespace, the next delete, change, yank, or copied text added to the ring overwrites that slot instead of taking a fresh one. Pure whitespace means any whitespace characters, such as spaces, tabs and line breaks, and nothing else. To keep whitespace for later, yank it into a numbered register (`"0`–`"9`).
+
+The ring never holds two identical entries, meaning the same text with the same shape (whole lines or inline). Deleting, changing, yanking, or copying elsewhere text already in the ring moves that entry back to the front instead of adding a duplicate, so cycling with `[`/`]` never shows the same entry twice.
+
+## Clipboard over SSH
+
+In an SSH session, or when no clipboard server is available (a Linux machine without X11 or Wayland), HUME asks your terminal to set the clipboard instead (OSC 52). `y` then puts the text on the clipboard of the machine you are sitting at.
+
+- Your terminal must allow programs to set the clipboard. Some, iTerm2 for one, ask for this in their settings.
+- Inside `tmux`, add `set -g set-clipboard on` to your `tmux.conf`.
+- `p` pastes from the kill ring only, and `"cp` pastes what HUME last put on the clipboard. Terminals don't let programs read the clipboard back, so text copied in another application comes in through the terminal's own paste shortcut.
+
+## Pasting from the terminal
+
+Text pasted from outside HUME (your system clipboard via the terminal's paste shortcut, a mouse paste, or a paste from `tmux`/`screen`) lands in one step, however long it is.
+
+- In Insert mode, the text is inserted at the cursor. Auto-pairing doesn't run on pasted text, so pasted brackets and quotes are never doubled.
+- In Normal or Extend mode, a real selection is replaced; on a bare cursor the text is inserted in front of it.
+- On the `:` prompt, the Search and Sift prompts, and picker query fields, line breaks become spaces and a trailing line break is dropped, since those fields are single-line.
 
 ## Macros
 
-A macro records a sequence of keys into a register and replays it: `Q` starts and stops recording, `q` replays. The keys are listed under [Macros](editing.md#macros) in Editing. Register `q` is the default; `0`–`9` work too and are shared with yanked text, as the warning above explains.
+A macro records a sequence of keys into a register and replays it: `Q` starts and stops recording, `q` replays. [Macros](editing.md#macros) in Editing lists the keys and says how recording behaves. Register `q` is the default; `0`–`9` work too and are shared with yanked text, as the warning above explains.
 
-A recorded macro is text in its register, one line of the keys you pressed: a character you type is itself, and any other key is its name in angle brackets, as in `wbc<esc>` or `<ctrl-x>`, with `<lt>` for `<`. The names are those of the [key-string grammar](configuration.md#key-string-grammar). So `"qp` pastes the macro in `q` as text, and after you edit it, `"qy` puts it back for `q q` to replay. Any text in `q` or `0`–`9` replays as the keys it spells, a line break as Enter and a tab as Tab. Text yanked from several selections replays as one, the pieces joined as a paste into one cursor joins them. Text that doesn't spell keys, such as an unknown name in angle brackets, replays nothing, and the status line says why.
+A recorded macro is text in its register, one line of the keys you pressed, so you can edit it like any other text:
 
-Recording and replay are ignored while a macro is already replaying, and replay while one is recording, so a macro can't record itself or nest. In a read-only buffer a macro still moves the selections, and each edit it makes is refused.
-
-While a macro is recording, the default statusline shows `[recording @q]` on its right, naming the register. It is the `"MacroRecording"` element; see [Statusline](configuration.md#statusline) to place it in a custom layout.
+- A character you type is itself, and any other key is its name in angle brackets, as in `wbc<esc>` or `<ctrl-x>`, with `<lt>` for `<`. The names are those of the [key-string grammar](configuration.md#key-string-grammar).
+- `"qp` pastes the macro in `q` as text, and after you edit it, `"qy` puts it back for `q q` to replay.
+- Any text in `q` or `0`–`9` replays as the keys it spells, a line break as Enter and a tab as Tab.
+- Text yanked from several selections replays as one, the pieces joined as a paste into one cursor joins them.
+- Text that doesn't spell keys, such as an unknown name in angle brackets, replays nothing, and the status line says why.
 
 ## Inserting a register while typing
 
@@ -141,3 +158,5 @@ To keep the clipboard and the kill ring on separate keys, load `core:classic-pas
 ```scheme
 (load-plugin! "core:classic-paste")
 ```
+
+The plugin runs two editor commands that exist alongside `p`/`P` with no key bound by default, `paste-after` and `paste-before`. They always read the kill-ring head without adding new clipboard text to it, and always replace a real selection outright, with no same-text check. To stack a copy with them, collapse the selection (`;`) before pasting. You can bind them yourself without the plugin.

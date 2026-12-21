@@ -30,9 +30,7 @@ use super::super::replay::{Answer, InputOpener, InputScope, PendingAnswer, Repla
 use super::super::{Editor, EditorState};
 use super::base::Prefix;
 use super::paste::PastedText;
-use super::stack::{
-    InputEvent, Layer, LayerHandler, LayerRef, PasteHandler, PopupEviction, Removal,
-};
+use super::stack::{InputEvent, Layer, LayerHandler, LayerRef, PasteHandler, PopupEviction};
 
 /// What the character read is for.
 enum CharThen {
@@ -197,8 +195,7 @@ pub(in crate::editor) fn resolve(
             });
             Resolved::Nothing
         }
-        (CharThen::Register { .. }, None) => Resolved::Nothing,
-        (CharThen::Macro(_), None) => Resolved::Nothing,
+        (CharThen::Register { .. } | CharThen::Macro(_), None) => Resolved::Nothing,
     }
 }
 
@@ -252,7 +249,7 @@ impl Layer for CharLayer {
     }
     /// Ends every read still pending without a character. A script callback
     /// hears `#f`. What a `"` read holds from before it is dropped.
-    fn tear_down(mut self: Box<Self>, state: &mut EditorState, _view: &EngineView, _why: Removal) {
+    fn tear_down(mut self: Box<Self>, state: &mut EditorState, _view: &EngineView) {
         for read in self.reads.drain(..) {
             if let Resolved::Call(call) = resolve(state, read, None) {
                 state.push_work(call);

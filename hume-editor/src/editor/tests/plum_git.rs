@@ -106,7 +106,8 @@ fn install_errors(origin: &std::path::Path, data_dir: &std::path::Path, args: &s
     let mut ed = plum_editor(
         data_dir,
         &format!(
-            r#"(include {})
+            r#"(import (hume install))
+               (include {})
                (define-typed-command! "test-install-repo" ""
                  (lambda () (plum/install-repo! {} {} {args}))
                  #:inline-output #t)"#,

@@ -18,14 +18,10 @@ pub(crate) fn default_bid() -> hume_core::BufferId {
     hume_core::BufferId::default()
 }
 
-/// [`default_bid`]'s `PaneHandle` counterpart: a pane-less handle.
-pub(crate) fn default_pane() -> hume_core::PaneHandle {
-    hume_core::PaneHandle::buffer_only(default_bid())
-}
-
-/// [`default_pane`], but with a pane half too.
-pub(crate) fn default_pane_with_pane() -> hume_core::PaneHandle {
-    hume_core::PaneHandle::with_pane(default_bid(), hume_core::PaneId::default())
+/// A pane on [`default_bid`]'s buffer, for a test that does not care which
+/// pane it names.
+pub(crate) fn default_pane() -> hume_core::PaneRef {
+    hume_core::PaneRef::new(default_bid(), hume_core::PaneId::default())
 }
 
 /// The content line count of a text of `lines` lines, minted as a buffer's

@@ -16,5 +16,5 @@
                       ((eq? res 'null) (log! 'info "Nothing to rename"))
                       (else (apply-workspace-edit! pane res #:expect-generation gen))))
                   #:allow-stale #t))))
-          #:prefill (symbol-under-cursor pane)))
+          #:prefill (or (symbol-under-cursor pane) "")))
       #:feature 'rename-symbol)))

@@ -25,9 +25,7 @@ use super::super::commands::{FocusedPane, half_page};
 use super::super::jump_list::JumpRule;
 use super::paste::ignore_paste;
 use super::popup::half_page_key;
-use super::stack::{
-    InputEvent, Layer, LayerHandler, LayerRef, PasteHandler, Removal, RemovalScope,
-};
+use super::stack::{InputEvent, Layer, LayerHandler, LayerRef, PasteHandler, RemovalScope};
 
 /// An open drawer's rows, what `Enter` on one does, and its selection.
 /// Cleared by `Esc` or `close-drawer!`, not by `Enter` (the drawer stays
@@ -49,11 +47,10 @@ pub(in crate::editor) struct DrawerLayer {
 impl DrawerLayer {
     /// Mints a fresh token for this drawer. The constructor is the only
     /// minting site, so every `DrawerLayer` in existence carries a token no
-    /// other one has (or ever had): [`EditorState::open_drawer`] takes the
-    /// outgoing drawer by value and drops it, rather than mutating an
-    /// existing one's token in place, so a stale token a plugin is still
-    /// holding can never alias a *different*, later drawer that happens to
-    /// reuse the same stack slot.
+    /// other one has (or ever had): [`EditorState::open_drawer`] removes the
+    /// outgoing drawer rather than mutating its token in place, so a stale
+    /// token a plugin is still holding can never alias a *different*, later
+    /// drawer that happens to reuse the same stack slot.
     pub(in crate::editor) fn new(rows: DrawerRows, truncate: TruncateEnd, selected: usize) -> Self {
         let mut drawer = Self {
             rows,
@@ -334,26 +331,14 @@ impl Layer for DrawerLayer {
     // way a `Menu` can, and `push_layer` evicts it on the way in regardless
     // of which of the two opens second.
     //
-    /// Fires `#f` at a script drawer's callback when `why` is
-    /// [`Removal::Incidental`], i.e. swept up as collateral above some other
-    /// target. No concrete path reaches this today: a `Drawer` only ever
-    /// lands directly on `Base` (`show-drawer-list!` requires the mode layer
-    /// to be `Base` and `:ls` runs from the command line, which has closed
-    /// by then; `push_layer`'s eviction clears the one non-modal layer,
-    /// `Popup`, that could otherwise sit beneath a fresh one), and `Base` is
-    /// never a truncate target. Still branches on `why`, matching
-    /// `MenuLayer`'s own fix for the same bug class, rather than leaving
-    /// "silent unless swept as collateral" true only by that accident of
-    /// what happens to land where today. Stays silent on [`Removal::Explicit`]: an
-    /// explicit `close-drawer!` (routed through `EditorState::excise_layer`,
-    /// which reaches this as the named target without touching whatever
-    /// else is stacked above it, such as an `Insert` session browsing the drawer,
-    /// say) must stay silent; `drawer_input`'s own `Esc` arm takes the layer
-    /// *by value* via `EditorState::take_firing_false` and fires its own
-    /// callback explicitly instead.
-    fn tear_down(self: Box<Self>, state: &mut EditorState, _view: &EngineView, why: Removal) {
-        if let Removal::Incidental = why {
-            super::stack::FiresFalseOnReplace::close_firing_false(self, state);
+    /// Queues `#f` for a script drawer's callback: `Esc`, `close-drawer!`
+    /// (`EditorState::excise_layer`, which leaves what is stacked above it,
+    /// such as an `Insert` session browsing the drawer), a drawer replacing
+    /// it, a failed row render and a removal that sweeps it from above
+    /// another layer all end here.
+    fn tear_down(self: Box<Self>, state: &mut EditorState, _view: &EngineView) {
+        if let DrawerRows::Script(script) = &self.rows {
+            state.queue_script_call(script.call(ScriptValue::ABSENT, self.token));
         }
     }
     /// Non-modal: the drawer is built to be worked over (a stray key falls
@@ -374,16 +359,15 @@ impl Layer for DrawerLayer {
 
 impl EditorState {
     /// Opens `drawer`, replacing any drawer already open. The outgoing
-    /// drawer's script owner, if it has one, learns it is gone through a
-    /// `#f` call. `Removal::Explicit` closes stay silent; `Esc`, a failed
-    /// row render and an incidental teardown fire one too.
+    /// drawer's script owner, if it has one, learns it is gone through the
+    /// `#f` call of `DrawerLayer::tear_down`.
     pub(in crate::editor) fn open_drawer(
         &mut self,
         view: &EngineView,
         drawer: DrawerLayer,
     ) -> HostToken {
         if let Some(r) = self.input.ref_of::<DrawerLayer>() {
-            self.take_firing_false::<DrawerLayer>(view, r);
+            self.truncate_layers(view, r);
         }
         let token = drawer.token();
         self.push_layer(view, drawer);
@@ -392,8 +376,9 @@ impl EditorState {
 
     /// Replaces the open drawer's list in place, keeping the browse session
     /// and the `#:truncate` end the drawer opened with (the single writer
-    /// behind `update-drawer-list!`). `selected` is
-    /// clamped into the new list; `scroll` is left as-is; a shrunk list
+    /// behind `update-drawer-list!`). `selected`, or the row selected now
+    /// when it is `None`, is clamped into the new list; `scroll` is left
+    /// as-is; a shrunk list
     /// leaving it pointing past the end is
     /// [`Self::clamp_drawer_scroll_to_terminal`]'s job, not this one's; see
     /// that method's own doc for why the two are split. Returns whether the
@@ -404,7 +389,7 @@ impl EditorState {
         &mut self,
         token: HostToken,
         rows: DrawerRows,
-        selected: usize,
+        selected: Option<usize>,
     ) -> bool {
         let Some(r) = self.input.drawer_ref_with_token(token) else {
             return false;
@@ -414,7 +399,7 @@ impl EditorState {
             .at_mut::<DrawerLayer>(r)
             .expect("drawer_ref_with_token names a live DrawerLayer");
         drawer.rows = rows;
-        drawer.select_clamped(selected);
+        drawer.select_clamped(selected.unwrap_or(drawer.selected));
         true
     }
 
@@ -434,14 +419,6 @@ impl EditorState {
         drawer.scroll =
             hume_ui::menu_box::clamp_scroll_to_window(drawer.selected, drawer.scroll, visible)
                 .min(len.saturating_sub(visible));
-    }
-}
-
-impl super::stack::FiresFalseOnReplace for DrawerLayer {
-    fn close_firing_false(self: Box<Self>, state: &mut EditorState) {
-        if let DrawerRows::Script(script) = &self.rows {
-            state.queue_script_call(script.call(ScriptValue::ABSENT, self.token));
-        }
     }
 }
 
@@ -521,7 +498,7 @@ pub(in crate::editor) fn drawer_input(ed: &mut Editor, r: LayerRef, ev: InputEve
     match key.code {
         KeyCode::Enter => select_row(ed, r),
         KeyCode::Escape => {
-            ed.state.take_firing_false::<DrawerLayer>(&ed.view, r);
+            ed.state.truncate_layers(&ed.view, r);
         }
         _ => {
             ed.fall_through(r, InputEvent::Key(key));
@@ -723,7 +700,7 @@ impl Editor {
                     .input
                     .ref_of::<DrawerLayer>()
                     .expect("a render cannot close the drawer");
-                self.state.take_firing_false::<DrawerLayer>(&self.view, r);
+                self.state.truncate_layers(&self.view, r);
                 self.state.views.drawer.set(None);
                 self.report(Severity::Error, format!("drawer render error: {message}"));
                 return;

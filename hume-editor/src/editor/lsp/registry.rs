@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use hume_core::{
     Claim, ConfigOrigin, LanguageLists, ListEntry, ListTier, LspServerConfig, Ranked, ServerName,
-    ServerRegistrationTie, Written,
+    Written,
 };
 use rustc_hash::FxHashMap;
 
@@ -36,7 +36,7 @@ pub(in crate::editor::lsp::registry) fn resolve_root(
 /// a language's buffers attach to, in what order, with what filter.
 #[derive(Debug, Default)]
 pub(in crate::editor::lsp) struct Registry {
-    registrations: FxHashMap<ServerName, Ranked<Arc<LspServerConfig>, ServerRegistrationTie>>,
+    registrations: FxHashMap<ServerName, Ranked<Arc<LspServerConfig>>>,
     lists: FxHashMap<String, LanguageLists>,
 }
 
@@ -48,8 +48,7 @@ pub(in crate::editor::lsp) enum RegistryWrite {
     Unregistered,
     /// A registration the write replaced or removed.
     Replaced,
-    /// A registration a higher origin made, which stays
-    /// ([`ServerRegistrationTie`]).
+    /// A registration a higher origin made, which stays.
     Shadowed,
 }
 
@@ -133,7 +132,7 @@ impl Registry {
     }
 
     /// The origin of `name`'s registration, empty when it has none.
-    pub(in crate::editor::lsp) fn claim(&self, name: &ServerName) -> Claim<ServerRegistrationTie> {
+    pub(in crate::editor::lsp) fn claim(&self, name: &ServerName) -> Claim {
         self.registrations
             .get(name)
             .map_or_else(Claim::default, Ranked::as_claim)

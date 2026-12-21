@@ -13,7 +13,7 @@ fn e_bang_reload_fires_on_text_changed() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-text-changed (lambda (bid changes) (log! 'trace "changed")))"#,
+        r#"(register-hook! 'on-text-changed (lambda (buffer changes) (log! 'trace "changed")))"#,
         &mut mock,
     )
     .unwrap();
@@ -47,7 +47,7 @@ fn read_only_refused_edit_fires_no_on_text_changed() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-text-changed (lambda (bid changes) (log! 'trace "changed")))"#,
+        r#"(register-hook! 'on-text-changed (lambda (buffer changes) (log! 'trace "changed")))"#,
         &mut mock,
     )
     .unwrap();
@@ -92,8 +92,8 @@ fn opening_a_buffer_fires_on_buffer_open_not_on_text_changed() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-buffer-open (lambda (bid) (log! 'trace "opened")))
-           (register-hook! 'on-text-changed (lambda (bid changes) (log! 'trace "changed")))"#,
+        r#"(register-hook! 'on-buffer-open (lambda (buffer) (log! 'trace "opened")))
+           (register-hook! 'on-text-changed (lambda (buffer changes) (log! 'trace "changed")))"#,
         &mut mock,
     )
     .unwrap();
@@ -146,7 +146,7 @@ fn text_changed_feedback_loop_is_cut_off_by_drain_cap() {
         &mut ed,
         &mut host,
         r#"(register-hook! 'on-text-changed
-             (lambda (bid changes)
+             (lambda (buffer changes)
                (call! "make-text-uppercase" (focused-pane))
                (call! "make-text-lowercase" (focused-pane))))
            (define-typed-command! "kick" "" (lambda () (call! "make-text-uppercase" (focused-pane))))"#,
@@ -187,8 +187,8 @@ fn last_buffer_close_opens_a_fresh_scratch_buffer_not_a_content_swap() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-text-changed (lambda (bid changes) (log! 'trace "changed")))
-           (register-hook! 'on-buffer-open (lambda (bid) (log! 'trace "opened")))"#,
+        r#"(register-hook! 'on-text-changed (lambda (buffer changes) (log! 'trace "changed")))
+           (register-hook! 'on-buffer-open (lambda (buffer) (log! 'trace "opened")))"#,
         &mut mock,
     )
     .unwrap();
@@ -246,7 +246,7 @@ fn read_only_view_refresh_fires_on_text_changed() {
     let mut mock = MockHost::new();
     host.eval_source(
         r#"(register-hook! 'on-text-changed
-             (lambda (bid changes) (log! 'trace (if changes "hunks" "changed"))))"#,
+             (lambda (buffer changes) (log! 'trace (if changes "hunks" "changed"))))"#,
         &mut mock,
     )
     .unwrap();
@@ -301,7 +301,7 @@ fn identity_edit_fires_no_on_text_changed() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-text-changed (lambda (bid changes) (log! 'trace "changed")))"#,
+        r#"(register-hook! 'on-text-changed (lambda (buffer changes) (log! 'trace "changed")))"#,
         &mut mock,
     )
     .unwrap();
@@ -407,7 +407,7 @@ fn insert_then_backspace_records_no_revision() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-text-changed (lambda (bid changes) (log! 'trace "changed")))"#,
+        r#"(register-hook! 'on-text-changed (lambda (buffer changes) (log! 'trace "changed")))"#,
         &mut mock,
     )
     .unwrap();
@@ -481,7 +481,7 @@ fn identity_reload_fires_no_on_text_changed() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-text-changed (lambda (bid changes) (log! 'trace "changed")))"#,
+        r#"(register-hook! 'on-text-changed (lambda (buffer changes) (log! 'trace "changed")))"#,
         &mut mock,
     )
     .unwrap();
@@ -527,9 +527,9 @@ fn on_text_changed_skips_a_buffer_closed_earlier_in_the_batch() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(register-hook! 'on-text-changed (lambda (bid changes) (log! 'trace "changed")))
+        r#"(register-hook! 'on-text-changed (lambda (buffer changes) (log! 'trace "changed")))
            (define-typed-command! "start" ""
-             (lambda (bid) (after! 0 (lambda () (close-buffer! bid #:discard-unsaved #t)))))"#,
+             (lambda (pane) (after! 0 (lambda () (close-buffer! pane #:discard-unsaved #t)))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);

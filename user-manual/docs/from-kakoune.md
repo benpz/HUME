@@ -84,9 +84,9 @@ Kakoune's `extra_word_chars` is usually set per filetype from a `hook`. HUME's e
 
 ```scheme
 (register-hook! 'on-language-set
-  (lambda (pane lang)
+  (lambda (buffer lang)
     (when (member lang '("css" "scss" "less"))
-      (set-buffer-option! pane "word-chars" "-"))))
+      (set-buffer-option! buffer "word-chars" "-"))))
 ```
 
 `bind-key!` takes a command *name* (listed in [Editor Commands](reference/editor-commands.md)), not a key sequence: there's no key-to-key remapping.

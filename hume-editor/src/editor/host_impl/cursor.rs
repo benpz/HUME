@@ -54,13 +54,13 @@ impl<'a> EditorHostImpl<'a> {
 }
 
 impl<'a> CursorHost for EditorHostImpl<'a> {
-    fn buffer_cursor_line(&self, pane: ShownHandle) -> Result<ContentLine, String> {
+    fn pane_cursor_line(&self, pane: ShownHandle) -> Result<ContentLine, String> {
         let t = self.shown(pane)?;
         let (buf, sels) = self.buffer_and_selections(t);
         Ok(buf.text().char_to_line(sels.primary().head().offset()))
     }
 
-    fn buffer_selections(&self, pane: ShownHandle) -> Result<Vec<SelectionInfo>, String> {
+    fn pane_selections(&self, pane: ShownHandle) -> Result<Vec<SelectionInfo>, String> {
         let t = self.shown(pane)?;
         let (_, sels) = self.buffer_and_selections(t);
         Ok(sels
@@ -78,17 +78,17 @@ impl<'a> CursorHost for EditorHostImpl<'a> {
             .collect())
     }
 
-    fn symbol_under_cursor(&self, pane: ShownHandle) -> Result<String, String> {
+    fn symbol_under_cursor(&self, pane: ShownHandle) -> Result<Option<String>, String> {
         let t = self.shown(pane)?;
         let (buf, sels) = self.buffer_and_selections(t);
         let text = buf.text();
         let head = sels.primary().head();
         let Some(ch) = text.char_at(head.offset()) else {
-            return Ok(String::new());
+            return Ok(None);
         };
         let chars = effective_word_chars(buf, &self.state.settings);
         if chars.classify(ch) != hume_editing::word::CharClass::Word {
-            return Ok(String::new());
+            return Ok(None);
         }
         let Some(range) = hume_ops::text_object::inner_word_impl(
             text,
@@ -96,9 +96,9 @@ impl<'a> CursorHost for EditorHostImpl<'a> {
             hume_editing::word::is_word_boundary,
             chars,
         ) else {
-            return Ok(String::new());
+            return Ok(None);
         };
-        Ok(text.slice(range.chars()).to_string())
+        Ok(Some(text.slice(range.chars()).to_string()))
     }
 
     fn selections_linewise(&self, pane: ShownHandle) -> Result<bool, String> {

@@ -10,7 +10,7 @@ fn define_typed_command_registers_into_typed_table() {
     let mut mock = MockHost::new();
 
     h.eval_source(
-        r#"(define-typed-command! "greet" "doc" (lambda (bid arg) (+ 1 0)))"#,
+        r#"(define-typed-command! "greet" "doc" (lambda (pane arg) (+ 1 0)))"#,
         &mut mock,
     )
     .expect("define-typed-command! must succeed");
@@ -404,7 +404,8 @@ fn define_lock_command(
 ) {
     h.eval_source(
         &format!(
-            r#"(define-command! "{name}" "doc" (lambda () (let ((path {path:?})) {body})))"#,
+            r#"(import (hume install))
+               (define-command! "{name}" "doc" (lambda () (let ((path {path:?})) {body})))"#,
             path = lock.to_str().expect("temp paths are UTF-8")
         ),
         mock,

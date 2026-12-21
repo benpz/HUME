@@ -75,7 +75,7 @@ These script functions are for writing a plugin of your own, not for everyday us
 | `git-diff/render-diff` | `(call! "git-diff/render-diff" pane source hunks)`{.sig} Draw `hunks` in the buffer as an inline diff |
 | `git-diff/release-diff` | `(call! "git-diff/release-diff" pane source)`{.sig} Clear what `source` drew and bring the buffer's own inline diff back |
 
-- `hunks` is the `'hunks` list that `diff-buffer-lines` or `buffer-revision-diff` returns (see [Diffing](../reference/plugin-api.md#diffing)).
+- `hunks` is the list that `diff-buffer-lines` or `buffer-revision-diff` returns (see [Diffing](../reference/plugin-api/editing.md#diffing)).
 - `source` is a name of your plugin's own, so its drawing never mixes with `core:git-diff`'s.
 
 Each `render-diff` call replaces what `source` drew for that buffer, and an empty list draws nothing. While a source draws, the buffer's own inline diff is hidden so changed lines don't show twice; the gutter signs stay.

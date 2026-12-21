@@ -2,7 +2,7 @@
 //! candidate's `textEdit` (or a synthesized token-replacement fallback) at
 //! every cursor, then best-effort `completionItem/resolve`.
 
-use hume_core::{BufferId, PaneHandle, PaneId, Severity};
+use hume_core::{BufferId, BufferTarget, PaneId, Severity};
 use hume_editing::changeset::Assoc;
 use hume_engine::pipeline::EngineView;
 use hume_rope::offset::CharOffset;
@@ -92,7 +92,7 @@ impl BufferSession {
             }
         };
         state.queue_event(EditorEvent::OnCompletionAccept {
-            target: hume_core::PaneHandle::with_pane(bid, pid),
+            target: hume_core::PaneRef::new(bid, pid),
             item: hook_item,
         });
 
@@ -337,7 +337,7 @@ impl BufferSession {
         let cs_additional = edits::commit_char_edits(
             state,
             &view.panes,
-            PaneHandle::with_pane(bid, pid),
+            BufferTarget::with_pane(bid, pid),
             additional,
         )?;
 
@@ -451,7 +451,7 @@ impl ResolveBase {
             edits::commit_char_edits(
                 state,
                 &view.panes,
-                PaneHandle::with_pane(self.bid, self.pid),
+                BufferTarget::with_pane(self.bid, self.pid),
                 char_edits,
             )
         });

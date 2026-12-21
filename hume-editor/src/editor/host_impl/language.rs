@@ -56,7 +56,7 @@ impl<'a> ParsedTextReads for EditorHostImpl<'a> {
             .filter(|&(token, _)| token == parsed)
             .map(|(_, markup)| markup)
             .ok_or_else(|| {
-                "the parsed text is only valid during its format-text call".to_owned()
+                "the parsed text is only valid during its formatter's call".to_owned()
             })?;
         let (_, query) = self.capture_query(language, query)?;
         let matches = markup.syntax.layers().map_or_else(Vec::new, |layers| {

@@ -140,10 +140,10 @@ drawer token, the pane the tree was last read from, the revision diff last drawn
 timer. Every refresh reads the focused pane and replaces the record in one step, before it draws the diff, so an
 error from the diff renderer leaves a session that matches the drawer.
 
-Esc, or another feature opening its own drawer, delivers `#f` to the callback, along with
-the token of the drawer that fired. The session ends only when that is its own drawer, so
-the `#f` of a drawer this session replaced does nothing. Enter acts on the rows its drawer
-was last given.
+Esc, `close-drawer!`, or another feature opening its own drawer, delivers `#f` to the
+callback, along with the token of the drawer that fired. The session ends only when that is
+its own drawer, so the `#f` of a drawer this session replaced does nothing. Enter acts on the
+rows its drawer was last given.
 
 Enter calls `goto-revision!` and leaves the drawer open. `goto-revision!` raises for a
 read-only buffer, and the error reaches the user as any script error does; the session stays
@@ -178,7 +178,7 @@ While the drawer is open the buffer shows what separates the current revision fr
 parent, drawn inline under the decoration source `"undotree"`: the parent's lines as
 deleted lines, word highlights and a line tint. The source is the plugin's own, so a draw
 or a clear leaves `core:git-diff`'s decorations alone. The hunks come from
-`(buffer-revision-diff pane parent-id)`'s `'hunks`, so the parent's text is the old side and
+`(buffer-revision-diff pane parent-id)`, so the parent's text is the old side and
 the buffer's text the new, and `core:git-diff` draws them through its `git-diff/render-diff`
 script function (see its
 [Rendering another plugin's hunks](../git-diff/docs/rendering.md#rendering-another-plugins-hunks)).
@@ -187,8 +187,8 @@ through `git-diff/release-diff`, `core:git-diff` hides its own inline diff of th
 changed lines are not drawn twice. On the root it stays hidden too, since a diff against git
 there would read as the revision's own.
 
-The plugin calls no other plugin's code unless `(command-exists? "git-diff/render-diff")`
-and `(command-exists? "git-diff/release-diff")` hold. `command-exists?` reads the live
+The plugin calls no other plugin's code unless `(name-exists? "git-diff/render-diff")`
+and `(name-exists? "git-diff/release-diff")` hold. `name-exists?` reads the live
 command table, where `core:git-diff`'s manifest declares both, so they hold once it is
 loaded, even before it has run. Without them nothing is drawn and no error is raised;
 opening the drawer shows one message in the status line saying to load `core:git-diff`. An

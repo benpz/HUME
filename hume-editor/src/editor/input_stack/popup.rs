@@ -16,7 +16,7 @@ use super::super::paste_plan::PlannedPaste;
 use super::super::popup_syntax::Markup;
 use super::super::{Editor, EditorState};
 use super::paste::PastedText;
-use super::placement::{focused_cursor, popup_placement};
+use super::placement::{NoBox, focused_cursor, popup_placement};
 use super::stack::{InputEvent, Layer, LayerHandler, LayerRef, PasteHandler};
 
 /// Where the open popup renders this frame: its `#:anchor`, with `'fit`
@@ -140,6 +140,9 @@ impl Editor {
     /// popup renders at the cursor, including a docked one, which
     /// [`EditorState::sync_popup_band_view`] handles instead.
     ///
+    /// A popup at the cursor that cannot be drawn ([`NoBox`]) closes, as
+    /// `close-popup!` closes it.
+    ///
     /// Called from `prepare_frame` after its scroll step, with the
     /// `screen` and `layout` its [`EditorState::popup_screen_layout`] gave
     /// and the cursor cell its scroll step resolved as `cursor_cell`.
@@ -150,7 +153,15 @@ impl Editor {
         cursor_cell: Option<(u16, u16)>,
     ) {
         let resolved = match layout {
-            Some(ResolvedPopupLayout::Cursor) => self.resolve_cursor_popup(screen, cursor_cell),
+            Some(ResolvedPopupLayout::Cursor) => {
+                match self.resolve_cursor_popup(screen, cursor_cell) {
+                    Ok(popup) => Some(popup),
+                    Err(NoBox) => {
+                        self.state.input.clear_popups();
+                        None
+                    }
+                }
+            }
             Some(ResolvedPopupLayout::Docked) | None => None,
         };
         self.state.views.popup.set_view(resolved);
@@ -159,25 +170,30 @@ impl Editor {
     /// The open popup resolved at the cursor against the focused pane's
     /// current rect and viewport, for a popup whose layout resolved to
     /// [`ResolvedPopupLayout::Cursor`]: what a frame paints and what
-    /// Ctrl-d/Ctrl-u page against. `None` with no popup open, or when the
-    /// cursor is not in view. Geometry (wrap width, flip/clamp position) is
+    /// Ctrl-d/Ctrl-u page against. [`NoBox`] when the cursor is not in view
+    /// or the popup has no room beside its row. Geometry (wrap width,
+    /// flip/clamp position) is
     /// never computed at `show-popup!` call time, so a resize or scroll never
     /// leaves it stale. `screen` and `cursor_cell` are [`popup_placement`]'s.
     fn resolve_cursor_popup(
         &mut self,
         screen: &ScreenLayout,
         cursor_cell: Option<(u16, u16)>,
-    ) -> Option<hume_ui::popup::PopupState> {
+    ) -> Result<hume_ui::popup::PopupState, NoBox> {
         let anchor = focused_cursor(self);
         let placement = popup_placement(self, screen, cursor_cell, anchor)?;
         let border = self.state.settings.popup_border;
-        let model = self.state.input.popup()?;
-        Some(hume_ui::popup::resolve_popup(
+        let model = self
+            .state
+            .input
+            .popup()
+            .expect("a popup layout resolves only with a popup open");
+        Ok(hume_ui::popup::resolve_popup(
             model.content(),
             placement,
             model.scroll,
             border,
-        ))
+        )?)
     }
 }
 
@@ -270,6 +286,7 @@ fn popup_rows(ed: &mut Editor) -> Option<(usize, usize)> {
     match layout? {
         ResolvedPopupLayout::Cursor => ed
             .resolve_cursor_popup(&screen, None)
+            .ok()
             .as_ref()
             .map(boxed_popup_rows),
         ResolvedPopupLayout::Docked => {

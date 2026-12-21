@@ -21,7 +21,7 @@ fn pane_focus_cycling_and_mouse_click_each_raise_exactly_one_on_buffer_enter() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(register-hook! 'on-buffer-enter (lambda (bid) (log! 'trace "entered")))"#,
+        r#"(register-hook! 'on-buffer-enter (lambda (pane) (log! 'trace "entered")))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -90,7 +90,7 @@ fn buffer_scoped_event_is_skipped_once_its_buffer_has_closed() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-diagnostics-changed (lambda (bid) (log! 'trace "diagnostics-fired")))"#,
+        r#"(register-hook! 'on-diagnostics-changed (lambda (buffer) (log! 'trace "diagnostics-fired")))"#,
         &mut mock,
     )
     .unwrap();
@@ -129,7 +129,7 @@ fn buffer_scoped_event_is_skipped_once_its_buffer_has_closed() {
 #[test]
 fn pane_scoped_event_is_skipped_once_its_pane_has_closed() {
     use crate::testing::MockHost;
-    use hume_core::PaneHandle;
+    use hume_core::PaneRef;
     use hume_engine::pipeline::Direction;
     use hume_scripting::host::CommandDispatch;
 
@@ -156,7 +156,7 @@ fn pane_scoped_event_is_skipped_once_its_pane_has_closed() {
     live_host!(ed)
         .run_command_sync(
             "pane-close",
-            PaneHandle::with_pane(bid, pid_b),
+            PaneRef::new(bid, pid_b),
             NativeCall::default(),
         )
         .expect("pane-close must succeed");
@@ -188,8 +188,8 @@ fn a_raising_hook_handler_does_not_drop_the_next_handler_for_the_same_event() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-buffer-save (lambda (bid) (car '())))
-           (register-hook! 'on-buffer-save (lambda (bid) (log! 'trace "second-fired")))"#,
+        r#"(register-hook! 'on-buffer-save (lambda (buffer) (car '())))
+           (register-hook! 'on-buffer-save (lambda (buffer) (log! 'trace "second-fired")))"#,
         &mut mock,
     )
     .unwrap();
@@ -220,8 +220,8 @@ fn a_second_failing_hook_handler_logs_a_hook_error() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-buffer-save (lambda (bid) (car '())))
-           (register-hook! 'on-buffer-save (lambda (bid) (car '())))"#,
+        r#"(register-hook! 'on-buffer-save (lambda (buffer) (car '())))
+           (register-hook! 'on-buffer-save (lambda (buffer) (car '())))"#,
         &mut mock,
     )
     .unwrap();

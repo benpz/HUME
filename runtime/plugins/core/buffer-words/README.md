@@ -53,7 +53,7 @@ cursor line
 A walk starts on `on-buffer-open` and on every restart (see
 [Updating after an edit](#updating-after-an-edit)). It goes outward from the cursor's line
 in both directions, one window of lines per direction per tick, fetched with
-`(buffer-lines pane #:range …)` and scanned within the same tick. A word cannot span two
+`(buffer-lines buffer #:range …)` and scanned within the same tick. A word cannot span two
 lines, so nothing carries across a tick boundary. Each tick reschedules the next after
 `bw/tick-delay-ms`. As a result:
 
@@ -70,9 +70,9 @@ takes the whole lines that fit in the budget, and at least one line.
 
 #### Anchor line
 
-The anchor is the cursor's line, read through `(buffer-panes pane)` (see the index's
-[Pane values vs. pane-less values](../README.md#pane-values-vs-pane-less-values)), since
-`on-buffer-open` and `on-text-changed` hand over a pane-less value. A buffer no pane
+The anchor is the cursor's line, read through `(buffer-panes buffer)` (see the index's
+[Pane values vs. buffer values](../README.md#pane-values-vs-buffer-values)), since
+`on-buffer-open` and `on-text-changed` hand over a buffer value. A buffer no pane
 shows has no cursor to anchor to and walks from the top. The forward side scans the anchor
 line from its start, and the backward side starts at the line before it.
 
@@ -90,7 +90,7 @@ gives everything since as hunks, which two places apply with the same update
   position inside a hunk moves to that hunk's end (forward side) or start (backward side),
   since the update already added the hunk's new lines.
 - **A finished index.** `on-text-changed` schedules `bw/refresh!`, debounced 150ms with
-  `debounce-by` keyed by `buffer-key` (the index's [Debouncing](../README.md#debouncing)).
+  `debounce-by` keyed by buffer (the index's [Debouncing](../README.md#debouncing)).
   A debounced call sees only the last of several fires, so it ignores the hook's hunks and
   asks for everything since `seen`. While a walk runs, the refresh does nothing, since
   the walk's next tick catches up.
@@ -100,11 +100,11 @@ The update itself:
 - **Adding.** Every word of the new lines joins the set, with its case twin.
 - **Removing.** A word of the old lines that the new lines don't contain may be gone, or
   may still occur elsewhere. `bw/present?` searches for it with
-  `(buffer-search pane (regex (word-search-pattern pane w)))`, the whole-word pattern `*` uses,
-  searching the all-lowercase twin when the word is capitalized. An all-lowercase pattern
-  ignores case, so one search answers for the word and its twin, and both leave the set
-  when nothing matches. Only words already in the set are checked, so a walk that hasn't
-  reached a line doesn't search for its words.
+  `(buffer-search buffer (regex (word-search-pattern buffer w)))`, the whole-word pattern
+  `*` uses, searching the all-lowercase twin when the word is capitalized. An all-lowercase
+  pattern ignores case, so one search answers for the word and its twin, and both leave the
+  set when nothing matches. Only words already in the set are checked, so a walk that
+  hasn't reached a line doesn't search for its words.
 - **Rebuilding.** When a word joins or leaves a finished index, the word list
   `Ctrl-Space` emits is rebuilt from the set, in time proportional to the number of
   distinct words. An edit that adds and removes nothing returns the same set and skips it.

@@ -7,7 +7,7 @@
 //! `Tracked`, and read as absent once the text moves. Dot-repeat's origin
 //! chains text versions.
 
-use hume_core::{BufferId, PaneHandle, PaneId};
+use hume_core::{BufferId, BufferTarget, PaneId};
 use hume_decorations::DecorationStores;
 use hume_editing::edit::TextChange;
 use hume_editing::tracked::Tracked;
@@ -137,7 +137,7 @@ impl<'a> PositionStores<'a> {
     /// does not carry them and drops those it built since its last edit. An
     /// identity change carries them too: it only retags them for the
     /// relabeled text.
-    pub(in crate::editor) fn carry(&mut self, target: PaneHandle, change: &TextChange<'_>) {
+    pub(in crate::editor) fn carry(&mut self, target: BufferTarget, change: &TextChange<'_>) {
         let buffer = target.buffer();
         let acting = target.pane().filter(|_| !change.changes().is_identity());
         for (pane, entry) in self.panes.iter_mut() {

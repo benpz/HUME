@@ -1,5 +1,6 @@
 ;;; core:lsp-install/commands.scm — see README.md.
 
+(import (hume install))
 (include "lib/catalog.scm")
 (include "lib/receipts.scm")
 (include "lib/register.scm")

@@ -332,7 +332,7 @@ fn a_fuzzy_prefix_shorter_than_the_typed_text_is_not_applied() {
              (lambda (id input cursor)
                (completion-emit! id (list (hashmap (make-default-comparator) "label" "xab1") (hashmap (make-default-comparator) "label" "xab2"))))
              #:target 'minibuf #:match 'fuzzy)
-           (define-typed-command! "greet" "" (lambda (bid arg) (log! 'info arg)) #:complete "names")"#,
+           (define-typed-command! "greet" "" (lambda (pane arg) (log! 'info arg)) #:complete "names")"#,
     );
     ed.handle_key(key(':'));
     type_chars(&mut ed, "greet ab");
@@ -353,7 +353,7 @@ fn the_common_prefix_never_splits_a_grapheme_cluster() {
            (lambda (id input cursor)
              (completion-emit! id (list (hashmap (make-default-comparator) \"label\" \"ae\u{301}x\") (hashmap (make-default-comparator) \"label\" \"aey\"))))
            #:target 'minibuf #:match 'string)
-         (define-typed-command! \"greet\" \"\" (lambda (bid arg) (log! 'info arg)) #:complete \"names\")",
+         (define-typed-command! \"greet\" \"\" (lambda (pane arg) (log! 'info arg)) #:complete \"names\")",
     );
     ed.handle_key(key(':'));
     type_chars(&mut ed, "greet a");
@@ -623,7 +623,7 @@ fn enter_on_a_non_path_candidate_ending_in_slash_does_not_restart_completion() {
              (lambda (id input cursor)
                (completion-emit! id (list (hashmap (make-default-comparator) "label" "ns/") (hashmap (make-default-comparator) "label" "other"))))
              #:target 'minibuf #:match 'string)
-           (define-typed-command! "tag" "" (lambda (bid arg) (log! 'info arg)) #:complete "tags")"#,
+           (define-typed-command! "tag" "" (lambda (pane arg) (log! 'info arg)) #:complete "tags")"#,
     );
     ed.handle_key(key(':'));
     type_chars(&mut ed, "tag ");
@@ -667,7 +667,7 @@ fn a_minibuf_source_gets_only_the_argument_the_cursor_is_in() {
         r#"(register-completion-source! "two-arg"
              (lambda (id input cursor) (completion-emit! id (list (hashmap (make-default-comparator) "label" "bexyz"))))
              #:target 'minibuf #:match 'string)
-           (define-typed-command! "mycmd" "" (lambda (bid arg) (log! 'info arg)) #:complete "two-arg")"#,
+           (define-typed-command! "mycmd" "" (lambda (pane arg) (log! 'info arg)) #:complete "two-arg")"#,
     );
     ed.handle_key(key(':'));
     type_chars(&mut ed, "mycmd alpha be");
@@ -693,7 +693,7 @@ fn a_minibuf_source_gets_the_cursor_as_a_char_offset() {
              (lambda (id input cursor)
                (completion-emit! id (list (string-append "é" (text-of cursor)))))
              #:target 'minibuf #:match 'delegated)
-           (define-typed-command! "greet" "" (lambda (bid arg) (log! 'info arg)) #:complete "cursor-echo")"#,
+           (define-typed-command! "greet" "" (lambda (pane arg) (log! 'info arg)) #:complete "cursor-echo")"#,
     );
     ed.handle_key(key(':'));
     type_chars(&mut ed, "greet é");
@@ -718,7 +718,7 @@ fn greet_source(typed: &str, prelude: &str, body: &str, opts: &str) -> Editor {
                (register-completion-source! "names"
                  (lambda (id input cursor) {body})
                  #:target 'minibuf {opts})
-               (define-typed-command! "greet" "" (lambda (bid arg) (log! 'info arg)) #:complete "names")"#
+               (define-typed-command! "greet" "" (lambda (pane arg) (log! 'info arg)) #:complete "names")"#
         ),
     );
     ed.handle_key(key(':'));
@@ -827,7 +827,7 @@ fn a_span_in_an_answer_after_the_line_closed_is_dropped_unchecked() {
            (register-completion-source! "words"
              (lambda (id input cursor) (set! saved id))
              #:target 'minibuf #:match 'string)
-           (define-typed-command! "greet" "" (lambda (bid arg) (log! 'info arg)) #:complete "words")
+           (define-typed-command! "greet" "" (lambda (pane arg) (log! 'info arg)) #:complete "words")
            (define-command! "late" "" (lambda ()
              (log! 'info (if (completion-emit! saved (list "x")
                                                 #:span (hashmap (make-default-comparator) 'start-char 6 'end-char 6))
@@ -1081,7 +1081,7 @@ fn a_raising_minibuf_source_does_not_leave_the_popup_stuck_pending() {
         r#"(register-completion-source! "boom"
              (lambda (id input cursor) (error "boom"))
              #:target 'minibuf #:match 'string)
-           (define-typed-command! "mycmd" "" (lambda (bid arg) (log! 'info arg)) #:complete "boom")"#,
+           (define-typed-command! "mycmd" "" (lambda (pane arg) (log! 'info arg)) #:complete "boom")"#,
     );
     ed.handle_key(key(':'));
     type_chars(&mut ed, "mycmd ");

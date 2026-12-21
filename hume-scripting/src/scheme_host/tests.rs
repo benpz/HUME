@@ -5,7 +5,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use hume_core::{BufferId, PaneHandle};
+use hume_core::{BufferId, PaneRef};
 use hume_platform::dirs::Dirs;
 use hume_platform::path::display_form;
 use hume_scheme::{Arity, Error, LibraryNamePart, Opaque};
@@ -17,6 +17,7 @@ use crate::ids::ScriptPane;
 use crate::run_state::EvalMode;
 use crate::testing::null_host::{NullHost, RecordingInlineOutputHost};
 use crate::testing::site_host::SiteHost;
+use crate::testing::test_support::default_pane;
 use crate::{Callback, ScriptCall, script_path_literal};
 
 mod buffer_text;
@@ -401,9 +402,25 @@ fn open_pane(ctx: &mut ScriptCtx<'_>, heap: &mut Heap, _: &[Value]) -> Result<Va
     Ok(heap.alloc_opaque(ScriptPane(pane)))
 }
 
-/// `(closed-pane)`: a pane value of a buffer no editor has open.
+/// `(closed-pane)`: a pane value of a pane and a buffer no editor has open.
 fn closed_pane(_: &mut ScriptCtx<'_>, heap: &mut Heap, _: &[Value]) -> Result<Value, Error> {
-    Ok(heap.alloc_opaque(ScriptPane(PaneHandle::buffer_only(BufferId::default()))))
+    Ok(heap.alloc_opaque(ScriptPane(default_pane())))
+}
+
+/// `(stale-pane)`: a pane value of the focused buffer and a pane no editor
+/// has open.
+fn stale_pane(ctx: &mut ScriptCtx<'_>, heap: &mut Heap, _: &[Value]) -> Result<Value, Error> {
+    let buffer = ctx
+        .host
+        .live()
+        .map_err(super::libraries::raise)?
+        .buffers()
+        .focused_pane()
+        .buffer();
+    Ok(heap.alloc_opaque(ScriptPane(PaneRef::new(
+        buffer,
+        hume_core::PaneId::default(),
+    ))))
 }
 
 /// `(open-server)`: a value naming a language server.
@@ -434,7 +451,7 @@ fn chars_1_to_3(text: &hume_editing::text::BufferText) -> hume_rope::cluster::Cl
     .expect("the range holds a cluster")
 }
 
-/// `(parsed-text)`: a value naming the text a `format-text` call parsed,
+/// `(parsed-text)`: a value naming the text a text formatter's call parsed,
 /// whose token is 9.
 fn parsed_text(_: &mut ScriptCtx<'_>, heap: &mut Heap, _: &[Value]) -> Result<Value, Error> {
     Ok(heap.alloc_opaque(crate::ids::ParsedText(hume_core::HostToken::from_script(9))))
@@ -473,6 +490,7 @@ fn host_in(dirs: &Dirs) -> (SchemeHost, TestClock) {
             HostNative::new("utf8-server-json", Arity::Exactly(1), utf8_server_json),
             HostNative::new("open-pane", Arity::Exactly(0), open_pane),
             HostNative::new("closed-pane", Arity::Exactly(0), closed_pane),
+            HostNative::new("stale-pane", Arity::Exactly(0), stale_pane),
             HostNative::new("open-server", Arity::Exactly(0), open_server),
             HostNative::new("open-range", Arity::Exactly(0), open_range),
             HostNative::new("parsed-text", Arity::Exactly(0), parsed_text),
@@ -514,6 +532,22 @@ fn host_in(dirs: &Dirs) -> (SchemeHost, TestClock) {
     .outcome
     .expect("the test library imports");
     (host, clock)
+}
+
+/// A host with HUME's libraries and none of the tests', which has loaded
+/// the runtime files the repository ships, in the order startup loads them.
+fn shipped_host() -> SchemeHost {
+    let dirs = Dirs {
+        runtime: Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("../runtime")),
+        ..Dirs::none()
+    };
+    let mut host = SchemeHost::new(TestClock::new(), &dirs, &hume_core::OsWait::default());
+    let mut editor = crate::testing::recording_host::RecordingHost::new();
+    for file in runtime_files() {
+        host.eval_runtime(file, 10_000, &mut editor)
+            .unwrap_or_else(|error| panic!("{file:?}: {}", error.message));
+    }
+    host
 }
 
 /// What `read` makes of the value of `source`, run as the user's code.

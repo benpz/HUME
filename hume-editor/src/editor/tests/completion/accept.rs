@@ -304,10 +304,10 @@ fn a_buffer_edit_outside_the_token_does_not_invalidate_the_session() {
         tmp.path(),
         r#"(list (hashmap (make-default-comparator) "label" "x" "insertText" "z"))"#,
         r#"(define stashed-edits (box #f))
-           (define-typed-command! "stash" "" (lambda (bid)
-             (lsp-request! bid "test/textEdits" (hashmap (make-default-comparator)) (lambda (err res) (set-box! stashed-edits res)))))
-           (define-command! "finish" "" (lambda (bid)
-             (apply-text-edits! bid (json-list (unbox stashed-edits)))
+           (define-typed-command! "stash" "" (lambda (pane)
+             (lsp-request! pane "test/textEdits" (hashmap (make-default-comparator)) (lambda (err res) (set-box! stashed-edits res)))))
+           (define-command! "finish" "" (lambda (pane)
+             (apply-text-edits! pane (json-list (unbox stashed-edits)))
              (completion-accept! 0)))"#,
     );
     // `insert_with_source_and` already entered Insert mode with the
@@ -567,11 +567,11 @@ fn accept_fires_on_completion_accept_with_the_raw_item_after_the_edit() {
     insert_with_source_and(
         &mut ed,
         tmp.path(),
-        r#"(list (hashmap (make-default-comparator) "label" "foobar" "insertText" "hello" "extra" "e1"))"#,
+        r#"(list (hashmap (make-default-comparator) "label" "foobar" "insertText" "hello" "data" "e1"))"#,
         &format!(
             "{ACCEPT_0}\n{}",
-            r#"(register-hook! 'on-completion-accept (lambda (bid item)
-                 (log! 'info (json-ref item "extra"))))"#
+            r#"(register-hook! 'on-completion-accept (lambda (pane item)
+                 (log! 'info (json-ref item "data"))))"#
         ),
     );
     accept_via_script(&mut ed);
@@ -597,7 +597,7 @@ fn accept_fires_on_completion_accept_with_a_synthesized_label_for_a_plain_item()
         r#"(list "foobar")"#,
         &format!(
             "{ACCEPT_0}\n{}",
-            r#"(register-hook! 'on-completion-accept (lambda (bid item)
+            r#"(register-hook! 'on-completion-accept (lambda (pane item)
                  (log! 'info (json-ref item "label"))))"#
         ),
     );

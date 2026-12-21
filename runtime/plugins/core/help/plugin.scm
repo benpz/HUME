@@ -17,7 +17,7 @@
     (and buffer (buffer-live? buffer))))
 
 (define (help/check-pane pane)
-  (unless (and (help/open?) (equal? (buffer-key pane) (buffer-key (unbox help/*buffer*))))
+  (unless (and (help/open?) (equal? (pane-buffer pane) (unbox help/*buffer*)))
     (error "help: this pane shows no help page")))
 
 ;;; The pane that shows `buffer`: see README.md's "Where help opens".
@@ -31,16 +31,17 @@
 ;;; Show the `(page . line)` place `place`, the cursor on its line.
 (define (help/show! pane place)
   (let* ([text (string-join (help/page-lines (car place)) "\n")]
-         [shown (help/present! pane (read-only-buffer! "help" text))])
-    (set-box! help/*buffer* shown)
+         [buffer (read-only-buffer! "help" text)]
+         [shown (help/present! pane buffer)])
+    (set-box! help/*buffer* buffer)
     (set-box! help/*page* (car place))
-    (set-buffer-option! shown "language" "markdown")
-    (set-buffer-option! shown "wrap-mode" "indent")
-    (attach-keymap! shown help/keymap)
-    (goto-location! shown (hash 'target shown 'char-offset (line->char-offset shown (cdr place))))))
+    (set-buffer-option! buffer "language" "markdown")
+    (set-buffer-option! buffer "wrap-mode" "indent")
+    (attach-keymap! buffer help/keymap)
+    (goto-location! shown (hash 'target shown 'char-offset (line->char-offset buffer (cdr place))))))
 
 (define (help/here pane)
-  (cons (unbox help/*page*) (buffer-cursor-line pane)))
+  (cons (unbox help/*page*) (pane-cursor-line pane)))
 
 ;;; Show `place`, the page a pane shows now going on the back list.
 (define (help/visit! pane place)
@@ -68,7 +69,7 @@
 (define (help/query pane arg)
   (let ([text (if (and (string? arg) (not (string-null? (string-trim-both arg))))
                   arg
-                  (let ([sel (call! "stdlib/primary-selection" (buffer-selections pane))])
+                  (let ([sel (call! "stdlib/primary-selection" (pane-selections pane))])
                     (and sel
                          (not (= (selection-anchor sel) (selection-head sel)))
                          (buffer-text pane #:range (hash 'start-char (selection-start-char sel)
@@ -146,8 +147,8 @@
   "Follow the link under the cursor in a help page."
   (lambda (pane)
     (help/check-pane pane)
-    (let* ([line (buffer-cursor-line pane)]
-           [col (- (call! "stdlib/cursor-char-offset" (buffer-selections pane))
+    (let* ([line (pane-cursor-line pane)]
+           [col (- (call! "stdlib/cursor-char-offset" (pane-selections pane))
                    (line->char-offset pane line))]
            [target (help/link-at (list-ref (buffer-lines pane) line) col)])
       (cond

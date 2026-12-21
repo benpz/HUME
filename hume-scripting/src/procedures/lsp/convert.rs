@@ -1,7 +1,7 @@
 //! Conversions between a server's wire positions and locations and the
 //! editor's char offsets and drawer places.
 
-use hume_core::{BufferId, PaneHandle};
+use hume_core::BufferId;
 use hume_rope::position_encoding::{checked_wire_range_to_char_range, checked_wire_to_char};
 
 use crate::ScriptValue;
@@ -120,7 +120,7 @@ fn decode_places(
 
 fn place_value(place: Place) -> ScriptValue {
     let (col, buffer) = match place.col {
-        PlaceCol::Grapheme { buffer, col } => (col.index(), Some(PaneHandle::buffer_only(buffer))),
+        PlaceCol::Grapheme { buffer, col } => (col.index(), Some(buffer)),
         PlaceCol::Wire { character } => (character, None),
     };
     ScriptValue::Hash(vec![
@@ -129,7 +129,7 @@ fn place_value(place: Place) -> ScriptValue {
         ("grapheme-col-or-wire", ScriptValue::Int(col as i64)),
         (
             "buffer",
-            buffer.map_or(ScriptValue::ABSENT, ScriptValue::Pane),
+            buffer.map_or(ScriptValue::ABSENT, ScriptValue::Buffer),
         ),
         ("location", ScriptValue::JsonHandle(place.location)),
     ])

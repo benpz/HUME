@@ -61,11 +61,9 @@ The idiomatic line movements live under the `g` prefix:
 |-----|----------|
 | `g g` | First line of file |
 | `g e` | Last line of file |
-| `g h` | Start of line |
-| `g l` | End of line (last character) |
+| `g h`/`Home` | Start of line |
+| `g l`/`End` | End of line |
 | `g s` | First non-whitespace character on the line |
-| `Home` | Start of line |
-| `End` | End of line |
 
 ## Matching pairs
 
@@ -153,9 +151,9 @@ Press `z` then a second key to reposition the view; the cursor itself stays put:
 | `m /` | Turn every search match in the buffer into a selection |
 | `Ctrl-/` | Search for the primary selection's text, literally (kitty only). Does nothing when the selection is only a line ending |
 
-### `m /` precondition
+A search selects the match it lands on. After `/foo` and `Enter`, `foo` is the selection, so `c` changes it and `d` deletes it at once, and `n` and `N` select the next and the previous match the same way. The match previews as you type the pattern, and `Esc` takes you back to where you were.
 
-`m /` uses the buffer's live search pattern if one is active, or else the search register `s` (the last pattern submitted to `/` or `?`, or set by `*` or `Ctrl-/`). With neither, it does nothing: no error, and the selections stay unchanged. It runs from Normal or Extend mode. See [Register prefix](copy-and-paste.md#register-prefix) for the full list of registers.
+`m /` uses the current search, or else the last pattern given to `/`, `?`, `*` or `Ctrl-/`. With no search at all it does nothing: no error, and the selections stay as they were. It runs from Normal or Extend mode.
 
 ### Regex syntax
 
@@ -198,7 +196,7 @@ To replace within one region instead of the whole buffer, select the region firs
 
 ## Jump list
 
-HUME keeps a jump list of recent cursor positions.
+HUME keeps a jump list of the places you jumped from, one list per pane.
 
 | Key | Effect |
 |-----|--------|
@@ -206,4 +204,16 @@ HUME keeps a jump list of recent cursor positions.
 | `Ctrl-i` | Jump to next position |
 | `Tab` | Jump to next position (except under the kitty protocol, where `Tab` moves between panes) |
 
+A command that takes you somewhere else records a jump: `g g` and `g e`, `#`, `{` and `}`, the structural jumps, a search and `n`/`N`, `%`, `PageUp` and `PageDown`, `:goto`, and a switch to another buffer. Any other motion records one when it moves the cursor more than `jump-list-min-lines` lines, 5 by default (see [Global options](reference/settings.md#global-options)). A command that leaves you where you were records nothing.
+
 To get back to the buffer you were last in, use `:buffer #` (`:b#` for short). `:edit #` does the same for a buffer that has a file name.
+
+## The mouse
+
+The mouse works alongside the keys. Set the `mouse` option to `false` to turn it off (see [Global options](reference/settings.md#global-options)).
+
+- A click puts a single cursor where you clicked, and moves focus to the pane you clicked in.
+- The wheel scrolls the pane under the pointer, `mouse-scroll-lines` lines at a time.
+- With the `mouse-select` option on, dragging from a click extends the selection to the pointer.
+- A click on a tab in the tab bar switches to it, and a click on a fold caret in the gutter opens or closes its fold.
+- Dragging the divider between two panes resizes them.

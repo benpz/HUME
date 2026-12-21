@@ -29,7 +29,7 @@
   (let ((selection (drawer-selection token)))
     (and selection
          (update-drawer-list! token (lsp/payload-rows row-text items) on-select
-                              (pick-row selection)))))
+                              #:selected (pick-row selection)))))
 
 ;; ── Trigger-char lifecycle ──────────────────────────────────────────────────
 
@@ -42,14 +42,14 @@
        strings))
 
 (define (lsp/setup-trigger-chars! feature source-name extra-chars on-trigger)
-  (define (set-chars! pane server chars)
+  (define (set-chars! buffer server chars)
     (if on-trigger
-        (set-attachment-hook-triggers! pane source-name server feature chars)
-        (set-attachment-completion-triggers! pane source-name server feature chars)))
+        (set-attachment-hook-triggers! buffer source-name server feature chars)
+        (set-attachment-completion-triggers! buffer source-name server feature chars)))
   (register-hook! 'on-lsp-attach
-    (lambda (pane server)
+    (lambda (buffer server)
       (let ((tc (lsp/cap-field (lsp-capability server #:feature feature) "triggerCharacters" #f)))
-        (set-chars! pane server
+        (set-chars! buffer server
                     (append extra-chars (if tc (lsp/trigger-chars (json-list tc)) (list)))))))
   (when on-trigger
     (register-hook! 'on-trigger-char

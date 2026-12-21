@@ -10,7 +10,7 @@ use crate::host::{CompletionSourceTarget, EmittedWord, PendingCompletionSource, 
 use crate::json::JsonHandle;
 use crate::run_state::RunState;
 use crate::types::TriggerScope;
-use crate::{Callback, Effect};
+use crate::{Callback, Effect, ScriptValue};
 
 /// The names a script gives `#:match` and the matching each one means. A
 /// `'string` source is case-sensitive: no script needs the other kind yet,
@@ -141,12 +141,30 @@ pub(crate) fn completion_emit(
         .completion_emit(id, parts, incomplete, end, word)
 }
 
-/// Up to `n` ranked items of the open completion session, as hashmaps.
-pub(crate) fn completion_top(
-    run: &mut RunState<'_>,
-    n: usize,
-) -> Result<Vec<serde_json::Value>, String> {
-    Ok(run.host.live()?.completions()?.completion_top(n))
+/// Up to `n` ranked items of the open completion session, each a hashmap
+/// `'label l 'kind k 'detail d 'source s` with `#f` for a kind or a detail
+/// the item has none of.
+pub(crate) fn completion_top(run: &mut RunState<'_>, n: usize) -> Result<ScriptValue, String> {
+    let items = run.host.live()?.completions()?.completion_top(n);
+    Ok(ScriptValue::List(
+        items
+            .into_iter()
+            .map(|item| {
+                ScriptValue::Hash(vec![
+                    ("label", ScriptValue::String(item.label)),
+                    (
+                        "kind",
+                        item.kind.map_or(ScriptValue::ABSENT, ScriptValue::Int),
+                    ),
+                    (
+                        "detail",
+                        item.detail.map_or(ScriptValue::ABSENT, ScriptValue::String),
+                    ),
+                    ("source", ScriptValue::String(item.source)),
+                ])
+            })
+            .collect(),
+    ))
 }
 
 /// Applies item `idx` of the ranked list (the order `completion_top`

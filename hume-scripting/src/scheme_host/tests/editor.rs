@@ -46,7 +46,7 @@ const EDITOR_GROUPS: &[(&str, &[&str])] = &[
             "plugin-dir",
         ],
     ),
-    ("Hooks", &["register-hook!"]),
+    ("Hooks", &["register-hook!", "register-text-formatter!"]),
     (
         "Commands",
         &[
@@ -55,7 +55,7 @@ const EDITOR_GROUPS: &[(&str, &[&str])] = &[
             "define-typed-command!",
             "call!",
             "command-plugin",
-            "command-exists?",
+            "name-exists?",
             "key-commands",
             "run-command-as-key!",
         ],
@@ -69,19 +69,20 @@ const EDITOR_GROUPS: &[(&str, &[&str])] = &[
         "Panes, selections and which buffers exist",
         &[
             "pane?",
+            "buffer?",
             "selection-anchor",
             "selection-head",
             "selection-start-char",
             "selection-end-char",
             "selection-primary?",
-            "buffer-selections",
+            "pane-selections",
             "selections-linewise?",
             "selections-charwise?",
             "focused-pane",
             "buffers",
             "panes",
             "buffer-panes",
-            "buffer-key",
+            "pane-buffer",
             "buffer-path",
             "buffer-display-path",
             "buffer-name",
@@ -98,7 +99,7 @@ const EDITOR_GROUPS: &[(&str, &[&str])] = &[
             "buffer-line-count",
             "buffer-char-count",
             "buffer-lines",
-            "buffer-cursor-line",
+            "pane-cursor-line",
             "char-offset->line",
             "line->char-offset",
             "viewport-range",
@@ -413,22 +414,18 @@ fn log_refuses_a_severity_outside_the_names_and_a_message_that_is_no_string() {
 }
 
 #[test]
-fn command_exists_answers_from_the_registry_and_the_libraries_and_evaluates_nothing() {
+fn name_exists_answers_from_the_registry_and_the_libraries_and_evaluates_nothing() {
     let mut host = editor_host();
     let mut store = CommandStoreHost::with_natives(&["native-command"]);
     for name in ["native-command", "error-text", "read-file", "buffer-text"] {
-        holds_on(
-            &mut host,
-            &mut store,
-            &format!("(command-exists? {name:?})"),
-        );
+        holds_on(&mut host, &mut store, &format!("(name-exists? {name:?})"));
     }
     run_on(&mut host, &mut store, "(define (defined-at-top-level) 1)");
     for name in ["car", "no-such-command", "defined-at-top-level"] {
         holds_on(
             &mut host,
             &mut store,
-            &format!("(not (command-exists? {name:?}))"),
+            &format!("(not (name-exists? {name:?}))"),
         );
     }
 }
@@ -436,12 +433,12 @@ fn command_exists_answers_from_the_registry_and_the_libraries_and_evaluates_noth
 /// The first run of a host already answers for what the Scheme of HUME's
 /// compiled-in libraries exports.
 #[test]
-fn command_exists_answers_for_library_scheme_in_a_hosts_first_run() {
+fn name_exists_answers_for_library_scheme_in_a_hosts_first_run() {
     let (mut host, _) = host();
     holds_on(
         &mut host,
         &mut NullHost,
-        r#"(and (command-exists? "debounce") (command-exists? "read-data-file"))"#,
+        r#"(and (name-exists? "debounce") (name-exists? "read-data-file"))"#,
     );
 }
 
@@ -451,7 +448,7 @@ fn a_host_without_a_command_registry_has_no_command() {
     holds_on(
         &mut host,
         &mut NullHost,
-        "(not (command-exists? \"no-such-command\"))",
+        "(not (name-exists? \"no-such-command\"))",
     );
 }
 

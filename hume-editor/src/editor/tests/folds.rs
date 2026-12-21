@@ -335,9 +335,9 @@ fn an_auto_sign_column_stays_closed_for_a_sign_a_fold_hides() {
     let bid = ed.focused_buffer_id();
     ed.state.buffers.get_mut(bid).overrides.gutter_signs =
         Some(SignColumnConfig::parse("auto").expect("a valid setting"));
-    let source = r#"(define-typed-command! "arm" "" (lambda (bid)
-        (register-sign-source! bid "linter" 3)
-        (set-signs! bid "linter" (list (hashmap (make-default-comparator) 'line 2 'text "!" 'scope "a")))))"#;
+    let source = r#"(define-typed-command! "arm" "" (lambda (pane)
+        (register-sign-source! pane "linter" 3)
+        (set-signs! pane "linter" (list (hashmap (make-default-comparator) 'line 2 'text "!" 'scope "a")))))"#;
     run(&mut ed, tmp.path(), source);
     type_cmd(&mut ed, ":arm");
     close(&mut ed, &[fold(0, 3, false)]);
@@ -575,14 +575,14 @@ fn toggle_fold_on_a_folds_closing_line_opens_it() {
     assert_eq!(closed(&ed), []);
 }
 
-/// `(fold-start? bid line)` for each line of the focused buffer, in order:
+/// `(fold-start? pane line)` for each line of the focused buffer, in order:
 /// `t` where it holds, `f` where it does not.
 fn fold_starts(ed: &mut Editor) -> String {
     let tmp = tempfile::tempdir().unwrap();
     log_probe(
         ed,
         tmp.path(),
-        r#"(apply string-append (map (lambda (line) (if (fold-start? bid line) "t" "f")) (iota (buffer-line-count bid))))"#,
+        r#"(apply string-append (map (lambda (line) (if (fold-start? pane line) "t" "f")) (iota (buffer-line-count pane))))"#,
     )
 }
 
@@ -622,7 +622,7 @@ fn fold_start_holds_nowhere_without_a_grammar() {
 fn fold_start_raises_past_the_last_line() {
     let mut ed = rust_editor(&RS.replacen("x", "-[x]>", 1));
     let tmp = tempfile::tempdir().unwrap();
-    log_probe(&mut ed, tmp.path(), r#"(if (fold-start? bid 11) "t" "f")"#);
+    log_probe(&mut ed, tmp.path(), r#"(if (fold-start? pane 11) "t" "f")"#);
     assert!(
         status(&ed).contains("line 11 is out of range"),
         "{}",

@@ -4,13 +4,13 @@
 
 use std::rc::Rc;
 
-use hume_core::{BufferId, CommandArg, Count, PaneHandle};
+use hume_core::{BufferId, CommandArg, Count, PaneRef};
 
 use crate::Rooted;
 use crate::ScriptValue;
 use crate::attribution::{EntryId, Owner};
-use crate::command_procs::{CallableProc, CommandProc, TypedProc};
-use crate::host::{CallTarget, CommandReads, FocusedHandle, NativeCall};
+use crate::command_procs::{CallableProc, TypedProc};
+use crate::host::{CallTarget, CommandHolder, CommandReads, FocusedHandle, NativeCall};
 use crate::procedures::plugins::{self, Failures};
 use crate::run_state::RunState;
 use crate::types::{
@@ -57,23 +57,55 @@ pub(crate) fn run_command_as_key(
         .queue_command_as_key(pane, name)
 }
 
-/// The first argument of a native command called through `call!`.
+/// The first argument of an editor command called through `call!`.
 pub(crate) enum FirstArg {
     /// The call passed no arguments.
     Missing,
     /// The first argument is not a pane.
     NotAPane,
-    Pane(PaneHandle),
+    Pane(PaneRef),
+}
+
+impl FirstArg {
+    /// The pane the editor command `name` is called on, `None` for a call
+    /// that passed no arguments. `Err` for a first argument that is no pane.
+    pub(crate) fn pane(self, name: &str) -> Result<Option<PaneRef>, String> {
+        match self {
+            FirstArg::Pane(pane) => Ok(Some(pane)),
+            FirstArg::Missing => Ok(None),
+            FirstArg::NotAPane => Err(format!("'{name}': first arg must be a pane")),
+        }
+    }
 }
 
 /// An argument of a native command called through `call!`, after the pane.
 pub(crate) enum NativeArg {
     Int(i64),
-    Bool(bool),
     Text(String),
     Char(char),
     /// Any other value, which no native command takes.
     Other,
+}
+
+/// How a `call!` of the editor command `name` is written, for the refusal
+/// of one that names no pane.
+pub(crate) fn pane_hint(name: &str) -> String {
+    format!("'{name}' needs a pane: (call! \"{name}\" pane [arg] [#:count n] [#:extend bool])")
+}
+
+/// The count and extend flag of a `call!` of an editor command, from what
+/// its `#:count` and `#:extend` name, each `None` when left out.
+///
+/// No `#:count`, and `#:count 0`, are [`Count::UNTYPED`]: no count typed, as
+/// a bare keypress, which is the count a command's procedure reads as `0`.
+/// A positive count goes through [`Count::typed`], so a huge one is clamped.
+/// No `#:extend` is `false`.
+pub(crate) fn call_keywords(count: Option<usize>, extend: Option<bool>) -> (Count, bool) {
+    let count = match count {
+        None | Some(0) => Count::UNTYPED,
+        Some(n) => Count::typed(n),
+    };
+    (count, extend.unwrap_or(false))
 }
 
 /// Registers `proc`, a script's mappable command, as `name`, run as the code
@@ -81,7 +113,7 @@ pub(crate) enum NativeArg {
 /// passes it. Errors when `repeatable` and `inline_output` are both set,
 /// since a shell-out command must not take part in dot-repeat, and when the
 /// host refuses `name`: one already taken, in any case
-/// ([`CommandProc::check_define`]), or, as the editor does, one that is not
+/// ([`crate::CommandProc::check_define`]), or, as the editor does, one that is not
 /// lowercase ([`crate::command_name::check_mappable`]). Only valid while
 /// `init.scm` or a plugin loads.
 pub(crate) fn define_command(
@@ -181,31 +213,39 @@ pub(crate) fn define_typed_command(
 }
 
 /// Runs the native command `name` for `call!`: `first` is the pane it acts
-/// on, `rest` an optional count, an optional extend flag and an optional
-/// trailing operand ([`parse_native_args`]). `Ok(false)` when the command
-/// refused. Errors while the config loads, since there is no pane to run it
-/// on yet, and for a name that is not native (unknown, typed, key-only).
-/// `shown` is the text of `rest` for the refusal of a shape it cannot read.
+/// on, `rest` what follows the pane, at most the command's operand, and
+/// `count` and `extend` what [`call_keywords`] read. `Ok(false)` when the
+/// command refused. Errors while the config loads, since there is no pane
+/// to run it on yet, and for a name that is not native (unknown, typed,
+/// key-only). `shown` is the text of `rest` for the refusal of a shape it
+/// cannot read. Whether the command takes that operand is checked by the
+/// editor, not here.
 pub(crate) fn call_native(
     run: &mut RunState<'_>,
     name: &str,
     first: FirstArg,
     rest: Vec<NativeArg>,
+    (count, extend): (Count, bool),
     shown: impl FnOnce() -> String,
 ) -> Result<bool, String> {
     run.host.check_live().map_err(|_| {
         format!("'{name}' can't run while loading config: bind it to a key or call it from a hook")
     })?;
-    let pane = match first {
-        FirstArg::Pane(pane) => pane,
-        FirstArg::Missing => {
+    let pane = first.pane(name)?.ok_or_else(|| pane_hint(name))?;
+    let arg = match rest.as_slice() {
+        [] => None,
+        [NativeArg::Text(text)] => Some(CommandArg::Text(text.clone())),
+        [NativeArg::Char(c)] => Some(CommandArg::Char(*c)),
+        [NativeArg::Int(n), ..] => {
+            return Err(format!("'{name}': a count is written #:count {n}"));
+        }
+        _ => {
             return Err(format!(
-                "'{name}' needs a pane: (call! \"{name}\" pane [count [extend]] [arg])"
+                "'{name}' takes a pane, then at most a string or a char; got {}",
+                shown()
             ));
         }
-        FirstArg::NotAPane => return Err(format!("'{name}': first arg must be a pane")),
     };
-    let (count, extend, arg) = parse_native_args(rest, shown)?;
     let register = run.current_register_prefix;
     run.host.live_write()?.commands().run_command_sync(
         name,
@@ -217,58 +257,6 @@ pub(crate) fn call_native(
             arg,
         },
     )
-}
-
-/// Parse count, extend, and the optional operand from a native command's
-/// args.
-///
-/// Valid shapes: `[]` → `(Count::typed(1), false)`; `[n]` → `(decode(n),
-/// false)`; `[n, bool]` → `(decode(n), bool)`; each optionally followed by
-/// one text or char, the command's [`CommandArg`]. All other shapes (a
-/// second trailing arg, a number or boolean in the operand's place) return
-/// `Err`, which gives `shown()` as the args. Whether the command takes that
-/// operand is checked by the editor, not here.
-///
-/// `decode(0)` is [`Count::UNTYPED`]: the script spelling of "no count
-/// typed" (a bare keypress), since a script has no `Option` to pass across
-/// a call and `0` is otherwise unreachable as an explicit count. An untyped
-/// count makes `move-down`/`move-up` move by visual line instead of buffer
-/// line (see `EditorHost::run_command_sync`); every other native command
-/// treats it the same as a count of one. A positive `n` goes through
-/// [`Count::typed`], so a huge one is clamped; a negative one is `Err`,
-/// since no keypress makes one.
-pub(crate) fn parse_native_args(
-    mut args: Vec<NativeArg>,
-    shown: impl FnOnce() -> String,
-) -> Result<(Count, bool, Option<CommandArg>), String> {
-    fn decode(n: i64) -> Result<Count, String> {
-        match usize::try_from(n) {
-            Ok(0) => Ok(Count::UNTYPED),
-            Ok(n) => Ok(Count::typed(n)),
-            Err(_) => Err(format!("count must be 0 or more, got {n}")),
-        }
-    }
-    let arg = match args.pop() {
-        Some(NativeArg::Text(text)) => Some(CommandArg::Text(text)),
-        Some(NativeArg::Char(c)) => Some(CommandArg::Char(c)),
-        Some(other) => {
-            args.push(other);
-            None
-        }
-        None => None,
-    };
-    let (count, extend) = match args[..] {
-        [] => (Count::typed(1), false),
-        [NativeArg::Int(n)] => (decode(n)?, false),
-        [NativeArg::Int(n), NativeArg::Bool(ext)] => (decode(n)?, ext),
-        _ => {
-            return Err(format!(
-                "native command args must be [count [extend]] then an optional string or char; got {}",
-                shown()
-            ));
-        }
-    };
-    Ok((count, extend, arg))
 }
 
 /// Arms the alt-screen bracket for a `call!`-dispatched `name` if it is a
@@ -300,12 +288,20 @@ pub(crate) fn restore_inline_output(run: &mut RunState<'_>, depth: usize) -> Res
     claimed
 }
 
-/// What `call!` reaches by a name, with a script command's `call!` frame
-/// already entered.
+/// What `call!` reaches by a name, with a script command's or function's
+/// `call!` frame already entered.
 pub(crate) enum Called {
-    /// The procedure of the script command, and the depth the matching
+    /// The procedure of the script command, the depth the matching
+    /// [`leave_command`] restores, and how many of pane, count and extend
+    /// the procedure is passed.
+    Command {
+        proc: Rooted,
+        depth: usize,
+        params: LeadingParams,
+    },
+    /// The procedure of the script function, and the depth the matching
     /// [`leave_command`] restores.
-    Script {
+    Function {
         proc: Rooted,
         depth: usize,
     },
@@ -315,15 +311,28 @@ pub(crate) enum Called {
 }
 
 /// What `call!` reaches by `name`, as [`CommandReads::call_target`] answers,
-/// entering a script command's frame as [`enter_command`] does. `Err` is the
-/// message `call!` raises for a name it cannot reach.
+/// entering the frame that runs a script command or script function as the
+/// code that defined it. `Err` is the message `call!` raises for a name it
+/// cannot reach.
+///
+/// Works in both init and command mode: during init, `define-command!`
+/// records the proc inline, so a `(call! "cmd")` that follows a
+/// `(load-plugin! …)` in the same init.scm body finds it immediately.
 ///
 /// [`CommandReads::call_target`]: crate::host::CommandReads::call_target
 pub(crate) fn enter_call_target(run: &mut RunState<'_>, name: &str) -> Result<Called, String> {
     Ok(match run.host.read().commands().call_target(name)? {
-        CallTarget::Script(proc) => {
+        CallTarget::Command { proc, params } => {
             let depth = run.host.enter_call(Rc::clone(proc.owner()));
-            Called::Script {
+            Called::Command {
+                proc: proc.proc().clone(),
+                depth,
+                params,
+            }
+        }
+        CallTarget::Function(proc) => {
+            let depth = run.host.enter_call(Rc::clone(proc.owner()));
+            Called::Function {
                 proc: proc.proc().clone(),
                 depth,
             }
@@ -333,21 +342,14 @@ pub(crate) fn enter_call_target(run: &mut RunState<'_>, name: &str) -> Result<Ca
     })
 }
 
-/// Enters the `call!` frame that runs the script command or script function
-/// `name` as the code that defined it, and answers its procedure and the
-/// depth the matching [`leave_command`] restores. `None` when neither is
+/// [`enter_call_target`] for the script command or script function a lazy
+/// entry's activation was to define as `name`. `None` when neither is
 /// defined as `name`.
-///
-/// Works in both init and command mode: during init, `define-command!`
-/// records the proc inline, so a `(call! "cmd")` that follows a
-/// `(load-plugin! …)` in the same init.scm body finds it immediately.
-pub(crate) fn enter_command(run: &mut RunState<'_>, name: &str) -> Option<(Rooted, usize)> {
-    let command = run.host.read().commands().defined_command(name)?;
-    let (CommandProc::Mappable(proc) | CommandProc::Function(proc)) = &command else {
-        return None;
-    };
-    let depth = run.host.enter_call(Rc::clone(command.owner()));
-    Some((proc.proc().clone(), depth))
+pub(crate) fn enter_command(run: &mut RunState<'_>, name: &str) -> Option<Called> {
+    match enter_call_target(run, name) {
+        Ok(called @ (Called::Command { .. } | Called::Function { .. })) => Some(called),
+        Ok(Called::Lazy(_) | Called::Native) | Err(_) => None,
+    }
 }
 
 /// Ends the `call!` frame [`enter_command`] answered `depth` for. A plugin
@@ -358,23 +360,17 @@ pub(crate) fn leave_command(run: &mut RunState<'_>, failures: &mut Failures, dep
     plugins::fail_opened(run, failures, opened, BODY_OPEN_AT_CALL_END);
 }
 
-/// The owner of command `name`: the plugin id (e.g. `"core:plum"`,
-/// `"user/repo"`) if a plugin registered it, `"user"` if the top level of
-/// `init.scm` did, or `"hume"` for built-in Rust commands. A lazy stub names
-/// the plugin that declared it, before that plugin's body has run. Any name
-/// with neither a defined proc nor a lazy stub is `"hume"`: unknown commands
-/// are implicitly built-in.
-pub(crate) fn command_plugin(run: &mut RunState<'_>, name: &str) -> String {
-    match run.host.read().commands().defined_command(name) {
-        Some(defined) => defined.owner().to_string(),
-        None => run
-            .host
-            .read()
-            .commands()
-            .lazy_command_owner(name)
-            .map_or(Owner::Core, Owner::Plugin)
-            .to_string(),
-    }
+/// The owner of whatever holds the command name `name`: `"hume"` for a
+/// built-in command, the plugin id (e.g. `"core:plum"`, `"user/repo"`) or
+/// `"user"` for a script's, and the declaring plugin for a lazy stub whose
+/// body has not run. `None` for a name nothing holds.
+pub(crate) fn command_plugin(run: &mut RunState<'_>, name: &str) -> Option<String> {
+    let holder = run.host.read().commands().command_holder(name)?;
+    Some(match holder {
+        CommandHolder::Native => Owner::Core.to_string(),
+        CommandHolder::Defined(proc) => proc.owner().to_string(),
+        CommandHolder::Lazy { entry, .. } => Owner::Plugin(entry).to_string(),
+    })
 }
 
 /// Whether `(call! name …)` can reach `name`: it is in the command table

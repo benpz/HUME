@@ -8,9 +8,7 @@ use crate::editor::clock::Clock;
 use crate::editor::edit_session::EditGroup;
 use crate::editor::position_stores::PositionStores;
 use crate::editor::settings::BufferOverrides;
-use hume_core::{
-    BufferId, BufferLanguageTie, Claim, ConfigOrigin, LaterWins, PaneHandle, PaneId, Ranked,
-};
+use hume_core::{BufferId, BufferTarget, Claim, ConfigOrigin, PaneId, Ranked};
 use hume_editing::change_log::ChangeLog;
 use hume_editing::changeset::{ChangeSet, changeset_from_line_diff};
 use hume_editing::edit::{Edited, TextChange};
@@ -145,7 +143,7 @@ enum Origin {
     /// empty, it is writable.
     Real {
         backing: Backing,
-        lock: Ranked<bool, LaterWins>,
+        lock: Ranked<bool>,
     },
     /// A read-only view of text the editor or a plugin built, such as
     /// `[messages]`, named by its label in the statusline and `:ls`.
@@ -280,11 +278,11 @@ pub(crate) struct Buffer {
     /// replaces it. `:reload-config`'s reset reads this (before clearing it)
     /// to restore the assertion, with its origin, across the reload instead
     /// of letting re-detection pick something else. See `clear_languages_all`.
-    pub(in crate::editor) language_by: Claim<BufferLanguageTie>,
+    pub(in crate::editor) language_by: Claim,
     /// The origin of the `line-ending` write that set the text's line
     /// ending, empty when the text it came with decided it. A line-ending
     /// write from one origin replaces the earlier one.
-    line_ending_by: Claim<LaterWins>,
+    line_ending_by: Claim,
     /// The text generation most recently announced as an `on-text-changed`
     /// event. `Buffer` cannot reach the event queue (it holds no
     /// `EditorState`), so the hook is raised by diffing this against the
@@ -443,7 +441,7 @@ impl Buffer {
         self.saved_line_ending = text.line_ending();
         self.search_pattern = None;
         self.search_matches = SearchMatches::default();
-        self.install(PaneHandle::buffer_only(id), stores, text, Change::Replace);
+        self.install(BufferTarget::buffer_only(id), stores, text, Change::Replace);
     }
 
     /// `true` for a view buffer (`[messages]`, `[plugin-status]`, a plugin's
@@ -532,7 +530,7 @@ impl Buffer {
     /// every store is retagged while nothing that orders texts sees a change.
     fn install(
         &mut self,
-        target: PaneHandle,
+        target: BufferTarget,
         stores: &mut PositionStores<'_>,
         text: BufferText,
         change: Change<'_>,
@@ -591,11 +589,15 @@ impl Buffer {
     /// The backing file, or `None` for scratch/synthetic buffers.
     pub(in crate::editor) fn file(&self) -> Option<&BufferFile> {
         match &self.origin {
-            Origin::Real { backing, .. } => match backing {
-                Backing::File(file) => Some(file),
-                Backing::Scratch(_) => None,
-            },
-            Origin::View(_) => None,
+            Origin::Real {
+                backing: Backing::File(file),
+                ..
+            } => Some(file),
+            Origin::Real {
+                backing: Backing::Scratch(_),
+                ..
+            }
+            | Origin::View(_) => None,
         }
     }
 
@@ -635,10 +637,14 @@ impl Buffer {
     /// buffers, `*scratch*` or `*scratch-N*` for scratch ones.
     pub(crate) fn display_name(&self) -> String {
         match &self.origin {
-            Origin::Real { backing, .. } => match backing {
-                Backing::Scratch(number) => number.to_string(),
-                Backing::File(file) => file.file_name().to_string_lossy().into_owned(),
-            },
+            Origin::Real {
+                backing: Backing::Scratch(number),
+                ..
+            } => number.to_string(),
+            Origin::Real {
+                backing: Backing::File(file),
+                ..
+            } => file.file_name().to_string_lossy().into_owned(),
             Origin::View(label) => label.to_string(),
         }
     }
@@ -691,7 +697,7 @@ impl Buffer {
             |stores: &PositionStores<'_>| stores.panes.seeded(focused, id).selections().clone();
         let pre_sels = recorded(stores);
         let pre_text = self.text.clone();
-        let target = PaneHandle::buffer_only(id);
+        let target = BufferTarget::buffer_only(id);
         self.install(
             target,
             stores,
@@ -721,7 +727,7 @@ impl Buffer {
         );
         if !change.is_identity() {
             self.install(
-                PaneHandle::buffer_only(id),
+                BufferTarget::buffer_only(id),
                 stores,
                 text,
                 Change::Edit(change),

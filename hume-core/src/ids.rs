@@ -21,29 +21,48 @@ pub fn fresh_ids<K: slotmap::Key, const N: usize>() -> [K; N] {
     std::array::from_fn(|_| keys.insert(()))
 }
 
-/// A buffer paired with the pane it was invoked or observed through, if
-/// any: the target a command runs against, and the value hooks, completion
-/// sources and every buffer-taking builtin name a buffer by.
+/// A pane paired with the buffer it showed when the value was made: what a
+/// script's pane value names, and the pane a command or a pane-taking
+/// builtin acts through.
 ///
-/// Callers pair a buffer only with a pane that showed it. Nothing here
-/// checks that, and the pane may have moved to another buffer since, so a
-/// consumer that needs the pane to show the buffer checks it on use.
+/// Callers pair a pane only with a buffer it showed. Nothing here checks
+/// that, and the pane may have closed or moved to another buffer since, so a
+/// consumer that acts through the pane checks it on use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PaneRef {
+    buffer: BufferId,
+    pane: PaneId,
+}
+
+impl PaneRef {
+    pub fn new(buffer: BufferId, pane: PaneId) -> Self {
+        Self { buffer, pane }
+    }
+
+    pub fn buffer(self) -> BufferId {
+        self.buffer
+    }
+
+    pub fn pane(self) -> PaneId {
+        self.pane
+    }
+}
+
+/// A buffer and the pane to act on it through, if one is known: the target
+/// of a text edit or a request, which a script names by a buffer value or a
+/// pane value.
 ///
-/// `pane` is `None` for a value with no pane of its own (a buffer-level hook
-/// argument, `(buffers)`'s list, `open-buffer!`'s return). A consumer that
-/// needs pane state (selections, viewport, focus) fails fast on `None`
-/// rather than guessing one; one that needs only the buffer
-/// ([`Self::buffer`]) works the same either way. A text edit that accepts
-/// either acts through the pane while it shows the buffer and through no
+/// `pane` is `None` for a buffer named with no pane. A change that takes a
+/// target acts through the pane while it shows the buffer and through no
 /// pane otherwise.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct PaneHandle {
+pub struct BufferTarget {
     buffer: BufferId,
     pane: Option<PaneId>,
 }
 
-impl PaneHandle {
-    /// A buffer observed or invoked through a specific pane.
+impl BufferTarget {
+    /// A buffer acted on through a specific pane.
     pub fn with_pane(buffer: BufferId, pane: PaneId) -> Self {
         Self {
             buffer,
@@ -51,7 +70,7 @@ impl PaneHandle {
         }
     }
 
-    /// A buffer with no pane of its own.
+    /// A buffer with no pane to act through.
     pub fn buffer_only(buffer: BufferId) -> Self {
         Self { buffer, pane: None }
     }
@@ -62,6 +81,18 @@ impl PaneHandle {
 
     pub fn pane(self) -> Option<PaneId> {
         self.pane
+    }
+
+    /// The pane to act through paired with the buffer, `None` for a buffer
+    /// named with no pane.
+    pub fn pane_ref(self) -> Option<PaneRef> {
+        self.pane.map(|pane| PaneRef::new(self.buffer, pane))
+    }
+}
+
+impl From<PaneRef> for BufferTarget {
+    fn from(pane: PaneRef) -> Self {
+        Self::with_pane(pane.buffer, pane.pane)
     }
 }
 
@@ -102,3 +133,6 @@ impl HostToken {
         self.0
     }
 }
+
+#[cfg(test)]
+mod tests;

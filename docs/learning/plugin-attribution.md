@@ -68,13 +68,13 @@ for the plugin.
 (command-plugin "setup-hook")   ; => "user"            (defined in init.scm)
 ```
 
-A command defined by one of HUME's runtime files also answers `"hume"`, and so
-does a name nothing defines.
+A command defined by one of HUME's runtime files also answers `"hume"`. A name
+nothing defines answers `#f`.
 
 A lazy plugin's manifest lists the commands it will provide. Each listed name
 answers with the plugin from the moment the plugin is declared, before its
 body runs. A listed command the body never defines stops existing once the
-plugin loads, and from then on answers `"hume"` like any unknown name.
+plugin loads, and from then on answers `#f` like any unknown name.
 
 ## Conflicts
 

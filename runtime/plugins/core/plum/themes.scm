@@ -1,5 +1,6 @@
 ;;; core:plum/themes.scm — the theme install pipeline. See docs/repos.md.
 
+(import (hume install))
 (include "lib/helpers.scm")
 
 ;; ── Path helpers ──────────────────────────────────────────────────────────────

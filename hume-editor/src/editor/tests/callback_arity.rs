@@ -46,7 +46,7 @@ fn a_callback_of_the_wrong_arity_raises_where_it_is_handed_over() {
         ),
         (
             r#"(show-menu! pane (list (cons "a" 1)) (lambda () 1))"#,
-            "expected a procedure that accepts 1 argument",
+            "expected a procedure that accepts 2 arguments",
         ),
         (
             r#"(show-drawer-list! pane (list (cons "a" 1)) (lambda (x) 1))"#,
@@ -57,7 +57,7 @@ fn a_callback_of_the_wrong_arity_raises_where_it_is_handed_over() {
             "#:render: expected a procedure that accepts 2 arguments",
         ),
         (
-            r#"(update-drawer-list! #f (list (cons "a" 1)) (lambda (x) 1) 0)"#,
+            r#"(update-drawer-list! #f (list (cons "a" 1)) (lambda (x) 1) #:selected 0)"#,
             "expected a procedure that accepts 2 arguments",
         ),
         (

@@ -161,8 +161,17 @@ The current revision
 Move the rows down
 ";
 
+const BUFFERS: &str = "# Buffers, Panes & Selections
+
+## Buffer text
+
+#### `buffer-text`
+
+The buffer's text
+";
+
 /// Every name the fixture defines, each place counted once.
-const NAMES: usize = 24;
+const NAMES: usize = 25;
 
 struct Help {
     ed: Editor,
@@ -195,6 +204,7 @@ fn help_editor_on(mut ed: Editor, cols: u16, rows: u16, manual: bool) -> Help {
             ("reference/default-keys.md", DEFAULT_KEYS),
             ("reference/editor-commands.md", EDITOR_COMMANDS),
             ("core-plugins/demo.md", DEMO),
+            ("reference/plugin-api/buffers.md", BUFFERS),
         ] {
             let path = root.join(path);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -272,6 +282,16 @@ fn a_name_and_its_alias_land_on_the_same_row() {
     );
     assert_eq!(shown(&h.ed), COMMAND_MODE);
     assert_eq!(cursor_line(&h.ed), row);
+}
+
+#[test]
+fn a_name_on_a_plugin_api_page_is_found() {
+    let mut h = help_editor("-[a]>bc\n", 200, 61, true);
+
+    help(&mut h.ed, ":help buffer-text");
+
+    assert_eq!(shown(&h.ed), BUFFERS, "{:?}", error_log(&h.ed));
+    assert_eq!(cursor_line(&h.ed), line_of(BUFFERS, "#### `buffer-text`"));
 }
 
 #[test]
@@ -488,10 +508,10 @@ fn a_missing_manual_is_an_error() {
     );
 }
 
-/// Every link the pages `:help` reads hold, outside code, names a page of
-/// the compiled manual and, with an anchor, one of its headings.
+/// Every link a page of the compiled manual holds, outside code, names a
+/// page of it and, with an anchor, one of that page's headings.
 #[test]
-fn every_link_of_the_lookup_pages_names_a_page_and_heading() {
+fn every_link_of_the_manual_names_a_page_and_heading() {
     let guard = RuntimeDirs::new();
     copy_core_plugin_files(&guard, "stdlib");
     let manual = Path::new(env!("CARGO_MANIFEST_DIR")).join("../runtime/manual");
@@ -528,26 +548,39 @@ fn every_link_of_the_lookup_pages_names_a_page_and_heading() {
     );
     let mut checked = 0;
     let mut broken = Vec::new();
-    for folder in ["reference", "core-plugins"] {
-        for entry in std::fs::read_dir(manual.join(folder)).unwrap() {
-            let name = entry.unwrap().file_name().into_string().unwrap();
-            type_cmd(&mut ed, &format!(":check-links {folder}/{name}"));
-            ed.settle();
-            let report = ed.state.status_msg.text().unwrap_or_default().to_owned();
-            let (count, page_broken) = report
-                .split_once(" links; broken:")
-                .unwrap_or_else(|| panic!("{name}: {report:?} {:?}", error_log(&ed)));
-            checked += count.parse::<usize>().unwrap();
-            if !page_broken.is_empty() {
-                broken.push(page_broken.to_owned());
-            }
+    for page in manual_pages(&manual, "") {
+        type_cmd(&mut ed, &format!(":check-links {page}"));
+        ed.settle();
+        let report = ed.state.status_msg.text().unwrap_or_default().to_owned();
+        let (count, page_broken) = report
+            .split_once(" links; broken:")
+            .unwrap_or_else(|| panic!("{page}: {report:?} {:?}", error_log(&ed)));
+        checked += count.parse::<usize>().unwrap();
+        if !page_broken.is_empty() {
+            broken.push(page_broken.to_owned());
         }
     }
     assert!(
         broken.is_empty(),
         "links naming no page or heading: {broken:?}"
     );
-    assert!(checked > 100, "{checked} links checked");
+    assert!(checked > 500, "{checked} links checked");
+}
+
+/// The pages under `dir`, each as its `/`-separated path from the manual's
+/// folder, which `prefix` holds for `dir` itself.
+fn manual_pages(dir: &Path, prefix: &str) -> Vec<String> {
+    let mut pages = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_str().unwrap();
+        if path.is_dir() {
+            pages.extend(manual_pages(&path, &format!("{prefix}{name}/")));
+        } else if name.ends_with(".md") {
+            pages.push(format!("{prefix}{name}"));
+        }
+    }
+    pages
 }
 
 fn copy_tree(from: &Path, to: &Path) {

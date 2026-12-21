@@ -7,6 +7,7 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent.parent
 DOCS = SCRIPTS.parent / "user-manual" / "docs"
+SIDEBAR = SCRIPTS.parent / "user-manual" / ".vitepress" / "sidebar.json"
 _spec = importlib.util.spec_from_file_location("compile_manual", SCRIPTS / "compile-manual.py")
 manual = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(manual)
@@ -174,19 +175,84 @@ class Leftovers(unittest.TestCase):
             compile_text("Text\n\n#### Sub\n")
 
 
+class Contents(unittest.TestCase):
+    SIDEBAR = """[
+      {"text": "Home", "link": "/"},
+      {"text": "Group", "items": [
+        {"text": "A", "link": "/a", "items": [{"text": "B", "link": "/sub/b"}]},
+        {"text": "C & D", "link": "/c"}
+      ]}
+    ]"""
+
+    def build(self, tmp, pages, sidebar=SIDEBAR):
+        docs = Path(tmp) / "docs"
+        for page in pages:
+            (docs / page).parent.mkdir(parents=True, exist_ok=True)
+            (docs / page).write_text("# Title\n\nBody.\n", encoding="utf-8")
+        listing = Path(tmp) / "sidebar.json"
+        listing.write_text(sidebar, encoding="utf-8")
+        dest = Path(tmp) / "manual"
+        manual.compile_manual(docs, dest, listing)
+        return dest
+
+    def test_the_contents_page_lists_the_sidebar_in_order(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = self.build(tmp, ["index.md", "a.md", "sub/b.md", "c.md"])
+            self.assertEqual(
+                (dest / "contents.md").read_text(encoding="utf-8"),
+                "# Contents\n"
+                "\n"
+                "- [Home](index.md)\n"
+                "\n"
+                "## Group\n"
+                "\n"
+                "- [A](a.md)\n"
+                "  - [B](sub/b.md)\n"
+                "- [C & D](c.md)\n",
+            )
+
+    def test_every_page_opens_with_a_link_to_the_contents(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = self.build(tmp, ["index.md", "a.md", "sub/b.md", "c.md"])
+            self.assertEqual(
+                (dest / "a.md").read_text(encoding="utf-8"),
+                "[Contents](contents.md)\n\n# Title\n\nBody.\n",
+            )
+            self.assertEqual(
+                (dest / "sub" / "b.md").read_text(encoding="utf-8"),
+                "[Contents](../contents.md)\n\n# Title\n\nBody.\n",
+            )
+
+    def test_a_page_the_sidebar_leaves_out_stops_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(manual.ManualError, r"extra\.md: .*sidebar"):
+                self.build(tmp, ["index.md", "a.md", "sub/b.md", "c.md", "extra.md"])
+
+    def test_a_sidebar_entry_naming_no_page_stops_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(manual.ManualError, r"sub/b\.md"):
+                self.build(tmp, ["index.md", "a.md", "c.md"])
+
+    def test_a_source_page_named_as_the_contents_page_stops_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sidebar = '[{"text": "Home", "link": "/"}, {"text": "X", "link": "/contents"}]'
+            with self.assertRaisesRegex(manual.ManualError, r"contents\.md"):
+                self.build(tmp, ["index.md", "contents.md"], sidebar)
+
+
 class WholeManual(unittest.TestCase):
     def test_every_page_of_the_manual_compiles_to_the_same_path(self):
         with tempfile.TemporaryDirectory() as tmp:
             dest = Path(tmp) / "manual"
-            manual.compile_manual(DOCS, dest)
+            manual.compile_manual(DOCS, dest, SIDEBAR)
             source = sorted(p.relative_to(DOCS) for p in DOCS.rglob("*.md"))
             built = sorted(p.relative_to(dest) for p in dest.rglob("*") if p.is_file())
-            self.assertEqual(built, source)
+            self.assertEqual(built, sorted(source + [Path("contents.md")]))
 
     def test_an_existing_destination_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(FileExistsError):
-                manual.compile_manual(DOCS, Path(tmp))
+                manual.compile_manual(DOCS, Path(tmp), SIDEBAR)
 
 
 if __name__ == "__main__":

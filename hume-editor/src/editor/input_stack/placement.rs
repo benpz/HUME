@@ -8,10 +8,15 @@ use hume_rope::cluster::ClusterStart;
 
 use super::super::{Editor, EditorState};
 
-/// The focused pane on `screen`: its rect, its size, and its gutter and
-/// content widths. None of it depends on where the cursor is.
+/// The focused pane on `screen`: its rect, its size, its gutter and
+/// content widths, and the bounds of a box anchored in it. None of it
+/// depends on where the cursor is.
 pub(in crate::editor) struct FocusedBox {
     pub(in crate::editor) pane_rect: Rect,
+    /// The area a box anchored in the pane stays inside: every pane, so a
+    /// box with no room in a short pane opens over its neighbour instead of
+    /// over the anchor row.
+    pub(in crate::editor) bounds: Rect,
     pub(in crate::editor) size: PaneSize,
     pub(in crate::editor) geometry: PaneGeometry,
 }
@@ -26,6 +31,7 @@ impl FocusedBox {
         let size = screen.focused_size(layout);
         Self {
             pane_rect: screen.focused_rect(layout),
+            bounds: screen.pane_area(),
             size,
             geometry: state.pane_geometry(view, view.focused_pane(), size),
         }
@@ -46,10 +52,22 @@ pub(in crate::editor) fn focused_cursor(ed: &Editor) -> ClusterStart {
     ed.current_view().primary().head()
 }
 
-/// Screen anchor (absolute cell) + containing pane + text-column budget for
-/// the focused pane, given an arbitrary buffer position (each caller
-/// passes a different `anchor`). `None`
-/// when `anchor` isn't currently visible.
+/// A cursor-anchored box cannot be drawn this frame: its anchor is off
+/// screen, or no side of the anchor row has room for it. A box that cannot
+/// be drawn takes no keys either, so the caller closes what it shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::editor) struct NoBox;
+
+impl From<hume_ui::popup::NoRoom> for NoBox {
+    fn from(_: hume_ui::popup::NoRoom) -> Self {
+        NoBox
+    }
+}
+
+/// Screen anchor (absolute cell) + [`FocusedBox::bounds`] + text-column
+/// budget for the focused pane, given an arbitrary buffer position (each
+/// caller passes a different `anchor`). [`NoBox`] when `anchor` isn't
+/// currently visible.
 ///
 /// `cursor_cell` is the focused cursor's content cell when the caller
 /// already has it: a frame's overlay sync passes the one its scroll step
@@ -69,10 +87,14 @@ pub(in crate::editor) fn popup_placement(
     screen: &ScreenLayout,
     cursor_cell: Option<(u16, u16)>,
     anchor: ClusterStart,
-) -> Option<hume_ui::popup::PopupPlacement> {
+) -> Result<hume_ui::popup::PopupPlacement, NoBox> {
     let focused = ed.view.focused_pane();
-    let bounds = FocusedBox::new(&ed.state, &ed.view, screen);
-    let (pane_rect, size, geometry) = (bounds.pane_rect, bounds.size, bounds.geometry);
+    let focused_box = FocusedBox::new(&ed.state, &ed.view, screen);
+    let (pane_rect, size, geometry) = (
+        focused_box.pane_rect,
+        focused_box.size,
+        focused_box.geometry,
+    );
     let (content_x, row) = match cursor_cell {
         Some(cell) if anchor == focused_cursor(ed) => cell,
         _ => {
@@ -88,18 +110,19 @@ pub(in crate::editor) fn popup_placement(
                 focused,
                 &key,
             );
-            super::super::cursor::content_pos(&rows?, vp, &mut dlm, anchor)?
+            let rows = rows.ok_or(NoBox)?;
+            super::super::cursor::content_pos(&rows, vp, &mut dlm, anchor).ok_or(NoBox)?
         }
     };
-    let screen = super::super::mouse::content_pos_to_screen(
+    let cell = super::super::mouse::content_pos_to_screen(
         content_x,
         row,
         geometry.gutter_width,
         pane_rect,
     );
-    Some(hume_ui::popup::PopupPlacement {
-        anchor: screen,
-        pane_rect,
-        content_width: bounds.content_width(),
+    Ok(hume_ui::popup::PopupPlacement {
+        anchor: cell,
+        bounds: focused_box.bounds,
+        content_width: focused_box.content_width(),
     })
 }

@@ -7,11 +7,11 @@ use serde_json::json;
 use super::editor::{editor_host, init_effects};
 use super::*;
 use crate::Effect;
-use crate::host::{EmittedWord, PendingCompletionSource, PendingTarget};
+use crate::host::{EmittedWord, PendingCompletionSource, PendingTarget, RankedCompletion};
 use crate::testing::recording_host::{Call, RecordingHost};
 use crate::types::TriggerScope;
 
-const THREE: &str = "(lambda (id bid prefix) 1)";
+const THREE: &str = "(lambda (id pane prefix) 1)";
 
 /// The first line of the report of `source`, run as init code.
 fn init_refusal(source: &str) -> String {
@@ -380,13 +380,32 @@ fn an_answer_refuses_what_is_no_invocation_item_or_keyword_value() {
 fn the_ranked_view_is_asked_for_as_many_items_as_the_script_names() {
     let mut host = editor_host();
     let mut editor = RecordingHost::new();
-    editor.completion_items = vec![json!({"label": "a"}), json!({"label": "b"})];
+    let ranked = |label: &str, kind, detail: Option<&str>| RankedCompletion {
+        label: label.to_owned(),
+        kind,
+        detail: detail.map(str::to_owned),
+        source: "words".to_owned(),
+    };
+    editor.completion_items = vec![
+        ranked("a", Some(3), Some("fn a()")),
+        ranked("b", None, None),
+    ];
     holds_on(
         &mut host,
         &mut editor,
         r#"(let ((top (completion-top 1)))
              (and (= (length top) 1)
-                  (equal? (hashmap-ref (car top) "label") "a")))"#,
+                  (equal? (hashmap-ref (car top) 'label) "a")
+                  (= (hashmap-ref (car top) 'kind) 3)
+                  (equal? (hashmap-ref (car top) 'detail) "fn a()")
+                  (equal? (hashmap-ref (car top) 'source) "words")))"#,
+    );
+    holds_on(
+        &mut host,
+        &mut editor,
+        r#"(let ((plain (cadr (completion-top 2))))
+             (and (eq? (hashmap-ref plain 'kind) #f)
+                  (eq? (hashmap-ref plain 'detail) #f)))"#,
     );
     holds_on(&mut host, &mut editor, "(= (length (completion-top 5)) 2)");
     holds_on(&mut host, &mut editor, "(null? (completion-top 0))");

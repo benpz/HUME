@@ -203,7 +203,7 @@ impl CommandRegistry {
 
     /// The mappable command a script's `call!` reaches by `name`. A name that
     /// is unknown, typed, or bound to a key-only command is refused with the
-    /// message `call!` raises, so `command-exists?` and `call!` agree.
+    /// message `call!` raises, so `name-exists?` and `call!` agree.
     pub(in crate::editor) fn callable_by_script(
         &self,
         name: &str,
@@ -300,19 +300,6 @@ impl CommandRegistry {
     #[cfg(test)]
     pub(in crate::editor) fn len(&self) -> usize {
         self.commands.len()
-    }
-
-    /// The plugin owning `name`'s `Lazy` stub (of any kind), or `None` if
-    /// `name` is not a pending lazy activation entry.
-    ///
-    /// Since the kinds share one namespace, `command-plugin` and `:` Tab's
-    /// activation of a lazy command's plugin read this rather than matching
-    /// on the `Command` variants themselves.
-    pub(in crate::editor) fn lazy_owner(
-        &self,
-        name: &str,
-    ) -> Option<&hume_scripting::attribution::EntryId> {
-        lazy_stub_of(self.entry(name)?).map(|(plugin, _)| plugin)
     }
 
     /// Every current `Lazy` stub as `(name, owning plugin, kind)`.

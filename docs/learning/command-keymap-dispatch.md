@@ -82,7 +82,7 @@ forward them:
 ```scheme
 (define-command! "step-right" "Move right N times, optionally extending."
   (lambda (pane count extend)
-    (call! "move-right" pane count extend)))
+    (call! "move-right" pane #:count count #:extend extend)))
 ```
 
 Script-defined commands can also opt in to dot-repeat (`.`) with `#:repeatable #t`.

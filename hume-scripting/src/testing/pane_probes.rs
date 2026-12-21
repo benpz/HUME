@@ -1,11 +1,13 @@
-//! A well-formed call of every procedure that checks a pane value, with
-//! what the procedure needs of the pane: one list hume-scripting checks
-//! against a closed buffer and hume-editor checks against a real editor's
-//! panes.
+//! A well-formed call of every procedure that checks a buffer or pane
+//! value, with what the procedure needs of it: one list hume-scripting
+//! checks against a closed buffer and hume-editor checks against a real
+//! editor's panes.
 
-/// What a procedure needs from a pane value, in increasing order of demand:
-/// its buffer open, a pane hint beside an open buffer, a pane that still
-/// shows that buffer, or the focused pane.
+/// What a procedure needs from its buffer or pane argument, in increasing
+/// order of demand: an open buffer, an open buffer with a pane to act
+/// through when the value names one, a pane that still shows its buffer, or
+/// the focused pane. The first two take a buffer value or a pane value, the
+/// last two a pane value only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum PaneNeed {
     Buffer,
@@ -14,9 +16,8 @@ pub enum PaneNeed {
     Focused,
 }
 
-/// The need of each procedure that checks a pane value and a call of it on
-/// a pane value bound to `p`, so only the pane can make it raise a pane
-/// error.
+/// The need of each procedure that checks a buffer or pane value and a call
+/// of it on a pane value bound to `p`, so only that value can make it raise.
 const PANE_PROBES: &[(PaneNeed, &str)] = &[
     (PaneNeed::Buffer, "(buffer-path p)"),
     (PaneNeed::Buffer, "(buffer-display-path p)"),
@@ -108,8 +109,8 @@ const PANE_PROBES: &[(PaneNeed, &str)] = &[
         r#"(lsp-request-all! p "m" (hashmap (make-default-comparator)) (lambda (e r) #t))"#,
     ),
     (PaneNeed::Buffer, "(lsp-cancel! p #f)"),
-    (PaneNeed::Shown, "(buffer-cursor-line p)"),
-    (PaneNeed::Shown, "(buffer-selections p)"),
+    (PaneNeed::Shown, "(pane-cursor-line p)"),
+    (PaneNeed::Shown, "(pane-selections p)"),
     (PaneNeed::Shown, "(symbol-under-cursor p)"),
     (PaneNeed::Shown, "(selections-linewise? p)"),
     (PaneNeed::Shown, "(selections-charwise? p)"),
@@ -130,7 +131,7 @@ const PANE_PROBES: &[(PaneNeed, &str)] = &[
     (PaneNeed::Focused, r#"(show-popup! p "text")"#),
     (
         PaneNeed::Focused,
-        r#"(show-menu! p (list (cons "a" 'a)) (lambda (i) i))"#,
+        r#"(show-menu! p (list (cons "a" 'a)) (lambda (i token) i))"#,
     ),
     (
         PaneNeed::Focused,

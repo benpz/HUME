@@ -21,7 +21,7 @@ call, versus virtual lines, word spans and a line tint.
 
 ## State (`state.scm`)
 
-One box holding a hashmap keyed by `(buffer-key pane)`, the shape under the core plugins index's
+One box holding a hashmap keyed by `(pane-buffer buffer)`, the shape under the core plugins index's
 [Per-buffer state](../../README.md#per-buffer-state). Each entry is a `git-diff/entry` record,
 built by `fresh-entry` and changed in place through its setters. Its fields:
 

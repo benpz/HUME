@@ -1521,7 +1521,7 @@ fn plain_paste_with_an_empty_kill_ring_is_refused() {
     let ran = live_host!(ed)
         .run_command_sync(
             "paste-after",
-            hume_core::PaneHandle::with_pane(bid, pid),
+            hume_core::PaneRef::new(bid, pid),
             NativeCall {
                 count: Count::typed(1),
                 ..NativeCall::default()

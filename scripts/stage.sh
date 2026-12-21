@@ -41,7 +41,8 @@ fi
 
 # A build from this checkout compiles its own runtime/manual; the archive gets a fresh one.
 rm -rf "$runtime/manual"
-python3 "$root/scripts/compile-manual.py" "$root/user-manual/docs" "$runtime/manual"
+python3 "$root/scripts/compile-manual.py" "$root/user-manual/docs" "$runtime/manual" \
+  "$root/user-manual/.vitepress/sidebar.json"
 
 cp "$root/README.md" "$root/LICENSE" "$stage/"
 echo "Staged: $stage"

@@ -20,26 +20,6 @@ fn call_of(
 }
 
 #[test]
-fn a_defined_command_takes_the_arguments_and_gives_the_value_of_the_call() {
-    let (mut host, _dir) = plugin_host(&[]);
-    let mut store = CommandStoreHost::default();
-    host.eval(
-        "test",
-        r#"(define-command! "sum" "doc" (lambda (a b) (+ a b)))
-           (define-command! "all" "doc" (lambda args args))"#,
-        1000,
-        &mut store,
-    )
-    .outcome
-    .expect("the commands define");
-    holds_on(
-        &mut host,
-        &mut store,
-        r#"(and (= (call! "sum" 1 2) 3) (equal? (call! "all" 1 2 3) '(1 2 3)) (null? (call! "all")))"#,
-    );
-}
-
-#[test]
 fn a_script_function_takes_any_arguments_and_gives_the_value_of_the_call() {
     let (mut host, _dir) = plugin_host(&[]);
     let mut store = CommandStoreHost::default();
@@ -152,10 +132,11 @@ fn a_native_command_runs_through_the_host_with_the_count_extend_register_and_ope
         &mut host,
         &mut store,
         r#"(call! "native-cmd" (open-pane))
-           (call! "native-cmd" (open-pane) 3)
-           (call! "native-cmd" (open-pane) 0 #t)
-           (call! "native-cmd" (open-pane) 2 #f "text")
-           (call! "native-cmd" (open-pane) #\x)"#,
+           (call! "native-cmd" (open-pane) #:count 3)
+           (call! "native-cmd" (open-pane) #:count 0 #:extend #t)
+           (call! "native-cmd" (open-pane) "text" #:count 2)
+           (call! "native-cmd" (open-pane) #\x)
+           (call! "native-cmd" (open-pane) #:extend #t #:count 4)"#,
     );
     let calls: Vec<NativeCall> = store
         .native_calls
@@ -168,7 +149,7 @@ fn a_native_command_runs_through_the_host_with_the_count_extend_register_and_ope
     assert_eq!(
         calls,
         [
-            call_of(Count::typed(1), false, None, None),
+            call_of(Count::UNTYPED, false, None, None),
             call_of(Count::typed(3), false, None, None),
             call_of(Count::UNTYPED, true, None, None),
             call_of(
@@ -177,7 +158,8 @@ fn a_native_command_runs_through_the_host_with_the_count_extend_register_and_ope
                 None,
                 Some(CommandArg::Text("text".to_owned()))
             ),
-            call_of(Count::typed(1), false, None, Some(CommandArg::Char('x'))),
+            call_of(Count::UNTYPED, false, None, Some(CommandArg::Char('x'))),
+            call_of(Count::typed(4), true, None, None),
         ]
     );
     holds_on(
@@ -185,6 +167,59 @@ fn a_native_command_runs_through_the_host_with_the_count_extend_register_and_ope
         &mut store,
         r#"(eq? (call! "native-cmd" (open-pane)) #t)"#,
     );
+}
+
+#[test]
+fn a_script_command_called_by_name_gets_what_a_key_would_pass_then_the_extra_arguments() {
+    let (mut host, _dir) = plugin_host(&[]);
+    let mut store = CommandStoreHost::default();
+    host.eval(
+        "test",
+        r#"(define-command! "three" "doc" (lambda (pane count extend) (list (pane? pane) count extend)))
+           (define-command! "two" "doc" (lambda (pane count) count))
+           (define-command! "one" "doc" (lambda (pane) 'ran))
+           (define-command! "none" "doc" (lambda () 'ran))
+           (define-command! "rest" "doc" (lambda (pane count extend . more) (cons count more)))
+           (define-function! "verbatim" "doc" (lambda args args))"#,
+        1000,
+        &mut store,
+    )
+    .outcome
+    .expect("the commands define");
+    holds_on(
+        &mut host,
+        &mut store,
+        r#"(and (equal? (call! "three" (open-pane)) '(#t 0 #f))
+                (equal? (call! "three" (open-pane) #:count 3 #:extend #t) '(#t 3 #t))
+                (equal? (call! "three" (open-pane) #:extend #t) '(#t 0 #t))
+                (= (call! "two" (open-pane) #:count 7) 7)
+                (eq? (call! "one" (open-pane) #:count 5) 'ran)
+                (eq? (call! "none") 'ran)
+                (eq? (call! "none" (open-pane)) 'ran)
+                (equal? (call! "rest" (open-pane) "a" "b" #:count 2) '(2 "a" "b"))
+                (equal? (call! "verbatim" 1 #:count 2) '(1 #:count 2)))"#,
+    );
+    for (source, text) in [
+        (
+            r#"(call! "three")"#,
+            r#"'three' needs a pane: (call! "three" pane [arg] [#:count n] [#:extend bool])"#,
+        ),
+        (r#"(call! "three" 5)"#, "'three': first arg must be a pane"),
+        (
+            r#"(call! "three" (pane-buffer (open-pane)))"#,
+            "'three': first arg must be a pane",
+        ),
+        (
+            r#"(call! "three" (open-pane) #:count -1)"#,
+            "#:count: expected a non-negative exact integer -1",
+        ),
+        (
+            r#"(call! "three" (open-pane) #:nope 1)"#,
+            "'three': unknown keyword #:nope; a command takes #:count and #:extend",
+        ),
+    ] {
+        assert_eq!(refusal_on(&mut host, &mut store, source), text, "{source}");
+    }
 }
 
 #[test]
@@ -220,19 +255,51 @@ fn a_native_command_call_that_cannot_run_is_refused_with_the_reason() {
     for (source, text) in [
         (
             r#"(call! "native-cmd")"#,
-            r#"'native-cmd' needs a pane: (call! "native-cmd" pane [count [extend]] [arg])"#,
+            r#"'native-cmd' needs a pane: (call! "native-cmd" pane [arg] [#:count n] [#:extend bool])"#,
         ),
         (
             r#"(call! "native-cmd" 5)"#,
             "'native-cmd': first arg must be a pane",
         ),
         (
-            r#"(call! "native-cmd" (open-pane) -1)"#,
-            "count must be 0 or more, got -1",
+            r#"(call! "native-cmd" (pane-buffer (open-pane)))"#,
+            "'native-cmd': first arg must be a pane",
+        ),
+        (
+            r#"(call! "native-cmd" (open-pane) 3)"#,
+            "'native-cmd': a count is written #:count 3",
+        ),
+        (
+            r#"(call! "native-cmd" (open-pane) #:count -1)"#,
+            "#:count: expected a non-negative exact integer -1",
+        ),
+        (
+            r#"(call! "native-cmd" (open-pane) #:extend 1)"#,
+            "#:extend: expected a boolean 1",
+        ),
+        (
+            r#"(call! "native-cmd" (open-pane) #:count 1 #:count 2)"#,
+            "'native-cmd': #:count is given twice",
+        ),
+        (
+            r#"(call! "native-cmd" (open-pane) #:extend #t #:extend #f)"#,
+            "'native-cmd': #:extend is given twice",
+        ),
+        (
+            r#"(call! "native-cmd" (open-pane) #:nope 1)"#,
+            "'native-cmd': unknown keyword #:nope; a command takes #:count and #:extend",
+        ),
+        (
+            r#"(call! "native-cmd" (open-pane) #:count)"#,
+            "'native-cmd': #:count has no value",
+        ),
+        (
+            r#"(call! "native-cmd" (open-pane) #:count 2 "late")"#,
+            "'native-cmd': #:count and #:extend come after every other argument",
         ),
         (
             r#"(call! "native-cmd" (open-pane) 'later)"#,
-            "native command args must be [count [extend]] then an optional string or char; got (later)",
+            "'native-cmd' takes a pane, then at most a string or a char; got (later)",
         ),
         (
             r#"(call! "no-such-command")"#,
@@ -263,6 +330,69 @@ fn a_native_command_call_that_cannot_run_is_refused_with_the_reason() {
     assert!(store.native_calls.is_empty());
 }
 
+/// `#:count` and `#:extend` are decoded as every keyword is: the refused
+/// value is the irritant of the error, whichever kind of command is called.
+#[test]
+fn a_keyword_value_of_another_kind_is_refused_with_the_value_as_irritant() {
+    const COUNT: &str = "#:count: expected a non-negative exact integer";
+    const EXTEND: &str = "#:extend: expected a boolean";
+    let (mut host, _dir) = plugin_host(&[]);
+    let mut store = CommandStoreHost::with_natives(&["native-cmd"]);
+    host.eval(
+        "test",
+        r#"(define-command! "three" "doc" (lambda (pane count extend) count))"#,
+        1000,
+        &mut store,
+    )
+    .outcome
+    .expect("the command defines");
+    for command in ["native-cmd", "three"] {
+        for (keyword, message, irritant) in [
+            ("#:count -7", COUNT, "-7"),
+            ("#:count #t", COUNT, "#t"),
+            (r#"#:count "3""#, COUNT, r#""3""#),
+            ("#:extend 1", EXTEND, "1"),
+        ] {
+            holds_on(
+                &mut host,
+                &mut store,
+                &format!(
+                    r#"(guard (e ((error-object? e)
+                                  (and (equal? (error-object-message e) "{message}")
+                                       (equal? (error-object-irritants e) (list {irritant})))))
+                         (call! "{command}" (open-pane) {keyword})
+                         #f)"#
+                ),
+            );
+        }
+    }
+    assert!(store.native_calls.is_empty());
+}
+
+/// A command's procedure is passed at most the pane, the count and the
+/// extend flag ahead of a call's own arguments.
+#[test]
+fn the_arguments_of_a_command_are_refused_for_more_than_three_leading_ones() {
+    let (mut host, _dir) = plugin_host(&[]);
+    let mut store = CommandStoreHost::default();
+    host.eval(
+        "import",
+        "(import (only (hume %editor) %command-args))",
+        1000,
+        &mut store,
+    )
+    .outcome
+    .expect("the private native imports");
+    assert_eq!(
+        refusal_on(
+            &mut host,
+            &mut store,
+            r#"(%command-args "probe" 4 (list (open-pane)))"#
+        ),
+        "params: a command is passed at most three, not 4"
+    );
+}
+
 #[test]
 fn a_lazy_command_activates_its_entry_and_runs() {
     let (mut host, dir) = plugin_host(&[
@@ -272,7 +402,7 @@ fn a_lazy_command_activates_its_entry_and_runs() {
         ),
         (
             "acme/lazy/plugin.scm",
-            r#"(define-command! "lazy-run" "doc" (lambda (n) (* n 2)))"#,
+            r#"(define-command! "lazy-run" "doc" (lambda (pane count) (* count 2)))"#,
         ),
         (
             "acme/partial/manifest.scm",
@@ -295,7 +425,11 @@ fn a_lazy_command_activates_its_entry_and_runs() {
     .outcome
     .expect("the manifests load");
     holds_on(&mut host, &mut store, r#"(null? (loaded-plugins))"#);
-    holds_on(&mut host, &mut store, r#"(= (call! "lazy-run" 21) 42)"#);
+    holds_on(
+        &mut host,
+        &mut store,
+        r#"(= (call! "lazy-run" (open-pane) #:count 21) 42)"#,
+    );
     holds_on(
         &mut host,
         &mut store,

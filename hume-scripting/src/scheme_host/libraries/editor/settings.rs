@@ -46,29 +46,29 @@ fn get_option(
     Ok(convert::script_value(heap, ScriptValue::Setting(value)))
 }
 
-/// `(set-buffer-option! pane key value)`: see [`settings::set_buffer_option`].
+/// `(set-buffer-option! buffer key value)`: see [`settings::set_buffer_option`].
 fn set_buffer_option(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     arguments: &[Value],
 ) -> Result<Value, Error> {
-    let pane = decode::pane(heap, arguments[0], "pane")?;
+    let buffer = decode::buffer(heap, arguments[0], "buffer")?;
     let key = decode::string(heap, arguments[1], "key")?;
-    let buffer = decode::live_buffer_of(ctx, pane, "pane")?;
+    let buffer = decode::live_buffer_of(ctx, buffer, "buffer")?;
     let value = option_input(heap, arguments[2]);
     settings::set_buffer_option(ctx, buffer, &key, value).map_err(raise)?;
     Ok(Value::Unspecified)
 }
 
-/// `(get-buffer-option pane key)`: see [`settings::get_buffer_option`].
+/// `(get-buffer-option buffer key)`: see [`settings::get_buffer_option`].
 fn get_buffer_option(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     arguments: &[Value],
 ) -> Result<Value, Error> {
-    let pane = decode::pane(heap, arguments[0], "pane")?;
+    let buffer = decode::buffer(heap, arguments[0], "buffer")?;
     let key = decode::string(heap, arguments[1], "key")?;
-    let buffer = decode::live_buffer_of(ctx, pane, "pane")?;
+    let buffer = decode::live_buffer_of(ctx, buffer, "buffer")?;
     let value = settings::get_buffer_option(ctx, buffer, &key).map_err(raise)?;
     Ok(convert::script_value(heap, ScriptValue::Setting(value)))
 }

@@ -9,7 +9,7 @@
 extern crate hume_editor as hume;
 
 use hume::testing::MockHost;
-use hume_core::{BindMode, BufferId, PaneHandle};
+use hume_core::{BindMode, BufferId};
 use hume_platform::dirs::Dirs;
 use hume_scripting::*;
 
@@ -32,6 +32,15 @@ fn prelude_host(mock: &mut MockHost) -> SchemeHost {
     h.eval_runtime(RuntimeFile::Library("prelude"), 10_000, mock)
         .expect("the prelude loads");
     h
+}
+
+/// The pane value a test hands a command when no editor is behind it: the
+/// default pane on the default buffer.
+fn default_pane_value() -> ScriptValue {
+    ScriptValue::Pane(hume_core::PaneRef::new(
+        BufferId::default(),
+        hume_core::PaneId::default(),
+    ))
 }
 
 mod call_and_hooks;

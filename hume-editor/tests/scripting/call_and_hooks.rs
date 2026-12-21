@@ -19,6 +19,23 @@ fn dispatched(mock: &MockHost) -> Vec<&str> {
         .collect()
 }
 
+/// The native commands `mock` was asked to run, each with the buffer of the
+/// pane it ran through, in order.
+fn dispatched_through(mock: &MockHost) -> Vec<(&str, BufferId)> {
+    mock.dispatched_native
+        .iter()
+        .map(|(name, pane, _)| (name.as_str(), pane.buffer()))
+        .collect()
+}
+
+/// A buffer `mock` answers as open, distinct from the buffer of its focused
+/// pane.
+fn open_buffer(mock: &mut MockHost) -> BufferId {
+    let [bid] = hume_core::fresh_ids();
+    mock.live_buffer_ids.insert(bid);
+    bid
+}
+
 // ── call! ─────────────────────────────────────────────────────────────────
 
 /// `call_script_cmd` forwards positional args by value into the invoked
@@ -137,7 +154,6 @@ fn call_bang_arity_mismatch_surfaces_script_error() {
 
 // ── register-hook! / fire_hook ────────────────────────────────────────────
 
-use hume_core::PaneHandle;
 use hume_scripting::ScriptValue;
 
 #[test]
@@ -146,12 +162,13 @@ fn register_hook_fires_on_buffer_open() {
     let mut mock = mock_with_natives(&["move-right"]);
 
     h.eval_source(
-        r#"(register-hook! 'on-buffer-open (lambda (bid) (call! "move-right" bid)))"#,
+        r#"(register-hook! 'on-buffer-open
+              (lambda (buffer) (call! "move-right" (car (buffer-panes buffer)))))"#,
         &mut mock,
     )
     .unwrap();
-    let bid = BufferId::default();
-    let val = ScriptValue::Pane(PaneHandle::buffer_only(bid));
+    let bid = open_buffer(&mut mock);
+    let val = ScriptValue::Buffer(bid);
     h.fire_hook(
         "on-buffer-open",
         None,
@@ -161,9 +178,9 @@ fn register_hook_fires_on_buffer_open() {
     )
     .unwrap();
     assert_eq!(
-        dispatched(&mock),
-        ["move-right"],
-        "hook handler must have dispatched move-right"
+        dispatched_through(&mock),
+        [("move-right", bid)],
+        "the handler dispatches move-right through a pane of the buffer it was handed"
     );
 }
 
@@ -173,12 +190,13 @@ fn register_hook_fires_on_buffer_close() {
     let mut mock = mock_with_natives(&["move-left"]);
 
     h.eval_source(
-        r#"(register-hook! 'on-buffer-close (lambda (bid) (call! "move-left" bid)))"#,
+        r#"(register-hook! 'on-buffer-close
+              (lambda (buffer) (call! "move-left" (car (buffer-panes buffer)))))"#,
         &mut mock,
     )
     .unwrap();
-    let bid = BufferId::default();
-    let val = ScriptValue::Pane(PaneHandle::buffer_only(bid));
+    let bid = open_buffer(&mut mock);
+    let val = ScriptValue::Buffer(bid);
     h.fire_hook(
         "on-buffer-close",
         None,
@@ -188,9 +206,9 @@ fn register_hook_fires_on_buffer_close() {
     )
     .unwrap();
     assert_eq!(
-        dispatched(&mock),
-        ["move-left"],
-        "hook handler must have dispatched move-left"
+        dispatched_through(&mock),
+        [("move-left", bid)],
+        "the handler dispatches move-left through a pane of the buffer it was handed"
     );
 }
 
@@ -200,12 +218,13 @@ fn register_hook_fires_on_buffer_save() {
     let mut mock = mock_with_natives(&["move-right"]);
 
     h.eval_source(
-        r#"(register-hook! 'on-buffer-save (lambda (bid) (call! "move-right" bid)))"#,
+        r#"(register-hook! 'on-buffer-save
+              (lambda (buffer) (call! "move-right" (car (buffer-panes buffer)))))"#,
         &mut mock,
     )
     .unwrap();
-    let bid = BufferId::default();
-    let val = ScriptValue::Pane(PaneHandle::buffer_only(bid));
+    let bid = open_buffer(&mut mock);
+    let val = ScriptValue::Buffer(bid);
     h.fire_hook(
         "on-buffer-save",
         None,
@@ -215,9 +234,9 @@ fn register_hook_fires_on_buffer_save() {
     )
     .unwrap();
     assert_eq!(
-        dispatched(&mock),
-        ["move-right"],
-        "hook handler must have dispatched move-right"
+        dispatched_through(&mock),
+        [("move-right", bid)],
+        "the handler dispatches move-right through a pane of the buffer it was handed"
     );
 }
 
@@ -279,14 +298,14 @@ fn register_hook_multiple_handlers_all_fire() {
 
     h.eval_source(
         r#"
-(register-hook! 'on-buffer-save (lambda (bid) (call! "move-right" bid)))
-(register-hook! 'on-buffer-save (lambda (bid) (call! "move-left" bid)))
+(register-hook! 'on-buffer-save (lambda (buffer) (call! "move-right" (car (buffer-panes buffer)))))
+(register-hook! 'on-buffer-save (lambda (buffer) (call! "move-left" (car (buffer-panes buffer)))))
 "#,
         &mut mock,
     )
     .unwrap();
-    let bid = BufferId::default();
-    let val = ScriptValue::Pane(PaneHandle::buffer_only(bid));
+    let bid = open_buffer(&mut mock);
+    let val = ScriptValue::Buffer(bid);
     h.fire_hook(
         "on-buffer-save",
         None,
@@ -296,9 +315,9 @@ fn register_hook_multiple_handlers_all_fire() {
     )
     .unwrap();
     assert_eq!(
-        dispatched(&mock),
-        ["move-right", "move-left"],
-        "both handlers must have fired"
+        dispatched_through(&mock),
+        [("move-right", bid), ("move-left", bid)],
+        "each handler dispatches through a pane of the buffer it was handed"
     );
 }
 
@@ -310,7 +329,7 @@ fn register_hook_errors_in_command_mode() {
     // Define a command that tries to register a hook (not allowed in command mode).
     h.eval_source(
         r#"(define-command! "bad-cmd" "" (lambda ()
-             (register-hook! 'on-buffer-open (lambda (bid) #f))))"#,
+             (register-hook! 'on-buffer-open (lambda (buffer) #f))))"#,
         &mut mock,
     )
     .unwrap();

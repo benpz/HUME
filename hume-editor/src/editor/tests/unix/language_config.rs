@@ -206,7 +206,7 @@ fn init_beats_a_plugin_loaded_before_the_init_line() {
 }
 
 #[test]
-fn a_second_init_value_is_ignored_with_a_warning() {
+fn a_second_init_value_replaces_the_first() {
     let (mut ed, _fixture) = boot_tsx(
         "(configure-language! \"tsx\" #:roots '(\"first.json\"))\n\
          (configure-language! \"tsx\" #:roots '(\"second.json\"))",
@@ -215,16 +215,12 @@ fn a_second_init_value_is_ignored_with_a_warning() {
 
     open_as_tsx(&mut ed);
 
-    assert_eq!(roots(&ed), ["first.json"]);
-    let warnings = tsx_warnings(&ed);
-    assert!(
-        warnings.iter().any(|w| w.contains("roots")),
-        "the ignored roots must be reported; warnings: {warnings:?}"
-    );
+    assert_eq!(roots(&ed), ["second.json"]);
+    assert_eq!(tsx_warnings(&ed), Vec::<String>::new());
 }
 
 #[test]
-fn a_second_plugin_value_is_ignored_with_a_warning() {
+fn a_second_plugin_value_replaces_the_first() {
     let (mut ed, _fixture) = boot_tsx(
         DECLARE_TSX_PLUGIN,
         "(configure-language! \"tsx\" #:roots '(\"first.json\"))\n\
@@ -233,12 +229,8 @@ fn a_second_plugin_value_is_ignored_with_a_warning() {
 
     open_as_tsx(&mut ed);
 
-    assert_eq!(roots(&ed), ["first.json"]);
-    let warnings = tsx_warnings(&ed);
-    assert!(
-        warnings.iter().any(|w| w.contains("roots")),
-        "the ignored roots must be reported; warnings: {warnings:?}"
-    );
+    assert_eq!(roots(&ed), ["second.json"]);
+    assert_eq!(tsx_warnings(&ed), Vec::<String>::new());
 }
 
 const TSX_COMMENTS_BUNDLED: (&str, &str) = (
@@ -293,7 +285,7 @@ fn comment_tokens_configured_in_init_beat_the_bundled_ones() {
 }
 
 #[test]
-fn a_second_init_comment_token_value_is_ignored_with_a_warning() {
+fn a_second_init_comment_token_value_replaces_the_first() {
     let (mut ed, _fixture) = boot(
         TSX_LANGUAGES,
         &[],
@@ -308,19 +300,11 @@ fn a_second_init_comment_token_value_is_ignored_with_a_warning() {
     assert_eq!(
         comment_tokens(&ed),
         (
-            Some(LineCommentTokens::from_strs(&["#"])),
-            Some(BlockCommentTokens::from_pairs(&[("(*", "*)")]))
+            Some(LineCommentTokens::from_strs(&[";"])),
+            Some(BlockCommentTokens::from_pairs(&[("{-", "-}")]))
         )
     );
-    let warnings = tsx_warnings(&ed);
-    assert!(
-        warnings.iter().any(|w| w.contains("comment-tokens")),
-        "the ignored comment-tokens must be reported; warnings: {warnings:?}"
-    );
-    assert!(
-        warnings.iter().any(|w| w.contains("block-comment-tokens")),
-        "the ignored block-comment-tokens must be reported; warnings: {warnings:?}"
-    );
+    assert_eq!(tsx_warnings(&ed), Vec::<String>::new());
 }
 
 #[test]
@@ -408,8 +392,8 @@ fn configuring_a_language_defined_earlier_in_the_same_init_succeeds() {
 
 #[test]
 fn the_startup_buffer_announces_on_language_set_before_on_buffer_open() {
-    let init = r#"(register-hook! 'on-language-set (lambda (bid lang) (log! 'warning "on-language-set")))
-                  (register-hook! 'on-buffer-open (lambda (bid) (log! 'warning "on-buffer-open")))"#;
+    let init = r#"(register-hook! 'on-language-set (lambda (buffer lang) (log! 'warning "on-language-set")))
+                  (register-hook! 'on-buffer-open (lambda (buffer) (log! 'warning "on-buffer-open")))"#;
     let fixture = stage(TSX_LANGUAGES, &[TSX_BUNDLED], init, "");
     let mut ed = boot_with_file("main.tsx", fixture.dirs(), &fixture);
     ed.settle();
@@ -500,19 +484,15 @@ fn a_plugin_definition_replaces_the_bundled_one() {
 }
 
 #[test]
-fn a_second_init_definition_is_ignored_with_a_warning() {
+fn a_second_init_definition_replaces_the_first() {
     let (ed, _fixture) = boot_tsx(
         "(define-language! \"tsx\" '(\"first\"))\n(define-language! \"tsx\" '(\"second\"))",
         "",
     );
 
-    assert_eq!(detected(&ed, "a.first"), Some(tsx(&ed)));
-    assert_eq!(detected(&ed, "a.second"), None);
-    let warnings = tsx_warnings(&ed);
-    assert!(
-        warnings.iter().any(|w| w.contains("define-language!")),
-        "the ignored definition must be reported; warnings: {warnings:?}"
-    );
+    assert_eq!(detected(&ed, "a.second"), Some(tsx(&ed)));
+    assert_eq!(detected(&ed, "a.first"), None);
+    assert_eq!(tsx_warnings(&ed), Vec::<String>::new());
 }
 
 const PERL_PROLOG_LANGUAGES: &str = r#"(define-language! "perl" '("pl") '() '("perl"))

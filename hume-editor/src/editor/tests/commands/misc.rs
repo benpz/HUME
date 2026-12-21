@@ -48,7 +48,7 @@ fn extend_preserved_after_yank() {
 }
 
 /// `toggle-extend` reached from a non-`Base` mode layer (a hook, timer, or
-/// async callback calling `(call! "toggle-extend" bid)` while Insert is open,
+/// async callback calling `(call! "toggle-extend" pane)` while Insert is open,
 /// unreachable via a key, since there's no `e` binding in the Insert
 /// keymap) must not arm Extend on `Base` invisibly. `set_extend` itself
 /// "does not gate on the current mode layer" and always writes `Base`'s
@@ -274,12 +274,12 @@ fn logged(ed: &Editor, text: &str) -> bool {
         .any(|e| e.severity == Severity::Error && e.text == text)
 }
 
-/// arity-1 (`bid` alone): the lambda declares no `arg`, so a typed argument is
+/// arity-1 (`pane` alone): the lambda declares no `arg`, so a typed argument is
 /// an error and the body does not run. Without an argument the body runs.
 #[test]
 fn typed_arity_1_rejects_an_argument() {
     let mut ed = setup_typed_arity_test(
-        r#"(define-typed-command! "move-cmd" "" (lambda (bid) (call! "move-right" bid)))"#,
+        r#"(define-typed-command! "move-cmd" "" (lambda (pane) (call! "move-right" pane)))"#,
     );
 
     let before = state(&ed);
@@ -309,8 +309,8 @@ fn typed_arity_0_rejects_an_argument() {
 #[test]
 fn typed_arity_below_3_rejects_bang() {
     for (arity, lambda) in [
-        (1, "(lambda (bid) (call! \"move-right\" bid))"),
-        (2, "(lambda (bid x) (call! \"move-right\" bid))"),
+        (1, "(lambda (pane) (call! \"move-right\" pane))"),
+        (2, "(lambda (pane x) (call! \"move-right\" pane))"),
     ] {
         let mut ed = setup_typed_arity_test(&format!(
             r#"(define-typed-command! "move-cmd" "" {lambda})"#
@@ -332,7 +332,7 @@ fn typed_arity_below_3_rejects_bang() {
 fn typed_variadic_lambda_accepts_argument_and_bang() {
     let mut ed = setup_typed_arity_test(
         r#"(define-typed-command! "echo-cmd" ""
-             (lambda (bid . rest) (when (and (string? (car rest)) (cadr rest)) (call! (car rest) bid))))"#,
+             (lambda (pane . rest) (when (and (string? (car rest)) (cadr rest)) (call! (car rest) pane))))"#,
     );
 
     let before = state(&ed);
@@ -340,13 +340,13 @@ fn typed_variadic_lambda_accepts_argument_and_bang() {
     assert_ne!(state(&ed), before, "the variadic lambda got arg and force");
 }
 
-/// arity-2 (`bid arg`): the typed arg reaches the lambda as `StringV`, queued
+/// arity-2 (`pane arg`): the typed arg reaches the lambda as `StringV`, queued
 /// as a command name via `call!`, which runs `move-right`.
 /// The cursor moving shows the arg was forwarded.
 #[test]
 fn typed_arity_rule_forwards_string_arg_to_arity_2() {
     let mut ed = setup_typed_arity_test(
-        r#"(define-typed-command! "echo-cmd" "" (lambda (bid x) (when (string? x) (call! x bid))))"#,
+        r#"(define-typed-command! "echo-cmd" "" (lambda (pane x) (when (string? x) (call! x pane))))"#,
     );
 
     let before = state(&ed);
@@ -371,7 +371,7 @@ fn typed_arity_rule_forwards_string_arg_to_arity_2() {
 #[test]
 fn typed_arity_rule_passes_false_when_no_arg() {
     let mut ed = setup_typed_arity_test(
-        r#"(define-typed-command! "echo-cmd" "" (lambda (bid x) (when (string? x) (call! x bid))))"#,
+        r#"(define-typed-command! "echo-cmd" "" (lambda (pane x) (when (string? x) (call! x pane))))"#,
     );
 
     let before = state(&ed);
@@ -389,13 +389,13 @@ fn typed_arity_rule_passes_false_when_no_arg() {
     );
 }
 
-/// arity-3 (`bid arg force`, the most a typed command can receive): both
+/// arity-3 (`pane arg force`, the most a typed command can receive): both
 /// values reach the lambda: the arg as `StringV`, `!` as `#t`.
 #[test]
 fn typed_arity_rule_forwards_arg_and_force_to_arity_3() {
     let mut ed = setup_typed_arity_test(
         r#"(define-typed-command! "echo-cmd" ""
-             (lambda (bid x force) (when (and (string? x) force) (call! x bid))))"#,
+             (lambda (pane x force) (when (and (string? x) force) (call! x pane))))"#,
     );
 
     let before = state(&ed);

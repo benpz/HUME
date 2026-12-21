@@ -53,7 +53,7 @@ fn lazy_command_first_dispatch_via_keypress() {
 fn lazy_typed_command_first_dispatch_via_command_line() {
     let (mut ed, _dir) = setup_lazy_editor(
         r#"(declare-plugin! "user/tp" #:typed-commands '("echo-arg"))"#,
-        r#"(define-typed-command! "echo-arg" "" (lambda (bid x) (when (string? x) (call! x bid))))"#,
+        r#"(define-typed-command! "echo-arg" "" (lambda (pane x) (when (string? x) (call! x pane))))"#,
     );
     let before = state(&ed);
 

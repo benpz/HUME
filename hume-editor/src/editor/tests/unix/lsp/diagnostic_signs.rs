@@ -311,9 +311,9 @@ fn diagnostic_and_plugin_sign_share_a_line_and_both_survive_the_merge() {
     run(
         &mut ed,
         &tmp,
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (register-sign-source! bid "linter" 20)
-             (set-signs! bid "linter" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "warn-scope")))))"#,
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (register-sign-source! pane "linter" 20)
+             (set-signs! pane "linter" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "warn-scope")))))"#,
     );
     type_cmd(&mut ed, ":arm");
 
@@ -378,9 +378,9 @@ fn ladder_is_buffer_wide_not_viewport_restricted() {
     run(
         &mut ed,
         &tmp,
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (register-sign-source! bid "git-diff" 0)
-             (set-signs! bid "git-diff" (list (hashmap (make-default-comparator) 'line 0 'text "+" 'scope "diff.plus")))))"#,
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (register-sign-source! pane "git-diff" 0)
+             (set-signs! pane "git-diff" (list (hashmap (make-default-comparator) 'line 0 'text "+" 'scope "diff.plus")))))"#,
     );
     type_cmd(&mut ed, ":arm");
 

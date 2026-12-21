@@ -27,9 +27,11 @@ const EVENTS: NamedParameter = keyword("events");
 
 const LANGUAGES: NamedParameter = keyword("languages");
 
+const TEXT_FORMATTERS: NamedParameter = keyword("text-formatters");
+
 const CONFIG: NamedParameter = keyword("config");
 
-const DECLARE_PLUGIN: Keyed<1, 7> = Keyed {
+const DECLARE_PLUGIN: Keyed<1, 8> = Keyed {
     named: &[
         ENTRY,
         COMMANDS,
@@ -37,6 +39,7 @@ const DECLARE_PLUGIN: Keyed<1, 7> = Keyed {
         FUNCTIONS,
         EVENTS,
         LANGUAGES,
+        TEXT_FORMATTERS,
         CONFIG,
     ],
     function: declare_plugin,
@@ -96,8 +99,8 @@ fn declared_list(
 }
 
 /// `(declare-plugin! name #:entry #f #:commands '() #:typed-commands '()
-/// #:functions '() #:events '() #:languages '() #:config)`: see
-/// [`plugins::declare_plugin`].
+/// #:functions '() #:events '() #:languages '() #:text-formatters '()
+/// #:config)`: see [`plugins::declare_plugin`].
 /// `#:config` is refused: a plugin's config comes from its `load-plugin!`.
 fn declare_plugin(
     ctx: &mut ScriptCtx<'_>,
@@ -112,10 +115,11 @@ fn declare_plugin(
                 functions,
                 events,
                 languages,
+                formatters,
                 config,
             ],
         ..
-    }: Arguments<1, 0, 7>,
+    }: Arguments<1, 0, 8>,
 ) -> Result<Value, Error> {
     if config.is_some() {
         return Err(raise(DECLARE_CONFIG_HINT.to_owned()));
@@ -135,7 +139,9 @@ fn declare_plugin(
             .collect()
     })?;
     let languages = declared_list(ctx, heap, languages, "#:languages")?;
-    plugins::declare_plugin(ctx, &name, entry, names, events, languages).map_err(raise)?;
+    let formatters = declared_list(ctx, heap, formatters, "#:text-formatters")?;
+    plugins::declare_plugin(ctx, &name, entry, names, events, languages, formatters)
+        .map_err(raise)?;
     Ok(Value::Unspecified)
 }
 

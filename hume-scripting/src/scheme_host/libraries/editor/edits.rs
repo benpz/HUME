@@ -3,6 +3,7 @@
 //! and `insert-key!`, and the private natives that `paste-text!` and the
 //! paste finishing of `editor.scm` are written over.
 
+use hume_core::BufferTarget;
 use hume_scheme::{Arity, Error, Heap, NamedParameter, Value};
 
 use crate::ScriptValue;
@@ -78,18 +79,18 @@ fn expect_generation(heap: &Heap, value: Value) -> Result<Option<BufferGeneratio
     })
 }
 
-/// `(apply-text-edits! pane edits #:expect-generation #f)`: `edits` is a list
+/// `(apply-text-edits! buffer edits #:expect-generation #f)`: `edits` is a list
 /// of JSON handles onto wire `TextEdit`s. See [`edits::apply_text_edits`].
 fn apply_text_edits(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     Arguments {
-        required: [pane, edits],
+        required: [buffer, edits],
         named: [expected],
         ..
     }: Arguments<2, 0, 1>,
 ) -> Result<Value, Error> {
-    let pane = decode::requester(heap, ctx, pane, "pane")?;
+    let target = decode::live_target(heap, ctx, buffer, "buffer")?;
     let parsed = decode::list(heap, edits, EDITS)?
         .into_iter()
         .map(|edit| {
@@ -98,42 +99,42 @@ fn apply_text_edits(
         })
         .collect::<Result<Vec<_>, Error>>()?;
     let expect = expect_generation(heap, or_false(expected))?;
-    edits::apply_text_edits(ctx, pane, parsed, expect).map_err(raise)?;
+    edits::apply_text_edits(ctx, target, parsed, expect).map_err(raise)?;
     Ok(Value::Unspecified)
 }
 
-/// `(apply-workspace-edit! pane wsedit #:expect-generation #f)`: the number
+/// `(apply-workspace-edit! buffer wsedit #:expect-generation #f)`: the number
 /// of buffers modified. See [`edits::apply_workspace_edit`].
 fn apply_workspace_edit(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     Arguments {
-        required: [pane, wsedit],
+        required: [buffer, wsedit],
         named: [expected],
         ..
     }: Arguments<2, 0, 1>,
 ) -> Result<Value, Error> {
-    let pane = decode::requester(heap, ctx, pane, "pane")?;
+    let target = decode::live_target(heap, ctx, buffer, "buffer")?;
     let (handle, encoding) = decode::tagged_json(heap, wsedit, "wsedit")?;
     let expect = expect_generation(heap, or_false(expected))?;
-    let count =
-        edits::apply_workspace_edit(ctx, pane, handle.value(), encoding, expect).map_err(raise)?;
+    let count = edits::apply_workspace_edit(ctx, target, handle.value(), encoding, expect)
+        .map_err(raise)?;
     Ok(convert::integer(count))
 }
 
-/// `(edit-text! pane edits #:expect-generation #f)`: `edits` is a list of
+/// `(edit-text! buffer edits #:expect-generation #f)`: `edits` is a list of
 /// hashmaps with the keys `start-char`, `end-char` and `text`. See
 /// [`edits::edit_text`].
 fn edit_text(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     Arguments {
-        required: [pane, edits],
+        required: [buffer, edits],
         named: [expected],
         ..
     }: Arguments<2, 0, 1>,
 ) -> Result<Value, Error> {
-    let pane = decode::requester(heap, ctx, pane, "pane")?;
+    let target = decode::live_target(heap, ctx, buffer, "buffer")?;
     let parsed = decode::entries(heap, edits, &EDITS, EDIT_TEXT_KEYS, |[start, end, text]| {
         Ok(CharTextEdit {
             start: start.non_negative()?,
@@ -142,7 +143,7 @@ fn edit_text(
         })
     })?;
     let expect = expect_generation(heap, or_false(expected))?;
-    edits::edit_text(ctx, pane, parsed, expect).map_err(raise)?;
+    edits::edit_text(ctx, target, parsed, expect).map_err(raise)?;
     Ok(Value::Unspecified)
 }
 
@@ -159,7 +160,8 @@ fn holds_target(heap: &Heap, loc: Value) -> bool {
 /// `(goto-location! pane loc)`: the pane that now shows the place, `#f` when
 /// the place no longer exists. `loc` is a JSON handle onto a server's
 /// `Location`, a hashmap with `target` a path and the keys `line` and
-/// `char-col`, or one with `target` a pane and the key `char-offset`. See
+/// `char-col`, or one with `target` a buffer or a pane and the key
+/// `char-offset`. See
 /// [`edits::goto_location`].
 fn goto_location(
     ctx: &mut ScriptCtx<'_>,
@@ -174,7 +176,7 @@ fn goto_location(
             let [target, line, char_col, char_offset] =
                 decode::entry(heap, loc, &"loc", LOCATION_KEYS)?;
             let target = target.required()?;
-            let buffer_target = heap.opaque::<ScriptPane>(target).map(|pane| pane.0);
+            let buffer_target = decode::named_target(heap, target).map(BufferTarget::buffer);
             let keys = PlaceKeys {
                 line: line.optional().is_some(),
                 char_col: char_col.optional().is_some(),
@@ -182,8 +184,8 @@ fn goto_location(
             };
             edits::check_place_keys(buffer_target.is_some(), &keys).map_err(raise)?;
             match buffer_target {
-                Some(pane) => GotoTarget::Buffer {
-                    buffer: pane.buffer(),
+                Some(buffer) => GotoTarget::Buffer {
+                    buffer,
                     char_offset: char_offset.non_negative()?,
                 },
                 None => GotoTarget::Path {

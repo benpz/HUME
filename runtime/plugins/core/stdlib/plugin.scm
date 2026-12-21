@@ -1,7 +1,7 @@
 ;;; core:stdlib
 
 ;; ── Selection helpers (internal) ────────────────────────────────────────────
-;; Over buffer-selections' entries — see README.md's "Selections".
+;; Over pane-selections' entries — see README.md's "Selections".
 
 (define (stdlib/primary-selection sels)
   (and sels (find selection-primary? sels)))
@@ -106,9 +106,9 @@
 
 ;; ── Word tokenization ─────────────────────────────────────────────────────────
 
-;;; `split-words` with `pane`'s `word-chars` — see README.md's "Word tokenization".
-(define (stdlib/split-words pane str)
-  (split-words str (get-buffer-option pane "word-chars")))
+;;; `split-words` with `buffer`'s `word-chars` — see README.md's "Word tokenization".
+(define (stdlib/split-words buffer str)
+  (split-words str (get-buffer-option buffer "word-chars")))
 
 ;; ── Reports ───────────────────────────────────────────────────────────────────
 ;; See README.md's "Reports".
@@ -196,17 +196,17 @@
                  (if (buffer-live? (car (hashmap-ref kept bkey))) kept (hashmap-delete kept bkey)))
                current
                (hashmap-keys current))
-        (buffer-key pane)
+        (pane-buffer pane)
         (cons pane stdlib/*batch-serial*))))
   stdlib/*batch-serial*)
 
 (define (stdlib/batch-current? batch pane serial)
-  (let ([entry (hashmap-ref/default (stdlib/batch-key-current batch) (buffer-key pane) #f)])
+  (let ([entry (hashmap-ref/default (stdlib/batch-key-current batch) (pane-buffer pane) #f)])
     (and entry (= (cdr entry) serial))))
 
 (define (stdlib/batch-finish! batch pane)
   (set-stdlib/batch-key-current! batch
-    (hashmap-delete (stdlib/batch-key-current batch) (buffer-key pane))))
+    (hashmap-delete (stdlib/batch-key-current batch) (pane-buffer pane))))
 
 (define (stdlib/batch-mint-subkey! batch)
   (let ([key (lsp-supersede-key)])

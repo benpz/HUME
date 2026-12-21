@@ -8,20 +8,27 @@ Plugins are installed and updated by PLUM, a core plugin. See [core:plum](core-p
 
 ## Installing a plugin
 
-Add a `load-plugin!` call to your [`init.scm`](configuration.md).
+1. Load PLUM in your [`init.scm`](configuration.md). The [starter config](configuration.md#example-init-scm) already does:
 
-```scheme
-(load-plugin! "core:stdlib")
-(load-plugin! "cvlmtg/grep.hume")
-```
+   ```scheme
+   (load-plugin! "core:stdlib")
+   (load-plugin! "core:plum")
+   ```
+
+2. Add a `load-plugin!` call naming the plugin:
+
+   ```scheme
+   (load-plugin! "cvlmtg/grep.hume")
+   ```
+
+3. Run `:reload-config`, so HUME reads the new line, then `:plum-install-plugins` to clone the plugin from GitHub. PLUM never installs anything on its own.
+4. Run `:reload-config` again to load the plugin.
 
 ::: info
 [cvlmtg/grep.hume](https://github.com/cvlmtg/grep.hume) adds one `g /` keybind to open a picker with a live `rg` (or `grep`) search behind it, re-running the search as you type.
 :::
 
-Run `:plum-install-plugins` to clone the plugin from GitHub, then `:reload-config` to load it. PLUM never installs anything on its own.
-
-`core:stdlib` is grep.hume's own dependency, not something every plugin needs; check each plugin's docs for what it requires.
+Check each plugin's docs for which dependencies it requires.
 
 See [How plugins are loaded](#how-plugins-are-loaded) for when a plugin's code runs.
 
@@ -63,7 +70,7 @@ If PLUM can't find the ref, installing or updating that plugin fails with a mess
 Shows one row per plugin entry:
 
 - whether it is declared (waiting), loaded or failed;
-- for a declared entry, the commands, events and languages still waiting to trigger it;
+- for a declared entry, the commands, events and languages still waiting to trigger it, and the languages whose popup text it waits to format;
 - for a loaded entry, the languages it works in.
 
 A plugin that loads in pieces has a row for each file, and a local file shows under its `./` path. A plugin named in `init.scm` but not installed shows as `absent`, so you can tell what `:plum-install-plugins` still has to fetch.
@@ -85,7 +92,7 @@ A failing plugin from a git repository (rather than one you're editing yourself)
 | a `manifest.scm` | **Lazy**: code deferred until first use |
 | only a `plugin.scm` | **Eager**: code runs during startup |
 
-**Lazy plugins** ship a *manifest* listing what the plugin offers (commands, typed commands, events, languages). `load-plugin!` registers those entries and doesn't run the plugin's code until the first one is used.
+**Lazy plugins** ship a *manifest* listing what the plugin offers (commands, typed commands, script functions, events, languages, text formatters). `load-plugin!` registers those triggers and doesn't run the plugin's code until the first one is used.
 
 **Eager plugins** have no manifest, so `plugin.scm` runs during startup. A plugin that only adds keys, options or hooks works this way.
 
@@ -93,7 +100,7 @@ A directory with neither `manifest.scm` nor `plugin.scm` is an error. A missing 
 
 ### Choosing your own triggers
 
-`declare-plugin!` lists the entries that wake a lazy plugin. Declare an installed plugin before its `load-plugin!` line to use your triggers instead of its manifest's:
+`declare-plugin!` lists the triggers that wake a lazy plugin. Declare an installed plugin before its `load-plugin!` line to use your triggers instead of its manifest's:
 
 - **`#:commands`**: editor-command names the plugin provides. The names work in key bindings and `call!` right away; the first use loads the plugin, then runs the command. So you can bind a lazy plugin's commands before it loads, even though the plugin's own bindings aren't in place yet:
 
@@ -121,6 +128,7 @@ A directory with neither `manifest.scm` nor `plugin.scm` is an error. A missing 
   - Once loaded, the plugin works only in buffers of those languages. In any other buffer its hooks and completions stay silent, as if the buffer were not open. Its commands still run anywhere.
   - `'("*")` loads the plugin for any language and limits nothing.
   - Detection only finds languages HUME already knows. For a language a plugin defines itself, put the `define-language!` in your `init.scm` (see [Teach HUME a new language](syntax-highlighting.md#teach-hume-a-new-language)) and let the plugin load lazily on that name.
+- **`#:text-formatters`**: languages whose popup text the plugin formats (see [Formatting popup text](reference/plugin-api/ui.md#formatting-popup-text)). The first popup that shows text of one of them loads the plugin, which then formats it. `core:markdown` lists `"markdown"`: keep it when you declare that plugin yourself, or a popup shows its Markdown as written until the plugin loads some other way.
 
 A plugin that already has a declared entry keeps those triggers when `load-plugin!` runs: the manifest is not read and the plugin stays lazy. Put `load-plugin!` right after the `declare-plugin!`, because a plugin that activates during startup before its `load-plugin!` line sees an empty config. A `declare-plugin!` placed after the plugin's `load-plugin!` raises an error.
 
@@ -157,7 +165,7 @@ A script beside your `init.scm` can load lazily too. Name it with a path that st
 (declare-plugin! "./my-lazy.scm" #:commands '("my-cmd"))
 ```
 
-The name must end in `.scm` and must not contain `..`, and the file must exist, or `init.scm` fails with an error. `#:entry` is not accepted. See [Plugin lifecycle](reference/plugin-api.md#plugin-lifecycle) for how the plugin functions treat a local file.
+The name must end in `.scm` and must not contain `..`, and the file must exist, or `init.scm` fails with an error. `#:entry` is not accepted. See [Plugin lifecycle](reference/plugin-api/plugins.md#plugin-lifecycle) for how the plugin functions treat a local file.
 
 ## Core plugins
 

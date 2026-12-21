@@ -4,7 +4,8 @@ mod mock_host {
     use super::super::mock_host::MockHost;
     use hume_platform::path::AbsolutePath;
     use hume_scripting::GrammarReg;
-    use hume_scripting::host::{CommandReads, CommandWrites, LanguageReads, LanguageWrites};
+    use hume_scripting::host::{CommandWrites, LanguageReads, LanguageWrites};
+    use hume_scripting::testing::lazy_stub_owner;
 
     fn cmd_def(name: &str) -> hume_scripting::ScriptCmdDef {
         hume_scripting::ScriptCmdDef {
@@ -52,7 +53,7 @@ mod mock_host {
             },
         )
         .unwrap();
-        assert!(mock.lazy_command_owner("bar").is_some());
+        assert!(lazy_stub_owner(&mock, "bar").is_some());
 
         let mut def = cmd_def("bar");
         def.body.proc = hume_scripting::CallableProc::for_test_registered_in(entry);
@@ -60,7 +61,7 @@ mod mock_host {
             .expect("the stub's own plugin body defines over it");
 
         assert!(
-            mock.lazy_command_owner("bar").is_none(),
+            lazy_stub_owner(&mock, "bar").is_none(),
             "the Lazy stub must be cleared once the real command is defined"
         );
     }

@@ -100,7 +100,7 @@ keystroke. `drop-ref-text!` or `force-refresh!` clears it (see
 `schedule-refresh!` is the debounced entry point every hook calls. Hooks pass the config
 ref, and `refresh!` resolves the buffer's own ref when it fires, so a ref switched inside
 the debounce window is the one fetched. It uses `debounce-by` at 150ms, keyed by
-`(buffer-key pane)` and not the pane value (see the
+`(pane-buffer buffer)` and not the value passed (see the
 [core plugins index](../../README.md#debouncing)). With the ref cached a refresh is a local
 diff and not a git process, so it can debounce tighter than `core:lsp`'s inlay hints at
 200ms.

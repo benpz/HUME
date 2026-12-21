@@ -178,7 +178,7 @@ fn show_menu_hands_the_host_its_rows_payloads_and_procedure() {
                                                                   'scope "s" 'selected-scope "t"))
                                             'selected-scope "u")
                                    'y))
-                       (lambda (item) (set! chosen item))))
+                       (lambda (item token) (set! chosen item))))
            (close-menu! t)"#,
     );
     let token = token_of(&mut host, "t");
@@ -208,8 +208,13 @@ fn show_menu_hands_the_host_its_rows_payloads_and_procedure() {
         ]
     );
     let second = editor.handed.payloads[1].clone();
-    call_handed(&mut host, &mut editor, 0, vec![ScriptValue::Held(second)])
-        .expect("the procedure returns");
+    call_handed(
+        &mut host,
+        &mut editor,
+        0,
+        vec![ScriptValue::Held(second), ScriptValue::Token(token)],
+    )
+    .expect("the procedure returns");
     holds_on(&mut host, &mut editor, "(eq? chosen 'y)");
 }
 
@@ -222,7 +227,7 @@ fn a_row_written_as_a_proper_list_is_the_pair_of_its_display_and_its_tail() {
         &mut host,
         &mut editor,
         r#"(define chosen #f)
-           (show-menu! (open-pane) (list (list "a" "b")) (lambda (item) (set! chosen item)))"#,
+           (show-menu! (open-pane) (list (list "a" "b")) (lambda (item token) (set! chosen item)))"#,
     );
     assert_eq!(
         editor.calls,
@@ -232,8 +237,13 @@ fn a_row_written_as_a_proper_list_is_the_pair_of_its_display_and_its_tail() {
         }]
     );
     let payload = editor.handed.payloads[0].clone();
-    call_handed(&mut host, &mut editor, 0, vec![ScriptValue::Held(payload)])
-        .expect("the procedure returns");
+    call_handed(
+        &mut host,
+        &mut editor,
+        0,
+        vec![ScriptValue::Held(payload), ScriptValue::ABSENT],
+    )
+    .expect("the procedure returns");
     holds_on(&mut host, &mut editor, r#"(equal? chosen '("b"))"#);
 }
 
@@ -251,7 +261,7 @@ fn a_menu_row_and_its_text_and_scopes_may_be_symbols_read_as_their_names() {
                                                         'start-char 0 'end-char 1 'scope 's))
                                   'selected-scope 'u)
                          'y))
-             (lambda (item) item))"#,
+             (lambda (item token) item))"#,
     );
     let styled = RowDisplay {
         content: SpannedText::new(
@@ -285,7 +295,7 @@ fn a_row_display_without_spans_keeps_its_selected_scope() {
         &mut editor,
         r#"(show-menu! (open-pane)
              (list (cons (hashmap (make-default-comparator) 'text "a" 'selected-scope "u") 'x))
-             (lambda (item) item))"#,
+             (lambda (item token) item))"#,
     );
     assert_eq!(
         editor.calls,
@@ -302,7 +312,7 @@ fn a_row_display_without_spans_keeps_its_selected_scope() {
 #[test]
 fn a_menu_row_is_refused_for_each_way_it_can_be_wrong() {
     let (mut host, mut editor) = opened();
-    let menu = |items: &str| format!("(show-menu! (open-pane) {items} (lambda (item) item))");
+    let menu = |items: &str| format!("(show-menu! (open-pane) {items} (lambda (item token) item))");
     for (items, expected) in [
         ("'()", "items: must not be empty"),
         ("5", "items: expected a proper list 5"),
@@ -392,9 +402,9 @@ fn a_drawer_is_updated_read_and_closed_by_the_token_its_opener_returned() {
                        (lambda (item index) item)
                        #:selected 1))
            (define picked (drawer-selection t))
-           (define updated (update-drawer-list! t (list (cons "c" 'z)) (lambda (item index) item) 0))
-           (define stale (update-drawer-list! 12345 (list (cons "c" 'z)) (lambda (item index) item) 0))
-           (define rendered (update-drawer-list! t (list 'k1) (lambda (item index) item) 0
+           (define updated (update-drawer-list! t (list (cons "c" 'z)) (lambda (item index) item) #:selected 0))
+           (define stale (update-drawer-list! 12345 (list (cons "c" 'z)) (lambda (item index) item) #:selected 0))
+           (define rendered (update-drawer-list! t (list 'k1) (lambda (item index) item) #:selected 0
                               #:render (lambda (keys budget) keys)))
            (define after-update (drawer-selection t))
            (close-drawer! t)
@@ -416,13 +426,13 @@ fn a_drawer_is_updated_read_and_closed_by_the_token_its_opener_returned() {
         Call::UpdateDrawerList {
             token: first,
             items: DrawerShown::Rows(rows),
-            selected: 0,
+            selected: Some(0),
         },
         Call::UpdateDrawerList { token: second, .. },
         Call::UpdateDrawerList {
             token: third,
             items: DrawerShown::Keys(1),
-            selected: 0,
+            selected: Some(0),
         },
         Call::CloseDrawer(closed),
     ] = editor.calls.as_slice()
@@ -454,6 +464,10 @@ fn drawer_rows_and_selection_are_refused_for_each_way_they_can_be_wrong() {
         ),
         (
             "(show-drawer-list! (open-pane) (list (cons \"a\" 1)) (lambda (i x) i) #:selected -1)",
+            "#:selected: expected a non-negative exact integer -1",
+        ),
+        (
+            "(update-drawer-list! 1 (list (cons \"a\" 1)) (lambda (i x) i) #:selected -1)",
             "#:selected: expected a non-negative exact integer -1",
         ),
         (
@@ -773,7 +787,7 @@ fn a_procedure_with_the_wrong_count_of_arguments_is_refused_where_a_widget_keeps
         ),
         (
             format!("(show-menu! (open-pane) {items} (lambda () 1))"),
-            "on-select: expected a procedure that accepts 1 argument ",
+            "on-select: expected a procedure that accepts 2 arguments ",
         ),
         (
             format!("(show-drawer-list! (open-pane) {items} (lambda (item) item))"),
@@ -784,11 +798,11 @@ fn a_procedure_with_the_wrong_count_of_arguments_is_refused_where_a_widget_keeps
             "#:render: expected a procedure that accepts 2 arguments ",
         ),
         (
-            format!("(update-drawer-list! 1 {items} (lambda (item) item) 0)"),
+            format!("(update-drawer-list! 1 {items} (lambda (item) item) #:selected 0)"),
             "on-select: expected a procedure that accepts 2 arguments ",
         ),
         (
-            format!("(update-drawer-list! 1 {items} {two} 0 #:render (lambda (keys) keys))"),
+            format!("(update-drawer-list! 1 {items} {two} #:selected 0 #:render (lambda (keys) keys))"),
             "#:render: expected a procedure that accepts 2 arguments ",
         ),
         (
@@ -843,7 +857,7 @@ fn a_keyword_a_widget_does_not_declare_is_refused_by_the_binder() {
         format!(r#"(prompt! (open-pane) "l" {one} #:nope 1)"#),
         r#"(show-popup! (open-pane) "x" #:nope 1)"#.to_owned(),
         format!("(show-drawer-list! (open-pane) {rows} {two} #:nope 1)"),
-        format!("(update-drawer-list! 1 {rows} {two} 0 #:nope 1)"),
+        format!("(update-drawer-list! 1 {rows} {two} #:selected 0 #:nope 1)"),
         format!("(picker! (open-pane) {rows} {KEYMAP} #:nope 1)"),
         r#"(picker-source-spawn! 1 "rg" '() #:nope 1)"#.to_owned(),
         "(picker-move! 1 1 #:nope 1)".to_owned(),
@@ -1180,7 +1194,7 @@ fn an_opener_refuses_a_pane_that_is_not_the_focused_one() {
     for call in [
         r#"(prompt! other "l" (lambda (text) text))"#,
         r#"(show-popup! other "x")"#,
-        r#"(show-menu! other (list (cons "a" 1)) (lambda (item) item))"#,
+        r#"(show-menu! other (list (cons "a" 1)) (lambda (item token) item))"#,
         r#"(show-drawer-list! other (list (cons "a" 1)) (lambda (item index) item))"#,
     ] {
         assert_eq!(

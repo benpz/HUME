@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use hume_core::{BufferId, OnUnsaved, PaneHandle};
+use hume_core::{BufferId, OnUnsaved, PaneRef};
 use hume_editing::text::BufferText;
 use hume_ops::search::{SearchDirection, find_next_match};
 use hume_platform::path::AbsolutePath;
@@ -33,7 +33,7 @@ fn caller_sees<'a>(run: &'a mut RunState<'_>) -> Result<impl Fn(BufferId) -> boo
 pub(crate) fn focused_pane(
     run: &mut RunState<'_>,
     in_scope: bool,
-) -> Result<Option<PaneHandle>, String> {
+) -> Result<Option<PaneRef>, String> {
     let pane = run.host.live()?.buffers().focused_pane();
     if in_scope && !caller_sees(run)?(pane.buffer()) {
         return Ok(None);
@@ -41,20 +41,15 @@ pub(crate) fn focused_pane(
     Ok(Some(pane))
 }
 
-/// Every open buffer the calling code acts on, as a handle with no pane, in
-/// open order.
-pub(crate) fn buffers(run: &mut RunState<'_>) -> Result<Vec<PaneHandle>, String> {
+/// Every open buffer the calling code acts on, in open order.
+pub(crate) fn buffers(run: &mut RunState<'_>) -> Result<Vec<BufferId>, String> {
     let ids = run.host.live()?.buffers().buffer_ids();
     let sees = caller_sees(run)?;
-    Ok(ids
-        .into_iter()
-        .filter(|&id| sees(id))
-        .map(PaneHandle::buffer_only)
-        .collect())
+    Ok(ids.into_iter().filter(|&id| sees(id)).collect())
 }
 
 /// Every open pane on a buffer the calling code acts on, across every tab.
-pub(crate) fn panes(run: &mut RunState<'_>) -> Result<Vec<PaneHandle>, String> {
+pub(crate) fn panes(run: &mut RunState<'_>) -> Result<Vec<PaneRef>, String> {
     let panes = run.host.live()?.buffers().panes();
     let sees = caller_sees(run)?;
     Ok(panes
@@ -70,7 +65,7 @@ pub(crate) fn buffer_panes(
     buffers: &mut dyn BufferReads,
     bid: BufferId,
     tabs: TabScope,
-) -> Vec<PaneHandle> {
+) -> Vec<PaneRef> {
     buffers.buffer_panes(bid, tabs)
 }
 
@@ -86,13 +81,13 @@ pub(crate) fn buffer_path(buffers: &mut dyn BufferReads, bid: BufferId) -> Optio
         .map(|path| path.to_string_lossy().into_owned())
 }
 
-/// `bid`'s display name. The buffer was checked live when its pane argument
+/// `bid`'s display name. The buffer was checked live when its buffer argument
 /// resolved, so the not-live error is for a host that answers inconsistently
 /// with `buffer_exists`.
 pub(crate) fn buffer_name(buffers: &mut dyn BufferReads, bid: BufferId) -> Result<String, String> {
     buffers
         .buffer_display_name(bid)
-        .ok_or_else(|| not_live("pane", bid))
+        .ok_or_else(|| not_live("buffer", bid))
 }
 
 /// Whether `bid` names an open buffer.
@@ -102,7 +97,7 @@ pub(crate) fn buffer_live(buffers: &mut dyn BufferReads, bid: BufferId) -> bool 
 
 /// Whether `pane` names a pane that still exists and still shows its own
 /// buffer.
-pub(crate) fn pane_live(buffers: &mut dyn BufferReads, pane: PaneHandle) -> bool {
+pub(crate) fn pane_live(buffers: &mut dyn BufferReads, pane: PaneRef) -> bool {
     buffers.pane_live(pane)
 }
 
@@ -110,7 +105,7 @@ pub(crate) fn pane_live(buffers: &mut dyn BufferReads, pane: PaneHandle) -> bool
 pub(crate) fn buffer_dirty(buffers: &mut dyn BufferReads, bid: BufferId) -> Result<bool, String> {
     buffers
         .buffer_is_dirty(bid)
-        .ok_or_else(|| not_live("pane", bid))
+        .ok_or_else(|| not_live("buffer", bid))
 }
 
 /// Whether `bid` refuses edits: a view, or a buffer locked with the
@@ -121,17 +116,19 @@ pub(crate) fn buffer_read_only(
 ) -> Result<bool, String> {
     buffers
         .buffer_is_read_only(bid)
-        .ok_or_else(|| not_live("pane", bid))
+        .ok_or_else(|| not_live("buffer", bid))
 }
 
-/// `bid`'s live text. `bid` was checked live when the pane argument
+/// `bid`'s live text. `bid` was checked live when the buffer argument
 /// resolved, so the not-live error is for a host that answers inconsistently
 /// with `buffer_exists`.
 pub(crate) fn live_text(
     buffers: &mut dyn BufferReads,
     bid: BufferId,
 ) -> Result<BufferText, String> {
-    buffers.live_text(bid).ok_or_else(|| not_live("pane", bid))
+    buffers
+        .live_text(bid)
+        .ok_or_else(|| not_live("buffer", bid))
 }
 
 /// The generation of `bid`'s text now.
@@ -173,7 +170,7 @@ pub(crate) fn word_search_pattern(
     }
     buffers
         .word_search_pattern(bid, word)
-        .ok_or_else(|| not_live("pane", bid))
+        .ok_or_else(|| not_live("buffer", bid))
 }
 
 /// One hashmap per revision of `bid`'s undo history, in id order: `id`,
@@ -184,7 +181,7 @@ pub(crate) fn buffer_undo_tree(
 ) -> Result<ScriptValue, String> {
     let nodes = buffers
         .buffer_undo_tree(bid)
-        .ok_or_else(|| not_live("pane", bid))?;
+        .ok_or_else(|| not_live("buffer", bid))?;
     Ok(ScriptValue::List(
         nodes
             .into_iter()
@@ -352,8 +349,8 @@ pub(crate) fn line_to_char_offset(
 pub(crate) fn open_buffer(
     buffers: &mut dyn BufferWrites,
     path: &AbsolutePath,
-) -> Result<PaneHandle, String> {
-    buffers.open_buffer(path).map(PaneHandle::buffer_only)
+) -> Result<BufferId, String> {
+    buffers.open_buffer(path)
 }
 
 /// Closes `bid`. `Err` for one with unsaved changes unless `discard_unsaved`,
@@ -374,7 +371,7 @@ pub(crate) fn switch_to_buffer(
     buffers: &mut dyn BufferWrites,
     pane: ShownHandle,
     target: BufferId,
-) -> Result<PaneHandle, String> {
+) -> Result<PaneRef, String> {
     buffers.switch_to_buffer(pane, target)
 }
 
@@ -385,10 +382,8 @@ pub(crate) fn read_only_buffer(
     buffers: &mut dyn BufferWrites,
     name: &str,
     text: &str,
-) -> Result<PaneHandle, String> {
-    buffers
-        .read_only_buffer(name, text)
-        .map(PaneHandle::buffer_only)
+) -> Result<BufferId, String> {
+    buffers.read_only_buffer(name, text)
 }
 
 /// Splits `pane`'s pane with a focused new pane on `target`. `None` when the
@@ -398,7 +393,7 @@ pub(crate) fn split_pane(
     pane: FocusedHandle,
     target: BufferId,
     split: PaneSplit,
-) -> Result<Option<PaneHandle>, String> {
+) -> Result<Option<PaneRef>, String> {
     buffers.split_pane(pane, target, split)
 }
 
@@ -406,25 +401,25 @@ pub(crate) fn split_pane(
 pub(crate) fn open_tab(
     buffers: &mut dyn BufferWrites,
     target: BufferId,
-) -> Result<PaneHandle, String> {
+) -> Result<PaneRef, String> {
     buffers.open_tab(target)
 }
 
 /// The 0-indexed content line of the primary cursor of `pane`'s pane, read
 /// live: it reflects the edits and motions that ran earlier in the same eval.
-pub(crate) fn buffer_cursor_line(
+pub(crate) fn pane_cursor_line(
     cursor: &mut dyn CursorHost,
     pane: ShownHandle,
 ) -> Result<usize, String> {
-    cursor.buffer_cursor_line(pane).map(ContentLine::index)
+    cursor.pane_cursor_line(pane).map(ContentLine::index)
 }
 
 /// The selections of `pane`'s pane, sorted by start, one of them primary.
-pub(crate) fn buffer_selections(
+pub(crate) fn pane_selections(
     cursor: &mut dyn CursorHost,
     pane: ShownHandle,
 ) -> Result<Vec<SelectionInfo>, String> {
-    cursor.buffer_selections(pane)
+    cursor.pane_selections(pane)
 }
 
 /// Whether every selection of `pane`'s pane covers whole lines.
@@ -443,11 +438,12 @@ pub(crate) fn selections_charwise(
     cursor.selections_charwise(pane)
 }
 
-/// The symbol under the primary cursor of `pane`'s pane.
+/// The symbol under the primary cursor of `pane`'s pane, `None` when the
+/// cursor is on no word character.
 pub(crate) fn symbol_under_cursor(
     cursor: &mut dyn CursorHost,
     pane: ShownHandle,
-) -> Result<String, String> {
+) -> Result<Option<String>, String> {
     cursor.symbol_under_cursor(pane)
 }
 

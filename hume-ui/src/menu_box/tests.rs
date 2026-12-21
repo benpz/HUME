@@ -28,8 +28,8 @@ fn styles() -> MenuBoxStyles {
 #[test]
 fn a_row_wider_than_the_box_is_clipped_at_the_border() {
     // Rows reach `draw_menu_box` untruncated: the box was sized to the
-    // widest of them, then clamped to the pane it has to fit inside (see
-    // `resolve_popup_geometry`), so a long LSP label on a narrow terminal is
+    // widest of them, then clamped to the bounds it has to fit inside (see
+    // `horizontal_slot`), so a long LSP label on a narrow terminal is
     // wider than the box it lands in. It must stop at the inner edge: the
     // right border has to survive, and nothing may be written past it.
     let mut buf = Grid::new(20, 5);

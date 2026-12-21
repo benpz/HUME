@@ -31,8 +31,8 @@ const SHOW_DRAWER_LIST: Keyed<3, 3> = Keyed {
     function: show_drawer_list,
 };
 
-const UPDATE_DRAWER_LIST: Keyed<4, 1> = Keyed {
-    named: &[keyword("render")],
+const UPDATE_DRAWER_LIST: Keyed<3, 2> = Keyed {
+    named: &[keyword("selected"), keyword("render")],
     function: update_drawer_list,
 };
 
@@ -161,7 +161,7 @@ fn show_menu(
     arguments: &[Value],
 ) -> Result<Value, Error> {
     let pane = decode::pane(heap, arguments[0], "pane")?;
-    let on_select = decode::callback(heap, arguments[2], "on-select", 1, ctx)?;
+    let on_select = decode::callback(heap, arguments[2], "on-select", 2, ctx)?;
     let pane = decode::focused_handle(ctx, pane, "pane")?;
     let items = decode::ui::display_items(heap, arguments[1], &ui::ITEMS, decode::ui::row_display)?;
     let token = ui::show_menu(ctx, pane, items, on_select).map_err(raise)?;
@@ -214,20 +214,23 @@ fn close_drawer(
     Ok(Value::Unspecified)
 }
 
-/// `(update-drawer-list! token items on-select selected #:render #f)`:
-/// whether the update applied. See [`ui::update_drawer_list`].
+/// `(update-drawer-list! token items on-select #:selected row #:render #f)`:
+/// whether the update applied. With no `#:selected`, the row selected now
+/// stays selected. See [`ui::update_drawer_list`].
 fn update_drawer_list(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     Arguments {
-        required: [token, items, on_select, selected],
-        named: [render],
+        required: [token, items, on_select],
+        named: [selected, render],
         ..
-    }: Arguments<4, 0, 1>,
+    }: Arguments<3, 0, 2>,
 ) -> Result<Value, Error> {
     let token = decode::token_or_none(token, "token")?;
     let on_select = decode::callback(heap, on_select, "on-select", 2, ctx)?;
-    let selected = decode::non_negative(selected, "selected")?;
+    let selected = selected
+        .map(|value| decode::non_negative(value, "#:selected"))
+        .transpose()?;
     let render = decode::optional(or_false(render), |render| {
         decode::callback(heap, render, "#:render", 2, ctx)
     })?;

@@ -290,7 +290,7 @@ While a completion menu is open, typing narrows it and these keys drive it; any 
 
 A box to the right or left of the menu shows the highlighted entry's details and documentation, when it has any. When there's no room for the box, or with `:set global completion-docs=false`, the details show in the menu instead.
 
-Binding one of these keys in Insert mode replaces its behaviour. A plugin command can still fall back to it; see [Editing & navigation](plugin-api.md#editing-navigation).
+Binding one of these keys in Insert mode replaces its behaviour. A plugin command can still fall back to it; see [Editing & navigation](plugin-api/editing.md#editing-navigation).
 
 ## Extend mode
 

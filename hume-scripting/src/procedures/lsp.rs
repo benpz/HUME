@@ -7,7 +7,7 @@ mod convert;
 mod params;
 mod servers;
 
-use hume_core::{BufferId, HostToken, LspFeature, PaneHandle, ServerName};
+use hume_core::{BufferId, BufferTarget, HostToken, LspFeature, ServerName};
 
 use crate::host::SupersedeKey;
 use crate::json::WireOrigin;
@@ -73,10 +73,10 @@ fn reject_feature_on_standard_method(
 }
 
 /// The one queueing behind both requests: `spec`'s options, checked against
-/// `pane` and the host, queued with the mode and params the caller built.
+/// `target` and the host, queued with the mode and params the caller built.
 fn queue_request(
     run: &mut RunState<'_>,
-    pane: PaneHandle,
+    target: BufferTarget,
     params: RequestParams,
     mode: RequestMode,
     spec: RequestSpec,
@@ -94,8 +94,9 @@ fn queue_request(
     reject_feature_on_standard_method(run, route.feature, &method)?;
     let require_focus = require_focus
         .then(|| {
-            pane.pane()
-                .ok_or_else(|| "#:require-focus needs a pane, but was given none".to_owned())
+            target
+                .pane()
+                .ok_or_else(|| "#:require-focus needs a pane, but was given a buffer".to_owned())
         })
         .transpose()?;
     let tracked = match tracked {
@@ -103,7 +104,7 @@ fn queue_request(
         None => None,
     };
     run.push_effect(Effect::LspRequest(PendingLspRequest {
-        bid: pane.buffer(),
+        bid: target.buffer(),
         method,
         params,
         mode,
@@ -118,17 +119,17 @@ fn queue_request(
 }
 
 /// Queues one request with `params`, sent after this eval to the first
-/// server attached to `pane`'s buffer that the method, the feature and the
-/// target admit and that is running then.
+/// server attached to `target`'s buffer that the method, the feature and
+/// `#:to` admit and that is running then.
 pub(crate) fn lsp_request(
     run: &mut RunState<'_>,
-    pane: PaneHandle,
+    target: BufferTarget,
     params: Params,
     spec: RequestSpec,
 ) -> Result<(), String> {
     queue_request(
         run,
-        pane,
+        target,
         RequestParams::Shared(params),
         RequestMode::Single,
         spec,
@@ -140,7 +141,7 @@ pub(crate) fn lsp_request(
 /// name each server once.
 pub(crate) fn lsp_request_all(
     run: &mut RunState<'_>,
-    pane: PaneHandle,
+    target: BufferTarget,
     params: RequestParams,
     spec: RequestSpec,
 ) -> Result<(), String> {
@@ -157,7 +158,7 @@ pub(crate) fn lsp_request_all(
             }
         }
     }
-    queue_request(run, pane, params, RequestMode::All, spec)
+    queue_request(run, target, params, RequestMode::All, spec)
 }
 
 /// Queues a notification to every server `route` admits, with no callback

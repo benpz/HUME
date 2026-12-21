@@ -127,7 +127,8 @@ impl LineParts<'_> {
     fn continues(&self, first: &LineParts<'_>, text: &BufferText) -> bool {
         let same_marker = match (self.marker, first.marker) {
             (Some(marker), Some(first)) => marker.same_text(first, text),
-            (marker, first) => marker.is_none() && first.is_none(),
+            (None, None) => true,
+            _ => false,
         };
         self.item_at.is_none() && same_marker && self.quote_depth == first.quote_depth
     }

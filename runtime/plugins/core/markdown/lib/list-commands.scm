@@ -1,15 +1,15 @@
 ;;; core:markdown — list-commands.scm. See docs/lists.md.
 
-(define (md-lists/groups pane query spans)
+(define (md-lists/groups buffer query spans)
   (md-preview/group
-    (md-preview/captures pane "markdown" query
+    (md-preview/captures buffer "markdown" query
                          (map md-preview/span-range spans))))
 
 (define (md-lists/line-groups pane lines)
   (md-lists/groups pane md-lists/query (map (lambda (line) (cons line (+ line 1))) lines)))
 
 (define (md-lists/prefix-edits pane prefixes)
-  (let ([sels (buffer-selections pane)])
+  (let ([sels (pane-selections pane)])
     (unless (= (length sels) (length prefixes))
       (error "markdown: the selection count differs from the list prefixes planned for it"))
     (append-map (lambda (sel prefix)
@@ -29,7 +29,7 @@
   (let* ([reader (md-preview/line-reader pane)]
          [line-of (md-preview/lines-line-of reader)]
          [line-info (md-preview/lines-info reader)]
-         [heads (map selection-head (buffer-selections pane))]
+         [heads (map selection-head (pane-selections pane))]
          [lines (map line-of heads)])
     (if (find (lambda (line) (md-lists/may-start-prefix? (cdr (line-info line)))) lines)
         (let* ([groups (md-lists/line-groups pane lines)]
@@ -55,7 +55,7 @@
                     equal?
                     (map (lambda (sel)
                            (line-of (if below? (- (selection-end-char sel) 1) (selection-start-char sel))))
-                         (buffer-selections pane)))]
+                         (pane-selections pane)))]
          [groups (md-lists/line-groups pane sources)]
          [prefixes (md-lists/next-prefixes (md-lists/items sources groups line-info)
                                            (md-lists/numbered-lists groups reader)
@@ -67,31 +67,31 @@
 (define md-lists/*renumbered* (box #f))
 
 ;;; See docs/lists.md's "Renumbering after an edit".
-(define (md-lists/renumber-edited! pane changes)
-  (let* ([generation (buffer-generation pane)]
+(define (md-lists/renumber-edited! buffer changes)
+  (let* ([generation (buffer-generation buffer)]
          [edited (if (and changes
-                          (not (buffer-read-only? pane))
+                          (not (buffer-read-only? buffer))
                           (not (equal? generation (unbox md-lists/*renumbered*))))
                      (md-lists/edited-hunks changes)
                      '())])
     (unless (null? edited)
-      (let* ([reader (md-preview/line-reader pane)]
+      (let* ([reader (md-preview/line-reader buffer)]
              [line-info (md-preview/lines-info reader)]
-             [groups (md-lists/groups pane md-lists/edited-query
-                                      (md-lists/edited-spans edited (buffer-line-count pane) line-info))]
+             [groups (md-lists/groups buffer md-lists/edited-query
+                                      (md-lists/edited-spans edited (buffer-line-count buffer) line-info))]
              [lists (md-lists/with-text-lists (md-lists/numbered-lists groups reader) groups edited reader)]
              [edits (car (md-lists/renumber lists (md-lists/edited-events lists edited)))])
         (unless (null? edits)
-          (let ([shown (buffer-panes pane)])
-            (edit-text! (if (pair? shown) (car shown) pane) edits #:expect-generation generation)
-            (set-box! md-lists/*renumbered* (buffer-generation pane))))))))
+          (let ([shown (buffer-panes buffer)])
+            (edit-text! (if (pair? shown) (car shown) buffer) edits #:expect-generation generation)
+            (set-box! md-lists/*renumbered* (buffer-generation buffer))))))))
 
 (define (md-lists/toggle-tasks! pane)
   (when (md-preview/tree-ready? pane "task boxes" '("markdown"))
     (let* ([reader (md-preview/line-reader pane)]
            [line-of (md-preview/lines-line-of reader)]
            [line-info (md-preview/lines-info reader)]
-           [sels (buffer-selections pane)]
+           [sels (pane-selections pane)]
            [spans (map (lambda (sel) (md-preview/selection-span line-of sel)) sels)]
            [lines (md-preview/span-lines spans)]
            [items (md-lists/items lines (md-lists/groups pane md-lists/query spans) line-info)]

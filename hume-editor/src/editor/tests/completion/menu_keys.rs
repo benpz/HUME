@@ -650,10 +650,10 @@ fn an_edit_above_the_token_from_a_script_keeps_the_session_and_shifts_its_token(
             "{}\n{}",
             completion_source("test", &completion_labels(&["x"]), ""),
             r#"(define stashed-edits (box #f))
-               (define-typed-command! "stash" "" (lambda (bid)
-                 (lsp-request! bid "test/textEdits" (hashmap (make-default-comparator)) (lambda (err res) (set-box! stashed-edits res)))))
-               (define-command! "corrupt" "" (lambda (bid)
-                 (apply-text-edits! bid (json-list (unbox stashed-edits)))))
+               (define-typed-command! "stash" "" (lambda (pane)
+                 (lsp-request! pane "test/textEdits" (hashmap (make-default-comparator)) (lambda (err res) (set-box! stashed-edits res)))))
+               (define-command! "corrupt" "" (lambda (pane)
+                 (apply-text-edits! pane (json-list (unbox stashed-edits)))))
                (define-command! "finish" "" (lambda () (completion-accept! 0)))"#
         ),
     );

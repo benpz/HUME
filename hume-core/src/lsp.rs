@@ -2,12 +2,7 @@
 //! reads and writes too: server names, registrations, per-language server
 //! lists and the features they filter by.
 
-use crate::{ByOrigin, ConfigOrigin, LaterWins};
-
-/// A server registration: a later write from one origin replaces the
-/// earlier, whether the editor applies it or a script reads it back before
-/// then.
-pub type ServerRegistrationTie = LaterWins;
+use crate::{ByOrigin, ConfigOrigin};
 
 /// A language server's registration name: non-empty, no whitespace, so it
 /// reads unambiguously as a `:lsp-stop`/`:lsp-restart` argument.

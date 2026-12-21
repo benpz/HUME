@@ -1,6 +1,6 @@
 //! Buffer/pane enumeration, reads, lifecycle, and viewport geometry.
 
-use hume_core::{BufferId, OnUnsaved, PaneHandle};
+use hume_core::{BufferId, OnUnsaved, PaneRef};
 use hume_editing::text::BufferText;
 use hume_platform::path::AbsolutePath;
 
@@ -8,7 +8,7 @@ use super::{FocusedHandle, ShownHandle};
 use crate::BufferVisibility;
 
 /// The lines every pane showing a buffer shows, as
-/// `(buffer-viewport-ranges pane)` reports them.
+/// `(buffer-viewport-ranges buffer)` reports them.
 #[derive(Debug, Default)]
 pub struct ViewportLines {
     /// Each pane's [`viewport_range`](BufferReads::viewport_range), joined by
@@ -20,7 +20,7 @@ pub struct ViewportLines {
     pub headers: Vec<hume_rope::offset::ExclusiveRange<hume_rope::line::ContentLine>>,
 }
 
-/// One revision of a buffer's undo history, as `(buffer-undo-tree pane)`
+/// One revision of a buffer's undo history, as `(buffer-undo-tree buffer)`
 /// reports it. `id` and `parent` are the raw integers Scheme sees; the only
 /// way back to a revision is [`EditWrites::goto_revision`], which validates the
 /// number against the buffer's history.
@@ -62,7 +62,7 @@ pub enum PaneSplit {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StoredLanguage {
     pub name: Option<String>,
-    pub by: hume_core::Claim<hume_core::BufferLanguageTie>,
+    pub by: hume_core::Claim,
 }
 
 /// The reads of open buffers and panes: what is open, what each buffer is
@@ -73,26 +73,26 @@ pub trait BufferReads {
     fn buffer_ids(&self) -> Vec<BufferId>;
     /// Every open pane in every tab, inactive tabs included, paired with the
     /// buffer each shows. Backs `(panes)`.
-    fn panes(&self) -> Vec<PaneHandle>;
+    fn panes(&self) -> Vec<PaneRef>;
 
     /// `(focused-pane)`: the pane focused right now, paired with the buffer
     /// it shows. For code with no pane of its own (a global option-change
     /// hook, a focus-following timer) and for an async callback's staleness
     /// check. Never a substitute for a command's own `pane` parameter, or
     /// for capturing the buffer a request or edit is about.
-    fn focused_pane(&self) -> PaneHandle;
+    fn focused_pane(&self) -> PaneRef;
 
     /// Every pane showing buffer `id` in the tabs `tabs` names: the focused
     /// pane first if it shows it, then the rest of the active tab, then the
     /// other tabs in tab order, each tab's focused pane first. Backs
-    /// `(buffer-panes pane)`, so the caller, not a builtin, picks a pane on
+    /// `(buffer-panes buffer)`, so the caller, not a builtin, picks a pane on
     /// the buffer.
-    fn buffer_panes(&self, id: BufferId, tabs: TabScope) -> Vec<PaneHandle>;
+    fn buffer_panes(&self, id: BufferId, tabs: TabScope) -> Vec<PaneRef>;
 
     /// Whether `pane` names a pane that still exists and still shows
-    /// `pane`'s buffer; `false` when `pane` carries no pane. Never raises.
+    /// `pane`'s buffer. Never raises.
     /// Backs `(pane-live? pane)`.
-    fn pane_live(&self, pane: PaneHandle) -> bool;
+    fn pane_live(&self, pane: PaneRef) -> bool;
 
     // ── Buffer reads (None ⇒ unknown/stale id) ──────────────────────────────
     fn buffer_exists(&self, id: BufferId) -> bool;
@@ -122,12 +122,12 @@ pub trait BufferReads {
     /// as a Scheme string.
     fn live_text(&self, id: BufferId) -> Option<BufferText>;
 
-    /// `(word-search-pattern pane word)`: the search input `*` sets for
+    /// `(word-search-pattern buffer word)`: the search input `*` sets for
     /// `word` in `id`'s buffer, under that buffer's `word-chars`. `None` if
     /// `id` is unknown.
     fn word_search_pattern(&self, id: BufferId, word: &str) -> Option<String>;
 
-    /// `(buffer-undo-tree pane)`: every revision in `id`'s undo history, in
+    /// `(buffer-undo-tree buffer)`: every revision in `id`'s undo history, in
     /// id order, which is also parents-before-children. `None` if `id` is
     /// unknown.
     fn buffer_undo_tree(&self, id: BufferId) -> Option<Vec<UndoNode>>;
@@ -145,7 +145,7 @@ pub trait BufferReads {
     ) -> Result<hume_rope::offset::ExclusiveRange<hume_rope::line::ContentLine>, String>;
 
     /// The content lines every pane showing `id` shows, for
-    /// `(buffer-viewport-ranges pane)`. Empty when no pane shows `id`.
+    /// `(buffer-viewport-ranges buffer)`. Empty when no pane shows `id`.
     fn buffer_viewport_ranges(&mut self, id: BufferId) -> ViewportLines;
 }
 
@@ -161,11 +161,7 @@ pub trait BufferWrites {
     fn close_buffer(&mut self, id: BufferId, on_unsaved: OnUnsaved) -> Result<(), String>;
     /// Redirect `pane`'s pane to `target`, recording a jump entry, and
     /// return the handle naming that pane and `target`.
-    fn switch_to_buffer(
-        &mut self,
-        pane: ShownHandle,
-        target: BufferId,
-    ) -> Result<PaneHandle, String>;
+    fn switch_to_buffer(&mut self, pane: ShownHandle, target: BufferId) -> Result<PaneRef, String>;
     /// Put `text` in the read-only buffer labelled `[name]`, opening it on
     /// first use and replacing its text after, and return its id. No pane
     /// shows it for this call, and every pane that has shown it starts again
@@ -180,10 +176,10 @@ pub trait BufferWrites {
         pane: FocusedHandle,
         target: BufferId,
         split: PaneSplit,
-    ) -> Result<Option<PaneHandle>, String>;
+    ) -> Result<Option<PaneRef>, String>;
     /// Open a tab after the current one whose one pane shows `target`,
     /// switch to it, and return the handle naming that pane.
-    fn open_tab(&mut self, target: BufferId) -> Result<PaneHandle, String>;
+    fn open_tab(&mut self, target: BufferId) -> Result<PaneRef, String>;
     /// Focus `pane`'s pane, switching to its tab when it is in another one.
     /// Backs `(focus-pane! pane)`.
     fn focus_pane(&mut self, pane: ShownHandle) -> Result<(), String>;

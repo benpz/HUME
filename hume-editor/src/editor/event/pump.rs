@@ -8,7 +8,7 @@ use crate::editor::buffer::DiskCheckTrigger;
 use crate::editor::commands::CommandPane;
 use crate::editor::input_stack::picker;
 use crate::editor::replay;
-use hume_core::{BufferId, PaneHandle, Severity};
+use hume_core::{BufferId, PaneRef, Severity};
 use hume_scripting::Audience;
 use std::rc::Rc;
 
@@ -215,7 +215,7 @@ impl Editor {
         if self.state.last_entered_buffer != Some(now) {
             self.state.last_entered_buffer = Some(now);
             self.state.queue_event(EditorEvent::OnBufferEnter {
-                target: PaneHandle::with_pane(now, self.view.focused_pane()),
+                target: PaneRef::new(now, self.view.focused_pane()),
             });
         }
     }
@@ -348,10 +348,10 @@ impl Editor {
         }
         match event.handle() {
             None => true,
-            Some(handle) if handle.pane().is_some() => {
-                CommandPane::resolve(&self.state, &self.view, handle).is_ok()
-            }
-            Some(handle) => self.state.buffers.try_get(handle.buffer()).is_some(),
+            Some(handle) => match handle.pane_ref() {
+                Some(pane) => CommandPane::resolve(&self.state, &self.view, pane).is_ok(),
+                None => self.state.buffers.try_get(handle.buffer()).is_some(),
+            },
         }
     }
 

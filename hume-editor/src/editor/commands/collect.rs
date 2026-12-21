@@ -13,7 +13,7 @@ use super::search::{open_search_prompt, open_sift_prompt};
 use super::{
     BoundCommand, FocusedPane, Missing, MissingOperand, PendingDispatch, report_arg_error,
 };
-use hume_core::{CommandArg, PaneHandle, Severity};
+use hume_core::{CommandArg, PaneRef, Severity};
 
 /// Read `missing` from the user, then run its command on `pane` as
 /// dispatched with `ctx`. Starting the read commits the open paste session
@@ -23,7 +23,7 @@ pub(in crate::editor) fn collect_operand(
     state: &mut EditorState,
     view: &mut EngineView,
     missing: Missing,
-    pane: PaneHandle,
+    pane: PaneRef,
     ctx: CmdCtx,
 ) -> bool {
     let Missing {

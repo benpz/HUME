@@ -3,7 +3,8 @@
 Passive: registers the grammars installed on disk, no subprocess, no network. Installing a
 grammar is `core:plum`'s job (`runtime/plugins/core/plum/grammars.scm`); `grammars.scm` only makes
 installed ones take effect, so highlighting survives PLUM being absent from `init.scm`. It also
-owns the install layout, which PLUM writes through the same functions.
+owns the install layout, which PLUM writes through the same functions. A script, PLUM included,
+imports `(hume grammars)` by name before it calls them.
 
 - **One directory per install.** `<data>/grammars/<name>/` (`grammar-dir`) holds the
   language's installs, each in a folder named by a number: a release archive unpacked as it

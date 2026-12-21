@@ -53,7 +53,7 @@
   (let loop ([flags (append (list-tail flags primary) (take flags primary))])
     (when (pair? flags)
       (let ([n (md-tables/run-length flags)])
-        (call! (if (car flags) "cycle-primary-forward" "remove-primary-selection") pane n)
+        (call! (if (car flags) "cycle-primary-forward" "remove-primary-selection") pane #:count n)
         (loop (list-tail flags n))))))
 
 ;;; One selection per cell of the sorted `targets`, `primary`'s cell primary. See docs/tables.md's "Selecting".
@@ -77,7 +77,7 @@
   (let ([wanted (list->set (make-default-comparator) ranges)]
         [n (length ranges)])
     (call! "sift-within" pane pattern)
-    (let* ([sels (buffer-selections pane)]
+    (let* ([sels (pane-selections pane)]
            [flags (map (lambda (sel)
                          (set-contains? wanted (cons (selection-start-char sel) (selection-end-char sel))))
                        sels)]
@@ -87,7 +87,7 @@
         (error "markdown: sift-within did not find every table cell"))
       (md-tables/keep! pane flags from)
       (let ([delta (modulo (- primary-at kept-before) n)])
-        (when (> delta 0) (call! "cycle-primary-forward" pane delta))))))
+        (when (> delta 0) (call! "cycle-primary-forward" pane #:count delta))))))
 
 (define (md-tables/empty-cell? reader cell)
   (md-cells/empty? (md-tables/cell reader cell)))
@@ -129,7 +129,7 @@
 
 (define (md-tables/select-cells! pane around?)
   (let* ([reader (md-tables/reader pane)]
-         [sels (buffer-selections pane)]
+         [sels (pane-selections pane)]
          [located (map (lambda (sel) (md-tables/locate reader (selection-head sel))) sels)]
          [selectable (filter (lambda (f) (and f (not (md-tables/empty-cell? reader (cadr f))))) located)]
          [targets (list-delete-neighbor-dups
@@ -146,7 +146,7 @@
 
 (define (md-tables/select-column! pane)
   (let* ([reader (md-tables/reader pane)]
-         [found (md-tables/locate reader (call! "stdlib/cursor-char-offset" (buffer-selections pane)))])
+         [found (md-tables/locate reader (call! "stdlib/cursor-char-offset" (pane-selections pane)))])
     (when found
       (let* ([own (cadr found)]
              [targets (remove (lambda (cell) (md-tables/empty-cell? reader cell))
@@ -188,7 +188,7 @@
                                out
                                (iota (- (cdr lines) (car lines)) (car lines)))))
                     '()
-                    (buffer-selections pane)))))))
+                    (pane-selections pane)))))))
 
 (define (md-tables/move-rows! pane down?)
   (let* ([reader (md-tables/reader pane)]

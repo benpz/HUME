@@ -96,8 +96,8 @@ fn symbol_under_cursor_returns_whole_hyphenated_word() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "check" "" (lambda (bid)
-             (log! 'info (symbol-under-cursor bid))))"#,
+        r#"(define-typed-command! "check" "" (lambda (pane)
+             (log! 'info (symbol-under-cursor pane))))"#,
     );
     type_cmd(&mut ed, ":check");
     assert_eq!(ed.state.status_msg.text().unwrap().to_owned(), "foo-bar");

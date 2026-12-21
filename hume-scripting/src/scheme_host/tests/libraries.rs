@@ -1,9 +1,9 @@
 use hume_platform::version;
 
 use super::editor;
-use super::fs::FS_NAMES;
+use super::fs::{FS_NAMES, INSTALL_NAMES};
 use super::*;
-use crate::scheme_host::libraries::{NativeLibrary, SourceLibrary, SourceText};
+use crate::scheme_host::libraries::{LibraryParts, NativeLibrary, SourceLibrary, SourceText};
 
 const PLATFORM_NAMES: &[&str] = &[
     "platform-os",
@@ -58,6 +58,7 @@ fn libraries_host() -> SchemeHost {
 fn expected_names(name: &[&str]) -> Vec<&'static str> {
     match name {
         ["hume", "fs"] => FS_NAMES.to_vec(),
+        ["hume", "install"] => INSTALL_NAMES.to_vec(),
         ["hume", "platform"] => PLATFORM_NAMES.to_vec(),
         ["hume", "process"] => PROCESS_NAMES.to_vec(),
         ["hume", "text"] => TEXT_NAMES.to_vec(),
@@ -101,6 +102,35 @@ fn every_exported_name_of_a_library_compiled_into_hume_imports() {
     }
 }
 
+#[test]
+fn a_library_imported_on_request_binds_nothing_until_a_script_imports_it() {
+    let mut host = shipped_host();
+    for (library, name) in [
+        ("(hume install)", "replace-dir!"),
+        ("(hume shells)", "register-shell-dialect!"),
+        ("(hume grammars)", "grammar-installed?"),
+    ] {
+        let bound = format!("(procedure? {name})");
+        let Halted::Error(report) = halted(&mut host, &bound) else {
+            panic!("{name} is bound with no import");
+        };
+        assert!(
+            report.starts_with(&format!("unbound variable {name}")),
+            "{report}"
+        );
+        assert!(host.layers.exports(name), "{name}");
+        host.eval(
+            "import",
+            &format!("(import {library})"),
+            1000,
+            &mut NullHost,
+        )
+        .outcome
+        .unwrap_or_else(|halted| panic!("{library} halts: {halted:?}"));
+        holds(&mut host, &bound);
+    }
+}
+
 fn shown(_: &mut ScriptCtx<'_>, _: &mut Heap, _: &[Value]) -> Result<Value, Error> {
     Ok(Value::Fixnum(1))
 }
@@ -111,7 +141,7 @@ fn hidden(_: &mut ScriptCtx<'_>, _: &mut Heap, _: &[Value]) -> Result<Value, Err
 
 /// A library with one exported native, one private native and a procedure
 /// of its own that calls the private one.
-static PROBE: &[HumeLibrary] = &[HumeLibrary::Both {
+static PROBE: &[HumeLibrary] = &[HumeLibrary::new(LibraryParts::Both {
     natives: NativeLibrary {
         name: &["hume", "%probe"],
         exported: &[&[HostNative::new("shown", Arity::Exactly(0), shown)]],
@@ -125,7 +155,7 @@ static PROBE: &[HumeLibrary] = &[HumeLibrary::Both {
                (begin (define (hidden-result) (hidden)))",
         ),
     },
-}];
+})];
 
 #[test]
 fn a_private_native_is_called_by_the_source_library_and_not_imported_from_it() {
@@ -329,14 +359,13 @@ fn a_string_is_fitted_at_the_named_end_and_a_bad_end_is_refused() {
 }
 
 #[test]
-fn a_line_diff_is_a_hashmap_of_hunks_with_hand_counted_lines() {
+fn a_line_diff_is_a_list_of_hunks_with_hand_counted_lines() {
     let mut host = libraries_host();
     holds(
         &mut host,
-        r#"(let* ((result (diff-lines "a\nlet x = 1;\nc\n" "a\nlet y = 1;\nc\n"))
-                  (hunks (hashmap-ref result 'hunks))
+        r#"(let* ((hunks (diff-lines "a\nlet x = 1;\nc\n" "a\nlet y = 1;\nc\n"))
                   (hunk (car hunks)))
-             (and (hashmap? result)
+             (and (list? hunks)
                   (= (length hunks) 1)
                   (= (hashmap-ref hunk 'old-start-line) 1)
                   (= (hashmap-ref hunk 'old-end-line) 2)
@@ -362,7 +391,7 @@ fn a_word_diff_lists_the_changed_words_with_char_offsets_and_texts() {
     let mut host = libraries_host();
     holds(
         &mut host,
-        r#"(let* ((hunks (hashmap-ref (diff-words "a b c" "a x c") 'hunks))
+        r#"(let* ((hunks (diff-words "a b c" "a x c"))
                   (hunk (car hunks)))
              (and (= (length hunks) 1)
                   (= (hashmap-ref hunk 'old-start-char) 2)
@@ -374,7 +403,7 @@ fn a_word_diff_lists_the_changed_words_with_char_offsets_and_texts() {
     );
     holds(
         &mut host,
-        r#"(let ((hunk (car (hashmap-ref (diff-words "a c" "a b c") 'hunks))))
+        r#"(let ((hunk (car (diff-words "a c" "a b c"))))
              (and (= (hashmap-ref hunk 'old-start-char) 2)
                   (= (hashmap-ref hunk 'old-end-char) 2)
                   (= (hashmap-ref hunk 'new-end-char) 4)
@@ -384,7 +413,7 @@ fn a_word_diff_lists_the_changed_words_with_char_offsets_and_texts() {
     // A pure deletion: the new side is empty.
     holds(
         &mut host,
-        r#"(let ((hunk (car (hashmap-ref (diff-words "a big c" "a c") 'hunks))))
+        r#"(let ((hunk (car (diff-words "a big c" "a c"))))
              (and (= (hashmap-ref hunk 'old-start-char) 2)
                   (= (hashmap-ref hunk 'old-end-char) 6)
                   (= (hashmap-ref hunk 'new-start-char) 2)
@@ -392,10 +421,7 @@ fn a_word_diff_lists_the_changed_words_with_char_offsets_and_texts() {
                   (string=? (hashmap-ref hunk 'old-text) "big ")
                   (string=? (hashmap-ref hunk 'new-text) "")))"#,
     );
-    holds(
-        &mut host,
-        r#"(null? (hashmap-ref (diff-words "a b" "a b") 'hunks))"#,
-    );
+    holds(&mut host, r#"(null? (diff-words "a b" "a b"))"#);
 }
 
 #[test]

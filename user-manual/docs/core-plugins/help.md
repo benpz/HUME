@@ -37,6 +37,8 @@ The help buffer opens in a new pane below the one you are in, so a page keeps th
 
 In a help page, `Enter` follows the link under the cursor, and `[` and `]` go back and forward between pages: see [Commands](#commands). `Ctrl-o` and `Ctrl-i` move through the jump list within the page you are reading. A web address opens in your browser. Going back and forward also covers pages you opened with `:help`. The history starts afresh once you close the help buffer.
 
+Every help page opens with a **Contents** link. Follow it for the list of every page of this manual, in reading order, and open any of them from there. That is how to reach the guide pages, such as Selections or Editing: `:help` itself finds the entries of the reference and core plugin pages.
+
 A help page is laid out to read on an 80-column screen. Each row of a table on this website is a block in a help page: a heading naming it, then the row's other columns, each on a line headed by its column's name, then its description. Long lines wrap at their indent, whatever your `wrap-mode`.
 
 The page is Markdown: install the `markdown` grammar for its highlighting. With [`core:markdown`](markdown.md) loaded, it is drawn without its syntax.

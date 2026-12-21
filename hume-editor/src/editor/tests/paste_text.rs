@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::editor::host_impl::EditorHostImpl;
-use hume_core::PaneHandle;
+use hume_core::PaneRef;
 use hume_scripting::host::EditWrites;
 use pretty_assertions::assert_eq;
 
@@ -228,7 +228,7 @@ fn paste_text_refuses_for_an_unfocused_pane() {
 
     let err = EditorHostImpl::new(&mut ed.state, &mut ed.view)
         .paste_text(
-            hume_scripting::host::FocusedHandle::for_test(PaneHandle::with_pane(bid, pid_b)),
+            hume_scripting::host::FocusedHandle::for_test(PaneRef::new(bid, pid_b)),
             vec!["x".to_string()],
         )
         .unwrap_err();

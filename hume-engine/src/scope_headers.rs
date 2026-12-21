@@ -333,7 +333,7 @@ pub struct PaintedLine {
 impl PaintedText {
     /// Every painted line, in text order: the header rows' lines lie above
     /// the body's.
-    pub fn lines(&self) -> impl DoubleEndedIterator<Item = &PaintedLine> + Clone {
+    pub fn lines(&self) -> impl DoubleEndedIterator<Item = &PaintedLine> {
         self.headers.iter().chain(&self.body)
     }
 

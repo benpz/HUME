@@ -35,7 +35,7 @@ fn secondary_entry_is_declared_beside_the_main_entry() {
         Some(PluginState::Declared { .. })
     ));
     assert_eq!(
-        editor_host.commands().lazy_command_owner("extra-cmd"),
+        lazy_stub_owner(editor_host.commands(), "extra-cmd"),
         Some(secondary("user/multi", "extra.scm")),
         "the stub must name the secondary entry as its owner"
     );
@@ -80,12 +80,12 @@ fn failed_secondary_entry_keeps_the_main_entrys_footprint() {
             (
                 "plugin.scm",
                 r#"(define-command! "main-cmd" "doc" (lambda () 0))
-               (register-hook! 'on-buffer-save (lambda (bid) 0))"#,
+               (register-hook! 'on-buffer-save (lambda (buffer) 0))"#,
             ),
             (
                 "extra.scm",
                 r#"(define-command! "extra-cmd" "doc" (lambda () 0))
-               (register-hook! 'on-buffer-open (lambda (bid) 0))
+               (register-hook! 'on-buffer-open (lambda (buffer) 0))
                (error "extra fails")"#,
             ),
         ],
@@ -142,9 +142,9 @@ fn redeclaring_an_entry_raises_but_a_new_entry_is_added() {
     )
     .unwrap();
 
-    assert_eq!(editor_host.commands().lazy_command_owner("other-cmd"), None);
+    assert_eq!(lazy_stub_owner(editor_host.commands(), "other-cmd"), None);
     assert_eq!(
-        editor_host.commands().lazy_command_owner("more-cmd"),
+        lazy_stub_owner(editor_host.commands(), "more-cmd"),
         Some(secondary("user/multi", "more.scm"))
     );
 }
@@ -306,7 +306,7 @@ fn a_failed_manifest_fails_every_entry_it_declared() {
         state(&host, &secondary("user/multi", "extra.scm")),
         Some(PluginState::Failed)
     ));
-    assert_eq!(editor_host.commands().lazy_command_owner("extra-cmd"), None);
+    assert_eq!(lazy_stub_owner(editor_host.commands(), "extra-cmd"), None);
 }
 
 #[test]
@@ -491,7 +491,7 @@ fn load_plugin_of_a_manifest_plugin_stays_lazy() {
         Some(PluginState::Declared { .. })
     ));
     assert_eq!(
-        editor_host.commands().lazy_command_owner("lazy-cmd"),
+        lazy_stub_owner(editor_host.commands(), "lazy-cmd"),
         Some(main_entry("user/multi"))
     );
     assert!(
@@ -522,11 +522,11 @@ fn load_plugin_after_a_declare_keeps_the_declared_triggers_and_skips_the_manifes
     .unwrap();
 
     assert_eq!(
-        editor_host.commands().lazy_command_owner("mine"),
+        lazy_stub_owner(editor_host.commands(), "mine"),
         Some(main_entry("user/multi"))
     );
     assert_eq!(
-        editor_host.commands().lazy_command_owner("lazy-cmd"),
+        lazy_stub_owner(editor_host.commands(), "lazy-cmd"),
         None,
         "the manifest must not run for a plugin the user already declared"
     );
@@ -606,7 +606,7 @@ fn a_local_declare_resolves_beside_init_and_activates_on_its_trigger() {
     result.unwrap();
 
     assert_eq!(
-        editor_host.commands().lazy_command_owner("local-cmd"),
+        lazy_stub_owner(editor_host.commands(), "local-cmd"),
         Some(local("./my.scm"))
     );
 

@@ -358,7 +358,7 @@ fn typed_theme_sets_setting_on_success() {
 // ── set-buffer-option! from an on-language-set hook ─────────────────────────
 
 /// `set-buffer-option!`, called from an `on-language-set` hook with the
-/// hook's own `bid`, writes the target buffer's override and leaves the
+/// hook's own `buffer`, writes the target buffer's override and leaves the
 /// global setting untouched, proving the write lands in `BufferOverrides`,
 /// not `EditorSettings`.
 #[test]
@@ -366,7 +366,7 @@ fn set_buffer_option_from_hook_writes_target_override() {
     let mut ed = editor_from("-[a]>b\n");
     crate::editor::tests::language::attach_host(
         &mut ed,
-        r#"(register-hook! 'on-language-set (lambda (bid lang) (set-buffer-option! bid "indent-width" 8)))"#,
+        r#"(register-hook! 'on-language-set (lambda (buffer lang) (set-buffer-option! buffer "indent-width" 8)))"#,
     );
     let bid = ed.focused_buffer_id();
     let lang = ed.state.config.languages.intern("rust");
@@ -389,8 +389,8 @@ fn on_language_set_hook_configures_word_chars() {
     crate::editor::tests::language::attach_host(
         &mut ed,
         r#"(register-hook! 'on-language-set
-             (lambda (bid lang)
-               (when (equal? lang "css") (set-buffer-option! bid "word-chars" "-"))))"#,
+             (lambda (buffer lang)
+               (when (equal? lang "css") (set-buffer-option! buffer "word-chars" "-"))))"#,
     );
     let bid = ed.focused_buffer_id();
     let lang = ed.state.config.languages.intern("css");
@@ -406,7 +406,7 @@ fn on_language_set_hook_configures_word_chars() {
     assert_eq!(state(&ed), "foo-bar-[ baz]>\n");
 }
 
-/// `(get-buffer-option bid "word-chars")` round-trips the raw string;
+/// `(get-buffer-option pane "word-chars")` round-trips the raw string;
 /// this covers the new `option_value!` arm.
 #[test]
 fn get_buffer_option_round_trips_word_chars() {
@@ -416,8 +416,8 @@ fn get_buffer_option_round_trips_word_chars() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "check" "" (lambda (bid)
-             (log! 'info (get-buffer-option bid "word-chars"))))"#,
+        r#"(define-typed-command! "check" "" (lambda (pane)
+             (log! 'info (get-buffer-option pane "word-chars"))))"#,
     );
     type_cmd(&mut ed, ":check");
     assert_eq!(ed.state.status_msg.text().unwrap().to_owned(), "-");
@@ -433,15 +433,15 @@ fn option_values_read_back_as_the_strings_written() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "check" "" (lambda (bid)
-             (set-buffer-option! bid "wrap-mode" "word")
-             (set-buffer-option! bid "indent-style" "soft")
+        r#"(define-typed-command! "check" "" (lambda (pane)
+             (set-buffer-option! pane "wrap-mode" "word")
+             (set-buffer-option! pane "indent-style" "soft")
              (log! 'info
                (string-join
                  (map (lambda (v) (if (string? v) v "not-a-string"))
-                      (list (get-buffer-option bid "wrap-mode")
-                            (get-buffer-option bid "indent-style")
-                            (get-buffer-option bid "line-ending")
+                      (list (get-buffer-option pane "wrap-mode")
+                            (get-buffer-option pane "indent-style")
+                            (get-buffer-option pane "line-ending")
                             (get-option "whitespace-newline")))
                  " "))))"#,
     );
@@ -559,7 +559,7 @@ fn a_symbol_inside_a_list_or_section_raises() {
     }
 }
 
-/// The error of `(set-buffer-option! bid key value)`, run from a typed
+/// The error of `(set-buffer-option! pane key value)`, run from a typed
 /// command on `ed`'s focused buffer.
 fn set_buffer_option_error(ed: &mut Editor, key: &str, value: &str) -> String {
     let tmp = tempfile::tempdir().unwrap();
@@ -567,8 +567,8 @@ fn set_buffer_option_error(ed: &mut Editor, key: &str, value: &str) -> String {
         ed,
         tmp.path(),
         &format!(
-            r#"(define-typed-command! "set-it" "" (lambda (bid)
-                 (set-buffer-option! bid "{key}" {value})))"#
+            r#"(define-typed-command! "set-it" "" (lambda (pane)
+                 (set-buffer-option! pane "{key}" {value})))"#
         ),
     );
     ed.execute_typed("set-it", None)
@@ -666,7 +666,7 @@ fn set_buffer_option_wrap_mode_from_hook_changes_the_open_pane() {
     let mut ed = editor_from("-[a]>b\n");
     crate::editor::tests::language::attach_host(
         &mut ed,
-        r#"(register-hook! 'on-language-set (lambda (bid lang) (set-buffer-option! bid "wrap-mode" "word")))"#,
+        r#"(register-hook! 'on-language-set (lambda (buffer lang) (set-buffer-option! buffer "wrap-mode" "word")))"#,
     );
     assert_eq!(
         ed.focused_wrap_mode(),
@@ -686,16 +686,16 @@ fn set_buffer_option_wrap_mode_from_hook_changes_the_open_pane() {
     );
 }
 
-/// The hook's `bid` argument, not the focused buffer, is the write target.
+/// The hook's `buffer` argument, not the focused buffer, is the write target.
 /// Pins the distinction that `settle` runs with the *focused* buffer as
-/// scripting context while the hook's own `bid` may name a background
+/// scripting context while the hook's own `buffer` may name a background
 /// buffer.
 #[test]
 fn set_buffer_option_targets_hook_bid_not_focused_buffer() {
     let mut ed = editor_from("-[a]>b\n");
     crate::editor::tests::language::attach_host(
         &mut ed,
-        r#"(register-hook! 'on-language-set (lambda (bid lang) (set-buffer-option! bid "indent-width" 8)))"#,
+        r#"(register-hook! 'on-language-set (lambda (buffer lang) (set-buffer-option! buffer "indent-width" 8)))"#,
     );
     let focused_bid = ed.focused_buffer_id();
     let bid2 = ed.open_scratch(BufferText::from("x\n"));
@@ -726,7 +726,7 @@ fn get_buffer_option_explicit_bid_reads_hook_target_not_focused_buffer() {
     let mut ed = editor_from("-[a]>b\n");
     crate::editor::tests::language::attach_host(
         &mut ed,
-        r#"(register-hook! 'on-language-set (lambda (bid lang) (set-buffer-option! bid "indent-width" 8)))"#,
+        r#"(register-hook! 'on-language-set (lambda (buffer lang) (set-buffer-option! buffer "indent-width" 8)))"#,
     );
     let focused_bid = ed.focused_buffer_id();
     let bid2 = ed.open_scratch(BufferText::from("x\n"));
@@ -784,7 +784,7 @@ fn set_buffer_option_global_only_key_errors_from_hook() {
     let mut ed = editor_from("-[a]>b\n");
     crate::editor::tests::language::attach_host(
         &mut ed,
-        r#"(register-hook! 'on-language-set (lambda (bid lang) (set-buffer-option! bid "scroll-margin" 1)))"#,
+        r#"(register-hook! 'on-language-set (lambda (buffer lang) (set-buffer-option! buffer "scroll-margin" 1)))"#,
     );
     let bid = ed.focused_buffer_id();
     let lang = ed.state.config.languages.intern("rust");
@@ -812,7 +812,7 @@ fn get_buffer_option_global_only_key_errors_from_hook() {
     let mut ed = editor_from("-[a]>b\n");
     crate::editor::tests::language::attach_host(
         &mut ed,
-        r#"(register-hook! 'on-language-set (lambda (bid lang) (get-buffer-option bid "scroll-margin")))"#,
+        r#"(register-hook! 'on-language-set (lambda (buffer lang) (get-buffer-option buffer "scroll-margin")))"#,
     );
     let bid = ed.focused_buffer_id();
     let lang = ed.state.config.languages.intern("rust");

@@ -17,7 +17,7 @@ select cells and columns and move rows and columns.
 
 - **Depends on:** `core:stdlib`, for config validation and its selection queries.
 - **Activates on:** the first `markdown` buffer, any command in `manifest.scm`, or a
-  Markdown popup's `format-text/markdown` call. A `#:languages` manifest may list
+  Markdown popup, which its text formatter draws. A `#:languages` manifest may list
   no buffer event, so it lists none.
 - **Grammars:** `markdown` and `markdown.inline`. A missing one logs a warning once a
   session, naming `:plum-install-grammar`.
@@ -52,11 +52,10 @@ Enter, `o` and `O` are bound only with `'continue-lists` on.
 | Normal | `G T k`, `G T j` (or ↑, ↓) | `markdown/move-row-up`, `markdown/move-row-down` | Move table rows |
 | Normal | `G T h`, `G T l` (or ←, →) | `markdown/move-column-left`, `markdown/move-column-right` | Move table columns |
 
-## Script functions
+## Text formatter
 
-| Call | Effect |
-|---|---|
-| `(format-text/markdown text parsed)` | A popup's conceals, line backgrounds and highlights; the editor calls it |
+The plugin registers the `markdown` text formatter with `register-text-formatter!`: it
+returns a popup's conceals, line backgrounds and highlights, and the editor calls it.
 
 ## Documentation
 

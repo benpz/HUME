@@ -9,8 +9,8 @@
 use super::error::CommandError;
 use super::registry::{Dispatchable, MappableCommand, ScriptCommand, TypedBody};
 use super::{Editor, commands, replay};
-use hume_core::{Count, PaneHandle, Severity};
-use hume_scripting::{LeadingParams, ScriptValue};
+use hume_core::{Count, PaneRef, Severity};
+use hume_scripting::ScriptValue;
 
 // ── Command dispatch context ──────────────────────────────────────────────────
 
@@ -21,11 +21,10 @@ pub(in crate::editor) struct CmdCtx {
     /// Numeric count prefix. [`Count::UNTYPED`] means "no count was typed":
     /// a bare keyboard press, which visual-move commands read as one visual
     /// line. Producible by the keymap trie leaves, and also by Scheme: a
-    /// script passes a count of `0` (`parse_native_args` decodes it to
-    /// `UNTYPED`) to ask for the same "as if no count was typed" behavior. A
-    /// typed count is every other case: an explicit user count, a script's
-    /// explicit `n`, or a non-keybind origin's default (insert-mode leaf,
-    /// no-arg `call!`).
+    /// `call!` that names no `#:count`, or `#:count 0`, asks for the same "as
+    /// if no count was typed" behavior. A typed count is every other case: an
+    /// explicit user count, a script's `#:count n`, or a non-keybind origin's
+    /// default (an insert-mode leaf).
     pub count: Count,
     /// The register a `"` typed before the command's key named, or the one
     /// a script's `call!` passes. The command takes it while it runs, or
@@ -208,7 +207,7 @@ impl Editor {
     /// says, and replaying the change a `repeat-last-action` queued. Runs
     /// nothing and reports why when `pane` was closed, shows another buffer
     /// or is no longer focused, since a key acts at the focused pane.
-    pub(in crate::editor) fn run_command_as_key(&mut self, pane: PaneHandle, name: &str) {
+    pub(in crate::editor) fn run_command_as_key(&mut self, pane: PaneRef, name: &str) {
         let focused = match commands::FocusedPane::resolve(&self.state, &self.view, pane) {
             Ok(focused) => focused,
             Err(e) => {
@@ -301,9 +300,10 @@ impl Editor {
 
         let name = cmd.name.as_ref();
 
-        let effective_args = leading_args(
-            cmd.body.params,
-            crate::editor::commands::FocusedPane::current(&self.view).handle(&self.view),
+        let effective_args = cmd.body.params.leading(
+            ScriptValue::Pane(
+                crate::editor::commands::FocusedPane::current(&self.view).handle(&self.view),
+            ),
             ScriptValue::Count(ctx.count),
             ScriptValue::Bool(extend),
         );
@@ -332,9 +332,10 @@ impl Editor {
         let arg_val = input
             .arg()
             .map_or(ScriptValue::ABSENT, |s| ScriptValue::String(s.to_owned()));
-        let effective_args = leading_args(
-            body.params,
-            crate::editor::commands::FocusedPane::current(&self.view).handle(&self.view),
+        let effective_args = body.params.leading(
+            ScriptValue::Pane(
+                crate::editor::commands::FocusedPane::current(&self.view).handle(&self.view),
+            ),
             arg_val,
             ScriptValue::Bool(input.force()),
         );
@@ -471,47 +472,4 @@ fn scripting_unavailable(name: &str) -> CommandError {
 /// binding, or `call!` alike.
 pub(in crate::editor) fn unknown_command_text(name: &str) -> String {
     format!("unknown command: {name}")
-}
-
-/// The leading arguments a script command's lambda is passed, behind
-/// [`Editor::run_script_command`] and [`Editor::run_typed_script_command`]:
-/// the first `params` of `pane`, then `first` and `second` (count and
-/// extend, or arg and force).
-fn leading_args(
-    params: LeadingParams,
-    pane: hume_core::PaneHandle,
-    first: ScriptValue,
-    second: ScriptValue,
-) -> Vec<ScriptValue> {
-    [ScriptValue::Pane(pane), first, second]
-        .into_iter()
-        .take(params.count())
-        .collect()
-}
-
-#[cfg(test)]
-mod leading_args_tests {
-    use super::leading_args;
-    use hume_core::BufferId;
-    use hume_scripting::{LeadingParams, ScriptValue};
-
-    fn probe(params: u8) -> Vec<ScriptValue> {
-        leading_args(
-            LeadingParams::for_test(params),
-            hume_core::PaneHandle::buffer_only(BufferId::default()),
-            ScriptValue::Int(2),
-            ScriptValue::Int(3),
-        )
-    }
-
-    /// The pane always leads: a one-parameter lambda gets the pane, never
-    /// `first`.
-    #[test]
-    fn each_count_passes_that_prefix_of_pane_first_second() {
-        let pane = ScriptValue::Pane(hume_core::PaneHandle::buffer_only(BufferId::default()));
-        let all = [pane, ScriptValue::Int(2), ScriptValue::Int(3)];
-        for count in 0..=3u8 {
-            assert_eq!(probe(count), all[..usize::from(count)], "{count} params");
-        }
-    }
 }

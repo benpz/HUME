@@ -1,6 +1,8 @@
 # Configuration
 
-Options, key bindings, the statusline, plugins, and language servers are all configured in one language, in one file. There's no separate config format to learn: `init.scm` is a Scheme program, so anything you can compute you can configure. [Scripting Language](scripting.md) describes the Scheme it is written in.
+Options, key bindings, the statusline, plugins, and language servers are all configured in one language, in one file. There's no separate config format to learn: `init.scm` is a Scheme program, so anything you can compute you can configure.
+
+[Scripting Language](scripting.md) describes the Scheme it is written in. New to Scheme? [Scheme Crash Course](scripting/scheme-crash-course.md) covers what you need to read and write it.
 
 Use the `:set` command for changes during a session, and an `init.scm` file for persistent configuration loaded at startup.
 
@@ -35,8 +37,6 @@ What the plugins it loads give you:
 - `core:markdown`: draws Markdown without its syntax as you edit it. See [core:markdown](core-plugins/markdown.md).
 
 The commented-out lines are optional; [Core Plugins](core-plugins.md) describes each one.
-
-The functions this page uses, such as `bind-keys!`, `define-language!` and `configure-language!`, and HUME's built-in language definitions are available in `init.scm` with no import. `bind-keys!` and its siblings come from the runtime directory (see [What a script can call](scripting.md#what-a-script-can-call)).
 
 ## Splitting init.scm into files
 
@@ -89,10 +89,11 @@ For a buffer option (see [Buffer options](reference/settings.md#buffer-options))
 ### From `init.scm`
 
 ```scheme
-(set-option! "option-name" value)
+(set-option! "gutter-line-numbers" "absolute")
+(set-option! "indent-width" 2)
 ```
 
-Sets the global default. `set-option!` works anywhere Scheme code runs: `init.scm`, a plugin body, or a command or hook body.
+`(set-option! "option-name" value)` sets the global default. It works anywhere Scheme code runs: `init.scm`, a plugin body, or a command or hook body.
 
 The value has the type `get-option` returns for that option, and any other type raises an error:
 
@@ -100,33 +101,28 @@ The value has the type `get-option` returns for that option, and any other type 
 - a string for a named value, such as `"soft"` or `"word:80"`
 - a list of strings for a word-list option such as `shell`: `'("sh" "-c")`
 
-When you and a plugin set the same option:
-
+::: details When you and a plugin set the same option
 - A value you set, in your `init.scm`, a hook it registers or with `:set`, beats the plugin's, whichever comes first. A plugin's later `set-option!` is ignored and noted at trace level, which `:messages` shows when `messages-min-severity` is `trace`.
 - Per-buffer overrides rank the same way among themselves.
 - A buffer override beats the global value, whoever set either.
-
-```scheme
-(set-option! "gutter-line-numbers" "absolute")
-(set-option! "indent-width" 2)
-```
+:::
 
 `init.scm` can also react to what's being opened. The most common case is an option per file type. Register an `on-language-set` handler that calls `(set-buffer-option! pane "option" value)` to override the option for that buffer (see [Hooks](writing-plugins/hooks.md) for the full hook API):
 
 ```scheme
 ; 2-space indentation and word wrap for Markdown, source code unwrapped
 (register-hook! 'on-language-set
-  (lambda (pane lang)
+  (lambda (buffer lang)
     (when (equal? lang "markdown")
-      (set-buffer-option! pane "indent-width" 2)
-      (set-buffer-option! pane "wrap-mode" "word"))))
+      (set-buffer-option! buffer "indent-width" 2)
+      (set-buffer-option! buffer "wrap-mode" "word"))))
 
 ; treat '-' as a word character in CSS-family buffers, so `w`/`b`/`mm`/`*`
 ; see "foo-bar" as one word instead of three
 (register-hook! 'on-language-set
-  (lambda (pane lang)
+  (lambda (buffer lang)
     (when (member lang '("css" "scss" "less"))
-      (set-buffer-option! pane "word-chars" "-"))))
+      (set-buffer-option! buffer "word-chars" "-"))))
 ```
 
 The same hook can give a file type keys of its own; see [Keys for one buffer](#keys-for-one-buffer).
@@ -180,10 +176,10 @@ A keymap does nothing until you attach it to a buffer with `attach-keymap!`. `de
   ("ctrl-k" "goto-prev-paragraph"))
 
 (register-hook! 'on-language-set
-  (lambda (pane lang)
+  (lambda (buffer lang)
     (if (equal? lang "markdown")
-        (attach-keymap! pane "markdown-keys")
-        (detach-keymap! pane "markdown-keys"))))
+        (attach-keymap! buffer "markdown-keys")
+        (detach-keymap! buffer "markdown-keys"))))
 ```
 
 The hook detaches the keymap when a buffer's language changes away from Markdown. Detaching removes only that keymap, so other keymaps attached to the buffer, a plugin's for instance, keep working.
@@ -216,7 +212,7 @@ Binding an Insert-mode key replaces its behaviour outright. `insert-key!` lets a
 (bind-key! 'insert "tab" "tab-or-complete")
 ```
 
-`letter-before-cursor?` is a helper you write yourself, not an editor function. See [Insert keys](reference/plugin-api.md#insert-keys) in the Plugin API.
+`letter-before-cursor?` is a helper you write yourself, not an editor function. See [Insert keys](reference/plugin-api/editing.md#insert-keys) in the Plugin API.
 
 `.` runs an Insert-mode key's binding again at the new cursor. See [Dot-repeat](writing-plugins/commands.md#dot-repeat) for how it treats a binding that asks you for something.
 
@@ -294,11 +290,11 @@ An element you add yourself is named `"custom:<name>"`, and `set-statusline-text
 ```scheme
 (configure-statusline! '("custom:line-count" "FilePath") '() '("Position" "Mode"))
 
-(define (refresh-line-count! pane)
-  (set-statusline-text! pane "line-count"
-    (string-append (number->string (buffer-line-count pane)) "L")))
+(define (refresh-line-count! buffer)
+  (set-statusline-text! buffer "line-count"
+    (string-append (number->string (buffer-line-count buffer)) "L")))
 
-(register-hook! 'on-text-changed (lambda (pane changes) (refresh-line-count! pane)))
+(register-hook! 'on-text-changed (lambda (buffer changes) (refresh-line-count! buffer)))
 (register-hook! 'on-buffer-enter refresh-line-count!)
 ```
 

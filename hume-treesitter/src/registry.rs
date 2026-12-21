@@ -15,9 +15,9 @@ use crate::fold::FoldQuery;
 use crate::grammar::LoadedGrammar;
 use crate::highlight::TreeSitterHighlighter;
 use hume_core::{
-    BlockCommentTokens, ByOrigin, CommentTokens, ConfigOrigin, FirstWins, GrammarSource,
-    LanguageField, LanguageFields, LanguageIdentity, LaterWins, LineCommentTokens, OptionalQuery,
-    OsWait, QueryFile, Ranked, ShebangInterpreter, WriteOutcome,
+    BlockCommentTokens, ByOrigin, CommentTokens, ConfigOrigin, GrammarSource, LanguageField,
+    LanguageFields, LanguageIdentity, LineCommentTokens, OptionalQuery, OsWait, QueryFile, Ranked,
+    ShebangInterpreter, WriteOutcome,
 };
 #[cfg(any(test, feature = "test-util"))]
 use hume_core::{FileExtension, FileGlob};
@@ -53,13 +53,6 @@ impl LanguageId {
     }
 }
 
-/// A per-language value keeps the first write from one origin, so a bundled
-/// data file read after a plugin's configuration never replaces it.
-type LanguageTie = FirstWins;
-
-/// A grammar registration from one origin replaces the earlier one.
-type GrammarTie = LaterWins;
-
 /// Per-language values outside the identity: set by configuration, or filled
 /// from the language's bundled data file the first time a buffer uses it.
 /// Re-registering the identity leaves them in place.
@@ -67,12 +60,12 @@ type GrammarTie = LaterWins;
 struct LanguageConfig {
     /// Override for the wire `languageId` sent to language servers, when it
     /// differs from the name (e.g. `"tsx"` needs `"typescriptreact"`).
-    lsp_language_id: Ranked<String, LanguageTie>,
+    lsp_language_id: Ranked<String>,
     /// File or directory names that make a directory this language's
     /// workspace root (e.g. `"Cargo.toml"`, `".git"`).
-    roots: Ranked<Vec<String>, LanguageTie>,
-    line_comment_tokens: Ranked<LineCommentTokens, LanguageTie>,
-    block_comment_tokens: Ranked<BlockCommentTokens, LanguageTie>,
+    roots: Ranked<Vec<String>>,
+    line_comment_tokens: Ranked<LineCommentTokens>,
+    block_comment_tokens: Ranked<BlockCommentTokens>,
     /// Whether the bundled data file has been read, found or not.
     bundled_loaded: bool,
 }
@@ -96,9 +89,9 @@ enum GrammarSlot {
 struct LanguageEntry {
     name: Arc<str>,
     /// Empty = no `define-language!` for it yet.
-    identity: Ranked<LanguageIdentity, LanguageTie>,
+    identity: Ranked<LanguageIdentity>,
     config: LanguageConfig,
-    grammar: Ranked<GrammarSlot, GrammarTie>,
+    grammar: Ranked<GrammarSlot>,
 }
 
 impl LanguageEntry {
@@ -472,11 +465,10 @@ impl LanguageRegistry {
     }
 
     /// Record that `id`'s bundled data file has been read, filling each field
-    /// it gives a value for that is still unset.
+    /// it gives a value for that no script has set.
     pub fn fill_bundled(&mut self, id: LanguageId, bundled: LanguageFields) {
         self.entry_mut(id).config.bundled_loaded = true;
-        // Bundled data ranks lowest and is read at first use, after any
-        // value a script set, so a field that keeps its value is expected.
+        // Bundled data ranks lowest, so a field a script set keeps its value.
         let _ = self.configure_fields(id, bundled, ConfigOrigin::Bundled);
     }
 
@@ -538,8 +530,8 @@ impl LanguageRegistry {
     /// `rebuild_glob_set` once, avoiding O(N²) NFA constructions at startup.
     ///
     /// Sets `name`'s detection data to `identity` from `by`, ranked as every
-    /// per-language value is: detection data from the same or a higher tier
-    /// stays, and the outcome says so. A registered or loaded grammar and
+    /// per-language value is: detection data from a higher tier stays, and
+    /// the outcome says so. A registered or loaded grammar and
     /// the per-language configuration are kept. Identity and grammar are
     /// independent facts about a language, and re-registering one must not
     /// undo the other. (Symmetric with grammar registration, which likewise
@@ -778,7 +770,7 @@ impl LanguageRegistry {
     fn rank_grammar(&self, name: &str, by: ConfigOrigin) -> WriteOutcome {
         match self.id_of(name) {
             Some(id) => self.entry(id).grammar.rank(by),
-            None => Ranked::<GrammarSlot, GrammarTie>::default().rank(by),
+            None => Ranked::<GrammarSlot>::default().rank(by),
         }
     }
 

@@ -414,7 +414,7 @@ fn a_script_function_and_a_command_share_one_namespace() {
 #[test]
 fn a_command_is_owned_by_the_code_that_defines_it() {
     let mut host = editor_host();
-    let mut store = CommandStoreHost::default();
+    let mut store = CommandStoreHost::with_natives(&["native-command"]);
     define(
         &mut host,
         &mut store,
@@ -434,7 +434,7 @@ fn a_command_is_owned_by_the_code_that_defines_it() {
         ("typed-by-user", "user"),
         ("by-plugin", "core:test-plugin"),
         ("typed-by-plugin", "core:test-plugin"),
-        ("no-such-command", "hume"),
+        ("native-command", "hume"),
     ] {
         holds_on(
             &mut host,
@@ -442,6 +442,11 @@ fn a_command_is_owned_by_the_code_that_defines_it() {
             &format!(r#"(equal? (command-plugin "{name}") "{owner}")"#),
         );
     }
+    holds_on(
+        &mut host,
+        &mut store,
+        r#"(not (command-plugin "no-such-command"))"#,
+    );
     assert_eq!(
         store.proc("by-plugin").owner().to_string(),
         "core:test-plugin"

@@ -25,7 +25,7 @@ use super::super::replay::{
 };
 use super::super::{Editor, EditorState};
 use super::paste::PastedText;
-use super::stack::{InputEvent, Layer, LayerHandler, LayerRef, PasteHandler, Removal};
+use super::stack::{InputEvent, Layer, LayerHandler, LayerRef, PasteHandler};
 
 pub(in crate::editor) use session::{PickerItem, PickerSession, picker_items};
 
@@ -78,21 +78,13 @@ impl Layer for PickerLayer {
         state.dismiss_completion(view);
         close_picker(state, view);
     }
-    /// Fires `#:on-close` unconditionally, ignoring `why`, unlike every
-    /// other layer's `tear_down`, which never fires a script callback. The
-    /// picker's "fires once" contract has no explicit close to
-    /// rely on when it's removed incidentally (buried under an
-    /// `Insert`/`Prompt` session that a close-*!`/Rust-internal retirement
-    /// then truncates through), so this is the one `tear_down` that fires,
-    /// making the contract structural rather than dependent on every caller
-    /// routing through `close_picker`/`close_picker_with`. Reaching this at
-    /// all means nothing has fired the callback yet: `close_picker_with`
-    /// takes the layer *by value* via `EditorState::take_layer`, which tears
-    /// down everything above the target but not the target itself, and
-    /// fires the callback explicitly instead. `truncate_to_base` (reload) is
-    /// the one exit that drops the callback: `EditorState::truncate_layers`
-    /// (this method's only caller) never runs during a reload.
-    fn tear_down(mut self: Box<Self>, state: &mut EditorState, _view: &EngineView, _why: Removal) {
+    /// Fires `#:on-close` with no pick, so the picker's "fires once"
+    /// contract holds for a picker removed by anything but
+    /// `close_picker_with`, such as a retirement of a layer it is stacked
+    /// above. `close_picker_with` takes the layer by value
+    /// (`EditorState::take_layer`) and fires the call itself. A reload
+    /// (`EditorState::reset_input`) drops the callback unfired.
+    fn tear_down(mut self: Box<Self>, state: &mut EditorState, _view: &EngineView) {
         fire_close(state, &mut self, None);
     }
 }

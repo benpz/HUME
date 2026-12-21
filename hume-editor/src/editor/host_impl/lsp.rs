@@ -17,10 +17,7 @@ impl<'a> LspRegistryReads for EditorHostImpl<'a> {
         introspect::method_feature(method)
     }
 
-    fn lsp_server_claim(
-        &self,
-        name: &hume_core::ServerName,
-    ) -> hume_core::Claim<hume_core::ServerRegistrationTie> {
+    fn lsp_server_claim(&self, name: &hume_core::ServerName) -> hume_core::Claim {
         crate::editor::lsp::introspect::server_claim(&self.state.lsp, name)
     }
 

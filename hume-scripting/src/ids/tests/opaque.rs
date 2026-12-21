@@ -81,14 +81,14 @@ fn every_handle_prints_its_text_and_compares_by_content() {
 
     let checked = [
         check(
-            ScriptPane(PaneHandle::with_pane(buffer, pane)),
-            ScriptPane(PaneHandle::with_pane(buffer, other_pane)),
+            ScriptPane(PaneRef::new(buffer, pane)),
+            ScriptPane(PaneRef::new(buffer, other_pane)),
         ),
         check(
-            ScriptPane(PaneHandle::buffer_only(buffer)),
-            ScriptPane(PaneHandle::buffer_only(other_buffer)),
+            ScriptPane(PaneRef::new(buffer, pane)),
+            ScriptPane(PaneRef::new(other_buffer, pane)),
         ),
-        check(ScriptBufferKey(buffer), ScriptBufferKey(other_buffer)),
+        check(ScriptBuffer(buffer), ScriptBuffer(other_buffer)),
         check(server(1, "alpha"), server(2, "beta")),
         check(
             TimerHandle::new(timer_ids[0]),
@@ -129,8 +129,8 @@ fn every_handle_prints_its_text_and_compares_by_content() {
     insta::assert_debug_snapshot!(texts, @r##"
     [
         "#<pane buffer=4294967297 pane=4294967297>",
-        "#<pane buffer=4294967297>",
-        "#<buffer-key 4294967297>",
+        "#<pane buffer=4294967297 pane=4294967297>",
+        "#<buffer 4294967297>",
         "#<lsp-server alpha>",
         "#<timer 0>",
         "#<job 3>",

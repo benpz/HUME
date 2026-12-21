@@ -15,7 +15,7 @@
 //! already focused.
 
 use super::*;
-use hume_core::PaneHandle;
+use hume_core::PaneRef;
 use hume_scripting::host::NativeCall;
 use hume_scripting::host::{BufferWrites, CommandDispatch, EditWrites};
 use pretty_assertions::assert_eq;
@@ -339,7 +339,7 @@ fn switch_to_buffer_on_a_non_focused_pane_leaves_focused_insert_session_open() {
 
     // A hook or remote call redirects B, the *non-focused* pane: must not
     // touch A's own open Insert session.
-    let pane_b = PaneHandle::with_pane(bid_b, pid_b);
+    let pane_b = PaneRef::new(bid_b, pid_b);
     live_host!(ed)
         .switch_to_buffer(hume_scripting::host::ShownHandle::for_test(pane_b), bid_c)
         .expect("remote switch must succeed");

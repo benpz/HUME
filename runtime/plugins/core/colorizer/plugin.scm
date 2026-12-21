@@ -19,11 +19,11 @@
 
 ;; ── Rendering ─────────────────────────────────────────────────────────────────
 
-(define (colorizer/render! pane)
-  (colorizer/render-buffer! pane colorizer/opts))
+(define (colorizer/render! buffer)
+  (colorizer/render-buffer! buffer colorizer/opts))
 
 (define colorizer/render-soon!
-  (debounce-by 50 colorizer/render! #:key (lambda (p . _) (buffer-key p))))
+  (debounce-by 50 colorizer/render!))
 
 ;; ── Lifecycle ─────────────────────────────────────────────────────────────────
 
@@ -31,13 +31,13 @@
   (lambda (pane range headers) (colorizer/render! pane)))
 
 (register-hook! 'on-text-changed
-  (lambda (pane changes) (colorizer/render-soon! pane)))
+  (lambda (buffer changes) (colorizer/render-soon! buffer)))
 
 (register-hook! 'on-language-set
-  (lambda (pane language) (colorizer/render! pane)))
+  (lambda (buffer language) (colorizer/render! buffer)))
 
 (register-hook! 'on-buffer-close
-  (lambda (pane) (colorizer/remove-buffer! pane)))
+  (lambda (buffer) (colorizer/remove-buffer! buffer)))
 
 ;; ── Commands ──────────────────────────────────────────────────────────────────
 

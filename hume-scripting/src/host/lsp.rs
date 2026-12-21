@@ -12,7 +12,7 @@ use super::ShownHandle;
 use super::tracked::TrackedHold;
 use crate::ids::{DocPos, DocRange, DocUri, ServerRef};
 use crate::types::CapabilityQuery;
-use hume_core::{Claim, LanguageLists, LspFeature, ServerName, ServerRegistrationTie};
+use hume_core::{Claim, LanguageLists, LspFeature, ServerName};
 
 /// A position request's params before encoding: the document and a
 /// position, both filled in for each server as the request is sent.
@@ -78,7 +78,7 @@ pub trait LspRegistryReads {
     /// running), empty when it is not registered, as of the last applied
     /// effect: the `lsp-server-registered?` builtin applies the ops queued
     /// in its own eval on top of it.
-    fn lsp_server_claim(&self, name: &ServerName) -> Claim<ServerRegistrationTie>;
+    fn lsp_server_claim(&self, name: &ServerName) -> Claim;
 
     /// A key no other call has returned, for `lsp-supersede-key`.
     fn new_supersede_key(&mut self) -> SupersedeKey;

@@ -4,10 +4,10 @@ use hume_engine::types::ScopeId;
 use hume_grid::Rect;
 use hume_rope::spanned::SpannedText;
 
-fn placement(pane: Rect) -> PopupPlacement {
+fn placement(pane: Rect, anchor_row: u16) -> PopupPlacement {
     PopupPlacement {
-        anchor: (0, 0),
-        pane_rect: pane,
+        anchor: (0, anchor_row),
+        bounds: pane,
         content_width: pane.width,
     }
 }
@@ -15,8 +15,9 @@ fn placement(pane: Rect) -> PopupPlacement {
 /// The two-phase call every production menu makes: resolve the window from
 /// counts, slice the list to it, resolve from that slice alone.
 fn menu(rows: &[MenuRow], selected: usize, pane: Rect) -> MenuState {
-    let window = menu_window(rows.len(), Some(selected), pane);
-    resolve_menu(&rows[window.range.clone()], window, placement(pane), true)
+    let window =
+        menu_window(rows.len(), Some(selected), placement(pane, 0)).expect("room below row 0");
+    resolve_menu(&rows[window.range.clone()], &window, true)
 }
 
 /// The composed rows' texts, one per line.
@@ -42,7 +43,8 @@ fn resolve_menu_width_reflects_only_the_visible_window_not_the_whole_list() {
 
     // selected = 14 (the last row) centers the window well past the wide
     // row 0: window_range(15, 14 - 10/2 = 9, 10) clamps to [5, 15).
-    let window = menu_window(rows.len(), Some(14), Rect::new(0, 0, 200, 50));
+    let window = menu_window(rows.len(), Some(14), placement(Rect::new(0, 0, 200, 50), 0))
+        .expect("room below row 0");
     assert_eq!(window.range, 5..15, "sanity: the wide row 0 is outside");
     let state = menu(&rows, 14, Rect::new(0, 0, 200, 50));
     assert_eq!(
@@ -55,9 +57,29 @@ fn resolve_menu_width_reflects_only_the_visible_window_not_the_whole_list() {
 /// With nothing picked the window starts at the top and highlights no row.
 #[test]
 fn menu_window_with_no_selection_starts_at_the_top_and_highlights_nothing() {
-    let window = menu_window(15, None, Rect::new(0, 0, 200, 50));
+    let window =
+        menu_window(15, None, placement(Rect::new(0, 0, 200, 50), 0)).expect("room below row 0");
     assert_eq!(window.range, 0..10);
     assert_eq!(window.selected_rel, None);
+}
+
+/// Bounds too short for the menu on either side of its anchor: the window
+/// holds the rows the roomier side has. The anchor on row 3 of 8 leaves 4
+/// rows below it (4..8) and 3 above, so the box takes the 4 rows below,
+/// 2 of them its frame.
+#[test]
+fn menu_window_fits_the_roomier_side_of_short_bounds() {
+    let window = menu_window(12, Some(0), placement(Rect::new(0, 0, 40, 8), 3))
+        .expect("4 rows below the anchor");
+    assert_eq!(window.range, 0..2);
+}
+
+/// Five rows of bounds with the anchor on row 2 leave 2 rows on each side
+/// of it, too few for a frame around one row.
+#[test]
+fn menu_window_has_no_room_on_the_middle_row_of_five() {
+    let window = menu_window(12, Some(0), placement(Rect::new(0, 0, 40, 5), 2));
+    assert!(matches!(window, Err(NoRoom)));
 }
 
 /// The contract's own tripwire: handing `resolve_menu` anything other than
@@ -71,8 +93,8 @@ fn resolve_menu_rejects_rows_that_are_not_the_windows_slice() {
         .map(|i| MenuRow::plain(ListRow::plain(format!("r{i}"))))
         .collect();
     let pane = Rect::new(0, 0, 200, 50);
-    let window = menu_window(rows.len(), Some(0), pane);
-    resolve_menu(&rows, window, placement(pane), true);
+    let window = menu_window(rows.len(), Some(0), placement(pane, 0)).expect("room below row 0");
+    resolve_menu(&rows, &window, true);
 }
 
 /// Two-column composition: `trailing` right-aligned flush against the

@@ -49,12 +49,12 @@ a contributor needs beyond that.
 
 ### Selections
 
-The helpers work on the list `buffer-selections` returns and read each selection with
+The helpers work on the list `pane-selections` returns and read each selection with
 the core `selection-*` builtins, the only readers of its shape. All four accept `#f` and
 answer `#f` in turn, so a caller building on a value that may itself be `#f` (a picker
 payload, an optional match) checks once, at the call site.
 
-`(buffer-selections pane)` is not one of the four. It raises for a pane that isn't live or
+`(pane-selections pane)` is not one of the four. It raises for a pane that isn't live or
 isn't shown, since it is where a selection list is fetched, not where an already-fetched
 list is picked apart.
 
@@ -159,10 +159,10 @@ its file warns and answers `#f`.
 
 ### Word tokenization
 
-`(stdlib/split-words pane str)` is `(split-words str (get-buffer-option pane
+`(stdlib/split-words buffer str)` is `(split-words str (get-buffer-option buffer
 "word-chars"))`. It tokenizes `str` with that buffer's `word-chars`, the same
 classification the `w` and `b` motions and text objects use, without the caller fetching
-`word-chars` itself. A plugin tokenizing text that is not `pane`'s own content calls the
+`word-chars` itself. A plugin tokenizing text that is not `buffer`'s own content calls the
 builtin `split-words` directly.
 
 `stdlib/whitespace-words` splits at runs of whitespace alone, for text in a fixed format

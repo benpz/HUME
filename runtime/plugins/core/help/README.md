@@ -45,6 +45,10 @@ The keys are bound in the `help` keymap, which only the help buffer attaches.
 archive gets them from `scripts/stage.sh`, a build from a checkout from
 `hume-editor/build.rs`. `:help` raises when the folder is missing.
 
+Every page opens with a link to `contents.md`, which the compiler writes from the website's
+sidebar: every page of the manual, in reading order. It is how a reader reaches the guide
+pages, which the lookup below leaves out.
+
 The compiler writes each row of a page's tables as a block (`scripts/README.md`):
 
 ```
@@ -66,8 +70,8 @@ span in the label.
 ### Lookup
 
 The index is built on the first lookup and kept for the session. It reads the pages of
-`manual/reference/` and `manual/core-plugins/`; guide pages repeat names in their own
-tables and stay out. These are the rules a manual page follows for its names to be found:
+`manual/reference/`, `manual/reference/plugin-api/` and `manual/core-plugins/`; guide pages
+repeat names in their own tables and stay out. These are the rules a manual page follows for its names to be found:
 
 1. **A name is defined by a table row:** a code span in the row's first cell, which is
    the block's marker. A row may define several: aliases share the cell separated by

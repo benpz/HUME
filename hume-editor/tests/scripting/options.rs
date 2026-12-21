@@ -181,10 +181,10 @@ fn a_key_outside_the_builtins_scope_is_refused_as_the_editor_refuses_it() {
     let mut h = host();
     let mut mock = MockHost::new();
     mock.live_buffer_ids.insert(BufferId::default());
-    let bid = ScriptValue::Pane(PaneHandle::buffer_only(BufferId::default()));
+    let bid = default_pane_value();
 
     h.eval_source(
-        r#"(define-command! "read-theme" "" (lambda (bid) (get-buffer-option bid "theme")))
+        r#"(define-command! "read-theme" "" (lambda (pane) (get-buffer-option pane "theme")))
            (define-command! "read-language" "" (lambda () (get-option "language")))"#,
         &mut mock,
     )
@@ -207,9 +207,9 @@ fn a_key_outside_the_builtins_scope_is_refused_as_the_editor_refuses_it() {
     );
 }
 
-/// `(get-buffer-option bid key)` reads back a value the same as `get-option`
-/// (MockHost ignores `bid`, so this proves the call reaches the host at
-/// all, not bid-specific routing; that's covered at the host layer by
+/// `(get-buffer-option pane key)` reads back a value the same as `get-option`
+/// (MockHost ignores `pane`, so this proves the call reaches the host at
+/// all, not pane-specific routing; that's covered at the host layer by
 /// `get_buffer_option_explicit_bid_reads_hook_target_not_focused_buffer` in
 /// `hume-editor/src/editor/tests/settings_effects.rs`).
 ///
@@ -218,15 +218,15 @@ fn get_buffer_option_reads_back_a_value() {
     let mut h = host();
     let mut mock = MockHost::new();
     mock.live_buffer_ids.insert(BufferId::default());
-    let bid = ScriptValue::Pane(PaneHandle::buffer_only(BufferId::default()));
+    let bid = default_pane_value();
 
     h.eval_source(
-        r#"(define-command! "check" "" (lambda (bid)
-             (unless (equal? (get-buffer-option bid "indent-width") 4)
+        r#"(define-command! "check" "" (lambda (pane)
+             (unless (equal? (get-buffer-option pane "indent-width") 4)
                (error "unexpected indent-width"))))"#,
         &mut mock,
     )
     .unwrap();
     h.call_script_cmd_by_name("check", vec![bid], &mut mock)
-        .expect("get-buffer-option must accept (bid key) and read back indent-width");
+        .expect("get-buffer-option must accept (pane key) and read back indent-width");
 }

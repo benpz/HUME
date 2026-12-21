@@ -47,26 +47,6 @@ To install several grammars at startup, skipping any already installed, add this
 (call! "plum/ensure-grammars" '("rust" "toml" "python"))
 ```
 
-## Install from a local folder
-
-On a platform with no prebuilt grammars, or to install without a network connection, build the grammars yourself with `hume-grammar-build`. It comes from [treesitter.hume](https://github.com/cvlmtg/treesitter.hume), whose README explains how to get it and what it needs:
-
-```sh
-hume-grammar-build build --out /path/to/hume-grammars rust python markdown markdown.inline
-```
-
-It writes one archive per grammar into the folder, and `--all` builds every grammar instead of the ones you name. Then tell PLUM to look in that folder first:
-
-```scheme
-(load-plugin! "core:plum" #:config (hash 'grammar-source "/path/to/hume-grammars"))
-```
-
-The path must be absolute, and `~` is not expanded. It can't be inside the `plum-staging` or `grammars` folders of HUME's data directory, which PLUM clears.
-
-`:plum-install-grammar` and `plum/ensure-grammars` then install each grammar the folder holds from it, and download the others as usual. The folder needs only the grammars you built yourself.
-
-A grammar from a folder built by a different version of `hume-grammar-build` than the one your HUME expects still installs, with a warning in `:messages`.
-
 ## Embedded languages
 
 Some languages embed others: a fenced code block in Markdown, or Markdown's own bold, italic, and inline-code spans. HUME resolves these automatically once the grammars involved are installed, with no extra configuration.
@@ -91,7 +71,16 @@ While the top of a pane is inside a function, class, or Markdown section whose f
 
 A column in the gutter, beside the text, marks each line a foldable region starts on, such as a function, a block or a Markdown section: `▾` while it is open, `▸` while it is closed. A closed fold hides the region behind its first line. A last line holding only the region's closing bracket or keyword stays shown.
 
-- `z c` closes the innermost region around each cursor, `z o` opens the fold on the cursor's line, and `z t` does whichever applies. `z C` closes every region and `z O` opens every fold. Clicking a caret opens or closes its fold. See [Folding](reference/editor-commands.md#folding).
+| Key | Effect |
+|-----|--------|
+| `z c` | Close the innermost region around each cursor |
+| `z o` | Open the fold on the cursor's line |
+| `z t` | Open the fold on the cursor's line, or else close the region around it |
+| `z C` | Close every region |
+| `z O` | Open every fold |
+
+Clicking a caret opens or closes its fold. See [Folding](reference/editor-commands.md#folding) for the commands behind the keys.
+
 - Closing a fold moves a cursor inside it to the fold's first line. When that moves the main cursor more than [`jump-list-min-lines`](reference/settings.md#global-options) lines, `Ctrl-o` takes it back to where it was, so you can open the fold and return.
 - A cursor that lands inside a closed fold, after a search, a jump, `:goto` or an undo, opens it. A selection covering every hidden line of a fold leaves it closed. `j` and `k` step over a closed fold.
 - Each pane has its own folds. A split starts with the folds of the pane it splits.
@@ -108,6 +97,64 @@ If HUME guesses the buffer's language wrong, or can't guess it, override it:
 ```
 
 Use the exact language name; press `Tab` after `language=` to complete from the languages HUME recognizes. The override lasts for that buffer only.
+
+## Manage installed grammars
+
+```
+:plum-list-grammars
+```
+
+Opens a read-only buffer listing the installed grammars. A second section lists everything else in the grammars folder: grammars installed under a name HUME doesn't know, older or broken copies that couldn't be deleted yet, and leftover files. A third lists the files that stopped installs left behind.
+
+```
+:plum-cleanup-grammars
+```
+
+Removes everything in the second and third sections, keeping each language's installed grammar. On Windows, a grammar copy this session has loaded can't be deleted until HUME exits, so it is reported and removed the next time. Run it after a HUME update to reclaim space and avoid stale libraries.
+
+## Large files
+
+Buffers above a size threshold skip highlighting to stay responsive. The default is 1 MiB:
+
+```scheme
+(set-option! "syntax-highlight-max-bytes" 5242880)   ; raise to 5 MiB
+```
+
+See [Settings](reference/settings.md) for the full settings reference.
+
+## Troubleshooting
+
+**The file opens with no colors.** The language has no installed grammar. Run `:plum-list-grammars`. If the language isn't under **Installed grammars**, run `:plum-install-grammar <name>`, or `:plum-install-grammar` alone while that buffer is focused.
+
+If the install says there is no grammar for the language, HUME has none to install for it. Check the language name on the statusline and fix a wrong detection with `:set buffer language=<name>`. For a language HUME ships no grammar for, [register one by hand](#registering-a-grammar-by-hand).
+
+**`:plum-install-grammar` fails.** The message names the cause, usually no network connection or a tool missing from your `PATH`. Check the [prerequisites](#prerequisites). On a platform with no prebuilt grammars, [install from a local folder](#install-from-a-local-folder). A failed install leaves the installed copy of the grammar, if any, working.
+
+**Detection picks the wrong language.** Override with `:set buffer language=<name>`, or add the file pattern to your `init.scm` with `define-language!`.
+
+**Colors look wrong after a HUME update.** The update may expect newer grammars or highlighting rules than the ones you installed. Run `:plum-install-grammar <name>` again for each installed grammar, and `:plum-cleanup-grammars`.
+
+**A fenced code block doesn't highlight, but Markdown emphasis does.** The fence's language is a separate grammar that isn't installed (see [Embedded languages](#embedded-languages)). Install it by name, e.g. `:plum-install-grammar rust` for a ` ```rust ` fence.
+
+## Install from a local folder
+
+On a platform with no prebuilt grammars, or to install without a network connection, build the grammars yourself with `hume-grammar-build`. It comes from [treesitter.hume](https://github.com/cvlmtg/treesitter.hume), whose README explains how to get it and what it needs:
+
+```sh
+hume-grammar-build build --out /path/to/hume-grammars rust python markdown markdown.inline
+```
+
+It writes one archive per grammar into the folder, and `--all` builds every grammar instead of the ones you name. Then tell PLUM to look in that folder first:
+
+```scheme
+(load-plugin! "core:plum" #:config (hash 'grammar-source "/path/to/hume-grammars"))
+```
+
+The path must be absolute, and `~` is not expanded. It can't be inside the `plum-staging` or `grammars` folders of HUME's data directory, which PLUM clears.
+
+`:plum-install-grammar` and `plum/ensure-grammars` then install each grammar the folder holds from it, and download the others as usual. The folder needs only the grammars you built yourself.
+
+A grammar from a folder built by a different version of `hume-grammar-build` than the one your HUME expects still installs, with a warning in `:messages`.
 
 ## Teach HUME a new language
 
@@ -128,14 +175,16 @@ The arguments, in order, are:
 
 You can drop trailing arguments you don't need: `(define-language! "my-lang" '("myl"))` is fine. Now `my-lang` is detected like any built-in.
 
-Redefining a language with `define-language!` replaces only its extensions, globs and shebangs; its [settings](#language-settings) stay. A definition in your `init.scm` beats a plugin's, whichever runs first. A second one in your `init.scm` is ignored with a note in `:messages`.
+Redefining a language with `define-language!` replaces only its extensions, globs and shebangs; its [settings](#language-settings) stay. A definition in your `init.scm` beats a plugin's, whichever runs first. A second one in your `init.scm` replaces the first.
 
+::: details When several languages claim the same file
 Several languages can list the same extension or interpreter, or have globs that match the same file. When they do:
 
 - A language you define in your `init.scm` gets the file over a plugin's, and a plugin's over HUME's own, so defining one there is how you choose.
 - That ranking only decides between languages listing the same extension or interpreter name. A longer extension, or an interpreter name with a version, wins over a shorter one whoever defined it.
 - Between languages of the same rank, a glob or an interpreter goes to the one defined last.
 - Between languages of the same rank, a file with a shared extension is one its first line's interpreter is listed for, when there is one. Otherwise which of them it is isn't specified.
+:::
 
 ### Language settings
 
@@ -233,41 +282,3 @@ The rest of the grammar still loads, and `:messages` warns, naming the file and 
 Registered from `init.scm`, a grammar loads the first time a file or an embedded block needs it, and `:messages` reports then if it can't be loaded or left part of its queries out. Registered from a command, it loads right away, and the command fails with the reason.
 
 A grammar you register, from your `init.scm` or from a command you run, beats one a plugin registers, whichever runs first. Registering a language's grammar again from the same place replaces the first one.
-
-## Manage installed grammars
-
-```
-:plum-list-grammars
-```
-
-Opens a read-only buffer listing the installed grammars. A second section lists everything else in the grammars folder: grammars installed under a name HUME doesn't know, older or broken copies that couldn't be deleted yet, and leftover files. A third lists the files that stopped installs left behind.
-
-```
-:plum-cleanup-grammars
-```
-
-Removes everything in the second and third sections, keeping each language's installed grammar. On Windows, a grammar copy this session has loaded can't be deleted until HUME exits, so it is reported and removed the next time. Run it after a HUME update to reclaim space and avoid stale libraries.
-
-## Large files
-
-Buffers above a size threshold skip highlighting to stay responsive. The default is 1 MiB:
-
-```scheme
-(set-option! "syntax-highlight-max-bytes" 5242880)   ; raise to 5 MiB
-```
-
-See [Settings](reference/settings.md) for the full settings reference.
-
-## Troubleshooting
-
-**The file opens with no colors.** The language has no installed grammar. Run `:plum-list-grammars`. If the language isn't under **Installed grammars**, run `:plum-install-grammar <name>`, or `:plum-install-grammar` alone while that buffer is focused.
-
-If the install says there is no grammar for the language, HUME has none to install for it. Check the language name on the statusline and fix a wrong detection with `:set buffer language=<name>`. For a language HUME ships no grammar for, [register one by hand](#registering-a-grammar-by-hand).
-
-**`:plum-install-grammar` fails.** The message names the cause, usually no network connection or a tool missing from your `PATH`. Check the [prerequisites](#prerequisites). On a platform with no prebuilt grammars, [install from a local folder](#install-from-a-local-folder). A failed install leaves the installed copy of the grammar, if any, working.
-
-**Detection picks the wrong language.** Override with `:set buffer language=<name>`, or add the file pattern to your `init.scm` with `define-language!`.
-
-**Colors look wrong after a HUME update.** The update may expect newer grammars or highlighting rules than the ones you installed. Run `:plum-install-grammar <name>` again for each installed grammar, and `:plum-cleanup-grammars`.
-
-**A fenced code block doesn't highlight, but Markdown emphasis does.** The fence's language is a separate grammar that isn't installed (see [Embedded languages](#embedded-languages)). Install it by name, e.g. `:plum-install-grammar rust` for a ` ```rust ` fence.

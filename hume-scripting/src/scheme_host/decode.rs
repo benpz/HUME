@@ -9,7 +9,8 @@ use std::fmt;
 use std::path::PathBuf;
 
 use hume_core::{
-    BufferId, FirstTab, HostToken, ListEntry, LspFeature, LspFeatureSet, PaneHandle, ServerName,
+    BufferId, BufferTarget, FirstTab, HostToken, ListEntry, LspFeature, LspFeatureSet, PaneRef,
+    ServerName,
 };
 use hume_rope::position_encoding::PositionEncoding;
 use hume_rope::spanned::SpannedText;
@@ -19,14 +20,14 @@ use super::{ScriptCtx, keep, libraries};
 use crate::host::{
     EventShape, FocusedHandle, PickerBinding, RowDisplay, RowSpanScopes, SelectionInfo, ShownHandle,
 };
-use crate::ids::ScriptPane;
+use crate::ids::{ScriptBuffer, ScriptPane};
 use crate::json::{DOC_SPAN_NOT_JSON, JsonHandle, Seg};
 use crate::keys::single_key;
 use crate::procedures::completion::named_prefix;
 use crate::procedures::label::{ItemLabel, KeyLabel};
 use crate::procedures::lsp::{SERVER_ENTRY_KEYS, list_entry, server_name as parse_server_name};
 use crate::procedures::panes::{
-    focused_pane as resolve_focused, live as resolve_requester, live_buffer,
+    focused_pane as resolve_focused, live_buffer as resolve_buffer, live_target as resolve_target,
     shown_pane as resolve_shown,
 };
 use crate::procedures::shapes::{END_CHAR, END_LINE, START_CHAR, START_LINE};
@@ -546,11 +547,35 @@ pub(super) fn opaque<T: Opaque + OpaqueKind + Clone>(
         .ok_or_else(|| refuse(parameter, T::KIND, value))
 }
 
-/// The pane value `value` as it is, whether or not its buffer is open, for
-/// a native that checks the pane after some of its other arguments (a
-/// string, a source name, a procedure) and before the rest.
-pub(super) fn pane(heap: &Heap, value: Value, parameter: &str) -> Result<PaneHandle, Error> {
+/// The pane value `value` as it is, whether or not its pane or buffer is
+/// open, for a native that checks the pane after some of its other arguments
+/// (a string, a source name, a procedure) and before the rest. A buffer
+/// value is refused: it names no pane.
+pub(super) fn pane(heap: &Heap, value: Value, parameter: &str) -> Result<PaneRef, Error> {
     opaque::<ScriptPane>(heap, value, parameter).map(|pane| pane.0)
+}
+
+/// The buffer `value` names, open or not: a buffer value, or a pane value
+/// as the buffer it was made with.
+pub(super) fn buffer(heap: &Heap, value: Value, parameter: &str) -> Result<BufferId, Error> {
+    target(heap, value, parameter).map(BufferTarget::buffer)
+}
+
+/// `value` as the target of an edit or a request: a pane value acts through
+/// its pane, a buffer value through none. The buffer may be closed.
+pub(super) fn target(heap: &Heap, value: Value, parameter: &str) -> Result<BufferTarget, Error> {
+    named_target(heap, value).ok_or_else(|| refuse(parameter, "a buffer or a pane", value))
+}
+
+/// [`target`] for an argument that may be of another kind: `None` when
+/// `value` is neither a buffer nor a pane.
+pub(super) fn named_target(heap: &Heap, value: Value) -> Option<BufferTarget> {
+    if let Some(pane) = heap.opaque::<ScriptPane>(value) {
+        Some(pane.0.into())
+    } else {
+        heap.opaque::<ScriptBuffer>(value)
+            .map(|buffer| BufferTarget::buffer_only(buffer.0))
+    }
 }
 
 /// `pane`, a pane value already decoded, as the handle a host method acting
@@ -558,43 +583,43 @@ pub(super) fn pane(heap: &Heap, value: Value, parameter: &str) -> Result<PaneHan
 /// itself.
 pub(super) fn shown_handle(
     ctx: &mut ScriptCtx<'_>,
-    pane: PaneHandle,
+    pane: PaneRef,
     parameter: &str,
 ) -> Result<ShownHandle, Error> {
     let buffers = ctx.host.live().map_err(libraries::raise)?.buffers();
     resolve_shown(pane, buffers, parameter).map_err(libraries::raise)
 }
 
-/// `pane`, a pane value already decoded, for a host method that acts through
-/// the pane while it shows the buffer and through no pane otherwise: the
+/// `target`, a target already decoded, for a host method that acts through
+/// its pane while it shows the buffer and through no pane otherwise: the
 /// buffer must be open.
-pub(super) fn requester_pane(
+pub(super) fn live_target_of(
     ctx: &mut ScriptCtx<'_>,
-    pane: PaneHandle,
+    target: BufferTarget,
     parameter: &str,
-) -> Result<PaneHandle, Error> {
+) -> Result<BufferTarget, Error> {
     let buffers = ctx.host.live().map_err(libraries::raise)?.buffers();
-    resolve_requester(pane, buffers, parameter).map_err(libraries::raise)
+    resolve_target(target, buffers, parameter).map_err(libraries::raise)
 }
 
 /// [`shown_handle`] for a host method that also needs the pane to be the focused one.
 pub(super) fn focused_handle(
     ctx: &mut ScriptCtx<'_>,
-    pane: PaneHandle,
+    pane: PaneRef,
     parameter: &str,
 ) -> Result<FocusedHandle, Error> {
     let buffers = ctx.host.live().map_err(libraries::raise)?.buffers();
     resolve_focused(pane, buffers, parameter).map_err(libraries::raise)
 }
 
-/// The buffer of `pane`, a pane value already decoded, which must be open.
+/// `buffer`, a buffer already decoded, which must be open.
 pub(super) fn live_buffer_of(
     ctx: &mut ScriptCtx<'_>,
-    pane: PaneHandle,
+    buffer: BufferId,
     parameter: &str,
 ) -> Result<BufferId, Error> {
     let buffers = ctx.host.live().map_err(libraries::raise)?.buffers();
-    live_buffer(pane, buffers, parameter).map_err(libraries::raise)
+    resolve_buffer(buffer, buffers, parameter).map_err(libraries::raise)
 }
 
 /// The pane value `value`, which must name an open buffer, as the handle a
@@ -609,15 +634,15 @@ pub(super) fn shown_pane(
     shown_handle(ctx, pane(heap, value, parameter)?, parameter)
 }
 
-/// The pane value `value` as [`requester_pane`] takes it, for a native that
-/// checks the pane before every other argument.
-pub(super) fn requester(
+/// `value` as [`live_target_of`] takes it, for a native that checks its
+/// target before every other argument.
+pub(super) fn live_target(
     heap: &Heap,
     ctx: &mut ScriptCtx<'_>,
     value: Value,
     parameter: &str,
-) -> Result<PaneHandle, Error> {
-    requester_pane(ctx, pane(heap, value, parameter)?, parameter)
+) -> Result<BufferTarget, Error> {
+    live_target_of(ctx, target(heap, value, parameter)?, parameter)
 }
 
 /// The pane value `value` as [`focused_handle`] takes it, for a native that
@@ -631,15 +656,15 @@ pub(super) fn focused_pane(
     focused_handle(ctx, pane(heap, value, parameter)?, parameter)
 }
 
-/// The buffer of the pane value `value`, which must name an open buffer, for
-/// a native that checks the pane before every other argument.
-pub(super) fn live_pane_buffer(
+/// The buffer `value` names, which must be open, for a native that checks
+/// its buffer before every other argument.
+pub(super) fn live_buffer(
     heap: &Heap,
     ctx: &mut ScriptCtx<'_>,
     value: Value,
     parameter: &str,
 ) -> Result<BufferId, Error> {
-    live_buffer_of(ctx, pane(heap, value, parameter)?, parameter)
+    live_buffer_of(ctx, buffer(heap, value, parameter)?, parameter)
 }
 
 /// The JSON handle `value` and the encoding of the server whose response it
@@ -657,7 +682,7 @@ pub(super) fn tagged_json(
     Ok((handle, encoding))
 }
 
-/// One entry of a `buffer-selections` list: `(anchor head start end
+/// One entry of a `pane-selections` list: `(anchor head start end
 /// primary?)`, the four offsets non-negative exact integers.
 pub(super) fn selection(
     heap: &Heap,
@@ -683,7 +708,7 @@ pub(super) fn selection(
     }
     Err(refuse(
         parameter,
-        "a buffer-selections entry (anchor head start end primary?)",
+        "a pane-selections entry (anchor head start end primary?)",
         value,
     ))
 }

@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use rustc_hash::FxHashSet;
 
-use hume_core::{BufferId, PaneHandle, Severity};
+use hume_core::{BufferId, PaneRef, Severity};
 use hume_lsp::backend::ServerId;
 use hume_lsp::client::{ClientAction, Outcome, RequestMeta, ServerState};
 use hume_lsp::codec::{Message, RequestId};
@@ -376,7 +376,7 @@ impl EditorState {
             // delivering it would show hover/signature-help/a code-action
             // menu over the wrong pane. Exactly `FocusedPane::resolve`'s own
             // check, against the handle the request was made from.
-            let handle = PaneHandle::with_pane(anchor.bid, pid);
+            let handle = PaneRef::new(anchor.bid, pid);
             if FocusedPane::resolve(self, view, handle).is_err() {
                 self.report(
                     Severity::Trace,

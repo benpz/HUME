@@ -419,7 +419,7 @@ fn hook_call_bang_to_inline_output_command_closes_the_bracket() {
         &format!(
             r#"{TERMINAL_PROBE}
            (define-command! "hook-inner-probe" "" (lambda () (claim-terminal!)) #:inline-output #t)
-           (register-hook! 'on-buffer-save (lambda (bid) (call! "hook-inner-probe")))"#
+           (register-hook! 'on-buffer-save (lambda (buffer) (call! "hook-inner-probe")))"#
         ),
     );
 

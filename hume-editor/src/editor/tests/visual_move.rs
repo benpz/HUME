@@ -1285,17 +1285,16 @@ fn select_word_nearest_respects_word_selects_whitespace_off() {
 // `move-down`/`move-up`'s buffer-line-vs-visual-display-line choice comes from
 // `CmdCtx.count`, where `Count::UNTYPED` means "as if no count was typed".
 // The keymap trie leaves produce `UNTYPED` for a bare keypress.
-// Scheme can produce the same `UNTYPED` explicitly: a script passes a count of
-// `0` (the Scheme spelling of "no count"), which `parse_native_args` decodes
-// to `UNTYPED` before it ever reaches `CmdCtx`. A no-arg `call!`/typed `:move-down`
-// still defaults to a typed count of one (buffer line): the script has to opt into
-// visual-display-line movement by name (passing `0`), it never happens implicitly.
+// A `call!` that names no `#:count`, or names `#:count 0` (the Scheme spelling
+// of "no count"), is the same `UNTYPED`, which `call_keywords` decodes before it
+// reaches `CmdCtx`: it moves as a bare keypress does. A script asks for a buffer
+// line by name, with `#:count 1`.
 
 /// Scripted dispatch (`run_command_sync`, the path behind Scheme's `call!`) with
 /// a typed count moves by buffer line, unlike a bare keyboard `j`,
 /// which stops at the wrap boundary (see `visual_move_down_within_wrapped_line`,
-/// char 76). A script can pass an untyped count (script count `0`) to get visual-display-line
-/// movement instead; see `script_call_move_down_zero_count_moves_visual_display_line`.
+/// char 76). A script that passes no count gets visual-display-line movement
+/// instead; see `script_call_move_down_without_a_count_moves_a_visual_display_line`.
 #[test]
 fn run_command_sync_typed_count_moves_buffer_line() {
     let mut ed = visual_test_editor(0);
@@ -1319,12 +1318,12 @@ fn run_command_sync_typed_count_moves_buffer_line() {
     );
 }
 
-/// A script command's own internal `(call! "move-down" bid)` always moves by
-/// buffer line regardless of the *outer* key's typed count. The two are
-/// dispatched separately, each through its own `run_body` call, so
-/// the inner one can't inherit the outer's explicitness.
+/// A script command's own internal `(call! "move-down" pane)` moves one visual
+/// display line, as a bare `j` does, whatever count the *outer* key was typed
+/// with. The two are dispatched separately, each through its own `run_body`
+/// call, so the inner one can't inherit the outer's count.
 #[test]
-fn script_call_move_down_ignores_outer_keystrokes_count() {
+fn script_call_move_down_without_a_count_moves_a_visual_display_line() {
     use crate::editor::host_impl::EditorHostImpl;
 
     let mut ed = visual_test_editor(0);
@@ -1333,7 +1332,7 @@ fn script_call_move_down_ignores_outer_keystrokes_count() {
 
     let mut init_host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
     // The body passes no count to `move-down`. If it inherited the outer
-    // key's count-or-lack-thereof, this would move a visual display line instead.
+    // key's count, this would move five buffer lines instead.
     host.eval_source(
         r#"(define-command! "script-move-down" ""
                  (lambda () (call! "move-down" (focused-pane))))"#,
@@ -1348,17 +1347,17 @@ fn script_call_move_down_ignores_outer_keystrokes_count() {
 
     assert_eq!(
         ed.current_view().primary().head().offset(),
-        co(81),
-        "inner (call! \"move-down\") must move one buffer line, not one visual display line \
-         and not the outer key's count of 5 buffer lines"
+        co(76),
+        "inner (call! \"move-down\") must move one visual display line (char 76), not one \
+         buffer line (char 81) and not the outer key's count of 5 buffer lines"
     );
 }
 
 /// A script command that forwards its own `count`/`extend` params straight into
-/// `(call! "move-down" bid count extend)` must preserve bare-press visual-display-line
+/// `(call! "move-down" pane #:count count #:extend extend)` must preserve bare-press visual-display-line
 /// movement: dispatching it with `Count::UNTYPED` (as a keymap trie leaf would
 /// for a bare keypress) injects `count = 0` into the lambda, which round-trips
-/// back to `UNTYPED` through `parse_native_args`: the count-forwarding contract
+/// back to `UNTYPED` through `call_keywords`: the count-forwarding contract
 /// documented in `writing-plugins/commands.md`'s "Calling other commands" section.
 ///
 /// If `run_script_command` injected `1` for an untyped count instead of `0`,
@@ -1372,7 +1371,7 @@ fn script_wrapper_bare_dispatch_moves_visual_display_line() {
     let mut init_host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
     host.eval_source(
         r#"(define-command! "script-jk" ""
-                 (lambda (bid count extend) (call! "move-down" bid count extend)))"#,
+                 (lambda (pane count extend) (call! "move-down" pane #:count count #:extend extend)))"#,
         &mut init_host,
     )
     .expect("define-command! must succeed");
@@ -1413,7 +1412,7 @@ fn script_wrapper_explicit_count_moves_buffer_lines() {
     let mut init_host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
     host.eval_source(
         r#"(define-command! "script-jk" ""
-                 (lambda (bid count extend) (call! "move-down" bid count extend)))"#,
+                 (lambda (pane count extend) (call! "move-down" pane #:count count #:extend extend)))"#,
         &mut init_host,
     )
     .expect("define-command! must succeed");
@@ -1429,7 +1428,7 @@ fn script_wrapper_explicit_count_moves_buffer_lines() {
     );
 }
 
-/// `(call! "move-down" bid 0)` from inside a script command body moves by visual
+/// `(call! "move-down" pane #:count 0)` from inside a script command body moves by visual
 /// display line regardless of the *outer* dispatch's count: a script can ask for
 /// visual-display-line movement explicitly, not just by forwarding a bare keypress.
 #[test]
@@ -1441,7 +1440,7 @@ fn script_call_move_down_zero_count_moves_visual_display_line() {
     let mut init_host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
     host.eval_source(
         r#"(define-command! "script-vis" ""
-                 (lambda () (call! "move-down" (focused-pane) 0)))"#,
+                 (lambda () (call! "move-down" (focused-pane) #:count 0)))"#,
         &mut init_host,
     )
     .expect("define-command! must succeed");
@@ -1453,8 +1452,8 @@ fn script_call_move_down_zero_count_moves_visual_display_line() {
     assert_eq!(
         ed.current_view().primary().head().offset(),
         co(76),
-        "(call! \"move-down\" 0) must move one visual display line (char 76), not one \
-         buffer line (char 81)"
+        "(call! \"move-down\" pane #:count 0) must move one visual display line (char 76), \
+         not one buffer line (char 81)"
     );
 }
 

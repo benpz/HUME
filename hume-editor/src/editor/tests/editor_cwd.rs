@@ -18,7 +18,7 @@ pub(in crate::editor::tests) fn editor_in(dir: &Path) -> Editor {
 }
 
 pub(in crate::editor::tests) fn relative_display_path(ed: &mut Editor, tmp: &Path) -> String {
-    log_probe(ed, tmp, "(buffer-display-path bid #:relative (cwd))")
+    log_probe(ed, tmp, "(buffer-display-path pane #:relative (cwd))")
 }
 
 #[test]
@@ -65,6 +65,7 @@ fn a_lock_taken_through_a_dot_dot_path_is_released_by_its_plain_name() {
     std::fs::create_dir(tmp.path().join("sub")).unwrap();
     let mut ed = editor_in(tmp.path());
 
+    run(&mut ed, tmp.path(), "(import (hume install))");
     let out = log_probe(
         &mut ed,
         tmp.path(),
@@ -114,7 +115,7 @@ fn a_relative_base_is_taken_against_the_editor_cwd() {
     let shown = log_probe(
         &mut ed,
         tmp.path(),
-        r#"(buffer-display-path bid #:relative "sub")"#,
+        r#"(buffer-display-path pane #:relative "sub")"#,
     );
 
     assert_eq!(shown, "f.rs");
@@ -143,7 +144,7 @@ fn display_path_without_the_keyword_stays_absolute() {
     type_cmd(&mut ed, ":e f.rs");
     let display = ed.doc().display_path().expect("a file buffer").to_string();
 
-    let shown = log_probe(&mut ed, tmp.path(), "(buffer-display-path bid)");
+    let shown = log_probe(&mut ed, tmp.path(), "(buffer-display-path pane)");
 
     assert_eq!(shown, display);
     assert_ne!(shown, "f.rs");
@@ -157,7 +158,7 @@ fn relative_display_path_of_a_scratch_buffer_is_false() {
     let shown = log_probe(
         &mut ed,
         tmp.path(),
-        r#"(if (buffer-display-path bid #:relative (cwd)) "a path" "none")"#,
+        r#"(if (buffer-display-path pane #:relative (cwd)) "a path" "none")"#,
     );
 
     assert_eq!(shown, "none");

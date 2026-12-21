@@ -10,7 +10,7 @@ more than one module. A decision with one implementing site is documented at tha
 | Editor functions | `hume-scripting/src/scheme_host/libraries/editor/` (`lsp.rs`, `decorations.rs`, `edits.rs`) over `hume-scripting/src/procedures/` (`lsp.rs`, `lsp/`), JSON in `hume-scripting/src/json.rs` and `scheme_host/libraries/text.rs` |
 | The feature plugin | `runtime/plugins/core/lsp/` (`README.md`, `docs/`) |
 | Installing servers | `docs/LSP-INSTALL.md`, `runtime/plugins/core/lsp-install/` |
-| Plugin author's API | `user-manual/docs/reference/lsp-api.md`, `reference/plugin-api.md` |
+| Plugin author's API | `user-manual/docs/reference/lsp-api.md`, `reference/plugin-api.md` and `reference/plugin-api/` |
 | End-user setup, keys, settings | `user-manual/docs/lsp.md` |
 | The protocol and HUME's split, as concepts | `docs/learning/lsp.md` |
 
@@ -45,10 +45,12 @@ feeds. LSP is the widgets' first client, not their owner. The features are Schem
 
 ## Script boundary conventions
 
-- A **pane value** is a buffer paired with the pane it was observed through, or with none.
-  Two values compare and hash equal when both halves match; `(buffer-key pane)` narrows to
-  the buffer for per-buffer plugin state. A builtin that needs the pane itself raises when
-  the value carries none, is stale, or shows another buffer. It never guesses a pane.
+- A **buffer value** names a buffer, and a **pane value** a pane paired with the buffer it
+  showed when the value was made. Two pane values compare and hash equal when both halves
+  match; `(pane-buffer pane)` gives the buffer value for per-buffer plugin state. A builtin
+  that needs only the buffer takes either. One that acts through a pane refuses a buffer
+  value, and raises when the pane is closed or shows another buffer. It never guesses a
+  pane.
 - **Positions HUME builtins take and return are 0-based char offsets, char columns and
   lines**, crossing the host traits as plain `usize`. They are addressing units, never
   shown to a user: the shown column is a grapheme column.

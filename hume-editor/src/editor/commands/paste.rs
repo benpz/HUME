@@ -257,35 +257,24 @@ fn do_paste(
     plan_register_paste(state, focused, buf, replaced, values, lands)
 }
 
-/// The refusal for a register with nothing in it.
-fn empty_register(reg: char) -> CommandError {
-    CommandError::transient(format!("register '{reg}' is empty"))
-}
-
 /// Resolve values for a fresh paste against an explicit `"<reg>` prefix.
 /// An explicit register bypasses the smart-paste heuristic entirely.
 /// `Err` when there is nothing to paste: an empty register (the black-hole
 /// register and an empty kill ring included), or a system clipboard that
 /// could not be read with nothing in its in-memory mirror.
-fn resolve_explicit_register(
-    state: &mut EditorState,
-    reg: char,
-) -> Result<ResolvedPaste, CommandError> {
-    let values = match state.read_register(reg) {
+fn resolve_explicit_register(state: &mut EditorState, reg: char) -> Result<Pieces, CommandError> {
+    match state.read_register(reg) {
         (Some(values), warn) => {
             if let Some(w) = warn {
                 state.report(Severity::Warning, w);
             }
-            values
+            Ok(values)
         }
-        (None, Some(w)) => return Err(CommandError::warning(w)),
-        (None, None) => return Err(empty_register(reg)),
-    };
-    Ok(ResolvedPaste {
-        values,
-        bare: false,
-        recorded: None,
-    })
+        (None, Some(w)) => Err(CommandError::warning(w)),
+        (None, None) => Err(CommandError::transient(format!(
+            "register '{reg}' is empty"
+        ))),
+    }
 }
 
 /// During `.`, what the replayed paste pasted live, in place of its source:
@@ -312,46 +301,41 @@ fn resolve_replayed(
 /// `Err` when there is nothing to paste.
 fn resolve(
     state: &mut EditorState,
-    bare: fn(&mut EditorState) -> Result<ResolvedPaste, CommandError>,
+    bare: fn(&mut EditorState) -> Result<Pieces, CommandError>,
 ) -> Result<ResolvedPaste, CommandError> {
     let (register, typed) = state.take_command_register_at_dot();
     if let Some(replayed) = resolve_replayed(state, typed) {
         return replayed;
     }
-    match register {
+    let values = match register {
         None => bare(state),
         Some(reg) => resolve_explicit_register(state, reg),
-    }
+    }?;
+    Ok(ResolvedPaste {
+        values,
+        bare: register.is_none(),
+        recorded: None,
+    })
 }
 
 /// Bare `paste-*` resolution: the kill-ring head. The clipboard is not taken
 /// in.
-fn resolve_plain_bare(state: &mut EditorState) -> Result<ResolvedPaste, CommandError> {
-    let values = state
+fn resolve_plain_bare(state: &mut EditorState) -> Result<Pieces, CommandError> {
+    state
         .kill_ring
         .head()
         .cloned()
-        .ok_or_else(|| CommandError::transient("kill ring is empty"))?;
-    Ok(ResolvedPaste {
-        values,
-        bare: true,
-        recorded: None,
-    })
+        .ok_or_else(|| CommandError::transient("kill ring is empty"))
 }
 
 /// Bare `smart-paste-*` resolution: the kill-ring head, after taking in a
 /// clipboard HUME has not seen. With nothing on the ring, the refusal gives
 /// the clipboard's own warning when it could not be read.
-fn resolve_smart_bare(state: &mut EditorState) -> Result<ResolvedPaste, CommandError> {
+fn resolve_smart_bare(state: &mut EditorState) -> Result<Pieces, CommandError> {
     let warn = state.take_in_clipboard(TakeIn::Paste);
-    let values = state.kill_ring.head().cloned().ok_or_else(|| match warn {
+    state.kill_ring.head().cloned().ok_or_else(|| match warn {
         Some(w) => CommandError::warning(w),
         None => CommandError::transient("nothing to paste"),
-    })?;
-    Ok(ResolvedPaste {
-        values,
-        bare: true,
-        recorded: None,
     })
 }
 

@@ -128,10 +128,7 @@ fn declare_plugin_raises_for_a_command_an_eager_plugin_defined() {
     );
     // Must not register a Lazy stub for the conflicting eager command name.
     assert!(
-        editor_host
-            .commands()
-            .lazy_command_owner("my-eager-cmd")
-            .is_none(),
+        lazy_stub_owner(editor_host.commands(), "my-eager-cmd").is_none(),
         "must not claim a Lazy stub for the conflicting eager command name"
     );
 }
@@ -163,7 +160,7 @@ fn declare_plugin_typed_collision_raises_and_claims_nothing() {
         "got: {err}"
     );
     assert_eq!(
-        editor_host.commands().lazy_command_owner("fresh-typed"),
+        lazy_stub_owner(editor_host.commands(), "fresh-typed"),
         None,
         "a name listed before the collision must not be claimed"
     );
@@ -219,10 +216,10 @@ fn declaring_an_entry_twice_raises() {
         .expect_err("the second declaration of the entry");
     assert!(err.contains("'user/tp' is declared twice"), "got: {err}");
     assert_eq!(
-        editor_host.commands().lazy_command_owner("tp-cmd"),
+        lazy_stub_owner(editor_host.commands(), "tp-cmd"),
         Some(main_entry("user/tp"))
     );
-    assert_eq!(editor_host.commands().lazy_command_owner("tp-other"), None);
+    assert_eq!(lazy_stub_owner(editor_host.commands(), "tp-other"), None);
 }
 
 /// A plugin that is not installed has no entry to activate, but declaring
@@ -379,7 +376,7 @@ fn load_plugin_evaluates_manifest_scm() {
         "manifest's own declare-plugin! must register the plugin as Declared"
     );
     assert_eq!(
-        editor_host.commands().lazy_command_owner("mf-cmd"),
+        lazy_stub_owner(editor_host.commands(), "mf-cmd"),
         Some(id),
         "manifest's #:commands entry must be recorded as a Lazy stub"
     );

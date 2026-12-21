@@ -16,7 +16,7 @@
 
 use hume_core::{
     BufferId, BufferOptionWrite, ConfigOrigin, HostToken, OnUnsaved, OptionInput, OptionValue,
-    PaneHandle,
+    PaneRef,
 };
 use hume_editing::text::BufferText;
 use hume_platform::path::AbsolutePath;
@@ -36,7 +36,10 @@ use crate::host::{
     TrackedHold, WorkspaceHost, WorkspaceReads, WorkspaceWrites, check_lazy_claim,
 };
 use crate::procedures::lsp::LSP_NOTIFICATION_EVENT;
-use crate::types::{GrammarReg, ScriptCmdDef, ScriptFnDef, ScriptTypedCmdDef};
+use crate::testing::test_support::default_pane;
+use crate::types::{
+    GrammarReg, LeadingParams, ScriptCmdBody, ScriptCmdDef, ScriptFnDef, ScriptTypedCmdDef,
+};
 
 /// Event names `NullHost` reports as known: the names scripting-crate unit
 /// tests actually register (`on-buffer-open`, `on-buffer-save`,
@@ -136,16 +139,16 @@ impl BufferReads for NullHost {
     fn buffer_ids(&self) -> Vec<BufferId> {
         vec![]
     }
-    fn panes(&self) -> Vec<PaneHandle> {
+    fn panes(&self) -> Vec<PaneRef> {
         vec![]
     }
-    fn focused_pane(&self) -> PaneHandle {
-        PaneHandle::buffer_only(BufferId::default())
+    fn focused_pane(&self) -> PaneRef {
+        default_pane()
     }
-    fn buffer_panes(&self, id: BufferId, _tabs: crate::host::TabScope) -> Vec<PaneHandle> {
-        vec![PaneHandle::buffer_only(id)]
+    fn buffer_panes(&self, id: BufferId, _tabs: crate::host::TabScope) -> Vec<PaneRef> {
+        vec![PaneRef::new(id, hume_core::PaneId::default())]
     }
-    fn pane_live(&self, _pane: PaneHandle) -> bool {
+    fn pane_live(&self, _pane: PaneRef) -> bool {
         false
     }
     fn buffer_exists(&self, _id: BufferId) -> bool {
@@ -207,7 +210,7 @@ impl BufferWrites for NullHost {
         &mut self,
         _pane: ShownHandle,
         _target: BufferId,
-    ) -> Result<PaneHandle, String> {
+    ) -> Result<PaneRef, String> {
         Err("NullHost: switch_to_buffer not available".into())
     }
     fn read_only_buffer(&mut self, _name: &str, _text: &str) -> Result<BufferId, String> {
@@ -218,10 +221,10 @@ impl BufferWrites for NullHost {
         _pane: FocusedHandle,
         _target: BufferId,
         _split: PaneSplit,
-    ) -> Result<Option<PaneHandle>, String> {
+    ) -> Result<Option<PaneRef>, String> {
         Err("NullHost: split_pane not available".into())
     }
-    fn open_tab(&mut self, _target: BufferId) -> Result<PaneHandle, String> {
+    fn open_tab(&mut self, _target: BufferId) -> Result<PaneRef, String> {
         Err("NullHost: open_tab not available".into())
     }
     fn focus_pane(&mut self, _pane: ShownHandle) -> Result<(), String> {
@@ -314,9 +317,6 @@ impl CommandReads for NullHost {
     fn command_holder(&self, _name: &str) -> Option<CommandHolder> {
         None
     }
-    fn lazy_command_owner(&self, _name: &str) -> Option<EntryId> {
-        None
-    }
 }
 
 impl CommandWrites for NullHost {
@@ -359,7 +359,7 @@ impl CommandDispatch for NullHost {
     fn run_command_sync(
         &mut self,
         _name: &str,
-        _pane: PaneHandle,
+        _pane: PaneRef,
         _call: crate::host::NativeCall,
     ) -> Result<bool, String> {
         Err("stub host has no native command registry".into())
@@ -379,13 +379,13 @@ impl DispatchGroup for NullHost {
 }
 
 impl CursorHost for NullHost {
-    fn buffer_cursor_line(&self, _pane: ShownHandle) -> Result<ContentLine, String> {
-        Err("NullHost: buffer_cursor_line not available".into())
+    fn pane_cursor_line(&self, _pane: ShownHandle) -> Result<ContentLine, String> {
+        Err("NullHost: pane_cursor_line not available".into())
     }
-    fn buffer_selections(&self, _pane: ShownHandle) -> Result<Vec<SelectionInfo>, String> {
-        Err("NullHost: buffer_selections not available".into())
+    fn pane_selections(&self, _pane: ShownHandle) -> Result<Vec<SelectionInfo>, String> {
+        Err("NullHost: pane_selections not available".into())
     }
-    fn symbol_under_cursor(&self, _pane: ShownHandle) -> Result<String, String> {
+    fn symbol_under_cursor(&self, _pane: ShownHandle) -> Result<Option<String>, String> {
         Err("NullHost: symbol_under_cursor not available".into())
     }
     fn selections_linewise(&self, _pane: ShownHandle) -> Result<bool, String> {
@@ -501,7 +501,7 @@ pub(crate) struct CommandStoreHost {
     /// Every script function registered, in order, as it was handed over.
     pub(crate) registered_functions: Vec<ScriptFnDef>,
     /// Every native command run, in order: its name, its pane and the call.
-    pub(crate) native_calls: Vec<(String, PaneHandle, crate::host::NativeCall)>,
+    pub(crate) native_calls: Vec<(String, PaneRef, crate::host::NativeCall)>,
     /// The inline-output frames open now.
     frames: usize,
     /// The commands armed, in order.
@@ -589,10 +589,23 @@ impl CommandStoreHost {
     }
 
     /// Seeds a defined command directly, for a test that needs one owned by
-    /// a plugin without evaluating that plugin.
+    /// a plugin without evaluating that plugin. A mappable one is registered
+    /// as a command passed none of pane, count and extend.
     pub(crate) fn define(&mut self, name: &str, proc: CommandProc) {
-        self.register_defined(name, proc)
-            .expect("CommandStoreHost::define: name already defined");
+        let defined = match proc {
+            CommandProc::Mappable(proc) => self.register_command(ScriptCmdDef {
+                name: name.to_owned(),
+                doc: String::new(),
+                body: ScriptCmdBody {
+                    params: LeadingParams::for_test(0),
+                    inline_output: false,
+                    repeatable: false,
+                    proc,
+                },
+            }),
+            proc => self.register_defined(name, proc),
+        };
+        defined.expect("CommandStoreHost::define: name already defined");
     }
 
     /// The proc stored for `name`, for a test that calls it through a
@@ -619,9 +632,13 @@ impl CommandReads for CommandStoreHost {
     fn call_target(&self, name: &str) -> Result<CallTarget, String> {
         match self.command_holder(name) {
             Some(CommandHolder::Native) => Ok(CallTarget::Native),
-            Some(CommandHolder::Defined(
-                CommandProc::Mappable(proc) | CommandProc::Function(proc),
-            )) => Ok(CallTarget::Script(proc)),
+            Some(CommandHolder::Defined(CommandProc::Mappable(proc))) => {
+                let params = crate::testing::registered_params(&self.registered, name);
+                Ok(CallTarget::Command { proc, params })
+            }
+            Some(CommandHolder::Defined(CommandProc::Function(proc))) => {
+                Ok(CallTarget::Function(proc))
+            }
             Some(CommandHolder::Lazy {
                 entry,
                 kind: CommandKind::Mappable | CommandKind::Function,
@@ -647,11 +664,6 @@ impl CommandReads for CommandStoreHost {
                 entry: entry.clone(),
                 kind: *kind,
             })
-    }
-    fn lazy_command_owner(&self, name: &str) -> Option<EntryId> {
-        self.lazy
-            .get(fold(name).as_ref())
-            .map(|(entry, _)| entry.clone())
     }
 }
 
@@ -704,7 +716,7 @@ impl CommandDispatch for CommandStoreHost {
     fn run_command_sync(
         &mut self,
         name: &str,
-        pane: PaneHandle,
+        pane: PaneRef,
         call: crate::host::NativeCall,
     ) -> Result<bool, String> {
         self.native_calls.push((name.to_owned(), pane, call));
@@ -770,10 +782,7 @@ impl LspRegistryReads for EmptyLspHost {
     fn lsp_method_feature(&self, _method: &str) -> Option<hume_core::LspFeature> {
         None
     }
-    fn lsp_server_claim(
-        &self,
-        _name: &hume_core::ServerName,
-    ) -> hume_core::Claim<hume_core::ServerRegistrationTie> {
+    fn lsp_server_claim(&self, _name: &hume_core::ServerName) -> hume_core::Claim {
         hume_core::Claim::default()
     }
     fn new_supersede_key(&mut self) -> crate::host::SupersedeKey {

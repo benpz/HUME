@@ -1,5 +1,6 @@
 use hume::testing::MockHost;
 use hume_platform::dirs::Dirs;
+use hume_scripting::testing::lazy_stub_owner;
 use hume_scripting::*;
 
 fn host_with_data_dir(data: std::path::PathBuf) -> SchemeHost {
@@ -94,8 +95,6 @@ fn lazy_load_stays_declared_body_not_evaluated() {
 /// the host's `Lazy` stub for "my-cmd" maps to the plugin, body not evaluated.
 #[test]
 fn on_command_trigger_populates_registry_body_not_evaluated() {
-    use hume_scripting::host::CommandReads;
-
     let (dir, init_path) = plugin_fixture(
         r#"(declare-plugin! "user/tp" #:commands '("my-cmd"))"#,
         r#"(define-command! "tp-cmd" "doc" (lambda () (+ 1 0)))"#,
@@ -117,7 +116,7 @@ fn on_command_trigger_populates_registry_body_not_evaluated() {
         h.plugin_status(&id)
     );
     assert_eq!(
-        mock.lazy_command_owner("my-cmd"),
+        lazy_stub_owner(&mock, "my-cmd"),
         Some(id.clone()),
         "the host's Lazy stub for my-cmd must map to the plugin"
     );
@@ -221,8 +220,6 @@ fn eager_plugin_body_error_is_contained() {
 /// activation entry is registered.
 #[test]
 fn declare_collision_with_builtin_raises_and_claims_nothing() {
-    use hume_scripting::host::CommandReads;
-
     let (dir, init_path) = plugin_fixture(
         r#"(declare-plugin! "user/tp" #:commands '("my-cmd" "move-right"))"#,
         r#"(define-command! "tp-cmd" "doc" (lambda () (+ 1 0)))"#,
@@ -240,7 +237,7 @@ fn declare_collision_with_builtin_raises_and_claims_nothing() {
         "got: {err:?}"
     );
     assert!(
-        mock.lazy_command_owner("my-cmd").is_none(),
+        lazy_stub_owner(&mock, "my-cmd").is_none(),
         "a name listed ahead of the collision must not be claimed"
     );
     let id = attribution::EntryId::main(attribution::PluginId::User {
@@ -271,7 +268,7 @@ fn declare_collision_with_builtin_raises_and_claims_nothing() {
         "non-colliding activation entry must not log any Error"
     );
     assert!(
-        mock2.lazy_command_owner("not-a-builtin").is_some(),
+        lazy_stub_owner(&mock2, "not-a-builtin").is_some(),
         "non-colliding activation entry must appear as a Lazy stub"
     );
 }
@@ -282,14 +279,15 @@ fn declare_collision_with_builtin_raises_and_claims_nothing() {
 // `CommandRegistry` collision detection (a real `Editor` + `EditorHostImpl`),
 // which `MockHost` (this file's host) does not reimplement.
 
-/// What `(command-plugin name)` returns.
-fn command_plugin(h: &mut SchemeHost, mock: &mut MockHost, name: &str) -> String {
+/// What `(command-plugin name)` returns: `None` for `#f`.
+fn command_plugin(h: &mut SchemeHost, mock: &mut MockHost, name: &str) -> Option<String> {
     match h
         .eval_source_for_value(&format!(r#"(command-plugin "{name}")"#), mock)
         .map(|value| h.read_for_test(&value))
     {
-        Ok(ScriptValue::String(s)) => s,
-        other => panic!("command-plugin {name} must return a string: {other:?}"),
+        Ok(ScriptValue::String(s)) => Some(s),
+        Ok(ScriptValue::Bool(false)) => None,
+        other => panic!("command-plugin {name} must return a string or #f: {other:?}"),
     }
 }
 
@@ -307,7 +305,10 @@ fn command_plugin_names_lazy_stub_owner_before_activation() {
     h.eval_init(&init_path, 10_000, &mut mock)
         .expect("init must succeed");
 
-    assert_eq!(command_plugin(&mut h, &mut mock, "bar"), "user/tp");
+    assert_eq!(
+        command_plugin(&mut h, &mut mock, "bar").as_deref(),
+        Some("user/tp")
+    );
 }
 
 /// A declared command the plugin body never defines stops existing once the
@@ -330,16 +331,17 @@ fn command_plugin_forgets_undefined_stub_after_activation() {
     h.activate_plugin_inline(&id, 10_000, &mut mock)
         .expect("activate_plugin_inline must succeed");
 
-    assert_eq!(command_plugin(&mut h, &mut mock, "bar"), "user/tp");
-    assert_eq!(command_plugin(&mut h, &mut mock, "baz"), "hume");
+    assert_eq!(
+        command_plugin(&mut h, &mut mock, "bar").as_deref(),
+        Some("user/tp")
+    );
+    assert_eq!(command_plugin(&mut h, &mut mock, "baz"), None);
 }
 
 /// `activate_plugin` drops the plugin's `Lazy` stub after the plugin body is
 /// evaluated successfully.
 #[test]
 fn activate_plugin_drops_command_trigger_on_loaded() {
-    use hume_scripting::host::CommandReads;
-
     let (dir, init_path) = plugin_fixture(
         r#"(declare-plugin! "user/tp" #:commands '("my-cmd"))"#,
         r#"(define-command! "tp-cmd" "doc" (lambda () (+ 1 0)))"#,
@@ -352,7 +354,7 @@ fn activate_plugin_drops_command_trigger_on_loaded() {
 
     // Lazy stub is present before activation.
     assert!(
-        mock.lazy_command_owner("my-cmd").is_some(),
+        lazy_stub_owner(&mock, "my-cmd").is_some(),
         "Lazy stub must be present before activation"
     );
 
@@ -365,7 +367,7 @@ fn activate_plugin_drops_command_trigger_on_loaded() {
 
     // Lazy stub is removed after activation.
     assert!(
-        mock.lazy_command_owner("my-cmd").is_none(),
+        lazy_stub_owner(&mock, "my-cmd").is_none(),
         "Lazy stub must be removed after activation"
     );
 }
@@ -443,8 +445,6 @@ fn activate_plugin_drops_language_activation_on_loaded() {
 /// config, so no activation runs and nothing is logged.
 #[test]
 fn declare_then_load_keeps_the_plugin_lazy() {
-    use hume_scripting::host::CommandReads;
-
     let (dir, init_path) = plugin_fixture(
         "(declare-plugin! \"user/tp\" #:commands '(\"my-cmd\"))\n(load-plugin! \"user/tp\")",
         r#"(define-command! "tp-cmd" "doc" (lambda () (+ 1 0)))"#,
@@ -466,7 +466,7 @@ fn declare_then_load_keeps_the_plugin_lazy() {
         h.plugin_status(&id)
     );
     assert_eq!(
-        mock.lazy_command_owner("my-cmd"),
+        lazy_stub_owner(&mock, "my-cmd"),
         Some(id),
         "the declared Lazy stub must stay in place"
     );
@@ -486,8 +486,6 @@ fn declare_then_load_keeps_the_plugin_lazy() {
 /// plugin `Loaded` with no stub for its commands.
 #[test]
 fn load_then_declare_raises() {
-    use hume_scripting::host::CommandReads;
-
     let (dir, init_path) = plugin_fixture(
         "(load-plugin! \"user/tp\")\n(declare-plugin! \"user/tp\" #:commands '(\"my-cmd\"))",
         r#"(define-command! "tp-cmd" "doc" (lambda () (+ 1 0)))"#,
@@ -515,7 +513,7 @@ fn load_then_declare_raises() {
         h.plugin_status(&id)
     );
     assert!(
-        mock.lazy_command_owner("my-cmd").is_none(),
+        lazy_stub_owner(&mock, "my-cmd").is_none(),
         "my-cmd must not be registered as a Lazy stub"
     );
 }
@@ -525,8 +523,6 @@ fn load_then_declare_raises() {
 /// declare raises.
 #[test]
 fn load_then_declare_on_lazy_plugin_raises() {
-    use hume_scripting::host::CommandReads;
-
     let (dir, init_path) = plugin_fixture(
         "(load-plugin! \"user/tp\")\n(declare-plugin! \"user/tp\" #:commands '(\"my-cmd\"))",
         r#"(define-command! "tp-cmd" "doc" (lambda () (+ 1 0)))"#,
@@ -553,7 +549,7 @@ fn load_then_declare_on_lazy_plugin_raises() {
         "got: {err:?}"
     );
     assert!(
-        mock.lazy_command_owner("my-cmd").is_none(),
+        lazy_stub_owner(&mock, "my-cmd").is_none(),
         "my-cmd must not be registered as a Lazy stub"
     );
 }

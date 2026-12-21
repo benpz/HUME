@@ -78,12 +78,12 @@
                    (hashmap-ref words 'new))))))
 
 ;;; Two setter calls, not one — see docs/rendering.md.
-(define (git-diff/render-inline! pane source hunks)
+(define (git-diff/render-inline! buffer source hunks)
   (let* ([results (map git-diff/hunk-inline-data hunks)]
          [virtual-lines (append-map car results)]
          [spans (append-map cdr results)])
-    (set-virtual-lines! pane source virtual-lines)
-    (set-extra-highlights! pane source spans)))
+    (set-virtual-lines! buffer source virtual-lines)
+    (set-extra-highlights! buffer source spans)))
 
 ;; ── Line background tint ─────────────────────────────────────────────────────
 
@@ -93,10 +93,10 @@
       (list (hash 'line (hashmap-ref hunk 'new-start-line) 'end-line (hashmap-ref hunk 'new-end-line)
                   'scope (if (git-diff/pure-addition? hunk) "diff.plus.line" "diff.delta.line")))))
 
-(define (git-diff/render-line-bgs! pane source hunks)
-  (set-line-backgrounds! pane source (append-map git-diff/hunk->line-bgs hunks)))
+(define (git-diff/render-line-bgs! buffer source hunks)
+  (set-line-backgrounds! buffer source (append-map git-diff/hunk->line-bgs hunks)))
 
 ;;; Inline rendering under `source`; the one entry point for any plugin's hunks — see docs/rendering.md.
-(define (git-diff/render-diff! pane source hunks)
-  (git-diff/render-inline! pane source hunks)
-  (git-diff/render-line-bgs! pane source hunks))
+(define (git-diff/render-diff! buffer source hunks)
+  (git-diff/render-inline! buffer source hunks)
+  (git-diff/render-line-bgs! buffer source hunks))

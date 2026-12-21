@@ -2,7 +2,7 @@
 
 ## Shipping a manifest
 
-A plugin that ships a `manifest.scm` next to its main file is lazy. The manifest declares the entry points that wake the plugin, and a user's `(load-plugin! "username/repo-name")` registers them.
+A plugin that ships a `manifest.scm` next to its main file is lazy. The manifest declares the triggers that wake the plugin, and a user's `(load-plugin! "username/repo-name")` registers them.
 
 ```scheme
 ; manifest.scm
@@ -10,20 +10,40 @@ A plugin that ships a `manifest.scm` next to its main file is lazy. The manifest
   #:commands '("my-plugin/command" "my-plugin/other-command"))
 ```
 
-List the [script functions](commands.md#sharing-functions) your plugin shares under `#:functions`, so the first `call!` of one loads the plugin.
+`declare-plugin!` takes one keyword for each kind of trigger, and at least one of them:
+
+| Keyword | Trigger |
+|---------|---------|
+| `#:commands` | A key or a `call!` runs one of the listed editor commands |
+| `#:typed-commands` | One of the listed typed commands is run at the `:` prompt, or its argument is completed with `Tab` |
+| `#:functions` | A `call!` runs one of the listed [script functions](commands.md#sharing-functions) |
+| `#:events` | One of the listed hooks fires (see [How plugins are loaded](../plugins.md#how-plugins-are-loaded)) |
+| `#:languages` | A buffer's language is set to one of the listed languages |
+| `#:text-formatters` | A popup shows text of one of the listed languages, which the plugin [formats](../reference/plugin-api/ui.md#formatting-popup-text) |
+
+A name the manifest lists works before the plugin has loaded: the first use loads the plugin, then runs the command or function.
 
 A plugin with no `manifest.scm` loads eagerly. A user who wants different triggers declares them before their `load-plugin!` line (see [Choosing your own triggers](../plugins.md#choosing-your-own-triggers)), and their list replaces the manifest's instead of merging with it.
 
+Two notes on `#:events`:
+
+- A plugin that registers its own language server can't wake on `on-lsp-attach`, since nothing attaches to that server before the plugin has loaded.
+- Waking on `on-text-changed` loads the plugin on the first edit in any buffer, not only one it cares about.
+
+Keep `manifest.scm` to the `declare-plugin!` calls.
+
+### Limiting a plugin to some languages
+
 `#:languages` also decides where the plugin works once loaded:
 
-- Its hooks skip every buffer of another language (see [Hooks](hooks.md)).
+- Its hooks skip every buffer of another language (see [Plugins limited to some languages](hooks.md#plugins-limited-to-some-languages)).
 - Its `'buffer` completion sources are not called there.
 - `(buffers)` and `(panes)` leave those buffers out.
 - Its commands run in any buffer.
 
 A user who declares their own languages changes both when the plugin loads and where it works.
 
-Setting a buffer to one of those languages loads the plugin before any hook about that buffer could. So next to `#:languages`, the `#:events` list takes only the hooks about no buffer listed under [Hooks](hooks.md). Any other raises an error, unless the languages include `"*"`.
+Setting a buffer to one of those languages loads the plugin before any hook about that buffer could. So next to `#:languages`, the `#:events` list takes only the hooks about no buffer listed under [Plugins limited to some languages](hooks.md#plugins-limited-to-some-languages). Any other raises an error, unless the languages include `"*"`.
 
 If your plugin reacts to a language but can't predict which ones a user cares about, `#:languages '("*")` matches any buffer with a detected language, and limits nothing once the plugin is loaded:
 
@@ -34,13 +54,9 @@ If your plugin reacts to a language but can't predict which ones a user cares ab
   #:commands '("my-plugin/command"))
 ```
 
-`#:events` wakes a plugin on a hook (see [How plugins are loaded](../plugins.md#how-plugins-are-loaded)). A plugin that registers its own language server can't wake on `on-lsp-attach`, since nothing attaches to that server before the plugin has loaded. Waking on `on-text-changed` loads the plugin on the first edit in any buffer, not only one it cares about.
-
-Keep `manifest.scm` to the `declare-plugin!` calls.
-
 ## Splitting a plugin into entries
 
-A plugin can load in pieces. Give `declare-plugin!` an `#:entry` naming another `.scm` file in the plugin's directory, with its own activation entries, and that file loads only when one of them fires. A declaration without `#:entry`, or with `#:entry "plugin.scm"`, is for the main file, `plugin.scm`.
+A plugin can load in pieces. Give `declare-plugin!` an `#:entry` naming another `.scm` file in the plugin's directory, with its own triggers, and that file loads only when one of them fires. A declaration without `#:entry`, or with `#:entry "plugin.scm"`, is for the main file, `plugin.scm`.
 
 Spell every `#:entry` as the file is named on disk, letter case included. HUME compares the name as written, so `"Commands.scm"` for a file named `commands.scm` fails on every system, and a declaration naming a file the installed plugin doesn't have raises an error.
 
@@ -61,7 +77,7 @@ The user's `#:config` belongs to the plugin as a whole, and `(plugin-config)` re
 
 ## Configuring a plugin
 
-Configuration comes only from the user's `load-plugin!`, as `#:config`: a manifest or `declare-plugin!` takes none. `(plugin-config)` returns that hashmap, with symbol keys such as `'disable-binding`, or an empty one if nothing was passed. It works in your plugin's code: its body, and every command, hook and callback it defines ([Plugin lifecycle](../reference/plugin-api.md#plugin-lifecycle)).
+Configuration comes only from the user's `load-plugin!`, as `#:config`: a manifest or `declare-plugin!` takes none. `(plugin-config)` returns that hashmap, with symbol keys such as `'disable-binding`, or an empty one if nothing was passed. It works in your plugin's code: its body, and every command, hook and callback it defines ([Plugin lifecycle](../reference/plugin-api/plugins.md#plugin-lifecycle)).
 
 Read it with `core:stdlib`'s config helpers rather than raw `hashmap-contains?` and `hashmap-ref`. They default a missing key, and raise an error naming your plugin and the offending key if the value has the wrong type:
 
@@ -91,4 +107,4 @@ This check fails at load time (startup or `:reload-config`) and names what's mis
 
 `(declared-plugins)` includes a plugin that is named but not installed, which `:plugin-status` shows as `absent`. A dependency declared with a narrower list than its own manifest may not provide the command you call, and the `call!` then raises the same way.
 
-Don't check `(loaded-plugins)` for this: it lists a plugin only once its `plugin.scm` has loaded, so a dependency with a manifest is missing from it until something wakes it ([Plugin lifecycle](../reference/plugin-api.md#plugin-lifecycle)).
+Don't check `(loaded-plugins)` for this: it lists a plugin only once its `plugin.scm` has loaded, so a dependency with a manifest is missing from it until something wakes it ([Plugin lifecycle](../reference/plugin-api/plugins.md#plugin-lifecycle)).

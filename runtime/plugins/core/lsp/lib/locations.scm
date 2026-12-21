@@ -33,7 +33,7 @@
               'spans (list (hash 'start-char 0 'end-char (string-length text)
                                  'scope "markup.italic"))))))
 
-;; `counts` and `lines` are keyed by `buffer-key`; `lsp/set-places!` fills them.
+;; `counts` and `lines` are keyed by buffer; `lsp/set-places!` fills them.
 (define-record-type <lsp/locations-session>
   (lsp/locations-session drawer tracked pane method shape not-found seq counts lines stale)
   lsp/locations-session?
@@ -67,10 +67,10 @@
     ((and lsp/*locations* (equal? (lsp/locations-session-drawer lsp/*locations*) drawer))
      (lsp/end-locations-session!))))
 
-;; Makes `session` list `places`, with each buffer's line count and row lines by `buffer-key`.
+;; Makes `session` list `places`, with each buffer's line count and row lines by buffer.
 (define (lsp/set-places! session pane places)
   (let loop ((places places)
-             (counts (hash (buffer-key pane) (buffer-line-count pane)))
+             (counts (hash (pane-buffer pane) (buffer-line-count pane)))
              (lines (hash)))
     (if (null? places)
         (begin
@@ -79,13 +79,12 @@
           (set-lsp/locations-session-stale! session #f))
         (let ((buffer (hashmap-ref (car places) 'buffer)))
           (if buffer
-              (let ((key (buffer-key buffer)))
-                (loop (cdr places)
-                      (if (hashmap-contains? counts key)
-                          counts
-                          (hashmap-set counts key (buffer-line-count buffer)))
-                      (hashmap-set lines key (cons (hashmap-ref (car places) 'line)
-                                                   (or (hashmap-ref/default lines key #f) '())))))
+              (loop (cdr places)
+                    (if (hashmap-contains? counts buffer)
+                        counts
+                        (hashmap-set counts buffer (buffer-line-count buffer)))
+                    (hashmap-set lines buffer (cons (hashmap-ref (car places) 'line)
+                                                    (or (hashmap-ref/default lines buffer #f) '()))))
               (loop (cdr places) counts lines))))))
 
 ;; `tracked` is the request's position; `shape` maps position params to request params.
@@ -156,17 +155,16 @@
            (any (lambda (line) (and (<= start line) (or shifts (< line end)))) lines)))
        changes))
 
-(define (lsp/locations-text-changed pane changes)
+(define (lsp/locations-text-changed buffer changes)
   (when lsp/*locations*
     (let* ((session lsp/*locations*)
-           (counts (lsp/locations-session-counts session))
-           (key (buffer-key pane)))
-      (when (and (hashmap-contains? counts key)
+           (counts (lsp/locations-session-counts session)))
+      (when (and (hashmap-contains? counts buffer)
                  (or (lsp/locations-session-stale session)
                      (not changes)
-                     (not (= (buffer-line-count pane) (hashmap-ref counts key)))
+                     (not (= (buffer-line-count buffer) (hashmap-ref counts buffer)))
                      (lsp/hunks-move-rows?
-                       changes (or (hashmap-ref/default (lsp/locations-session-lines session) key #f) '()))))
+                       changes (or (hashmap-ref/default (lsp/locations-session-lines session) buffer #f) '()))))
         (set-lsp/locations-session-stale! session #t)
         (lsp/refresh-locations)))))
 

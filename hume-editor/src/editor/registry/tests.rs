@@ -480,7 +480,10 @@ fn lookups_ignore_case() {
     assert!(reg.get_mappable("MOVE-RIGHT").is_some());
     assert!(reg.contains("MOVE-RIGHT"));
     assert!(reg.other_kind_hint("MOVE-RIGHT").is_some());
-    assert_eq!(reg.lazy_owner("PROBE"), Some(&plugin));
+    assert!(matches!(
+        reg.holder("PROBE"),
+        Some(hume_scripting::host::CommandHolder::Lazy { entry, .. }) if entry == plugin
+    ));
 
     let before = reg.len();
     reg.register_typed(typed_cmd(
@@ -498,7 +501,10 @@ fn lookups_ignore_case() {
         reg.get_typed("probe").map(|tc| tc.name.as_ref()),
         Some("Probe")
     );
-    assert_eq!(reg.lazy_owner("probe"), None);
+    assert!(matches!(
+        reg.holder("probe"),
+        Some(hume_scripting::host::CommandHolder::Native)
+    ));
 }
 
 #[test]

@@ -59,7 +59,7 @@ fn apply_text_edits_gives_the_host_each_edit_with_the_encoding_of_its_server() {
     assert_eq!(
         editor.calls,
         [Call::ApplyTextEdits {
-            pane: editor.pane(),
+            target: editor.pane().into(),
             edits: vec![wire_text_edit(0, "a"), wire_text_edit(3, "b")],
             expect_generation: None,
         }]
@@ -216,7 +216,7 @@ fn apply_workspace_edit_gives_the_host_the_edit_and_its_encoding_and_answers_the
     assert_eq!(
         editor.calls,
         [Call::ApplyWorkspaceEdit {
-            pane: editor.pane(),
+            target: editor.pane().into(),
             edit,
             encoding: PositionEncoding::Utf16,
             expect_generation: None,
@@ -247,7 +247,7 @@ fn edit_text_gives_the_host_char_ranges_and_text() {
     assert_eq!(
         editor.calls,
         [Call::EditText {
-            pane: editor.pane(),
+            target: editor.pane().into(),
             edits: vec![
                 CharTextEdit {
                     start: 0,
@@ -387,11 +387,11 @@ fn goto_location_refuses_a_target_of_the_other_shape_and_a_value_that_is_no_loca
     for (loc, text) in [
         (
             "(hashmap (make-default-comparator) 'target (open-pane) 'char-offset 0 'line 1)",
-            "a pane target takes 'char-offset, not 'line",
+            "a buffer target takes 'char-offset, not 'line",
         ),
         (
             "(hashmap (make-default-comparator) 'target (open-pane) 'char-offset 0 'char-col 1)",
-            "a pane target takes 'char-offset, not 'char-col",
+            "a buffer target takes 'char-offset, not 'char-col",
         ),
         (
             "(hashmap (make-default-comparator) 'target \"a\" 'line 0 'char-col 0 'char-offset 1)",
@@ -399,7 +399,7 @@ fn goto_location_refuses_a_target_of_the_other_shape_and_a_value_that_is_no_loca
         ),
         (
             "(hashmap (make-default-comparator) 'target \"file:///x\" 'line 0 'char-col 0)",
-            "target must be a pane or a path, not the URI file:///x",
+            "target must be a buffer, a pane or a path, not the URI file:///x",
         ),
         (
             "(hashmap (make-default-comparator) 'target \"a\" 'line 0)",
@@ -448,7 +448,7 @@ fn goto_location_refuses_a_target_with_a_uri_scheme_and_takes_a_path_that_holds_
     ] {
         assert_eq!(
             refusal_on(&mut host, &mut editor, &goto(uri)),
-            format!("target must be a pane or a path, not the URI {uri}")
+            format!("target must be a buffer, a pane or a path, not the URI {uri}")
         );
     }
     assert!(editor.calls.is_empty());

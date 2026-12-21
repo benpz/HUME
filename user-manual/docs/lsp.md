@@ -12,11 +12,13 @@ Load `core:lsp` and `core:lsp-install` from your [`init.scm`](configuration.md) 
 (load-plugin! "core:lsp-install")  ; :lsp-install and friends; leave it out to manage servers yourself
 ```
 
+Then three steps get a language working:
+
+1. Open a file in that language.
+2. Run `:lsp-install`. It downloads a server for the language and starts it. See [Installing servers](#installing-servers).
+3. Use the keys under [Commands and keys](#commands-and-keys): `K` shows the docs of the symbol under the cursor, `g d` jumps to its definition, and `g n` to the next error or warning.
+
 Neither plugin loads at startup. Each loads the first time a buffer gets a language, or when you run one of its commands. To start `core:lsp` only for some languages, or only from some commands, see [Choosing your own triggers](plugins.md#choosing-your-own-triggers).
-
-A language uses the servers its [server list](#choosing-which-server-a-language-uses) names. Opening a file attaches every server on its language's list, starting each one once per project root.
-
-[`:lsp-install`](#installing-servers) installs a server, registers it and puts it on the list, so it is usually all you need. To manage a server yourself, [register it by hand](#registering-a-language-server) instead.
 
 ## Installing servers
 
@@ -111,7 +113,123 @@ For the last three, install the server yourself and [register it by hand](#regis
 
 **A server on your `$PATH` isn't the one HUME runs.** `:lsp-install` always runs the managed copy, even when the same command name is also on your `$PATH`. A note after installing says so. To run your `$PATH` copy instead, [register it by hand](#registering-a-language-server) under the same name.
 
+## Commands and keys
+
+| Key | Command | Effect |
+|-----|---------|--------|
+| `K` | `lsp/hover` | Show docs for the symbol under the cursor |
+| `g d` | `lsp/goto-definition` | Jump to the symbol's definition |
+| `g D` | `lsp/goto-declaration` | Jump to the symbol's declaration |
+| `g y` | `lsp/goto-type-definition` | Jump to the definition of the symbol's type |
+| `g i` | `lsp/goto-implementation` | Jump to the symbol's implementation |
+| `z r` | `lsp/references` | List every reference to the symbol |
+| `G R` | `lsp/rename` | Rename the symbol under the cursor everywhere it's used |
+| `z a` | `lsp/code-actions` | Show fixes and refactors available at the cursor |
+| `z s` | `lsp/document-symbols` | Pick a symbol of this file (functions, types, and so on) and jump to it |
+| `z S` | `lsp/workspace-symbols` | Search the symbols of the whole project as you type and jump to one |
+| `g n` | `lsp/goto-next-diagnostic` | Jump to the next error or warning after the cursor (wraps) |
+| `g p` | `lsp/goto-prev-diagnostic` | Jump to the previous error or warning before the cursor (wraps) |
+| — | `:diagnostics` | List every diagnostic in the buffer, each with the tool that reported it |
+| — | `:format-source` | Format the whole buffer, or only the selected lines when every selection covers whole lines. A mix of whole-line and other selections formats nothing, with a message |
+| — | `lsp/format-source` | The same as `:format-source`, as an editor command you can bind to a key |
+| — | `:toggle-inlay-hints` | Show or hide inlay hints in the current buffer |
+| `Ctrl-Space` (Insert) | `completion-trigger` | Show completions at the cursor |
+
+Jumping to a definition, declaration, type, implementation or reference in another file opens that file as a buffer. `Ctrl-o` jumps back. A goto with more than one match opens a list to pick from instead of jumping, and `z r` always opens the list, even for a single hit.
+
+### The list drawer
+
+The goto and references list (the same one `:diagnostics` opens) is a drawer across the bottom of the screen:
+
+- `Down`/`Up` move one row, and `Ctrl-d`/`Ctrl-u` half the drawer's height.
+- `Enter` jumps to the highlighted row.
+- `Esc` closes it.
+- Every other key, including `j`/`k`, reaches the buffer underneath.
+
+The drawer stays open while you edit, so you can browse a long references list and edit without losing your place in either.
+
+The list follows your edits. HUME asks the language server again about the same symbol once you pause typing, and replaces the rows, when:
+
+- the number of lines changes in the file you asked from or in a file it lists;
+- an edit touches or moves a listed line.
+
+If nothing is found any more, the drawer closes with a message.
+
+A column from a file that is not open is the language server's own count, which can differ from HUME's when non-ASCII text comes before it on the line. The list gives the rows from files that are not open the `markup.italic` scope, so a theme can set them apart from the others.
+
+### Completion and hints
+
+Typing while a completion menu is open narrows it. In the menu:
+
+- `Tab` and `Down` move to the next entry, `Shift-Tab` and `Up` to the previous.
+- `Enter` accepts the highlighted one.
+- `Esc` dismisses the menu.
+
+Signature help pops up as you type an argument list for a function the server knows about, and inlay hints appear inline once enabled.
+
+### Diagnostics
+
+After `g n` or `g p` jumps, a popup shows the full diagnostic message. `Ctrl-u`/`Ctrl-d` scroll it, and any other key, paste or mouse action closes it.
+
+Each line with a problem also gets a short summary at its end. While you type in Insert mode, the underline and summary are hidden on the cursor's line, and return when you leave Insert mode or move to another line. Set `lsp-diagnostics-on-insert-line` to `#t` to keep them showing.
+
+A server that reports diagnostics only when asked is asked when the file opens, after its text changes, and when you save.
+
+## Settings
+
+The `lsp-*` options configure HUME's language-server support, shared by every plugin that talks to a language server. They are global options, described in [Global options](reference/settings.md#global-options), and you set them like any other:
+
+```scheme
+(set-option! "lsp-diagnostics-min-severity" "warning")
+```
+
+`core:lsp`'s own options are passed with `#:config` when you load it:
+
+```scheme
+(load-plugin! "core:lsp" #:config (hash 'inlay-hints #t 'format-max-ranges 32))
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `inlay-hints` | bool | `#f` | Show inferred types and parameter names inline, next to the code they describe, in every buffer. `:toggle-inlay-hints` turns them on or off for the current buffer |
+| `format-max-ranges` | integer ≥ 1 | `16` | Above this many separate ranges, `:format-source` formats nothing and says so |
+
+### Format on save
+
+Off by default. To format the whole buffer every time you save, before the file is written, add this to your `init.scm`:
+
+```scheme
+(register-hook! 'on-before-buffer-save
+  (lambda (buffer done) (call! "lsp/format-document" buffer done)))
+```
+
+The save waits for the language server's answer, and `:wa` also formats buffers that no pane is showing.
+
+If there is no server, or it fails or doesn't answer within `hook-before-save-timeout-ms` (see [Global options](reference/settings.md#global-options)), the buffer is saved as it is. An answer that arrives later still formats the buffer, leaving it modified.
+
+`lsp/format-document` also takes an optional third argument: a list of LSP ranges to format instead of the whole buffer, such as the `"ranges"` list [`lsp-linewise-ranges-params`](reference/lsp-api.md#positions) returns.
+
+## Managing servers
+
+Commands for a server that's already running. To install, browse the catalog, or remove a server from disk, see [Installing servers](#installing-servers).
+
+| Command | Effect |
+|---------|--------|
+| `:lsp-status` | Show every running server and its state, each buffer's servers, and the servers you stopped |
+| `:lsp-stop [name]` | Stop a server (default: every server on the focused buffer). With a name, every running copy of that server |
+| `:lsp-restart [name]` | Stop and restart a server, or start one that was stopped (default: every server on the focused buffer) |
+
+A server you stop with `:lsp-stop` stays stopped, even for new buffers and server-list changes, until `:lsp-restart`, `:reload-config` or a new `register-lsp-server!` of its name.
+
+A server stops by itself once no open buffer uses it: after you close its last buffer, or when a change to a server list or a buffer's language leaves it out. Opening a matching file starts it again. A server that crashed stays down for its buffers until you run `:lsp-restart`.
+
+A server's errors and warnings show in `:messages`. The rest of its output is logged at trace level, which `:messages` shows when `messages-min-severity` is `trace`.
+
+A plugin can also send a server requests of its own, such as a server extension `core:lsp` doesn't use. See [Sending a custom request](reference/lsp-api.md#sending-a-custom-request).
+
 ## Registering a language server
+
+A language uses the servers its [server list](#choosing-which-server-a-language-uses) names. Opening a file attaches every server on its language's list, starting each one once per project root. [`:lsp-install`](#installing-servers) installs a server, registers it and puts it on the list, so it is usually all you need.
 
 Register a server by hand when you don't install it with [`:lsp-install`](#installing-servers). That covers a locally built server, a version HUME's catalog doesn't carry, or a `$PATH` copy you want instead of a managed install.
 
@@ -190,117 +308,3 @@ Each language server has its own configuration options, named and shaped by its 
 `#:settings` is sent right after the server is ready, and HUME also answers from it when the server later asks for a piece of its configuration by name. A piece your hashmap doesn't have gets an empty answer. Some servers read only one of the two, so when your server's docs show a settings file, pass the same hashmap as both.
 
 Changing either and running `:reload-config` updates what HUME has stored. A running server keeps the configuration it started with until it restarts, and HUME says so once in the message log. Run `:lsp-restart` (or reinstall the server) to apply the change.
-
-## Commands and keys
-
-| Key | Command | Effect |
-|-----|---------|--------|
-| `K` | `lsp/hover` | Show docs for the symbol under the cursor |
-| `g d` | `lsp/goto-definition` | Jump to the symbol's definition |
-| `g D` | `lsp/goto-declaration` | Jump to the symbol's declaration |
-| `g y` | `lsp/goto-type-definition` | Jump to the definition of the symbol's type |
-| `g i` | `lsp/goto-implementation` | Jump to the symbol's implementation |
-| `z r` | `lsp/references` | List every reference to the symbol |
-| `G R` | `lsp/rename` | Rename the symbol under the cursor everywhere it's used |
-| `z a` | `lsp/code-actions` | Show fixes and refactors available at the cursor |
-| `z s` | `lsp/document-symbols` | Pick a symbol of this file (functions, types, and so on) and jump to it |
-| `z S` | `lsp/workspace-symbols` | Search the symbols of the whole project as you type and jump to one |
-| `g n` | `lsp/goto-next-diagnostic` | Jump to the next error or warning after the cursor (wraps) |
-| `g p` | `lsp/goto-prev-diagnostic` | Jump to the previous error or warning before the cursor (wraps) |
-| — | `:diagnostics` | List every diagnostic in the buffer, each with the tool that reported it |
-| — | `:format-source` | Format the selected lines if every selection spans whole lines, the whole buffer if none does, and nothing (with a message) if it's a mix of the two |
-| — | `lsp/format-source` | The same as `:format-source`, as an editor command you can bind to a key |
-| — | `:toggle-inlay-hints` | Show or hide inlay hints in the current buffer |
-| `Ctrl-Space` (Insert) | `completion-trigger` | Show completions at the cursor |
-
-Jumping to a definition, declaration, type, implementation or reference in another file opens that file as a buffer. `Ctrl-o` jumps back. A goto with more than one match opens a list to pick from instead of jumping, and `z r` always opens the list, even for a single hit.
-
-### The list drawer
-
-The goto and references list (the same one `:diagnostics` opens) is a drawer across the bottom of the screen:
-
-- `Down`/`Up` move one row, and `Ctrl-d`/`Ctrl-u` half the drawer's height.
-- `Enter` jumps to the highlighted row.
-- `Esc` closes it.
-- Every other key, including `j`/`k`, reaches the buffer underneath.
-
-The drawer stays open while you edit, so you can browse a long references list and edit without losing your place in either.
-
-The list follows your edits. HUME asks the language server again about the same symbol once you pause typing, and replaces the rows, when:
-
-- the number of lines changes in the file you asked from or in a file it lists;
-- an edit touches or moves a listed line.
-
-If nothing is found any more, the drawer closes with a message.
-
-A column from a file that is not open is the language server's own count, which can differ from HUME's when non-ASCII text comes before it on the line. The list gives the rows from files that are not open the `markup.italic` scope, so a theme can set them apart from the others.
-
-### Completion and hints
-
-Typing while a completion menu is open narrows it. In the menu:
-
-- `Tab` and `Down` move to the next entry, `Shift-Tab` and `Up` to the previous.
-- `Enter` accepts the highlighted one.
-- `Esc` dismisses the menu.
-
-Signature help pops up as you type an argument list for a function the server knows about, and inlay hints appear inline once enabled.
-
-### Diagnostics
-
-After `g n` or `g p` jumps, a popup shows the full diagnostic message. `Ctrl-u`/`Ctrl-d` scroll it, and any other key, paste or mouse action closes it.
-
-Each line with a problem also gets a short summary at its end. While you type in Insert mode, the underline and summary are hidden on the cursor's line, and return when you leave Insert mode or move to another line. Set `lsp-diagnostics-on-insert-line` to `#t` to keep them showing.
-
-A server that reports diagnostics only when asked is asked when the file opens, after its text changes, and when you save.
-
-## Settings
-
-The `lsp-*` options configure HUME's language-server support, shared by every plugin that talks to a language server. They are global options, described in [Global options](reference/settings.md#global-options), and you set them like any other:
-
-```scheme
-(set-option! "lsp-diagnostics-min-severity" "warning")
-```
-
-`core:lsp`'s own options are passed with `#:config` when you load it:
-
-```scheme
-(load-plugin! "core:lsp" #:config (hash 'inlay-hints #t 'format-max-ranges 32))
-```
-
-| Key | Type | Default | Description |
-|-----|------|---------|-------------|
-| `inlay-hints` | bool | `#f` | Show inferred types and parameter names inline, next to the code they describe, in every buffer. `:toggle-inlay-hints` turns them on or off for the current buffer |
-| `format-max-ranges` | integer ≥ 1 | `16` | Above this many separate ranges, `:format-source` formats nothing and says so |
-
-### Format on save
-
-Off by default. To format the whole buffer every time you save, before the file is written, add this to your `init.scm`:
-
-```scheme
-(register-hook! 'on-before-buffer-save
-  (lambda (pane done) (call! "lsp/format-document" pane done)))
-```
-
-The save waits for the language server's answer, and `:wa` also formats buffers that no pane is showing.
-
-If there is no server, or it fails or doesn't answer within `hook-before-save-timeout-ms` (see [Global options](reference/settings.md#global-options)), the buffer is saved as it is. An answer that arrives later still formats the buffer, leaving it modified.
-
-`lsp/format-document` also takes an optional third argument: a list of LSP ranges to format instead of the whole buffer, such as the `"ranges"` list [`lsp-linewise-ranges-params`](reference/lsp-api.md#positions) returns.
-
-## Managing servers
-
-Commands for a server that's already running. To install, browse the catalog, or remove a server from disk, see [Installing servers](#installing-servers).
-
-| Command | Effect |
-|---------|--------|
-| `:lsp-status` | Show every running server and its state, each buffer's servers, and the servers you stopped |
-| `:lsp-stop [name]` | Stop a server (default: every server on the focused buffer). With a name, every running copy of that server |
-| `:lsp-restart [name]` | Stop and restart a server, or start one that was stopped (default: every server on the focused buffer) |
-
-A server you stop with `:lsp-stop` stays stopped, even for new buffers and server-list changes, until `:lsp-restart`, `:reload-config` or a new `register-lsp-server!` of its name.
-
-A server stops by itself once no open buffer uses it: after you close its last buffer, or when a change to a server list or a buffer's language leaves it out. Opening a matching file starts it again. A server that crashed stays down for its buffers until you run `:lsp-restart`.
-
-A server's errors and warnings show in `:messages`. The rest of its output is logged at trace level, which `:messages` shows when `messages-min-severity` is `trace`.
-
-A plugin can also send a server requests of its own, such as a server extension `core:lsp` doesn't use. See [Sending a custom request](reference/lsp-api.md#sending-a-custom-request).

@@ -10,7 +10,7 @@
 
 use std::time::Duration;
 
-use hume_core::{BufferId, HostToken, PaneHandle, PaneId, Severity};
+use hume_core::{BufferId, HostToken, PaneId, PaneRef, Severity};
 use rustc_hash::FxHashSet;
 
 use super::Editor;
@@ -34,7 +34,7 @@ pub(super) enum AfterWrite {
     Nothing,
     /// `:wq`: quit through the pane, if it is still the focused pane and
     /// still shows the buffer.
-    Quit(PaneHandle),
+    Quit(PaneRef),
     /// `:wa`: the outcome is recorded in the batch.
     Batch(WriteBatchId),
 }

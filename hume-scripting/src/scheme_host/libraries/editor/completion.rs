@@ -165,11 +165,7 @@ fn completion_top(
 ) -> Result<Value, Error> {
     let n = decode::non_negative(arguments[0], "n")?;
     let items = completion::completion_top(ctx, n).map_err(raise)?;
-    let items: Vec<Value> = items
-        .iter()
-        .map(|item| convert::json_value(heap, item))
-        .collect();
-    Ok(heap.alloc_list(&items))
+    Ok(convert::script_value(heap, items))
 }
 
 /// `(completion-accept! idx)`: see [`completion::completion_accept`].
@@ -211,7 +207,7 @@ fn language_triggers(
     Ok(Value::Unspecified)
 }
 
-/// The native behind the two trigger setters of an attachment: `(f pane
+/// The native behind the two trigger setters of an attachment: `(f buffer
 /// source server feature chars)`, queued for `listener`'s kind. See
 /// [`completion::set_triggers`].
 fn attachment_triggers(
@@ -220,9 +216,9 @@ fn attachment_triggers(
     arguments: &[Value],
     listener: fn(Arc<str>) -> TriggerListener,
 ) -> Result<Value, Error> {
-    let pane = decode::pane(heap, arguments[0], "pane")?;
+    let buffer = decode::buffer(heap, arguments[0], "buffer")?;
     let source = decode::source_name(heap, arguments[1], "source")?;
-    let buffer = decode::live_buffer_of(ctx, pane, "pane")?;
+    let buffer = decode::live_buffer_of(ctx, buffer, "buffer")?;
     let server = decode::opaque::<ServerRef>(heap, arguments[2], "server")?;
     let feature = decode::symbol_of(heap, arguments[3], "feature", &LspFeature::NAMED)?;
     let chars = decode::chars(heap, arguments[4], "chars")?;
@@ -255,8 +251,8 @@ fn set_completion_triggers(
     language_triggers(ctx, heap, arguments, TriggerListener::Completion)
 }
 
-/// `(set-attachment-hook-triggers! pane source server feature chars)`: the
-/// hook triggers of one attachment of `pane`'s buffer.
+/// `(set-attachment-hook-triggers! buffer source server feature chars)`: the
+/// hook triggers of one attachment of `buffer`.
 fn set_attachment_hook_triggers(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
@@ -265,8 +261,8 @@ fn set_attachment_hook_triggers(
     attachment_triggers(ctx, heap, arguments, TriggerListener::Hook)
 }
 
-/// `(set-attachment-completion-triggers! pane source server feature chars)`:
-/// the completion triggers of one attachment of `pane`'s buffer.
+/// `(set-attachment-completion-triggers! buffer source server feature chars)`:
+/// the completion triggers of one attachment of `buffer`.
 fn set_attachment_completion_triggers(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,

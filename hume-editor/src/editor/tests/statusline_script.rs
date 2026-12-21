@@ -13,8 +13,8 @@ fn pushed_text_renders_for_the_focused_buffer() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (set-statusline-text! bid "greeting" "hello")))"#,
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (set-statusline-text! pane "greeting" "hello")))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -36,9 +36,9 @@ fn pushed_text_is_not_shown_once_a_different_buffer_is_focused() {
         &mut ed,
         &mut host,
         &format!(
-            r#"(define-typed-command! "arm" "" (lambda (bid)
-                 (set-statusline-text! bid "greeting" "hello")
-                 (switch-to-buffer! bid (open-buffer! {other_str}))))"#
+            r#"(define-typed-command! "arm" "" (lambda (pane)
+                 (set-statusline-text! pane "greeting" "hello")
+                 (switch-to-buffer! pane (open-buffer! {other_str}))))"#
         ),
         tmp.path(),
     );
@@ -88,10 +88,10 @@ fn empty_text_clears_a_previously_pushed_value() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (set-statusline-text! bid "greeting" "hello")))
-           (define-typed-command! "unarm" "" (lambda (bid)
-             (set-statusline-text! bid "greeting" "")))"#,
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (set-statusline-text! pane "greeting" "hello")))
+           (define-typed-command! "unarm" "" (lambda (pane)
+             (set-statusline-text! pane "greeting" "")))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -151,8 +151,8 @@ fn set_statusline_text_on_an_unplaceable_name_raises_an_error() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (set-statusline-text! bid "a,b" "hello")))"#,
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (set-statusline-text! pane "a,b" "hello")))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);

@@ -5,7 +5,7 @@ use hume_editing::hunk::ChangeHunk;
 
 /// Diffs that need a buffer's undo history, accessed through
 /// [`EditorHost::diff`](super::EditorHost::diff). Backs
-/// `(buffer-revision-diff pane id)` and `(buffer-changes-since pane
+/// `(buffer-revision-diff buffer id)` and `(buffer-changes-since buffer
 /// generation)`.
 pub trait DiffHost {
     /// What separates `bid`'s live text from revision `revision` of its undo

@@ -346,7 +346,7 @@ fn dot_refuses_a_pick_whose_text_is_gone() {
         tmp.path(),
         &format!(
             r#"(picker! pane
-                 (if (= (buffer-cursor-line pane) 0) (list (cons "b" "B")) (list (cons "c" "C")))
+                 (if (= (pane-cursor-line pane) 0) (list (cons "b" "B")) (list (cons "c" "C")))
                  (test-picker-keys {PK_SELECT}))"#
         ),
         &[key_enter()],
@@ -371,7 +371,7 @@ fn dot_refuses_a_pick_whose_key_is_unbound() {
         tmp.path(),
         &format!(
             r#"(picker! pane (list (cons "a" "A"))
-                 (if (= (buffer-cursor-line pane) 0)
+                 (if (= (pane-cursor-line pane) 0)
                      (hashmap (make-default-comparator) "ctrl-t" (lambda (p token) (picker-close! token) ({PK_SELECT} p)))
                      (hashmap (make-default-comparator))))"#
         ),
@@ -395,7 +395,7 @@ fn dot_runs_the_rerun_commands_own_binding() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = record_pk(
         tmp.path(),
-        r#"(let ((line (number->string (buffer-cursor-line pane))))
+        r#"(let ((line (number->string (pane-cursor-line pane))))
              (picker! pane (list (cons "a" "A"))
                (hashmap (make-default-comparator) "enter" (lambda (p token)
                  (picker-close! token)

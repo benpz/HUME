@@ -643,7 +643,7 @@ fn invoke_buffer_sources(
     let buf = buffers.get(bid);
     let text = buf.text();
     let word_chars = buf.overrides.word_chars(settings);
-    let pane = hume_core::PaneHandle::with_pane(bid, pid);
+    let pane = hume_core::PaneRef::new(bid, pid);
     visible
         .ids()
         .iter()

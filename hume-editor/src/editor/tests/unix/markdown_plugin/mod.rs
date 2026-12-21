@@ -833,12 +833,13 @@ fn a_markdown_popup_draws_without_its_syntax() {
 #[test]
 fn a_popup_activates_the_plugin_with_no_markdown_buffer_open() {
     let mut p = preview();
-    assert!(
-        p.ed.state
-            .config
-            .registry
-            .lazy_owner("format-text/markdown")
-            .is_some(),
+    assert_eq!(
+        p.ed.scripting
+            .as_ref()
+            .expect("the host is installed")
+            .activation_formatter_plugins("markdown")
+            .len(),
+        1,
         "no markdown buffer has activated the plugin"
     );
     p.show_popup("# a");

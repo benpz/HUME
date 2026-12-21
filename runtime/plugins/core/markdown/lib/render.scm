@@ -2,10 +2,10 @@
 
 (define md-preview/source "markdown-preview")
 
-(define (md-preview/clear! pane)
-  (set-conceals! pane md-preview/source '())
-  (set-line-backgrounds! pane md-preview/source '())
-  (set-extra-highlights! pane md-preview/source '()))
+(define (md-preview/clear! buffer)
+  (set-conceals! buffer md-preview/source '())
+  (set-line-backgrounds! buffer md-preview/source '())
+  (set-extra-highlights! buffer md-preview/source '()))
 
 (define (md-preview/render-ranges pane line-count)
   (let ([shown (buffer-viewport-ranges pane)])
@@ -15,7 +15,7 @@
                  (hashmap-ref shown 'ranges))
             (hashmap-ref shown 'headers))))
 
-(define (md-preview/line-of pane) (lambda (char) (char-offset->line pane char)))
+(define (md-preview/line-of buffer) (lambda (char) (char-offset->line buffer char)))
 
 ;;; `(info line)` is a line's `(start-char . text)`; `load!` reads a range's infos in one call.
 (define-record-type <md-preview/lines>
@@ -25,32 +25,32 @@
   (info md-preview/lines-info)
   (load! md-preview/lines-load!))
 
-(define (md-preview/line-reader pane)
+(define (md-preview/line-reader buffer)
   (let ([seen (box (hash))])
     (md-preview/lines
-      (md-preview/line-of pane)
+      (md-preview/line-of buffer)
       (lambda (line)
         (or (hashmap-ref/default (unbox seen) line #f)
-            (let ([info (cons (line->char-offset pane line)
-                              (car (buffer-lines pane #:range (hash 'start-line line
-                                                                    'end-line (+ line 1)))))])
+            (let ([info (cons (line->char-offset buffer line)
+                              (car (buffer-lines buffer #:range (hash 'start-line line
+                                                                      'end-line (+ line 1)))))])
               (md-preview/box-insert! seen line info)
               info)))
       (lambda (range)
         (let ([first (hashmap-ref range 'start-line)])
           (when (< first (hashmap-ref range 'end-line))
             (let loop ([line first]
-                       [start (line->char-offset pane first)]
-                       [texts (buffer-lines pane #:range range)])
+                       [start (line->char-offset buffer first)]
+                       [texts (buffer-lines buffer #:range range)])
               (unless (null? texts)
                 (unless (hashmap-contains? (unbox seen) line)
                   (md-preview/box-insert! seen line (cons start (car texts))))
                 (loop (+ line 1) (+ start (string-length (car texts)) 1) (cdr texts))))))))))
 
-;;; The matches of `query` over `pane`'s `language` layers on `ranges`, none without that grammar.
-(define (md-preview/captures pane language query ranges)
+;;; The matches of `query` over `buffer`'s `language` layers on `ranges`, none without that grammar.
+(define (md-preview/captures buffer language query ranges)
   (if (language-has-grammar? language)
-      (syntax-captures pane language query #:ranges ranges)
+      (syntax-captures buffer language query #:ranges ranges)
       '()))
 
 (define (md-preview/fence-contents matches)

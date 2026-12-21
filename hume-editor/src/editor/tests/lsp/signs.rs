@@ -18,8 +18,8 @@ use crate::editor::settings::{SettingText, SignColumnConfig};
 /// one frame: the harness every plugin-sign test below needs, differing
 /// only in what `arm_body` does (typically a `register-sign-source!` call
 /// per source, then a `set-signs!` per source) and whether the column is
-/// pinned. `arm_body` may reference `bid`, the buffer the "arm" command was
-/// dispatched against.
+/// pinned. `arm_body` may reference `pane`, the pane the "arm" command was
+/// dispatched through.
 fn plugin_sign_editor(gutter_signs: Option<&str>, arm_body: &str) -> (Editor, PaneId) {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = open_headless(None);
@@ -29,7 +29,7 @@ fn plugin_sign_editor(gutter_signs: Option<&str>, arm_body: &str) -> (Editor, Pa
         ed.state.buffers.get_mut(bid).overrides.gutter_signs =
             Some(SignColumnConfig::parse(gutter_signs).unwrap());
     }
-    let source = format!(r#"(define-typed-command! "arm" "" (lambda (bid) {arm_body}))"#);
+    let source = format!(r#"(define-typed-command! "arm" "" (lambda (pane) {arm_body}))"#);
     run(&mut ed, tmp.path(), &source);
     type_cmd(&mut ed, ":arm");
 
@@ -80,8 +80,8 @@ fn set_signs_for_an_unregistered_source_errors_naming_the_builtin() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "arm" "" (lambda (bid)
-             (set-signs! bid "nope" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "sc")))))"#,
+        r#"(define-typed-command! "arm" "" (lambda (pane)
+             (set-signs! pane "nope" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "sc")))))"#,
     );
     type_cmd(&mut ed, ":arm");
 
@@ -99,9 +99,9 @@ fn set_signs_for_an_unregistered_source_errors_naming_the_builtin() {
 fn registered_sources_keep_the_gutter_width_stable_as_signs_come_and_go() {
     let (mut ed, pid) = plugin_sign_editor(
         None,
-        r#"(register-sign-source! bid "a" 2)
-           (register-sign-source! bid "b" 1)
-           (set-signs! bid "a" (list (hashmap (make-default-comparator) 'line 0 'text "+" 'scope "sc")))"#,
+        r#"(register-sign-source! pane "a" 2)
+           (register-sign-source! pane "b" 1)
+           (set-signs! pane "a" (list (hashmap (make-default-comparator) 'line 0 'text "+" 'scope "sc")))"#,
     );
     assert_eq!(
         sign_column_width(&ed, pid),
@@ -114,8 +114,8 @@ fn registered_sources_keep_the_gutter_width_stable_as_signs_come_and_go() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "arm-b" "" (lambda (bid)
-             (set-signs! bid "b" (list (hashmap (make-default-comparator) 'line 0 'text "-" 'scope "sc")))))"#,
+        r#"(define-typed-command! "arm-b" "" (lambda (pane)
+             (set-signs! pane "b" (list (hashmap (make-default-comparator) 'line 0 'text "-" 'scope "sc")))))"#,
     );
     type_cmd(&mut ed, ":arm-b");
     render(&mut ed);
@@ -129,8 +129,8 @@ fn registered_sources_keep_the_gutter_width_stable_as_signs_come_and_go() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "clear-b" "" (lambda (bid)
-             (set-signs! bid "b" '())))"#,
+        r#"(define-typed-command! "clear-b" "" (lambda (pane)
+             (set-signs! pane "b" '())))"#,
     );
     type_cmd(&mut ed, ":clear-b");
     render(&mut ed);
@@ -145,11 +145,11 @@ fn registered_sources_keep_the_gutter_width_stable_as_signs_come_and_go() {
 fn re_registering_a_sign_source_updates_its_priority_and_slot() {
     let (ed, pid) = plugin_sign_editor(
         Some("always:2"),
-        r#"(register-sign-source! bid "a" 1)
-           (register-sign-source! bid "b" 2)
-           (set-signs! bid "a" (list (hashmap (make-default-comparator) 'line 0 'text "A" 'scope "sc")))
-           (set-signs! bid "b" (list (hashmap (make-default-comparator) 'line 0 'text "B" 'scope "sc")))
-           (register-sign-source! bid "a" 10)"#,
+        r#"(register-sign-source! pane "a" 1)
+           (register-sign-source! pane "b" 2)
+           (set-signs! pane "a" (list (hashmap (make-default-comparator) 'line 0 'text "A" 'scope "sc")))
+           (set-signs! pane "b" (list (hashmap (make-default-comparator) 'line 0 'text "B" 'scope "sc")))
+           (register-sign-source! pane "a" 10)"#,
     );
 
     let signs = pane_signs(&ed, pid);
@@ -169,8 +169,8 @@ fn re_registering_a_sign_source_updates_its_priority_and_slot() {
 fn plugin_sign_via_set_signs_appears_in_the_plugin_map() {
     let (ed, pid) = plugin_sign_editor(
         None,
-        r#"(register-sign-source! bid "linter" 7)
-           (set-signs! bid "linter" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "warn-scope")))"#,
+        r#"(register-sign-source! pane "linter" 7)
+           (set-signs! pane "linter" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "warn-scope")))"#,
     );
 
     let signs = pane_signs(&ed, pid);
@@ -203,10 +203,10 @@ fn plugin_sign_via_set_signs_appears_in_the_plugin_map() {
 fn default_gutter_signs_auto_sizes_to_show_every_channel_present() {
     let (ed, pid) = plugin_sign_editor(
         None,
-        r#"(register-sign-source! bid "linter" 3)
-           (register-sign-source! bid "vcs" 9)
-           (set-signs! bid "linter" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "a")))
-           (set-signs! bid "vcs" (list (hashmap (make-default-comparator) 'line 0 'text "+" 'scope "b")))"#,
+        r#"(register-sign-source! pane "linter" 3)
+           (register-sign-source! pane "vcs" 9)
+           (set-signs! pane "linter" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "a")))
+           (set-signs! pane "vcs" (list (hashmap (make-default-comparator) 'line 0 'text "+" 'scope "b")))"#,
     );
 
     let signs = pane_signs(&ed, pid);
@@ -235,10 +235,10 @@ fn default_gutter_signs_auto_sizes_to_show_every_channel_present() {
 fn bare_auto_auto_sizes_to_multiple_channels_like_bare_always() {
     let (ed, pid) = plugin_sign_editor(
         Some("auto"),
-        r#"(register-sign-source! bid "linter" 3)
-           (register-sign-source! bid "vcs" 9)
-           (set-signs! bid "linter" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "a")))
-           (set-signs! bid "vcs" (list (hashmap (make-default-comparator) 'line 0 'text "+" 'scope "b")))"#,
+        r#"(register-sign-source! pane "linter" 3)
+           (register-sign-source! pane "vcs" 9)
+           (set-signs! pane "linter" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "a")))
+           (set-signs! pane "vcs" (list (hashmap (make-default-comparator) 'line 0 'text "+" 'scope "b")))"#,
     );
 
     let signs = pane_signs(&ed, pid);
@@ -262,16 +262,16 @@ fn bare_auto_auto_sizes_to_multiple_channels_like_bare_always() {
 fn auto_size_grows_to_five_registered_sources() {
     let (ed, pid) = plugin_sign_editor(
         None,
-        r#"(register-sign-source! bid "a" 5)
-           (register-sign-source! bid "b" 4)
-           (register-sign-source! bid "c" 3)
-           (register-sign-source! bid "d" 2)
-           (register-sign-source! bid "e" 1)
-           (set-signs! bid "a" (list (hashmap (make-default-comparator) 'line 0 'text "5" 'scope "sc")))
-           (set-signs! bid "b" (list (hashmap (make-default-comparator) 'line 0 'text "4" 'scope "sc")))
-           (set-signs! bid "c" (list (hashmap (make-default-comparator) 'line 0 'text "3" 'scope "sc")))
-           (set-signs! bid "d" (list (hashmap (make-default-comparator) 'line 0 'text "2" 'scope "sc")))
-           (set-signs! bid "e" (list (hashmap (make-default-comparator) 'line 0 'text "1" 'scope "sc")))"#,
+        r#"(register-sign-source! pane "a" 5)
+           (register-sign-source! pane "b" 4)
+           (register-sign-source! pane "c" 3)
+           (register-sign-source! pane "d" 2)
+           (register-sign-source! pane "e" 1)
+           (set-signs! pane "a" (list (hashmap (make-default-comparator) 'line 0 'text "5" 'scope "sc")))
+           (set-signs! pane "b" (list (hashmap (make-default-comparator) 'line 0 'text "4" 'scope "sc")))
+           (set-signs! pane "c" (list (hashmap (make-default-comparator) 'line 0 'text "3" 'scope "sc")))
+           (set-signs! pane "d" (list (hashmap (make-default-comparator) 'line 0 'text "2" 'scope "sc")))
+           (set-signs! pane "e" (list (hashmap (make-default-comparator) 'line 0 'text "1" 'scope "sc")))"#,
     );
 
     let signs = pane_signs(&ed, pid);
@@ -295,10 +295,10 @@ fn auto_size_grows_to_five_registered_sources() {
 fn pinned_single_slot_keeps_only_the_higher_priority_sign() {
     let (ed, pid) = plugin_sign_editor(
         Some("always:1"),
-        r#"(register-sign-source! bid "linter" 3)
-           (register-sign-source! bid "vcs" 9)
-           (set-signs! bid "linter" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "a")))
-           (set-signs! bid "vcs" (list (hashmap (make-default-comparator) 'line 0 'text "+" 'scope "b")))"#,
+        r#"(register-sign-source! pane "linter" 3)
+           (register-sign-source! pane "vcs" 9)
+           (set-signs! pane "linter" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "a")))
+           (set-signs! pane "vcs" (list (hashmap (make-default-comparator) 'line 0 'text "+" 'scope "b")))"#,
     );
 
     let signs = pane_signs(&ed, pid);
@@ -322,10 +322,10 @@ fn pinned_single_slot_keeps_only_the_higher_priority_sign() {
 fn equal_priority_sign_sources_get_distinct_slots_ordered_by_name() {
     let (ed, pid) = plugin_sign_editor(
         Some("always:2"),
-        r#"(register-sign-source! bid "vcs" 5)
-           (register-sign-source! bid "linter" 5)
-           (set-signs! bid "vcs" (list (hashmap (make-default-comparator) 'line 0 'text "+" 'scope "b")))
-           (set-signs! bid "linter" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "a")))"#,
+        r#"(register-sign-source! pane "vcs" 5)
+           (register-sign-source! pane "linter" 5)
+           (set-signs! pane "vcs" (list (hashmap (make-default-comparator) 'line 0 'text "+" 'scope "b")))
+           (set-signs! pane "linter" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "a")))"#,
     );
 
     let signs = pane_signs(&ed, pid);
@@ -351,10 +351,10 @@ fn equal_priority_sign_sources_get_distinct_slots_ordered_by_name() {
 fn wider_gutter_signs_keeps_multiple_signs_per_line() {
     let (ed, pid) = plugin_sign_editor(
         Some("always:2"),
-        r#"(register-sign-source! bid "linter" 3)
-           (register-sign-source! bid "vcs" 9)
-           (set-signs! bid "linter" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "a")))
-           (set-signs! bid "vcs" (list (hashmap (make-default-comparator) 'line 0 'text "+" 'scope "b")))"#,
+        r#"(register-sign-source! pane "linter" 3)
+           (register-sign-source! pane "vcs" 9)
+           (set-signs! pane "linter" (list (hashmap (make-default-comparator) 'line 0 'text "!" 'scope "a")))
+           (set-signs! pane "vcs" (list (hashmap (make-default-comparator) 'line 0 'text "+" 'scope "b")))"#,
     );
 
     let signs = pane_signs(&ed, pid);
@@ -383,12 +383,12 @@ fn wider_gutter_signs_keeps_multiple_signs_per_line() {
 fn a_source_ranked_past_the_resolved_slot_count_is_hidden_not_miscast_into_slot_zero() {
     let (ed, pid) = plugin_sign_editor(
         Some("always:2"),
-        r#"(register-sign-source! bid "a" 3)
-           (register-sign-source! bid "b" 2)
-           (register-sign-source! bid "c" 1)
-           (set-signs! bid "a" (list (hashmap (make-default-comparator) 'line 0 'text "3" 'scope "sc")))
-           (set-signs! bid "b" (list (hashmap (make-default-comparator) 'line 0 'text "2" 'scope "sc")))
-           (set-signs! bid "c" (list (hashmap (make-default-comparator) 'line 0 'text "1" 'scope "sc")))"#,
+        r#"(register-sign-source! pane "a" 3)
+           (register-sign-source! pane "b" 2)
+           (register-sign-source! pane "c" 1)
+           (set-signs! pane "a" (list (hashmap (make-default-comparator) 'line 0 'text "3" 'scope "sc")))
+           (set-signs! pane "b" (list (hashmap (make-default-comparator) 'line 0 'text "2" 'scope "sc")))
+           (set-signs! pane "c" (list (hashmap (make-default-comparator) 'line 0 'text "1" 'scope "sc")))"#,
     );
 
     let signs = pane_signs(&ed, pid);
