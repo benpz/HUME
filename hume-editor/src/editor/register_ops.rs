@@ -1,14 +1,8 @@
-//! Free functions for register and clipboard operations.
+//! Register and clipboard reads, as free functions over the register set
+//! and the clipboard alone, so they run, and are tested, with no editor.
 //!
-//! Free functions (not `impl Editor` methods) so the same logic can be
-//! called by both the `Editor` methods (thin delegators) and command bodies
-//! that hold disjoint borrows from other `Editor` fields, avoiding the
-//! whole-struct `&mut self` lock that forces callers to clone captured text.
-//!
-//! Each function that may emit a clipboard warning returns `Option<String>`
-//! (the warning message). Callers report it via `ed.report(Severity::Warning, …)`.
-
-use std::borrow::Cow;
+//! A clipboard that could not be read gives a warning message back to the
+//! caller, which reports it.
 
 use crate::editor::clipboard::{self, ClipboardRead, SystemClipboard};
 use hume_ops::register::{CLIPBOARD_REGISTER, Pieces, RegisterSet};
@@ -28,16 +22,15 @@ use hume_ops::register::{CLIPBOARD_REGISTER, Pieces, RegisterSet};
 /// The kill-ring register (`'k'`) is not read here: `EditorState::read_register`
 /// reads the ring's head. The black-hole register (`'b'`) holds nothing in the
 /// `RegisterSet`, so it reads as empty.
-pub(in crate::editor) fn read_register_text<'a>(
-    registers: &'a mut RegisterSet,
+pub(in crate::editor) fn read_register_text(
+    registers: &mut RegisterSet,
     clipboard: &mut SystemClipboard,
     name: char,
-) -> (Option<Cow<'a, Pieces>>, Option<String>) {
+) -> (Option<Pieces>, Option<String>) {
     if name == CLIPBOARD_REGISTER {
         let read = clipboard.read();
         let own = matches!(&read, ClipboardRead::Text(text) if registers.recognize_clipboard(text));
-        let registers: &'a RegisterSet = registers;
-        let mirror = || registers.read(CLIPBOARD_REGISTER).map(Cow::Borrowed);
+        let mirror = || registers.read(CLIPBOARD_REGISTER).cloned();
         match read {
             ClipboardRead::Text(text) => {
                 // When the OS clipboard holds what HUME last wrote or took in, or
@@ -48,7 +41,7 @@ pub(in crate::editor) fn read_register_text<'a>(
                 if own && let Some(mem) = mirror() {
                     return (Some(mem), None);
                 }
-                (Pieces::new([text]).map(Cow::Owned), None)
+                (Pieces::new([text]), None)
             }
             ClipboardRead::Mirror => (mirror(), None),
             ClipboardRead::Failed(e) => {
@@ -60,8 +53,7 @@ pub(in crate::editor) fn read_register_text<'a>(
             }
         }
     } else {
-        let v = registers.read(name).map(Cow::Borrowed);
-        (v, None)
+        (registers.read(name).cloned(), None)
     }
 }
 

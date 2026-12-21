@@ -16,8 +16,6 @@
 /// Display label used when the compiled-in fallback theme is active.
 pub(in crate::editor::commands) const FALLBACK_THEME_LABEL: &str = "fallback (built-in)";
 
-use std::borrow::Cow;
-
 use hume_core::{BufferId, PaneId};
 use hume_editing::selection::SelectionSet;
 use hume_editing::tab_style::IndentFormat;
@@ -64,9 +62,7 @@ impl EditorState {
         if name == KILL_RING_REGISTER {
             return (self.kill_ring.head().cloned(), None);
         }
-        let (pieces, warn) =
-            register_ops::read_register_text(&mut self.registers, &mut self.clipboard, name);
-        (pieces.map(Cow::into_owned), warn)
+        register_ops::read_register_text(&mut self.registers, &mut self.clipboard, name)
     }
 
     /// Route a kill (`d`/`c`) yank: bare default and `"k` both go to the kill

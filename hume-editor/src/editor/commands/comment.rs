@@ -10,7 +10,7 @@ use hume_ops::edit::{
     CommentPlanError, CommentSites, MultiLineComments, SiteComments, apply_comment_plan,
     plan_comment_toggle,
 };
-use hume_rope::cluster::{ClusterRange, ClusterStart};
+use hume_rope::cluster::ClusterRange;
 use hume_treesitter::registry::LanguageRegistry;
 
 use super::{CommandPane, apply_pane_edit, ensure_writable, pane_view};
@@ -72,22 +72,12 @@ pub(super) fn site_comments(
     ensure_syntax_current(state, scopes, bid, SyntaxUse::CommentMarkers(&sites));
     let buf = state.buffers.get(bid);
     sites.resolve(buf.text(), |at| {
-        comment_tokens_at_cluster(buf, &state.config.languages, at)
+        comment_tokens_at(
+            buf,
+            &state.config.languages,
+            ClusterRange::of(buf.text().full_slice(), at),
+        )
     })
-}
-
-/// The comment tokens of the language at `at`, as [`comment_tokens_at`]
-/// resolves it for that one cluster.
-fn comment_tokens_at_cluster<'a>(
-    buf: &Buffer,
-    languages: &'a LanguageRegistry,
-    at: ClusterStart,
-) -> Option<CommentTokens<'a>> {
-    comment_tokens_at(
-        buf,
-        languages,
-        ClusterRange::of(buf.text().full_slice(), at),
-    )
 }
 
 /// The tokens of the innermost layer holding `span` whose language has

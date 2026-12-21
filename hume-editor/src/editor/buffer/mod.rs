@@ -589,11 +589,15 @@ impl Buffer {
     /// The backing file, or `None` for scratch/synthetic buffers.
     pub(in crate::editor) fn file(&self) -> Option<&BufferFile> {
         match &self.origin {
-            Origin::Real { backing, .. } => match backing {
-                Backing::File(file) => Some(file),
-                Backing::Scratch(_) => None,
-            },
-            Origin::View(_) => None,
+            Origin::Real {
+                backing: Backing::File(file),
+                ..
+            } => Some(file),
+            Origin::Real {
+                backing: Backing::Scratch(_),
+                ..
+            }
+            | Origin::View(_) => None,
         }
     }
 
@@ -633,10 +637,14 @@ impl Buffer {
     /// buffers, `*scratch*` or `*scratch-N*` for scratch ones.
     pub(crate) fn display_name(&self) -> String {
         match &self.origin {
-            Origin::Real { backing, .. } => match backing {
-                Backing::Scratch(number) => number.to_string(),
-                Backing::File(file) => file.file_name().to_string_lossy().into_owned(),
-            },
+            Origin::Real {
+                backing: Backing::Scratch(number),
+                ..
+            } => number.to_string(),
+            Origin::Real {
+                backing: Backing::File(file),
+                ..
+            } => file.file_name().to_string_lossy().into_owned(),
             Origin::View(label) => label.to_string(),
         }
     }
