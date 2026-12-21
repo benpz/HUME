@@ -653,6 +653,53 @@ fn hook_registered_before_failure_is_rolled_back() {
     );
 }
 
+/// A text formatter registered by a plugin body that then fails does not
+/// survive: a `Failed` plugin formats no text.
+#[test]
+fn text_formatter_registered_before_failure_is_rolled_back() {
+    let dir = TempDir::new().unwrap();
+    let path = write_plugin(
+        &dir,
+        "formatter_fail.scm",
+        r#"(register-text-formatter! "test" (lambda (text parsed) text))
+               (error "intentional mid-body error")"#,
+    );
+    let id = plugin_id("core:formatterfail");
+    let mut host = activation_host(&Dirs::none());
+    host.registries
+        .lazy_registry
+        .plugins
+        .insert(id.clone(), PluginState::Declared { path });
+
+    let result = host.activate_plugin_inline(&id, 10_000, &mut NullHost);
+
+    assert!(
+        result.is_ok(),
+        "a failed plugin activation must be contained, not propagate; got: {result:?}"
+    );
+    assert!(
+        matches!(
+            host.registries.lazy_registry.plugins.get(&id),
+            Some(PluginState::Failed)
+        ),
+        "plugin must be Failed after mid-body error"
+    );
+    // The body got past its registration: the error it failed with is the
+    // one raised after it.
+    let failures = host.take_pending_messages();
+    assert!(
+        matches!(&failures[..], [(Severity::Error, message)]
+            if message.contains("intentional mid-body error")),
+        "{failures:?}"
+    );
+    let text = hume_editing::text::BufferText::from("ab\n");
+    let format = host.format_text("test", &text, HostToken::from_script(3), &mut NullHost);
+    assert!(
+        format.is_none(),
+        "a Failed plugin's formatter must not survive rollback: {format:?}"
+    );
+}
+
 /// One level deeper: plugin C registers a hook and activates successfully
 /// inside plugin B's body, and B then fails afterward. C's hook must
 /// survive B's rollback. Rollback is by the innermost body running at
@@ -1174,6 +1221,7 @@ fn begin_lazy_activation_depth_cap_fails_the_entry_and_drops_its_stub() {
         path,
         vec!["on-buffer-save".to_string()],
         vec!["rust".to_string()],
+        Vec::new(),
     );
 
     let mut editor_host = CommandStoreHost::default();

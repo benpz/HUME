@@ -71,7 +71,7 @@
                         (call! "stdlib/all-single-char?" sels))
                   "move-left"
                   "undo-selection-change")])
-    (call! "surround-add" pane (string-length marker) (string-ref marker 0))
+    (call! "surround-add" pane (string-ref marker 0) #:count (string-length marker))
     (call! back pane)))
 
 (define (md-styles/toggler style marker)

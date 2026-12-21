@@ -31,7 +31,7 @@ use super::paste::PastedText;
 use super::placement::{NoBox, popup_placement};
 use super::popup::{boxed_popup_rows, half_page_key, scroll_box};
 use super::stack::{
-    InputEvent, Layer, LayerHandler, LayerRef, PasteHandler, PopupEviction, Removal, RemovalScope,
+    InputEvent, Layer, LayerHandler, LayerRef, PasteHandler, PopupEviction, RemovalScope,
 };
 
 /// An open Insert-mode completion session, pushed above whichever base
@@ -166,7 +166,7 @@ impl Layer for BufferCompletionLayer {
     fn removal_scope(&self) -> RemovalScope {
         RemovalScope::SelfOnly
     }
-    fn tear_down(mut self: Box<Self>, state: &mut EditorState, _view: &EngineView, _why: Removal) {
+    fn tear_down(mut self: Box<Self>, state: &mut EditorState, _view: &EngineView) {
         state.end_completion_session(&mut self.session);
         state.close_buffer_completion_views();
     }
@@ -201,7 +201,7 @@ impl Layer for MinibufCompletionLayer {
     fn removal_scope(&self) -> RemovalScope {
         RemovalScope::SelfOnly
     }
-    fn tear_down(mut self: Box<Self>, state: &mut EditorState, _view: &EngineView, _why: Removal) {
+    fn tear_down(mut self: Box<Self>, state: &mut EditorState, _view: &EngineView) {
         state.end_completion_session(&mut self.session);
         state.views.minibuf_completion.set(None);
     }

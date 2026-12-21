@@ -34,6 +34,15 @@ fn prelude_host(mock: &mut MockHost) -> SchemeHost {
     h
 }
 
+/// The pane value a test hands a command when no editor is behind it: the
+/// default pane on the default buffer.
+fn default_pane_value() -> ScriptValue {
+    ScriptValue::Pane(hume_core::PaneRef::new(
+        BufferId::default(),
+        hume_core::PaneId::default(),
+    ))
+}
+
 mod call_and_hooks;
 mod commands;
 mod crash_course;

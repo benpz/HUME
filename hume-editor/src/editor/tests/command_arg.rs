@@ -63,7 +63,10 @@ fn call_surround_add_wraps_the_selection() {
 #[test]
 fn call_surround_add_with_a_count_adds_that_many_delimiters() {
     let mut ed = editor_from("-[h]>ello\n");
-    probe(&mut ed, r#"(call! "surround-add" (focused-pane) 2 #\*)"#);
+    probe(
+        &mut ed,
+        r#"(call! "surround-add" (focused-pane) #\* #:count 2)"#,
+    );
     assert_eq!(text(&ed), "**h**ello\n");
 }
 
@@ -307,7 +310,7 @@ fn call_search_forward_with_extend_extends_from_the_anchor() {
     let mut ed = editor_from("-[h]>ello world\n");
     probe(
         &mut ed,
-        r#"(call! "search-forward" (focused-pane) 1 #t "world")"#,
+        r#"(call! "search-forward" (focused-pane) "world" #:count 1 #:extend #t)"#,
     );
     assert_eq!(state(&ed), "-[hello world]>\n");
 }
@@ -326,7 +329,7 @@ fn call_search_forward_without_extend_in_extend_mode_moves() {
     let mut ed = editor_from("-[h]>ello world\n");
     with_probe(
         &mut ed,
-        r#"(call! "search-forward" (focused-pane) 1 #f "wor")"#,
+        r#"(call! "search-forward" (focused-pane) "wor" #:count 1 #:extend #f)"#,
     );
     ed.feed_key(key('e'));
     run_probe(&mut ed);

@@ -96,6 +96,10 @@ pub(crate) struct LazyRegistry {
     /// language scope once its code runs. An entry declared with none has
     /// no row.
     pub(crate) languages: Vec<(EntryId, Rc<[String]>)>,
+    /// 1:many map: language → the entries declared with it in
+    /// `#:text-formatters`, for the whole session. Only a `Declared` one
+    /// activates.
+    pub(crate) formatter_languages: FxHashMap<String, Vec<EntryId>>,
 }
 
 impl LazyRegistry {
@@ -104,8 +108,8 @@ impl LazyRegistry {
     /// Command activation entries are registered separately, directly in the
     /// editor's `CommandRegistry` via `CommandHost::register_lazy_commands`
     /// (see `declare_plugin` in `procedures/plugins.rs`); this method only
-    /// records plugin lifecycle state, the event activation map and the
-    /// entry's declared languages.
+    /// records plugin lifecycle state, the event and text-formatter
+    /// activation maps and the entry's declared languages.
     ///
     /// - Each `id` (case-insensitive) is declared once: `declare_plugin`
     ///   raises for a second declaration before it gets here.
@@ -116,17 +120,20 @@ impl LazyRegistry {
         path: PathBuf,
         events: Vec<String>,
         languages: Vec<String>,
+        formatters: Vec<String>,
     ) {
         let previous = self
             .plugins
             .insert(id.clone(), PluginState::Declared { path });
         assert!(previous.is_none(), "entry '{id}' declared twice");
 
-        for hook in events {
-            self.activation_events
-                .entry(hook)
-                .or_default()
-                .push(id.clone());
+        for (map, keys) in [
+            (&mut self.activation_events, events),
+            (&mut self.formatter_languages, formatters),
+        ] {
+            for key in keys {
+                map.entry(key).or_default().push(id.clone());
+            }
         }
         if !languages.is_empty() {
             self.languages.push((id, languages.into()));
@@ -149,8 +156,18 @@ impl LazyRegistry {
 
     /// `Declared` entries to activate when the event named `name` fires.
     pub(crate) fn event_plugins(&self, name: &str) -> Vec<EntryId> {
-        self.activation_events
-            .get(name)
+        self.declared_under(&self.activation_events, name)
+    }
+
+    /// `Declared` entries to activate when a text of `language` needs its
+    /// formatter.
+    pub(crate) fn formatter_plugins(&self, language: &str) -> Vec<EntryId> {
+        self.declared_under(&self.formatter_languages, language)
+    }
+
+    /// The `Declared` entries `map` lists under `key`.
+    fn declared_under(&self, map: &FxHashMap<String, Vec<EntryId>>, key: &str) -> Vec<EntryId> {
+        map.get(key)
             .into_iter()
             .flatten()
             .filter(|id| self.is_declared(id))
@@ -159,7 +176,7 @@ impl LazyRegistry {
     }
 
     /// Whether `id` is waiting to activate: once it loads or fails, its
-    /// events and languages activate it no more.
+    /// events, languages and formatters activate it no more.
     fn is_declared(&self, id: &EntryId) -> bool {
         matches!(self.plugins.get(id), Some(PluginState::Declared { .. }))
     }
@@ -291,7 +308,8 @@ impl LazyRegistry {
     }
 
     /// Collect the pending activation entries for `id` from the event map,
-    /// its declared languages and the caller-supplied `Lazy`-stub list.
+    /// its declared languages, the text-formatter map and the
+    /// caller-supplied `Lazy`-stub list.
     /// Called for a `Declared` entry only: once an entry loads or fails,
     /// nothing is pending.
     fn pending_activations(
@@ -321,22 +339,13 @@ impl LazyRegistry {
             }
         }
 
-        let mut evts: Vec<&str> = self
-            .activation_events
-            .iter()
-            .filter(|(_, ps)| ps.contains(id))
-            .map(|(name, _)| name.as_str())
-            .collect();
-        evts.sort_unstable();
-        if !evts.is_empty() {
-            parts.push(format!("event:{}", evts.join(",")));
-        }
-
+        parts.extend(listed_column(&self.activation_events, id, "event:"));
         parts.extend(self.languages_column(id));
+        parts.extend(listed_column(&self.formatter_languages, id, "formatter:"));
 
         if parts.is_empty() {
-            // Defensive fallback: policy in declare_plugin rejects zero-activation-entry
-            // declarations, but the data layer does not enforce this invariant.
+            // The main entry of a plugin without a manifest: `load-plugin!`
+            // declares it with nothing to wait on and activates it at once.
             NO_ACTIVATIONS.to_string()
         } else {
             parts.join("  ")
@@ -366,6 +375,22 @@ impl LazyRegistry {
         langs.sort_unstable();
         Some(format!("lang:{}", langs.join(",")))
     }
+}
+
+/// `prefix` and the keys `map` lists `id` under, sorted and comma-joined, or
+/// `None` when it lists `id` under none.
+fn listed_column(
+    map: &FxHashMap<String, Vec<EntryId>>,
+    id: &EntryId,
+    prefix: &str,
+) -> Option<String> {
+    let mut keys: Vec<&str> = map
+        .iter()
+        .filter(|(_, entries)| entries.contains(id))
+        .map(|(key, _)| key.as_str())
+        .collect();
+    keys.sort_unstable();
+    (!keys.is_empty()).then(|| format!("{prefix}{}", keys.join(",")))
 }
 
 /// Right-pad `s` with spaces to `width` display columns: [`format_status`]'s

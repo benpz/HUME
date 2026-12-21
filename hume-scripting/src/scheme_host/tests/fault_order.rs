@@ -263,7 +263,7 @@ const ENTRIES: &[(&str, &[Argument])] = &[
         &[
             PANE,
             ("(list (cons \"a\" 'a))", Some("101")),
-            ("(lambda (i) i)", Some("102")),
+            ("(lambda (i t) i)", Some("102")),
         ],
     ),
     (

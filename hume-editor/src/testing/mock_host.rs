@@ -383,10 +383,14 @@ impl CommandReads for MockHost {
         use hume_scripting::host::{CallTarget, CommandKind};
         match self.command_holder(name) {
             Some(CommandHolder::Native) => Ok(CallTarget::Native),
-            Some(CommandHolder::Defined(
-                hume_scripting::CommandProc::Mappable(proc)
-                | hume_scripting::CommandProc::Function(proc),
-            )) => Ok(CallTarget::Script(proc)),
+            Some(CommandHolder::Defined(hume_scripting::CommandProc::Mappable(proc))) => {
+                let params =
+                    hume_scripting::testing::registered_params(&self.registered_cmds, name);
+                Ok(CallTarget::Command { proc, params })
+            }
+            Some(CommandHolder::Defined(hume_scripting::CommandProc::Function(proc))) => {
+                Ok(CallTarget::Function(proc))
+            }
             Some(CommandHolder::Lazy {
                 entry,
                 kind: CommandKind::Mappable | CommandKind::Function,

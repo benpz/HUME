@@ -147,7 +147,7 @@ fn dismiss_a_recorded_menu_with(key: KeyEvent) -> Editor {
         r#"(define-command! "menu" ""
              (lambda (pane)
                (show-menu! pane (list (cons "one" #\o))
-                 (lambda (c) (when c (call! "replace" pane c)))))
+                 (lambda (c token) (when c (call! "replace" pane c)))))
              #:repeatable #t)"#,
     );
     ed.execute_keymap_command("menu", Count::typed(1), false);

@@ -574,7 +574,7 @@ fn declare_plugin_refuses_a_config_no_trigger_and_a_declaration_outside_the_top_
     assert_eq!(
         refused_in_init(&mut host, &mut store, r#"(declare-plugin! "acme/refused")"#),
         "'acme/refused' declares no activation entries; it could never be activated. \
-         Add #:commands/#:typed-commands/#:functions/#:events/#:languages."
+         Add #:commands/#:typed-commands/#:functions/#:events/#:languages/#:text-formatters."
     );
     let refused = refused_in_init(
         &mut host,

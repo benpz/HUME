@@ -36,7 +36,10 @@ use crate::host::{
     TrackedHold, WorkspaceHost, WorkspaceReads, WorkspaceWrites, check_lazy_claim,
 };
 use crate::procedures::lsp::LSP_NOTIFICATION_EVENT;
-use crate::types::{GrammarReg, ScriptCmdDef, ScriptFnDef, ScriptTypedCmdDef};
+use crate::testing::test_support::default_pane;
+use crate::types::{
+    GrammarReg, LeadingParams, ScriptCmdBody, ScriptCmdDef, ScriptFnDef, ScriptTypedCmdDef,
+};
 
 /// Event names `NullHost` reports as known: the names scripting-crate unit
 /// tests actually register (`on-buffer-open`, `on-buffer-save`,
@@ -140,7 +143,7 @@ impl BufferReads for NullHost {
         vec![]
     }
     fn focused_pane(&self) -> PaneRef {
-        PaneRef::new(BufferId::default(), hume_core::PaneId::default())
+        default_pane()
     }
     fn buffer_panes(&self, id: BufferId, _tabs: crate::host::TabScope) -> Vec<PaneRef> {
         vec![PaneRef::new(id, hume_core::PaneId::default())]
@@ -589,10 +592,23 @@ impl CommandStoreHost {
     }
 
     /// Seeds a defined command directly, for a test that needs one owned by
-    /// a plugin without evaluating that plugin.
+    /// a plugin without evaluating that plugin. A mappable one is registered
+    /// as a command passed none of pane, count and extend.
     pub(crate) fn define(&mut self, name: &str, proc: CommandProc) {
-        self.register_defined(name, proc)
-            .expect("CommandStoreHost::define: name already defined");
+        let defined = match proc {
+            CommandProc::Mappable(proc) => self.register_command(ScriptCmdDef {
+                name: name.to_owned(),
+                doc: String::new(),
+                body: ScriptCmdBody {
+                    params: LeadingParams::for_test(0),
+                    inline_output: false,
+                    repeatable: false,
+                    proc,
+                },
+            }),
+            proc => self.register_defined(name, proc),
+        };
+        defined.expect("CommandStoreHost::define: name already defined");
     }
 
     /// The proc stored for `name`, for a test that calls it through a
@@ -619,9 +635,13 @@ impl CommandReads for CommandStoreHost {
     fn call_target(&self, name: &str) -> Result<CallTarget, String> {
         match self.command_holder(name) {
             Some(CommandHolder::Native) => Ok(CallTarget::Native),
-            Some(CommandHolder::Defined(
-                CommandProc::Mappable(proc) | CommandProc::Function(proc),
-            )) => Ok(CallTarget::Script(proc)),
+            Some(CommandHolder::Defined(CommandProc::Mappable(proc))) => {
+                let params = crate::testing::registered_params(&self.registered, name);
+                Ok(CallTarget::Command { proc, params })
+            }
+            Some(CommandHolder::Defined(CommandProc::Function(proc))) => {
+                Ok(CallTarget::Function(proc))
+            }
             Some(CommandHolder::Lazy {
                 entry,
                 kind: CommandKind::Mappable | CommandKind::Function,

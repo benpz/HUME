@@ -125,10 +125,10 @@ Typed commands like `write`, `quit`, or `edit` are not reachable through `call!`
 
 ### The pane argument
 
-The first argument after the name is the pane the command acts through: `(call! "delete-char-forward" pane)`, `(call! "move-right" pane 5)`.
+The first argument after the name is the pane the command acts through: `(call! "delete-char-forward" pane)`, `(call! "move-right" pane #:count 5)`.
 
 - Most built-in commands act through whatever pane the value names, focused or not, as long as that pane still exists and still shows the buffer the value names. A few need the focused pane; [Editor Commands](../reference/editor-commands.md) lists them.
-- A command defined by a script receives the arguments it declares, so pass on the `pane` your command was given.
+- A command defined by a script receives that pane as its `pane` argument, so pass on the one your command was given. A command whose procedure takes no arguments needs none.
 
 ### Return value
 
@@ -141,17 +141,18 @@ What `call!` returns:
 
 ### Counts
 
-When you forward a `count`:
+A count and the extend flag are written as keywords, after every other argument: `(call! "move-right" pane #:count 5)`, `(call! "goto-line-end" pane #:extend #t)`.
 
-- `0` means no count was typed, and leaving the count out means one. `move-down` and `move-up` use this to choose between visual-line and buffer-line movement: `(call! "move-down" pane)` moves one buffer line, while `(call! "move-down" pane 0)` moves like a bare `j`.
-- A key-bound command that forwards its own `count` behaves like a built-in key binding.
-- A negative count raises.
+- Leaving `#:count` out means no count was typed, and so does `#:count 0`. `move-down` and `move-up` use this to choose between visual-line and buffer-line movement: `(call! "move-down" pane)` moves like a bare `j`, while `(call! "move-down" pane #:count 1)` moves one buffer line.
+- A key-bound command that forwards its own `count`, as in `(call! "paste-after" pane #:count count)`, behaves like a built-in key binding.
+- A negative count raises, and so does a count written without `#:count`.
+- A command defined by a script receives the count and the extend flag in the `count` and `extend` arguments it declares, as from a key.
 
 ### Characters and patterns
 
-A few built-in commands take one more argument after the optional count and extend flag: what the command acts with. A key press asks for it; a script passes it.
+A few built-in commands take one more argument after the pane: what the command acts with. A key press asks for it; a script passes it.
 
-- `find-forward`, `find-backward`, `till-forward`, `till-backward`, `replace`, `surround-add`, and `surround-select` take a Scheme character: `(call! "find-forward" pane #\x)`, `(call! "find-forward" pane 2 #\x)`. The character is required: to use one the user types, read it with [`on-next-char!`](input.md#reading-characters) and pass it on. Convert a one-character string with `(string-ref s 0)`.
+- `find-forward`, `find-backward`, `till-forward`, `till-backward`, `replace`, `surround-add`, and `surround-select` take a Scheme character: `(call! "find-forward" pane #\x)`, `(call! "find-forward" pane #\x #:count 2)`. The character is required: to use one the user types, read it with [`on-next-char!`](input.md#reading-characters) and pass it on. Convert a one-character string with `(string-ref s 0)`.
 - `search-forward`, `search-backward`, and `sift-within` take a pattern, and work as if you had typed it at their prompt and pressed `Enter`, without opening the prompt. The pattern is required: to use one the user types, read it with [`prompt!`](input.md#reading-a-line-of-text) and pass it on. `call!` returns `#f` when:
   - a search finds no match. The pattern still becomes the current search, as after `Enter`.
   - the pattern is invalid or empty. This is also reported in `:messages`, and the current search stays as it was.
@@ -189,7 +190,7 @@ An editor command may take more arguments after `(pane count extend)` as optiona
         (paste-text! pane (car snippet)))))
 ```
 
-From a key it opens the picker; `(call! "my-plugin/insert-snippet" pane 1 #f "Hello")` inserts `Hello` without it. `pick-snippet` stands for your own picker code, and `paste-text!` pastes text at every selection (see [Editing text](text.md#editing-text)).
+From a key it opens the picker; `(call! "my-plugin/insert-snippet" pane "Hello")` inserts `Hello` without it. The extra arguments go after the pane, before `#:count` and `#:extend`. `pick-snippet` stands for your own picker code, and `paste-text!` pastes text at every selection (see [Editing text](text.md#editing-text)).
 
 ## Register prefix
 
@@ -200,7 +201,7 @@ To make the following `(call! …)`s in a command body target a register, call `
   "Paste the kill-ring head after the selection."
   (lambda (pane count)
     (set-register-prefix! "k")
-    (call! "paste-after" pane count)))
+    (call! "paste-after" pane #:count count)))
 ```
 
 The prefix persists for the rest of the command body. The command passes its `count` on, so a count typed before its key repeats the paste.

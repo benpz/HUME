@@ -18,7 +18,7 @@ use super::super::search::SearchPattern;
 use super::super::{Editor, EditorState, commands, search};
 use super::paste::PastedText;
 use super::snapshot::PaneSnapshot;
-use super::stack::{InputEvent, Layer, LayerHandler, LayerRef, PasteHandler, Removal};
+use super::stack::{InputEvent, Layer, LayerHandler, LayerRef, PasteHandler};
 
 pub(in crate::editor) struct SearchLayer {
     pub(in crate::editor) minibuf: MiniBuffer,
@@ -78,7 +78,7 @@ impl Layer for SearchLayer {
     fn setup(&mut self, state: &mut EditorState, view: &EngineView) {
         self.snap.capture(state, view);
     }
-    fn tear_down(mut self: Box<Self>, state: &mut EditorState, _view: &EngineView, _why: Removal) {
+    fn tear_down(mut self: Box<Self>, state: &mut EditorState, _view: &EngineView) {
         self.end(state, None);
     }
     fn snapshot_mut(&mut self) -> Option<&mut PaneSnapshot> {

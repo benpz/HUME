@@ -10,4 +10,4 @@
                "markdown/move-row-up" "markdown/move-row-down"
                "markdown/move-column-left" "markdown/move-column-right")
   #:typed-commands '("toggle-markdown-preview")
-  #:functions '("format-text/markdown"))
+  #:text-formatters '("markdown"))

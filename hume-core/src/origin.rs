@@ -48,6 +48,12 @@ impl WriteOutcome {
     }
 }
 
+/// What a store reports for a [`WriteOutcome::Shadowed`] write: `op` is the
+/// call that made it, `subject` the held value that stays in force.
+pub fn shadowed_message(op: &str, subject: impl fmt::Display) -> String {
+    format!("{op}: a higher origin's {subject} applies")
+}
+
 impl ConfigOrigin {
     /// Every origin, lowest first: the declaration order, which
     /// [`Self::level`] numbers.

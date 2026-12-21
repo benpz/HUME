@@ -22,7 +22,7 @@ use super::super::replay::{Input, dispatch_insert_key};
 use super::super::{Editor, EditorState, commands};
 use super::paste::PastedText;
 use super::popup::PopupLayer;
-use super::stack::{InputEvent, InputStack, Layer, LayerHandler, LayerRef, PasteHandler, Removal};
+use super::stack::{InputEvent, InputStack, Layer, LayerHandler, LayerRef, PasteHandler};
 
 pub(in crate::editor) struct InsertLayer {
     pub(in crate::editor) sticky_popup: Option<PopupLayer>,
@@ -108,7 +108,7 @@ impl Layer for InsertLayer {
     fn mode(&self) -> Option<EditorMode> {
         Some(EditorMode::Insert)
     }
-    fn tear_down(self: Box<Self>, state: &mut EditorState, _view: &EngineView, _why: Removal) {
+    fn tear_down(self: Box<Self>, state: &mut EditorState, _view: &EngineView) {
         commands::tear_down_insert(state, self.session);
     }
     fn sticky_popup_slot(&self) -> Option<&Option<PopupLayer>> {

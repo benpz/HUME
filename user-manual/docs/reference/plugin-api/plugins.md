@@ -6,7 +6,7 @@ Every call here follows the Plugin API's [Conventions](../plugin-api.md#conventi
 
 | Call | Effect |
 |------|--------|
-| `declare-plugin!` | `(declare-plugin! name [#:entry file] [#:commands names] [#:typed-commands names] [#:functions names] [#:events events] [#:languages languages])`{.sig} Declare the triggers that load a plugin lazily: in its own `manifest.scm`, or in `init.scm` for a local `./file.scm` or to give an installed plugin custom triggers. See [Declaring a plugin](#declaring-a-plugin) |
+| `declare-plugin!` | `(declare-plugin! name [#:entry file] [#:commands names] [#:typed-commands names] [#:functions names] [#:events events] [#:languages languages] [#:text-formatters languages])`{.sig} Declare the triggers that load a plugin lazily: in its own `manifest.scm`, or in `init.scm` for a local `./file.scm` or to give an installed plugin custom triggers. See [Declaring a plugin](#declaring-a-plugin) |
 | `load-plugin!` | `(load-plugin! name [#:config hashmap] [#:ref ref])`{.sig} Bring in an installed or core plugin: lazily when it ships a `manifest.scm`, at startup otherwise. `#:config`, a hashmap with symbol keys, is the only way to pass configuration. `#:ref` pins an installed plugin to a tag, branch or commit (see [Pinning a version](../../plugins.md#pinning-a-version)). See [Loading a plugin](#loading-a-plugin) |
 | `loaded-plugins` | `(loaded-plugins)`{.sig} A list of the names of the plugins whose `plugin.scm` has finished loading, local files included; a plugin with only another `#:entry` file loaded is not listed |
 | `declared-plugins` | `(declared-plugins)`{.sig} A list of the names of the plugins `load-plugin!` or `declare-plugin!` named, `core:*` included, installed or not; local `./file.scm` entries are not listed |
@@ -23,11 +23,12 @@ Every call here follows the Plugin API's [Conventions](../plugin-api.md#conventi
 - `#:functions`: a list of the names of its script functions.
 - `#:events`: a list of hook names, as symbols, such as `'(on-buffer-open)`.
 - `#:languages`: a list of language names. Setting a buffer's language to one of them loads the plugin. It also limits the buffers that file's hooks, `'buffer` completion sources, `(buffers)` and `(panes)` reach to those languages. `"*"` limits nothing.
+- `#:text-formatters`: a list of the languages the plugin registers a [text formatter](ui.md#formatting-popup-text) for. A popup with text of one of them loads the plugin.
 - `#:entry`: names another file of the plugin to load on its own triggers.
 
 `declare-plugin!` raises and records nothing for:
 
-- a declaration with no trigger at all (no commands, typed commands, functions, events or languages);
+- a declaration with no trigger at all (no commands, typed commands, functions, events, languages or text formatters);
 - `#:entry` on a local `./file.scm`, or `#:config` (configuration comes only from `load-plugin!`);
 - an entry declared twice, or a declaration after the plugin's `load-plugin!`;
 - a command or function name already taken, or listed twice;

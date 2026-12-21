@@ -5,6 +5,7 @@
 
 use hume_scheme::{Arity, Error, Heap, NamedParameter, Value};
 
+use crate::ScriptValue;
 use crate::command_name::check_quotable;
 use crate::ids::ScriptPane;
 use crate::procedures::commands::{self, Called, FirstArg, NativeArg};
@@ -12,6 +13,7 @@ use crate::scheme_host::HostNative;
 use crate::scheme_host::libraries::{Arguments, Keyed, or_false};
 use crate::scheme_host::libraries::{keyword, raise, string_list};
 use crate::scheme_host::{ScriptCtx, convert, decode, keep, report};
+use crate::types::LeadingParams;
 
 const REPEATABLE: NamedParameter = keyword("repeatable");
 
@@ -56,6 +58,7 @@ pub(in crate::scheme_host) const PRIVATE: &[HostNative] = &[
         restore_inline_output,
     ),
     HostNative::new("%call-native!", Arity::Exactly(2), call_native),
+    HostNative::new("%command-args", Arity::Exactly(3), command_args),
 ];
 
 /// The name of a command to define, which must survive being quoted.
@@ -180,21 +183,23 @@ fn run_command_as_key(
     Ok(Value::Unspecified)
 }
 
-/// `(%enter-call-target! name)`: what `call!` reaches by `name`, as one of
-/// `(script proc . depth)`, with the command's `call!` frame entered and the
-/// depth the matching `%leave-command!` restores, `(lazy plugin entry
-/// label)` for the entry whose activation defines it, or `(native)`. Raises
-/// the message `call!` raises for a name it cannot reach. See
-/// [`commands::enter_call_target`].
-fn enter_call_target(
-    ctx: &mut ScriptCtx<'_>,
-    heap: &mut Heap,
-    arguments: &[Value],
-) -> Result<Value, Error> {
-    let name = decode::string(heap, arguments[0], "name")?;
-    let called = commands::enter_call_target(ctx, &name).map_err(raise)?;
+/// What `call!` reaches as the value Scheme reads: `(command n proc .
+/// depth)` for a script command passed `n` of pane, count and extend,
+/// `(function proc . depth)`, `(lazy plugin entry label)` or `(native)`.
+fn called_value(heap: &mut Heap, called: Called) -> Value {
     let (kind, rest) = match called {
-        Called::Script { proc, depth } => ("script", convert::entered_command(heap, &proc, depth)),
+        Called::Command {
+            proc,
+            depth,
+            params,
+        } => {
+            let entered = convert::entered_command(heap, &proc, depth);
+            let params = convert::integer(params.count());
+            ("command", Value::Pair(heap.alloc_pair(params, entered)))
+        }
+        Called::Function { proc, depth } => {
+            ("function", convert::entered_command(heap, &proc, depth))
+        }
         Called::Lazy(entry) => {
             let label = entry.to_string();
             let owner = vec![
@@ -207,12 +212,27 @@ fn enter_call_target(
         Called::Native => ("native", Value::EmptyList),
     };
     let kind = Value::Symbol(heap.intern(kind));
-    Ok(Value::Pair(heap.alloc_pair(kind, rest)))
+    Value::Pair(heap.alloc_pair(kind, rest))
 }
 
-/// `(%enter-command! name)`: `#f` when no mappable script command is defined
-/// as `name`, else the pair of its procedure and the depth the matching
-/// `%leave-command!` restores. See [`commands::enter_command`].
+/// `(%enter-call-target! name)`: what `call!` reaches by `name`, as
+/// [`called_value`] writes it, with a script command's or function's `call!`
+/// frame entered and the depth the matching `%leave-command!` restores.
+/// Raises the message `call!` raises for a name it cannot reach. See
+/// [`commands::enter_call_target`].
+fn enter_call_target(
+    ctx: &mut ScriptCtx<'_>,
+    heap: &mut Heap,
+    arguments: &[Value],
+) -> Result<Value, Error> {
+    let name = decode::string(heap, arguments[0], "name")?;
+    let called = commands::enter_call_target(ctx, &name).map_err(raise)?;
+    Ok(called_value(heap, called))
+}
+
+/// `(%enter-command! name)`: `#f` when no script command or script function
+/// is defined as `name`, else what [`called_value`] writes for it. See
+/// [`commands::enter_command`].
 fn enter_command(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
@@ -220,7 +240,7 @@ fn enter_command(
 ) -> Result<Value, Error> {
     let name = decode::string(heap, arguments[0], "name")?;
     Ok(match commands::enter_command(ctx, &name) {
-        Some((proc, depth)) => convert::entered_command(heap, &proc, depth),
+        Some(called) => called_value(heap, called),
         None => convert::ABSENT,
     })
 }
@@ -267,10 +287,66 @@ fn restore_inline_output(
 fn native_arg(heap: &Heap, value: Value) -> NativeArg {
     match value {
         Value::Fixnum(n) => NativeArg::Int(n),
-        Value::Bool(b) => NativeArg::Bool(b),
         Value::String(string) => NativeArg::Text(heap.string(string).to_str().into_owned()),
         Value::Char(c) => NativeArg::Char(c),
         _ => NativeArg::Other,
+    }
+}
+
+/// The arguments `call!` passes the editor command `name` after its name:
+/// the ones before the first keyword, and the count and extend flag the
+/// keywords after them name, `#:count` and `#:extend`, each given at most
+/// once, in either order. See [`commands::call_keywords`].
+fn command_call_args<'a>(
+    heap: &Heap,
+    name: &str,
+    args: &'a [Value],
+) -> Result<(&'a [Value], (hume_core::Count, bool)), Error> {
+    let keywords_at = args
+        .iter()
+        .position(|arg| matches!(arg, Value::Keyword(_)))
+        .unwrap_or(args.len());
+    let (positional, keywords) = args.split_at(keywords_at);
+    let mut count = None;
+    let mut extend = None;
+    for pair in keywords.chunks(2) {
+        let Value::Keyword(keyword) = pair[0] else {
+            return Err(raise(format!(
+                "'{name}': #:count and #:extend come after every other argument"
+            )));
+        };
+        let keyword = heap.symbol_name(keyword);
+        let Some(&value) = pair.get(1) else {
+            return Err(raise(format!("'{name}': #:{keyword} has no value")));
+        };
+        let twice = match keyword {
+            "count" => count
+                .replace(decode::non_negative(value, "#:count")?)
+                .is_some(),
+            "extend" => extend
+                .replace(decode::boolean(value, "#:extend")?)
+                .is_some(),
+            _ => {
+                return Err(raise(format!(
+                    "'{name}': unknown keyword #:{keyword}; a command takes #:count and #:extend"
+                )));
+            }
+        };
+        if twice {
+            return Err(raise(format!("'{name}': #:{keyword} is given twice")));
+        }
+    }
+    Ok((positional, commands::call_keywords(count, extend)))
+}
+
+/// The pane an editor command called through `call!` acts on: the first of
+/// its `positional` arguments.
+fn first_arg(heap: &Heap, positional: &[Value]) -> FirstArg {
+    match positional.first() {
+        None => FirstArg::Missing,
+        Some(&pane) => heap
+            .opaque::<ScriptPane>(pane)
+            .map_or(FirstArg::NotAPane, |pane| FirstArg::Pane(pane.0)),
     }
 }
 
@@ -284,20 +360,48 @@ fn call_native(
 ) -> Result<Value, Error> {
     let name = decode::string(heap, arguments[0], "name")?;
     let args = decode::list(heap, arguments[1], "args")?;
-    let (first, rest) = match args.split_first() {
-        None => (FirstArg::Missing, &[][..]),
-        Some((&pane, rest)) => (
-            heap.opaque::<ScriptPane>(pane)
-                .map_or(FirstArg::NotAPane, |pane| FirstArg::Pane(pane.0)),
-            rest,
-        ),
-    };
+    let (positional, keywords) = command_call_args(heap, &name, &args)?;
+    let first = first_arg(heap, positional);
+    let rest = positional.get(1..).unwrap_or_default();
     let native: Vec<NativeArg> = rest.iter().map(|&arg| native_arg(heap, arg)).collect();
     let shown = || {
         let items: Vec<String> = rest.iter().map(|&arg| report::written(heap, arg)).collect();
         format!("({})", items.join(" "))
     };
-    commands::call_native(ctx, &name, first, native, shown)
+    commands::call_native(ctx, &name, first, native, keywords, shown)
         .map(Value::Bool)
         .map_err(raise)
+}
+
+/// `(%command-args name params args)`: the arguments the procedure of the
+/// script command `name` is applied to for the list `args` `call!` was
+/// given: the first `params` of the pane, the count and the extend flag, as
+/// a key press passes them, then what `args` holds between the pane and its
+/// keywords. A command passed no pane needs none in `args`.
+fn command_args(
+    _: &mut ScriptCtx<'_>,
+    heap: &mut Heap,
+    arguments: &[Value],
+) -> Result<Value, Error> {
+    let name = decode::string(heap, arguments[0], "name")?;
+    let params = decode::non_negative(arguments[1], "params")?;
+    let params = u16::try_from(params)
+        .ok()
+        .and_then(|params| LeadingParams::of(params, false))
+        .ok_or_else(|| {
+            raise(format!(
+                "params: a command is passed at most three, not {params}"
+            ))
+        })?;
+    let args = decode::list(heap, arguments[2], "args")?;
+    let (positional, (count, extend)) = command_call_args(heap, &name, &args)?;
+    let pane = match first_arg(heap, positional).pane(&name).map_err(raise)? {
+        Some(_) => positional[0],
+        None if params.count() == 0 => convert::ABSENT,
+        None => return Err(raise(commands::pane_hint(&name))),
+    };
+    let count = convert::script_value(heap, ScriptValue::Count(count));
+    let mut applied = params.leading(pane, count, Value::Bool(extend));
+    applied.extend(positional.iter().skip(1));
+    Ok(heap.alloc_list(&applied))
 }

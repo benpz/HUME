@@ -326,10 +326,10 @@ fn line_background_entries(
     )
 }
 
-/// The keys of what a `format-text/<lang>` function returns.
+/// The keys of what a text formatter returns.
 const TEXT_FORMAT_KEYS: &[&str; 4] = &["conceals", "overlaps", "line-backgrounds", "highlights"];
 
-/// What a `format-text/<lang>` function returned for a text of `line_count`
+/// What a text formatter returned for a text of `line_count`
 /// content lines: a hashmap whose `conceals`, `line-backgrounds` and
 /// `highlights` are the lists `set-conceals!`, `set-line-backgrounds!` and
 /// `set-extra-highlights!` take, and whose `overlaps` is `set-conceals!`'s

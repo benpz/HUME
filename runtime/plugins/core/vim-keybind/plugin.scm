@@ -3,7 +3,7 @@
 ;; No #:repeatable needed — see README.md's "Dot-repeat".
 (define-command! "vim-keybind/change-to-eol"
   "Change from the cursor to the end of the line."
-  (lambda (pane) (call! "goto-line-end" pane 1 #t) (call! "change" pane)))
+  (lambda (pane) (call! "goto-line-end" pane #:count 1 #:extend #t) (call! "change" pane)))
 
 (define-command! "vim-keybind/change-to-eol-or-copy-line"
   "Change to line end, or copy the selection below."
@@ -12,11 +12,11 @@
     (if (and (= count 0)
              (call! "stdlib/all-single-char?" (buffer-selections pane)))
         (call! "vim-keybind/change-to-eol" pane)
-        (call! "copy-selection-on-next-line" pane count))))
+        (call! "copy-selection-on-next-line" pane #:count count))))
 
 (define-command! "vim-keybind/delete-to-eol"
   "Delete from the cursor to the end of the line."
-  (lambda (pane) (call! "goto-line-end" pane 1 #t) (call! "delete" pane)))
+  (lambda (pane) (call! "goto-line-end" pane #:count 1 #:extend #t) (call! "delete" pane)))
 
 ;; ── Line start / end ──────────────────────────────────────────────────────────
 (bind-key! 'normal "0" "goto-line-start")

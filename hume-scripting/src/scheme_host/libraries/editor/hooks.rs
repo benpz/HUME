@@ -1,5 +1,6 @@
-//! The hooks group of `(hume editor)`: `register-hook!`, and the private
-//! native a held handler's `done` calls.
+//! The hooks group of `(hume editor)`: `register-hook!`,
+//! `register-text-formatter!`, and the private native a held handler's
+//! `done` calls.
 
 use hume_scheme::{Arity, Error, Heap, Value};
 
@@ -8,11 +9,14 @@ use crate::scheme_host::HostNative;
 use crate::scheme_host::libraries::raise;
 use crate::scheme_host::{ScriptCtx, decode};
 
-pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[HostNative::new(
-    "register-hook!",
-    Arity::Exactly(2),
-    config!(register_hook),
-)];
+pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[
+    HostNative::new("register-hook!", Arity::Exactly(2), config!(register_hook)),
+    HostNative::new(
+        "register-text-formatter!",
+        Arity::Exactly(2),
+        config!(register_text_formatter),
+    ),
+];
 
 pub(in crate::scheme_host) const PRIVATE: &[HostNative] =
     &[HostNative::new("%held-done", Arity::Exactly(1), held_done)];
@@ -28,6 +32,20 @@ fn register_hook(
     let shape = hooks::known_event(ctx, name).map_err(|error| raise(format!("name: {error}")))?;
     let (proc, takes_done) = decode::handler(heap, arguments[1], "proc", shape)?;
     hooks::register_entry(ctx, name, proc, None, takes_done).map_err(raise)?;
+    Ok(Value::Unspecified)
+}
+
+/// `(register-text-formatter! language proc)`: makes `proc`, called as
+/// `(proc text parsed)`, the formatter of popup text of `language`. See
+/// [`hooks::register_text_formatter`].
+fn register_text_formatter(
+    ctx: &mut ScriptCtx<'_>,
+    heap: &mut Heap,
+    arguments: &[Value],
+) -> Result<Value, Error> {
+    let language = decode::string(heap, arguments[0], "language")?;
+    let proc = decode::callback(heap, arguments[1], "proc", 2, ctx)?;
+    hooks::register_text_formatter(ctx, &language, proc).map_err(raise)?;
     Ok(Value::Unspecified)
 }
 

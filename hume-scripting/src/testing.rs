@@ -29,6 +29,20 @@ pub fn datum_ends(text: &str) -> impl Iterator<Item = Result<usize, (String, usi
         .map(|end| end.map_err(|error| (error.kind.to_string(), error.offset)))
 }
 
+/// How many of pane, count and extend the command `name` is passed: the
+/// params of its latest registration in `registered`, names compared as the
+/// command table folds them. Panics when `registered` holds no `name`.
+pub fn registered_params(registered: &[crate::ScriptCmdDef], name: &str) -> crate::LeadingParams {
+    let name = crate::command_name::fold(name);
+    registered
+        .iter()
+        .rev()
+        .find(|def| crate::command_name::fold(&def.name) == name)
+        .unwrap_or_else(|| panic!("no registered command is named '{name}'"))
+        .body
+        .params
+}
+
 #[cfg(test)]
 mod tests {
     use super::script_path_literal;

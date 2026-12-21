@@ -218,9 +218,9 @@ pub trait UiWrites {
 
     /// `(show-menu! items on-select)` opens a selection menu near the cursor
     /// over `items`, `(display . payload)` rows with drawer-style row
-    /// displays. `on-select` fires at most once, queued: the chosen row's
-    /// payload, or `#f` on any dismissal but [`Self::close_menu`], which
-    /// fires nothing.
+    /// displays. `on-select` fires once, queued, with the menu's token after
+    /// its first argument: the chosen row's payload, or `#f` however else
+    /// the menu closes, [`Self::close_menu`] included.
     ///
     /// An async opener: the call is dropped, without an error, unless the
     /// mode layer is `Base` (a menu under Insert or a minibuffer mode could
@@ -239,9 +239,9 @@ pub trait UiWrites {
         callback: crate::Callback,
     ) -> Result<Option<HostToken>, SetError>;
 
-    /// `(close-menu! token)` dismisses the menu `token` names without
-    /// invoking its callback, even when another layer covers it. A no-op if
-    /// none is open or the open one carries a different token.
+    /// `(close-menu! token)` dismisses the menu `token` names, whose
+    /// callback hears `#f` as on `Esc`, even when another layer covers it. A
+    /// no-op if none is open or the open one carries a different token.
     fn close_menu(&mut self, token: HostToken) -> Result<(), String>;
 
     /// `(show-drawer-list! items on-select #:selected [0] #:truncate ['tail]
@@ -267,16 +267,17 @@ pub trait UiWrites {
         truncate: TruncateEnd,
     ) -> Result<Option<HostToken>, SetError>;
 
-    /// `(close-drawer! token)` dismisses the drawer without invoking its
-    /// callback (`Esc` calls it with `#f`). A no-op if none is open or
+    /// `(close-drawer! token)` dismisses the drawer, whose callback hears
+    /// `#f` as on `Esc`. A no-op if none is open or
     /// `token` is not the open drawer's. Closes a covered drawer too: it
     /// stays open under Insert or a popup while the user edits.
     fn close_drawer(&mut self, token: HostToken) -> Result<(), String>;
 
-    /// `(update-drawer-list! token items on-select selected #:render [#f])`
-    /// replaces the open drawer's rows, `on-select` and render proc in place,
-    /// keeping its selection, scroll and `#:truncate` end. `selected` is
-    /// clamped into the new list. Returns `false` when no drawer is open or
+    /// `(update-drawer-list! token items on-select #:selected row #:render
+    /// [#f])` replaces the open drawer's rows, `on-select` and render proc in
+    /// place, keeping its scroll and `#:truncate` end. `selected` is the row
+    /// to select, `None` for the one selected now, clamped into the new
+    /// list. Returns `false` when no drawer is open or
     /// `token` is not its own: the caller's drawer was closed or replaced,
     /// which its callback's `#f` already reported. A row that cannot be built
     /// is a [`SetError::Entry`] naming its place in `items`, and leaves the
@@ -286,7 +287,7 @@ pub trait UiWrites {
         token: HostToken,
         items: DrawerItems,
         callback: crate::Callback,
-        selected: usize,
+        selected: Option<usize>,
     ) -> Result<bool, SetError>;
 
     /// `(picker! pane items keymap #:prompt "…" #:pending [#f] #:query [""]
@@ -397,8 +398,8 @@ pub trait UiWrites {
     fn picker_source_stop(&mut self, token: HostToken) -> bool;
 
     /// `(picker-close! token)` ends the picker `token` names and fires its
-    /// `#:on-close`, if any (`close-menu!`/`close-drawer!` drop their
-    /// callback). A no-op if no picker is open or it carries another token.
+    /// `#:on-close`, if any. A no-op if no picker is open or it carries
+    /// another token.
     fn picker_close(&mut self, token: HostToken);
 
     /// `(picker-move! token count #:by ['row])` moves the selection of the

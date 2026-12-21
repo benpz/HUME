@@ -701,7 +701,7 @@ fn markdown_documentation_is_highlighted_below_a_fenced_detail() {
     );
 }
 
-/// Markdown documentation goes through `format-text/markdown`, once per
+/// Markdown documentation goes through the markdown text formatter, once per
 /// text: going back to a candidate shows the format its text got first.
 #[test]
 fn markdown_documentation_is_formatted_once_per_text() {
@@ -716,7 +716,7 @@ fn markdown_documentation_is_formatted_once_per_text() {
         r##"(list (hashmap (make-default-comparator) "label" "foo" "documentation" (hashmap (make-default-comparator) "kind" "markdown" "value" "*a*"))
                   (hashmap (make-default-comparator) "label" "foobar" "documentation" (hashmap (make-default-comparator) "kind" "markdown" "value" "*b*")))"##,
         r#"(define calls 0)
-           (define-function! "format-text/markdown" "" (lambda (text parsed)
+           (register-text-formatter! "markdown" (lambda (text parsed)
              (set! calls (+ calls 1))
              (hashmap (make-default-comparator) 'conceals (list (hashmap (make-default-comparator) 'start-char 0 'end-char 0 'text (number->string calls))))))"#,
     );

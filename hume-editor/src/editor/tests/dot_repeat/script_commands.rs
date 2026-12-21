@@ -140,7 +140,7 @@ fn script_wrapper_of_copy_selection_composes_onto_prior_recipe() {
     let f2 = setup_script_f2(
         &mut ed,
         r#"(define-command! "vim-copy-wrapper" "wraps copy-selection-on-next-line"
-             (lambda () (call! "copy-selection-on-next-line" (focused-pane) 1)))"#,
+             (lambda () (call! "copy-selection-on-next-line" (focused-pane) #:count 1)))"#,
         "vim-copy-wrapper",
     );
 

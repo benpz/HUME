@@ -76,7 +76,7 @@ pub(in crate::editor) struct EditorHostImpl<'a> {
     /// never reads this field directly; it reads the already-armed frame's
     /// own captured kitty state instead, for the same cross-host reason.
     kitty_enabled: bool,
-    /// The parsed text a `format-text/<lang>` call is lent, and the token
+    /// The parsed text a text formatter's call is lent, and the token
     /// its `parsed` argument names it by: what `parsed-text-captures` reads.
     /// `None` outside that call.
     lent: Option<(HostToken, &'a MarkupSyntax)>,
@@ -152,7 +152,7 @@ impl<'a> EditorHostImpl<'a> {
         }
     }
 
-    /// This host lending `markup` to one `format-text/<lang>` call, under
+    /// This host lending `markup` to one text formatter's call, under
     /// `token`.
     pub(in crate::editor) fn lending(mut self, token: HostToken, markup: &'a MarkupSyntax) -> Self {
         self.lent = Some((token, markup));

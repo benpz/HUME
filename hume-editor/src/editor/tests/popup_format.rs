@@ -1,4 +1,4 @@
-// `format-text/<lang>` functions applied to popups: what a formatter's
+// Text formatters applied to popups: what a formatter's
 // conceals, highlights and line backgrounds draw in a `show-popup! #:lang`
 // popup, and when the editor calls one.
 
@@ -74,14 +74,14 @@ fn markdown_editor() -> Editor {
     ed
 }
 
-/// Defines `format-text/markdown` as `(lambda (text parsed) body)` and
+/// Registers `(lambda (text parsed) body)` as the markdown formatter and
 /// `:go`, which shows `text` as a markdown popup.
 fn define(ed: &mut Editor, tmp: &std::path::Path, text: &str, body: &str) {
     run(
         ed,
         tmp,
         &format!(
-            r#"(define-function! "format-text/markdown" "" (lambda (text parsed) {body}))
+            r#"(register-text-formatter! "markdown" (lambda (text parsed) {body}))
                (define-typed-command! "go" "" (lambda (pane) (show-popup! pane {} #:lang "markdown")))"#,
             scheme_str(text)
         ),
@@ -305,9 +305,9 @@ fn each_language_calls_its_own_formatter() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-function! "format-text/markdown" "" (lambda (text parsed)
+        r#"(register-text-formatter! "markdown" (lambda (text parsed)
              (hashmap (make-default-comparator) 'conceals (list (hashmap (make-default-comparator) 'start-char 0 'end-char 1 'text "M")))))
-           (define-function! "format-text/rust" "" (lambda (text parsed)
+           (register-text-formatter! "rust" (lambda (text parsed)
              (hashmap (make-default-comparator) 'conceals (list (hashmap (make-default-comparator) 'start-char 0 'end-char 1 'text "R")))))
            (define-typed-command! "go" "" (lambda (pane) (show-popup! pane "ab" #:lang "rust")))"#,
     );
@@ -322,7 +322,7 @@ fn a_plain_popup_calls_no_formatter() {
         &mut ed,
         tmp.path(),
         r#"(define calls 0)
-           (define-function! "format-text/markdown" "" (lambda (text parsed)
+           (register-text-formatter! "markdown" (lambda (text parsed)
              (set! calls (+ calls 1))
              (hashmap (make-default-comparator))))
            (define-typed-command! "go" "" (lambda (pane) (show-popup! pane "ab")))
@@ -342,7 +342,7 @@ fn a_popup_activates_the_lazy_plugin_that_declares_its_formatter() {
     std::fs::create_dir_all(&plugin_dir).unwrap();
     std::fs::write(
         plugin_dir.join("plugin.scm"),
-        r#"(define-function! "format-text/markdown" "" (lambda (text parsed)
+        r#"(register-text-formatter! "markdown" (lambda (text parsed)
              (hashmap (make-default-comparator) 'conceals (list (hashmap (make-default-comparator) 'start-char 0 'end-char 1)))))"#,
     )
     .unwrap();
@@ -353,17 +353,18 @@ fn a_popup_activates_the_lazy_plugin_that_declares_its_formatter() {
     install_source(
         &mut ed,
         host,
-        r#"(declare-plugin! "user/fmt" #:functions '("format-text/markdown"))
+        r#"(declare-plugin! "user/fmt" #:text-formatters '("markdown"))
            (define-typed-command! "go" "" (lambda (pane) (show-popup! pane "ab" #:lang "markdown")))"#,
         tmp.path(),
     );
-    assert!(
-        ed.state
-            .config
-            .registry
-            .lazy_owner("format-text/markdown")
-            .is_some(),
-        "the plugin waits for its command"
+    assert_eq!(
+        ed.scripting
+            .as_ref()
+            .expect("the host is installed")
+            .activation_formatter_plugins("markdown")
+            .len(),
+        1,
+        "the plugin waits for a markdown text"
     );
     assert_eq!(texts(&shown_rows(&mut ed)), ["b"]);
     assert_eq!(error_log(&ed), Vec::<String>::new());
@@ -385,7 +386,7 @@ fn a_formatter_that_raises_is_reported_and_leaves_the_source() {
     assert_eq!(rows, ["ab"]);
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(
-        errors[0].contains("format-text/markdown") && errors[0].contains("boom"),
+        errors[0].contains("text formatter of markdown") && errors[0].contains("boom"),
         "{errors:?}"
     );
 }
@@ -395,7 +396,10 @@ fn a_malformed_result_is_reported_and_leaves_the_source() {
     let (errors, rows) = failing("42");
     assert_eq!(rows, ["ab"]);
     assert_eq!(errors.len(), 1, "{errors:?}");
-    assert!(errors[0].contains("format-text/markdown"), "{errors:?}");
+    assert!(
+        errors[0].contains("text formatter of markdown"),
+        "{errors:?}"
+    );
 }
 
 #[test]
@@ -433,7 +437,7 @@ fn a_theme_change_keeps_the_format_without_calling_the_formatter_again() {
         &mut ed,
         tmp.path(),
         r#"(define calls 0)
-           (define-function! "format-text/markdown" "" (lambda (text parsed)
+           (register-text-formatter! "markdown" (lambda (text parsed)
              (set! calls (+ calls 1))
              (hashmap (make-default-comparator) 'conceals (list (hashmap (make-default-comparator) 'start-char 0 'end-char 1)))))
            (define-typed-command! "go" "" (lambda (pane) (show-popup! pane "ab" #:lang "markdown")))
@@ -475,7 +479,7 @@ fn a_theme_change_keeps_the_documentation_boxs_format_without_calling_the_format
         tmp.path(),
         &format!(
             r#"(define calls 0)
-               (define-function! "format-text/markdown" "" (lambda (text parsed)
+               (register-text-formatter! "markdown" (lambda (text parsed)
                  (set! calls (+ calls 1))
                  (hashmap (make-default-comparator) 'conceals (list (hashmap (make-default-comparator) 'start-char 0 'end-char 1)))))
                (define-typed-command! "calls" "" (lambda (pane) (log! 'info (number->string calls))))

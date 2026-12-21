@@ -44,6 +44,16 @@ impl LeadingParams {
         usize::from(self.0)
     }
 
+    /// The leading arguments the procedure is passed, of `pane`, `first`
+    /// and `second` (count and extend, or arg and force): the one list a
+    /// key press and a `call!` both build.
+    pub fn leading<T>(self, pane: T, first: T, second: T) -> Vec<T> {
+        [pane, first, second]
+            .into_iter()
+            .take(self.count())
+            .collect()
+    }
+
     /// The params of a procedure passed `count` leading arguments, for a
     /// test that builds a command body by hand. Panics past three.
     #[cfg(any(test, feature = "test-util"))]
@@ -226,7 +236,7 @@ pub struct ConcealSpecText {
     pub scope: Option<String>,
 }
 
-/// What a `format-text/<lang>` function returns for its text: the entries
+/// What a text formatter returns for its text: the entries
 /// `set-conceals!`, `set-line-backgrounds!` and `set-extra-highlights!` take,
 /// in char offsets and content lines of that text rather than of a buffer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -394,3 +404,6 @@ impl std::fmt::Display for EvalError {
         f.write_str(&self.message)
     }
 }
+
+#[cfg(test)]
+mod tests;

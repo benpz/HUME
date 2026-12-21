@@ -9,7 +9,7 @@ Every call here follows the Plugin API's [Conventions](../plugin-api.md#conventi
 | `define-command!` | `(define-command! name doc proc [#:repeatable bool] [#:inline-output bool])`{.sig} Register `name` as an editor command that runs `proc`. `#:repeatable #t` lets `.` repeat it, and `#:inline-output #t` lets it write to the terminal. See [Command definitions](#command-definitions) |
 | `define-function!` | `(define-function! name doc proc [#:inline-output bool])`{.sig} Register `name` as a script function, which `call!` runs with the arguments it is given. `#:inline-output` works as `define-command!`'s. See [Command definitions](#command-definitions) |
 | `define-typed-command!` | `(define-typed-command! name doc proc [#:inline-output bool] [#:complete source] [#:usage text])`{.sig} Register `name` as a typed command, reachable as `:name`, that runs `proc`. `#:complete` names a completion source for its argument, and `#:usage` says how its argument is written. See [Command definitions](#command-definitions) |
-| `call!` | `(call! name args ...)`{.sig} Run an editor command (built-in or Scheme-defined) or a script function, activating its plugin on demand, and return its result. See [Calling a command](#calling-a-command) |
+| `call!` | `(call! name arg ... [#:count n] [#:extend bool])`{.sig} Run an editor command (built-in or Scheme-defined) or a script function, activating its plugin on demand, and return its result. See [Calling a command](#calling-a-command) |
 | `run-command-as-key!` | `(run-command-as-key! pane name)`{.sig} Run editor command `name` on `pane` as pressing a key bound to it would, once your code has returned. See [Running a command as a key](#running-a-command-as-a-key). `pane` must be the focused pane |
 | `on-next-char!` | `(on-next-char! callback)`{.sig} Call `callback` with the next key typed as a character, or with `#f` when that key isn't one |
 | `command-plugin` | `(command-plugin name)`{.sig} The id string of the plugin that registered editor command or script function `name`, loaded or not. `"user"` when the top level of `init.scm` defined it. `"hume"` for a built-in command, for one HUME's runtime files define, and for a name that is neither a command nor a script function |
@@ -41,9 +41,13 @@ The keywords:
 
 What `call!` passes on depends on what it runs:
 
-- A script function takes `args` as they are.
-- A built-in command takes `pane`, an optional count and extend flag, then the character or pattern for the few that need one; see [Calling other commands](../../writing-plugins/commands.md#calling-other-commands).
+- An editor command takes `pane` first, and the count and extend flag as `#:count` and `#:extend`, written after every other argument. With no `#:count`, or `#:count 0`, it runs as when no count is typed; with no `#:extend`, it does not extend.
+  - A built-in command takes the character or pattern after `pane`, for the few that need one. A count written there raises.
+  - A command a script defined is passed as many of `pane`, the count and the extend flag as its `proc` declares, as from a key, then the arguments between `pane` and the keywords. One whose `proc` declares none needs no `pane`.
+- A script function takes its arguments as they are, keywords included.
 - A command that runs only from a key, such as `pipe`, raises.
+
+See [Calling other commands](../../writing-plugins/commands.md#calling-other-commands).
 
 What it returns:
 

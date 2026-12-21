@@ -31,7 +31,7 @@ pub trait LanguageWrites {
     fn check_grammar(&mut self, name: &str, source: &GrammarSource) -> Result<(), String>;
 }
 
-/// Queries over the text a `format-text/<lang>` call is lent. Live: only
+/// Queries over the text a text formatter's call is lent. Live: only
 /// such a call has one.
 pub trait ParsedTextReads {
     /// The matches of `query`, compiled against `language`'s grammar, over

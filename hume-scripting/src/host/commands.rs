@@ -5,7 +5,7 @@
 use crate::attribution::EntryId;
 use crate::command_procs::{CallableProc, CommandProc};
 use crate::procedures::panes::FocusedHandle;
-use crate::types::{ScriptCmdDef, ScriptFnDef, ScriptTypedCmdDef};
+use crate::types::{LeadingParams, ScriptCmdDef, ScriptFnDef, ScriptTypedCmdDef};
 use hume_core::{BufferId, CommandArg, Count, PaneRef};
 
 /// How a script invokes a native command: everything
@@ -16,7 +16,7 @@ use hume_core::{BufferId, CommandArg, Count, PaneRef};
 pub struct NativeCall {
     /// [`Count::UNTYPED`] runs the command as if no count was typed, which
     /// for `move-down`/`move-up` means visual-line movement; other commands
-    /// run once. `parse_native_args` decodes a script count of `0` to it.
+    /// run once. A `call!` that names no `#:count`, or `#:count 0`, gives it.
     pub count: Count,
     pub extend: bool,
     /// The register the command, and the commands it runs without one of
@@ -159,11 +159,18 @@ pub fn check_lazy_claim(
 /// What `call!` reaches by a name.
 #[derive(Debug, Clone)]
 pub enum CallTarget {
-    /// A native command, whose only `call!` args are `count`, `extend` and
-    /// an optional trailing [`CommandArg`].
+    /// A native command, which `call!` passes a pane, an optional
+    /// [`CommandArg`], a count and an extend flag.
     Native,
-    /// A script command or script function, applied to any positional args.
-    Script(CallableProc),
+    /// A script command, whose procedure `call!` passes the first `params`
+    /// of pane, count and extend, as a key press does, then the arguments
+    /// only a script passes.
+    Command {
+        proc: CallableProc,
+        params: LeadingParams,
+    },
+    /// A script function, applied to the arguments as given.
+    Function(CallableProc),
     /// The `Lazy` stub of this entry, for a command or a function: `call!`
     /// activates it, then calls what its body defined.
     Lazy(EntryId),

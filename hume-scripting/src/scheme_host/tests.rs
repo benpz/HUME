@@ -17,6 +17,7 @@ use crate::ids::ScriptPane;
 use crate::run_state::EvalMode;
 use crate::testing::null_host::{NullHost, RecordingInlineOutputHost};
 use crate::testing::site_host::SiteHost;
+use crate::testing::test_support::default_pane;
 use crate::{Callback, ScriptCall, script_path_literal};
 
 mod buffer_text;
@@ -403,10 +404,7 @@ fn open_pane(ctx: &mut ScriptCtx<'_>, heap: &mut Heap, _: &[Value]) -> Result<Va
 
 /// `(closed-pane)`: a pane value of a pane and a buffer no editor has open.
 fn closed_pane(_: &mut ScriptCtx<'_>, heap: &mut Heap, _: &[Value]) -> Result<Value, Error> {
-    Ok(heap.alloc_opaque(ScriptPane(PaneRef::new(
-        BufferId::default(),
-        hume_core::PaneId::default(),
-    ))))
+    Ok(heap.alloc_opaque(ScriptPane(default_pane())))
 }
 
 /// `(stale-pane)`: a pane value of the focused buffer and a pane no editor
@@ -453,7 +451,7 @@ fn chars_1_to_3(text: &hume_editing::text::BufferText) -> hume_rope::cluster::Cl
     .expect("the range holds a cluster")
 }
 
-/// `(parsed-text)`: a value naming the text a `format-text` call parsed,
+/// `(parsed-text)`: a value naming the text a text formatter's call parsed,
 /// whose token is 9.
 fn parsed_text(_: &mut ScriptCtx<'_>, heap: &mut Heap, _: &[Value]) -> Result<Value, Error> {
     Ok(heap.alloc_opaque(crate::ids::ParsedText(hume_core::HostToken::from_script(9))))

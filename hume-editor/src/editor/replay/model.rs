@@ -35,8 +35,8 @@ pub(crate) enum Answer {
     /// to. A paste's source is resolved once, live: `.` pastes these pieces
     /// again, not what its register or the kill ring holds by then.
     Paste { pieces: Pieces, bare: bool },
-    /// An input that opened but never resolved: one a reload or a cascade
-    /// cap dropped, or a menu `close-menu!` closed. Its callback never ran,
+    /// An input that opened but never resolved: one a reload dropped, or a
+    /// text prompt torn down before it was confirmed. Nothing ran for it,
     /// so on replay the input opens nothing and runs nothing.
     Unanswered,
 }

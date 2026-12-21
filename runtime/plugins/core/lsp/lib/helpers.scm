@@ -29,7 +29,7 @@
   (let ((selection (drawer-selection token)))
     (and selection
          (update-drawer-list! token (lsp/payload-rows row-text items) on-select
-                              (pick-row selection)))))
+                              #:selected (pick-row selection)))))
 
 ;; ── Trigger-char lifecycle ──────────────────────────────────────────────────
 

@@ -19,6 +19,7 @@ A plugin that ships a `manifest.scm` next to its main file is lazy. The manifest
 | `#:functions` | A `call!` runs one of the listed [script functions](commands.md#sharing-functions) |
 | `#:events` | One of the listed hooks fires (see [How plugins are loaded](../plugins.md#how-plugins-are-loaded)) |
 | `#:languages` | A buffer's language is set to one of the listed languages |
+| `#:text-formatters` | A popup shows text of one of the listed languages, which the plugin [formats](../reference/plugin-api/ui.md#formatting-popup-text) |
 
 A name the manifest lists works before the plugin has loaded: the first use loads the plugin, then runs the command or function.
 

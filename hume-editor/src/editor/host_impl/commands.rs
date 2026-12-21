@@ -31,13 +31,16 @@ impl<'a> CommandReads for EditorHostImpl<'a> {
         let registry = &self.state.config.registry;
         if let Some(function) = registry.get_function(name) {
             return Ok(match function {
-                ScriptFunction::Defined { body, .. } => CallTarget::Script(body.proc.clone()),
+                ScriptFunction::Defined { body, .. } => CallTarget::Function(body.proc.clone()),
                 ScriptFunction::Lazy { plugin, .. } => CallTarget::Lazy(plugin.clone()),
             });
         }
         Ok(match registry.callable_by_script(name)? {
             MappableCommand::Native(_) => CallTarget::Native,
-            MappableCommand::ScriptBacked(cmd) => CallTarget::Script(cmd.body.proc.clone()),
+            MappableCommand::ScriptBacked(cmd) => CallTarget::Command {
+                proc: cmd.body.proc.clone(),
+                params: cmd.body.params,
+            },
             MappableCommand::Lazy { plugin, .. } => CallTarget::Lazy(plugin.clone()),
         })
     }
@@ -189,10 +192,10 @@ impl<'a> CommandDispatch for EditorHostImpl<'a> {
                 "{name} is not a native command; use call! instead of call-native!"
             ));
         };
-        // `count` came from `parse_native_args`, which decodes a script-side
-        // count of 0 to `Count::UNTYPED`, the script's way of asking for "as if no
-        // count was typed" (move-down/move-up read this as visual-line
-        // movement instead of buffer-line movement).
+        // A `call!` that names no count, or a count of 0, arrives as
+        // `Count::UNTYPED`: "as if no count was typed", which
+        // move-down/move-up read as visual-line movement instead of
+        // buffer-line movement.
         let ctx = crate::editor::dispatch::CmdCtx {
             count,
             register,

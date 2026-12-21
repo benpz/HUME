@@ -60,13 +60,13 @@ A key the `keymap` leaves unbound edits the query: a plain character types into 
 | Call | Effect |
 |------|--------|
 | `prompt!` | `(prompt! pane label callback [#:prefill text])`{.sig} Open a text prompt; `callback` fires once, later, with the confirmed text, or `#f` on cancel. Raises when another `prompt!` prompt is already open. When a `#:repeatable` command opened it, `.` repeats the answer without opening it; see [Dot-repeat](../../writing-plugins/commands.md#dot-repeat). `pane` must be the focused pane |
-| `show-popup!` | `(show-popup! pane text [#:anchor anchor] [#:kind kind] [#:lang language])`{.sig} Show a text popup, replacing any popup already showing. `#:lang` sets syntax highlighting, and the language's text formatter, when one is defined, draws the text; see [Formatting popup text](#formatting-popup-text). Returns a token for `close-popup!`, or `#f` if the popup didn't open. See [Popups](#popups). `pane` must be the focused pane |
+| `show-popup!` | `(show-popup! pane text [#:anchor anchor] [#:kind kind] [#:lang language])`{.sig} Show a text popup, replacing any popup already showing. `#:lang` sets syntax highlighting, and the language's text formatter, when one is registered, draws the text; see [Formatting popup text](#formatting-popup-text). Returns a token for `close-popup!`, or `#f` if the popup didn't open. See [Popups](#popups). `pane` must be the focused pane |
 | `close-popup!` | `(close-popup! token)`{.sig} Close the popup `token` names |
-| `show-menu!` | `(show-menu! pane items callback)`{.sig} Show a selection menu over `items`, a non-empty list of `(display . payload)` pairs, each display a [row display](#row-display). `callback` gets the chosen row's payload, or `#f` when the menu is dismissed. Returns a token for `close-menu!`, or `#f` if the menu didn't open. See [Menus](#menus). `pane` must be the focused pane |
-| `close-menu!` | `(close-menu! token)`{.sig} Close the menu `token` names without calling its `callback` |
+| `show-menu!` | `(show-menu! pane items callback)`{.sig} Show a selection menu over `items`, a non-empty list of `(display . payload)` pairs, each display a [row display](#row-display). `callback` is called once, as `(callback payload token)`, with the chosen row's payload, or `#f` when the menu closes without a choice. Returns a token for `close-menu!`, or `#f` if the menu didn't open. See [Menus](#menus). `pane` must be the focused pane |
+| `close-menu!` | `(close-menu! token)`{.sig} Close the menu `token` names. Its `callback` gets `#f` |
 | `show-drawer-list!` | `(show-drawer-list! pane items callback [#:selected row] [#:truncate side] [#:render proc])`{.sig} Show a list in the bottom drawer, replacing any drawer already open. Returns a token, or `#f`. See [The drawer](#the-drawer). `pane` must be the focused pane |
-| `close-drawer!` | `(close-drawer! token)`{.sig} Close the drawer `token` names |
-| `update-drawer-list!` | `(update-drawer-list! token items callback selected [#:render proc])`{.sig} Replace the open drawer's rows in place, selecting row `selected`. Returns `#t` when applied, `#f` for a stale token. See [The drawer](#the-drawer) |
+| `close-drawer!` | `(close-drawer! token)`{.sig} Close the drawer `token` names. Its `callback` gets `#f` |
+| `update-drawer-list!` | `(update-drawer-list! token items callback [#:selected row] [#:render proc])`{.sig} Replace the open drawer's rows in place, keeping the selected row or selecting `row`. Returns `#t` when applied, `#f` for a stale token. See [The drawer](#the-drawer) |
 | `drawer-selection` | `(drawer-selection token)`{.sig} The open drawer's selected row as `(payload . index)`, or `#f` for a stale token |
 
 ### Popups
@@ -86,7 +86,7 @@ Its `#:kind` sets how long it lives:
 
 ### Menus
 
-`show-menu!` raises on an empty list, on a row whose spans don't fit its text, and on a row naming a scope new to the session at the limit. It returns `#f` when the editor is not in Normal or Extend mode, or moved on before the call landed. A menu never covers the cursor's line: when neither the rows above nor the rows below it have room for one row, or the cursor is scrolled out of view, the menu closes as if dismissed and `callback` gets `#f`. When a `#:repeatable` command opened it, `.` repeats the choice without opening it; see [Pickers and dot-repeat](../../writing-plugins/input.md#pickers-and-dot-repeat).
+`show-menu!` raises on an empty list, on a row whose spans don't fit its text, and on a row naming a scope new to the session at the limit. It returns `#f` when the editor is not in Normal or Extend mode, or moved on before the call landed. A menu never covers the cursor's line: when neither the rows above nor the rows below it have room for one row, or the cursor is scrolled out of view, the menu closes as if dismissed and `callback` gets `#f`. `token` is the menu's own, the one `show-menu!` returned. When a `#:repeatable` command opened it, `.` repeats the choice without opening it, and `token` is `#f`; see [Pickers and dot-repeat](../../writing-plugins/input.md#pickers-and-dot-repeat).
 
 ### Row display
 
@@ -109,7 +109,7 @@ A row naming a scope new to the session raises, naming the row, once the session
 
 `show-drawer-list!` lists `items`, a non-empty list of `(display . payload)` pairs, each display a [row display](#row-display), in the bottom drawer. It raises on empty `items`: close the drawer, or don't open it, instead.
 
-`#:selected` is the row to open on (default 0, clamped into `items`), scrolled into view. `Enter` calls `callback` with `(payload token)`: the selected row's payload, and the token of the drawer that called it. The drawer stays open. `Esc` closes it and calls `callback` with `#f` and the token, and `close-drawer!` closes it without calling `callback`. [Drawer](../default-keys.md#drawer) lists the drawer's keys.
+`#:selected` is the row to open on (default 0, clamped into `items`), scrolled into view. `Enter` calls `callback` with `(payload token)`: the selected row's payload, and the token of the drawer that called it. The drawer stays open. `Esc` closes it and calls `callback` with `#f` and the token, and so does `close-drawer!`. [Drawer](../default-keys.md#drawer) lists the drawer's keys.
 
 A row too wide for the drawer is cut to fit, with `…` at the dropped end. `#:truncate` picks the end: `'tail` (default) drops the back and keeps the start, and `'head` drops the front and keeps the end.
 
@@ -129,7 +129,7 @@ A new drawer replaces the one already open. The outgoing drawer's `callback` fir
 
 `show-drawer-list!` returns the token `close-drawer!`, `update-drawer-list!` and `drawer-selection` take. It returns `#f`, with a warning, when the editor is not in Normal or Extend mode, and `#f` when the editor moved on before the call landed. `.` never records a drawer pick; see [Pickers and dot-repeat](../../writing-plugins/input.md#pickers-and-dot-repeat).
 
-`update-drawer-list!` takes `#:render` as `show-drawer-list!` does, and the drawer keeps the `#:truncate` it opened with. `selected` is clamped into `items`. To keep the current row, pass `(cdr (drawer-selection token))`.
+`update-drawer-list!` takes `#:render` as `show-drawer-list!` does, and the drawer keeps the `#:truncate` it opened with. Without `#:selected`, the row selected now stays selected. Either way the row is clamped into `items`.
 
 `update-drawer-list!` raises, as `show-drawer-list!` does, on:
 
@@ -139,9 +139,13 @@ A new drawer replaces the one already open. The outgoing drawer's `callback` fir
 
 ### Formatting popup text
 
-A popup shown with `#:lang language` is drawn through the script function `format-text/<language>` when one is defined and `language` has a grammar installed: `format-text/markdown` for a Markdown popup. The completion menu's documentation box calls `format-text/markdown` for Markdown documentation, under the same condition. A plugin whose manifest lists the function in `#:functions` is loaded the first time such a popup opens.
+| Call | Effect |
+|------|--------|
+| `register-text-formatter!` | `(register-text-formatter! language proc)`{.sig} Make `proc` the text formatter of `language`: the procedure that draws popup text of that language. Of two registrations from the same rank, the later wins |
 
-The function runs once per text, as `(format-text/<language> text parsed)`. `text` is the popup's text, ending with a line break, and `parsed` names its syntax tree for `parsed-text-captures`.
+A popup shown with `#:lang language` is drawn through the language's text formatter when one is registered and `language` has a grammar installed. The completion menu's documentation box uses the Markdown formatter for Markdown documentation, under the same condition. A plugin whose manifest lists the language in `#:text-formatters` is loaded the first time such a popup opens.
+
+The formatter runs once per text, as `(proc text parsed)`. `text` is the popup's text, ending with a line break, and `parsed` names its syntax tree for `parsed-text-captures`. `register-text-formatter!` raises for a `proc` that can't take two arguments.
 
 Like a drawer's `#:render`, it can read the editor but not change it. It returns a hashmap, every key optional:
 

@@ -10,7 +10,7 @@ use super::super::event::PendingWork;
 use super::super::minibuf::{self, MiniBuffer, MiniBufferEvent};
 use super::super::replay::{Answer, InputOpener, PendingAnswer, WaitingInput};
 use super::super::{Editor, EditorState};
-use super::stack::{InputEvent, Layer, LayerHandler, LayerRef, PasteHandler, Removal};
+use super::stack::{InputEvent, Layer, LayerHandler, LayerRef, PasteHandler};
 
 /// Built only by [`open_prompt`].
 pub(in crate::editor) struct PromptLayer {
@@ -107,23 +107,13 @@ impl Layer for PromptLayer {
         // crate.
         Some(EditorMode::Command)
     }
-    /// Fires the callback with `#f` unconditionally, ignoring `why`,
-    /// unlike every other minibuf-mode layer's `tear_down`, which never
-    /// fires a script callback (the file header's "exactly one call fires"
-    /// contract otherwise has no arm to rely on when this layer is removed
-    /// incidentally: buried under a `Confirm`/`Picker` that a
-    /// `close-*!`/Rust-internal retirement then truncates through). Unlike
-    /// `PickerLayer::tear_down` (see its own doc), this one *is* also
-    /// reached with `why == Removal::Explicit`: `push_mode_layer` replaces
-    /// the current mode layer outright when a `:`/`/`/sift/`i` key (or the
-    /// Scheme/hook/timer path behind any of those commands) lands while a
-    /// `prompt!` session is open, naming this layer as `truncate_layers`'s
-    /// own target. `#f` is the right answer either way, so `why` doesn't
-    /// change what fires, only how it was reached. The explicit accept/
-    /// cancel path (`finish_script_prompt`) never runs this: it takes the
-    /// layer *by value* via `EditorState::take_layer`, firing its own
-    /// callback explicitly instead.
-    fn tear_down(mut self: Box<Self>, state: &mut EditorState, _view: &EngineView, _why: Removal) {
+    /// Fires the callback with `#f`, so a prompt removed by anything but
+    /// `finish_script_prompt` still makes its one call: `push_mode_layer`
+    /// replacing it when a `:`/`/`/sift/`i` command lands while it is open,
+    /// or a retirement of a layer it is stacked above. `finish_script_prompt`
+    /// takes the layer by value (`EditorState::take_layer`) and fires its
+    /// own call.
+    fn tear_down(mut self: Box<Self>, state: &mut EditorState, _view: &EngineView) {
         self.fire(state, None);
     }
     fn minibuf(&self) -> Option<&MiniBuffer> {
@@ -159,8 +149,7 @@ fn handle_script_prompt_event(ed: &mut Editor, r: LayerRef, event: MiniBufferEve
 /// Queues exactly one `(callback text-or-#f)` call. Takes the `Prompt`
 /// layer *by value* via `EditorState::take_layer`, which skips its own
 /// `tear_down` (unlike `truncate_layers`), so this doesn't double-fire
-/// against `PromptLayer::tear_down`'s own `#f` fire for the incidental
-/// case.
+/// against `PromptLayer::tear_down`'s own `#f` fire.
 fn finish_script_prompt(ed: &mut Editor, r: LayerRef, text: Option<String>) {
     let mut prompt = ed.state.take_layer::<PromptLayer>(&ed.view, r);
     prompt.fire(&mut ed.state, text);

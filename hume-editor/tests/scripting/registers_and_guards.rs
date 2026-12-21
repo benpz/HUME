@@ -35,9 +35,9 @@ fn set_register_prefix_passed_to_dispatch() {
     );
 }
 
-/// `(call! "paste-after" bid 0)` must decode to an untyped count at the
+/// `(call! "paste-after" bid #:count 0)` must decode to an untyped count at the
 /// `run_command_sync` boundary: `0` is the Scheme spelling of "no count
-/// typed" (`parse_native_args`), distinct from a typed count of one even
+/// typed" (`call_keywords`), distinct from a typed count of one even
 /// though both apply the command once.
 #[test]
 fn call_native_zero_count_decodes_to_none() {
@@ -46,7 +46,7 @@ fn call_native_zero_count_decodes_to_none() {
 
     h.eval_source(
         r#"(define-command! "paste-zero" ""
-             (lambda () (call! "paste-after" (focused-pane) 0)))"#,
+             (lambda () (call! "paste-after" (focused-pane) #:count 0)))"#,
         &mut mock,
     )
     .unwrap();
@@ -188,10 +188,7 @@ fn bind_pane(h: &mut SchemeHost, mock: &mut MockHost) {
         mock,
     )
     .expect("the command defines");
-    let pane = ScriptValue::Pane(hume_core::PaneRef::new(
-        BufferId::default(),
-        hume_core::PaneId::default(),
-    ));
+    let pane = default_pane_value();
     h.call_script_cmd_by_name("keep-pane", vec![pane], mock)
         .expect("the command runs");
 }
@@ -233,10 +230,7 @@ fn switch_to_buffer_errors_in_init_mode() {
 fn language_builtins_error_on_stale_buffer_id() {
     let mut h = host();
     let mut mock = MockHost::new();
-    let bid = ScriptValue::Pane(hume_core::PaneRef::new(
-        BufferId::default(),
-        hume_core::PaneId::default(),
-    ));
+    let bid = default_pane_value();
 
     let source = r#"(define-command! "q-lang" "" (lambda (bid) (get-buffer-option bid "language")))
            (define-command! "set-lang" "" (lambda (bid) (set-buffer-option! bid "language" "rust")))"#;

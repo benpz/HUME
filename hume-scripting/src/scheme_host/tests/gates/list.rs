@@ -31,6 +31,10 @@ pub(in crate::scheme_host::tests) const CALLS: &[(&str, &str)] = &[
         "register-hook!",
         "(register-hook! 'on-buffer-open (lambda (pane) pane))",
     ),
+    (
+        "register-text-formatter!",
+        "(register-text-formatter! \"gate\" (lambda (text parsed) text))",
+    ),
     ("after!", "(after! 1 (lambda () 1))"),
     ("cancel-timer!", "(cancel-timer! (after! 1 (lambda () 1)))"),
     ("pane?", "(pane? p)"),
@@ -287,7 +291,7 @@ pub(in crate::scheme_host::tests) const CALLS: &[(&str, &str)] = &[
     ("close-popup!", "(close-popup! 1)"),
     (
         "show-menu!",
-        "(show-menu! p (list (cons \"gate\" 1)) (lambda (item) item))",
+        "(show-menu! p (list (cons \"gate\" 1)) (lambda (item token) item))",
     ),
     ("close-menu!", "(close-menu! 1)"),
     (
@@ -297,7 +301,7 @@ pub(in crate::scheme_host::tests) const CALLS: &[(&str, &str)] = &[
     ("close-drawer!", "(close-drawer! 1)"),
     (
         "update-drawer-list!",
-        "(update-drawer-list! 1 (list (cons \"gate\" 1)) (lambda (item index) item) 0)",
+        "(update-drawer-list! 1 (list (cons \"gate\" 1)) (lambda (item index) item) #:selected 0)",
     ),
     ("drawer-selection", "(drawer-selection 1)"),
     (
@@ -421,6 +425,7 @@ pub(in crate::scheme_host::tests) const CALLS: &[(&str, &str)] = &[
     ("%arm-inline-output!", "(%arm-inline-output! \"gate\")"),
     ("%restore-inline-output!", "(%restore-inline-output! 0)"),
     ("%call-native!", "(%call-native! \"gate\" (list p))"),
+    ("%command-args", "(%command-args \"gate\" 1 (list p))"),
     ("%callable?", "(%callable? car 1)"),
     ("%held-done", "(%held-done 1)"),
     ("%error-report", "(%error-report 1)"),

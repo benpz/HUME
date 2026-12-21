@@ -160,6 +160,7 @@ const CONFIG: &[&str] = &[
     "register-completion-source!",
     "register-hook!",
     "register-lsp-notification-hook!",
+    "register-text-formatter!",
 ];
 
 /// How a procedure is gated by where the run is.

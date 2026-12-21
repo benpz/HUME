@@ -131,7 +131,7 @@ const PANE_PROBES: &[(PaneNeed, &str)] = &[
     (PaneNeed::Focused, r#"(show-popup! p "text")"#),
     (
         PaneNeed::Focused,
-        r#"(show-menu! p (list (cons "a" 'a)) (lambda (i) i))"#,
+        r#"(show-menu! p (list (cons "a" 'a)) (lambda (i token) i))"#,
     ),
     (
         PaneNeed::Focused,

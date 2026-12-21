@@ -403,6 +403,13 @@ impl SchemeHost {
         self.registries.lazy_registry.event_plugins(name)
     }
 
+    /// Plugin ids that should be activated when a text of `language` needs
+    /// its formatter: the `Declared` entries declared with it in
+    /// `#:text-formatters`.
+    pub fn activation_formatter_plugins(&self, language: &str) -> Vec<EntryId> {
+        self.registries.lazy_registry.formatter_plugins(language)
+    }
+
     /// Plugin ids that should be activated when `language` is set on a buffer:
     /// the `Declared` entries listing `language`, then those listing the
     /// wildcard `"*"`, each once.
@@ -835,15 +842,26 @@ impl SchemeHost {
             .collect()
     }
 
-    /// Calls `proc`, a `format-text/<lang>` function, as `(proc text parsed)`
-    /// under `read_only_call`'s read-only rules, run on its owner's behalf,
-    /// and decodes what it returns into a [`TextFormatSpec`], an error for a
+    /// Calls the text formatter of `language` as `(proc text parsed)` under
+    /// `read_only_call`'s read-only rules, run on its owner's behalf, and
+    /// decodes what it returns into a [`TextFormatSpec`], an error for a
     /// malformed result as the decoration setters raise for a malformed
     /// entry. `parsed` is the token the parsed text of `text` is lent under
-    /// for the call.
+    /// for the call. `None` when the language has no formatter.
     pub fn format_text(
         &mut self,
-        proc: &CommandProc,
+        language: &str,
+        text: &hume_editing::text::BufferText,
+        parsed: HostToken,
+        host: &mut dyn EditorHost,
+    ) -> Option<Result<TextFormatSpec, String>> {
+        let proc = self.registries.text_formatters.get(language)?.clone();
+        Some(self.call_text_formatter(&proc, text, parsed, host))
+    }
+
+    fn call_text_formatter(
+        &mut self,
+        proc: &Callback,
         text: &hume_editing::text::BufferText,
         parsed: HostToken,
         host: &mut dyn EditorHost,
@@ -856,14 +874,9 @@ impl SchemeHost {
             ScriptValue::String(text.to_string()),
             ScriptValue::Held(parsed),
         ];
-        let base = Provenance::own(Owner::clone(proc.owner()));
-        let value = self.read_only_call(
-            proc.proc(self),
-            args,
-            base,
-            ReadOnlySession::Rendering,
-            host,
-        )?;
+        let base = Provenance::own(Owner::clone(&proc.provenance().owner));
+        let value =
+            self.read_only_call(proc.proc(), args, base, ReadOnlySession::Rendering, host)?;
         let heap = self.interpreter.heap();
         libraries::editor::decorations::text_format(
             heap,

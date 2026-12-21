@@ -46,7 +46,7 @@ const EDITOR_GROUPS: &[(&str, &[&str])] = &[
             "plugin-dir",
         ],
     ),
-    ("Hooks", &["register-hook!"]),
+    ("Hooks", &["register-hook!", "register-text-formatter!"]),
     (
         "Commands",
         &[

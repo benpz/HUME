@@ -102,6 +102,7 @@ pub use lsp::{
 pub use non_empty::NonEmpty;
 pub use origin::{
     ByOrigin, Claim, ConfigOrigin, FirstWins, LaterWins, Ranked, TiePolicy, WriteOutcome, Written,
+    shadowed_message,
 };
 pub use os_wait::OsWait;
 pub use picker::TruncateEnd;

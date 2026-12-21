@@ -113,13 +113,14 @@ Every UI opener (`show-popup!`, `show-menu!`, `show-drawer-list!`, `picker!`, `l
 
 - A stale token (the widget already closed or was replaced) makes the call a no-op, or makes it return `#f` where its entry says so. A late callback can never touch someone else's widget.
 - An opener returns `#f` when the open was dropped before it could happen, and `#f` is a stale token too.
+- A menu's or a drawer's callback takes `(payload token)`, as a picker's key bindings do. It gets `#f` for the payload once, when the widget closes without a choice: on `Esc`, when another widget of its kind replaces it, and when your own code closes it. A picker tells its `#:on-close` the same way.
 
 ### Where a call may run
 
 It depends on what the call touches:
 
 - Calls that read or change a live buffer, pane, selection, or widget raise at the top level of `init.scm` and in a plugin body loaded at startup, since nothing is on screen yet. So do calls that start background work that calls you back later (`after!`, `spawn-async!`, `path-programs`) and the calls that stop it (`cancel-timer!`, `cancel-async!`). Call them from a command, hook, timer, or callback.
-- Registrations raise inside a command, hook, timer, or callback. Call them at the top level of `init.scm` or in a plugin body. They are `bind-key!` and its variants without `#:keymap`, `define-command!`, `define-function!`, `define-typed-command!`, `register-hook!`, `register-lsp-notification-hook!`, `register-completion-source!`, `define-language!` and `configure-language!`.
+- Registrations raise inside a command, hook, timer, or callback. Call them at the top level of `init.scm` or in a plugin body. They are `bind-key!` and its variants without `#:keymap`, `define-command!`, `define-function!`, `define-typed-command!`, `register-hook!`, `register-lsp-notification-hook!`, `register-completion-source!`, `register-text-formatter!`, `define-language!` and `configure-language!`.
 - `load-plugin!` works only at the top level of `init.scm`. `declare-plugin!` works there and in a plugin's own `manifest.scm`.
 
 ### Callbacks

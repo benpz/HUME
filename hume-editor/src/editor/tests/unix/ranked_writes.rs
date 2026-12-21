@@ -13,6 +13,7 @@ use hume_core::{
 use hume_editing::text::LineEnding;
 use hume_scripting::host::KeymapTarget;
 use hume_scripting::{Effect, PendingLanguageReg, PendingLspServerOp, PendingLspServerReg};
+use test_fixtures::require_grammars;
 
 use crate::editor::settings::{self, BufferKey, BufferTarget, TableKey, ops};
 
@@ -633,27 +634,59 @@ const DEFAULT: &str = r#"(set-default-language-servers! "mx" '("sb"))"#;
 const REGISTER_SERVERS: &str = r#"(register-lsp-server! "sa" #:command "sa")
                                   (register-lsp-server! "sb" #:command "sb")"#;
 
-/// `init.scm` and the plugin source that run `writes` in order: each write
-/// names the origin whose file holds it.
-fn sources_for(writes: [(ConfigOrigin, &str); 2]) -> (String, String) {
+/// The files of a session: `languages.scm`, which runs as HUME's own,
+/// `init.scm`, and the source of the plugin `init.scm` loads.
+#[derive(Default)]
+struct Sources {
+    bundled: String,
+    init: String,
+    plugin: String,
+}
+
+/// The files that run `writes` in order, each write in the file of the
+/// origin it names. `None` for an order no session runs: the runtime files
+/// are evaluated before `init.scm`, so HUME's own write never follows
+/// another origin's.
+fn sources_for(writes: [(ConfigOrigin, &str); 2]) -> Option<Sources> {
     let load = r#"(load-plugin! "user/tp")"#;
     let [(first_by, first), (second_by, second)] = writes;
-    let init = REGISTER_SERVERS.to_string();
-    match (first_by, second_by) {
-        (ConfigOrigin::User, ConfigOrigin::User) => {
-            (format!("{init}\n{first}\n{second}"), String::new())
-        }
-        (ConfigOrigin::Plugin, ConfigOrigin::Plugin) => {
-            (format!("{init}\n{load}"), format!("{first}\n{second}"))
-        }
-        (ConfigOrigin::User, ConfigOrigin::Plugin) => {
-            (format!("{init}\n{first}\n{load}"), second.to_string())
-        }
-        (ConfigOrigin::Plugin, ConfigOrigin::User) => {
-            (format!("{init}\n{load}\n{second}"), first.to_string())
-        }
-        _ => unreachable!("a file's code ranks as the user or a plugin"),
-    }
+    let sources = match (first_by, second_by) {
+        (ConfigOrigin::Bundled, ConfigOrigin::Bundled) => Sources {
+            bundled: format!("{first}\n{second}"),
+            ..Default::default()
+        },
+        (ConfigOrigin::Bundled, ConfigOrigin::User) => Sources {
+            bundled: first.to_string(),
+            init: second.to_string(),
+            ..Default::default()
+        },
+        (ConfigOrigin::Bundled, ConfigOrigin::Plugin) => Sources {
+            bundled: first.to_string(),
+            init: load.to_string(),
+            plugin: second.to_string(),
+        },
+        (ConfigOrigin::User, ConfigOrigin::User) => Sources {
+            init: format!("{first}\n{second}"),
+            ..Default::default()
+        },
+        (ConfigOrigin::Plugin, ConfigOrigin::Plugin) => Sources {
+            init: load.to_string(),
+            plugin: format!("{first}\n{second}"),
+            ..Default::default()
+        },
+        (ConfigOrigin::User, ConfigOrigin::Plugin) => Sources {
+            init: format!("{first}\n{load}"),
+            plugin: second.to_string(),
+            ..Default::default()
+        },
+        (ConfigOrigin::Plugin, ConfigOrigin::User) => Sources {
+            init: format!("{load}\n{second}"),
+            plugin: first.to_string(),
+            ..Default::default()
+        },
+        (ConfigOrigin::Plugin | ConfigOrigin::User, ConfigOrigin::Bundled) => return None,
+    };
+    Some(sources)
 }
 
 #[test]
@@ -668,9 +701,10 @@ fn an_explicit_server_list_beats_a_default_from_any_origin_in_any_order() {
                 } else {
                     [default, explicit]
                 };
-                let (init, plugin) = sources_for(writes);
+                let sources = sources_for(writes).expect("init.scm and a plugin run in any order");
+                let init = format!("{REGISTER_SERVERS}\n{}", sources.init);
 
-                let (ed, _fixture) = boot("", &[], &init, &plugin);
+                let (ed, _fixture) = boot("", &[], &init, &sources.plugin);
 
                 let servers: Vec<String> =
                     crate::editor::lsp::introspect::language_servers(&ed.state.lsp, "mx")
@@ -683,6 +717,74 @@ fn an_explicit_server_list_beats_a_default_from_any_origin_in_any_order() {
                     "explicit from {explicit_by:?}, default from {default_by:?}, explicit first: {explicit_first}"
                 );
             }
+        }
+    }
+}
+
+// ── Text formatters ──────────────────────────────────────────────────────
+
+const SHOW_MARKDOWN: &str =
+    r#"(define-typed-command! "go" "" (lambda (pane) (show-popup! pane "ab" #:lang "markdown")))"#;
+
+/// What `:go`'s popup reads once the formatter of label `1` or `2` drew it.
+const FORMATTED: [&str; 2] = ["1b", "2b"];
+
+/// The source registering the markdown formatter of `label`, which draws the
+/// label in place of a text's first char.
+fn formatter_registration(label: u8) -> String {
+    format!(
+        r#"(register-text-formatter! "markdown" (lambda (text parsed)
+             (hashmap (make-default-comparator) 'conceals
+               (list (hashmap (make-default-comparator)
+                       'start-char 0 'end-char 1 'text "{label}")))))"#
+    )
+}
+
+/// The label of the formatter that drew the popup `:go` shows.
+fn formatter_in_force(ed: &mut Editor) -> Option<u8> {
+    type_cmd(ed, ":go");
+    frame(ed, 80, 24);
+    let popup = ed.state.views.popup.read();
+    let row = popup.as_ref()?.rows.lines.styled()?.first()?;
+    let text: String = row.runs.iter().map(|(text, _)| text.as_str()).collect();
+    label_of(FORMATTED, &text)
+}
+
+/// A language's formatter is registered where the code runs, so the two
+/// writes are the files of a session, in every order a session runs them.
+#[test]
+fn the_higher_origins_text_formatter_formats_whichever_registered_first() {
+    require_grammars(&["markdown"]);
+    let registrations = [1, 2].map(formatter_registration);
+    for first in ORIGINS {
+        for second in ORIGINS {
+            let case = format!("{first:?} then {second:?}");
+            let writes = [(first, &*registrations[0]), (second, &*registrations[1])];
+            let Some(sources) = sources_for(writes) else {
+                assert!(
+                    second == ConfigOrigin::Bundled && first != ConfigOrigin::Bundled,
+                    "{case} is an order a session runs"
+                );
+                continue;
+            };
+            let init = format!("{SHOW_MARKDOWN}\n{}", sources.init);
+            let (mut ed, _fixture) = boot(&sources.bundled, &[], &init, &sources.plugin);
+            register_markdown(&mut ed);
+
+            let expected = winner(first, second, OnTie::LaterWins);
+            assert_eq!(formatter_in_force(&mut ed), Some(expected), "{case}");
+            assert_eq!(error_log(&ed), Vec::<String>::new(), "{case}");
+
+            let shadowed: Vec<String> = log_at(&ed, Severity::Trace)
+                .into_iter()
+                .filter(|text| text.contains("a higher origin"))
+                .collect();
+            let traced: &[&str] = if level(second) < level(first) {
+                &["register-text-formatter!: a higher origin's 'markdown' formatter applies"]
+            } else {
+                &[]
+            };
+            assert_eq!(shadowed, traced, "{case}");
         }
     }
 }

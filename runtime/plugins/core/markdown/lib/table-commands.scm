@@ -53,7 +53,7 @@
   (let loop ([flags (append (list-tail flags primary) (take flags primary))])
     (when (pair? flags)
       (let ([n (md-tables/run-length flags)])
-        (call! (if (car flags) "cycle-primary-forward" "remove-primary-selection") pane n)
+        (call! (if (car flags) "cycle-primary-forward" "remove-primary-selection") pane #:count n)
         (loop (list-tail flags n))))))
 
 ;;; One selection per cell of the sorted `targets`, `primary`'s cell primary. See docs/tables.md's "Selecting".
@@ -87,7 +87,7 @@
         (error "markdown: sift-within did not find every table cell"))
       (md-tables/keep! pane flags from)
       (let ([delta (modulo (- primary-at kept-before) n)])
-        (when (> delta 0) (call! "cycle-primary-forward" pane delta))))))
+        (when (> delta 0) (call! "cycle-primary-forward" pane #:count delta))))))
 
 (define (md-tables/empty-cell? reader cell)
   (md-cells/empty? (md-tables/cell reader cell)))

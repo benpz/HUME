@@ -16,7 +16,7 @@
 - **Header rows:** a pinned heading draws its conceals and its search, diagnostic and
   extra highlights, but no inlay hints, virtual lines, line backgrounds or selections.
 - **Rust surface:** `set-conceals!`, `syntax-captures` with `#:ranges`,
-  `on-syntax-changed`, and for popups `format-text/<lang>` and `parsed-text-captures`.
+  `on-syntax-changed`, and for popups `register-text-formatter!` and `parsed-text-captures`.
   There is no query handle. Link paste rests on `on-paste`, which sees a paste before it
   lands, and renumbering after an edit on `on-text-changed`'s hunks.
 - **Headings** come from the grammar: an `atx_heading` or a `setext_heading`, inside a
@@ -166,7 +166,7 @@ grown key by key.
 
 ## Popups
 
-The editor calls `format-text/markdown` once per popup text, the completion menu's
+The editor calls the plugin's markdown text formatter once per popup text, the completion menu's
 documentation box included. `text.scm` queries the whole text with `parsed-text-captures`
 and returns the elements a buffer render would set, with `'overlaps 'drop`. Nothing is
 stored and no hook runs. `'rule-width` applies; `'preview` does not. Nothing in a popup

@@ -114,7 +114,7 @@ pub(crate) fn show_menu(
         .map_err(|e| e.labeled(&ITEMS))
 }
 
-/// Dismisses the menu `token` names without calling its callback.
+/// Dismisses the menu `token` names, whose callback hears `#f`.
 pub(crate) fn close_menu(run: &mut RunState<'_>, token: HostToken) -> Result<(), String> {
     ui(run)?.close_menu(token)
 }
@@ -135,7 +135,7 @@ pub(crate) fn show_drawer_list(
         .map_err(|e| e.labeled(&ITEMS))
 }
 
-/// Dismisses the drawer `token` names without calling its callback.
+/// Dismisses the drawer `token` names, whose callback hears `#f`.
 pub(crate) fn close_drawer(run: &mut RunState<'_>, token: HostToken) -> Result<(), String> {
     ui(run)?.close_drawer(token)
 }
@@ -147,7 +147,7 @@ pub(crate) fn update_drawer_list(
     token: HostToken,
     items: DrawerRows,
     on_select: Callback,
-    selected: usize,
+    selected: Option<usize>,
 ) -> Result<bool, String> {
     let items = items.into_items()?;
     ui(run)?

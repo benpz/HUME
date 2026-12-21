@@ -141,8 +141,15 @@ fn close_drawer_leaves_a_buried_prompt_open_and_unfired() {
         "the prompt must stay open: it is unrelated to the drawer beneath it, not collateral"
     );
     assert!(
-        ed.state.config.pending_work.is_empty(),
-        "the prompt's callback must not fire: it has not been answered"
+        matches!(
+            pending_calls(&ed).as_slice(),
+            [(_, args)] if matches!(
+                args.as_slice(),
+                [hume_scripting::ScriptValue::Bool(false), hume_scripting::ScriptValue::Token(closed)]
+                    if *closed == token
+            )
+        ),
+        "only the drawer's callback fires, with #f and its token: the prompt has not been answered"
     );
 }
 

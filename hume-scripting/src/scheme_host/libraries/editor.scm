@@ -70,28 +70,36 @@
            (%finish-manifest-load! name #f)))
         (next (%activate-plugin-inline! name #f)))))
 
-  (define (%apply-command! entered name args)
-    (let ((depth (%arm-inline-output! name)))
+  (define (%apply-command! entered name make-args)
+    (let ((depth #f))
       (dynamic-wind
         (lambda () #t)
-        (lambda () (apply (car entered) args))
+        (lambda ()
+          (set! depth (%arm-inline-output! name))
+          (apply (car entered) (make-args)))
         (lambda ()
           (dynamic-wind
             (lambda () #t)
             (lambda () (when depth (%restore-inline-output! depth)))
             (lambda () (%leave-command! (cdr entered))))))))
 
+  (define (%run-entered target name args)
+    (if (eq? (car target) 'function)
+        (%apply-command! (cdr target) name (lambda () args))
+        (%apply-command! (cddr target) name
+                         (lambda () (%command-args name (cadr target) args)))))
+
   (define (call! name . args)
     (let ((target (%enter-call-target! name)))
       (case (car target)
-        ((script) (%apply-command! (cdr target) name args))
+        ((command function) (%run-entered target name args))
         ((lazy)
          (let* ((owner (cdr target))
                 (plugin (car owner)) (entry (cadr owner)) (label (caddr owner)))
            (%activate-plugin-inline! plugin entry)
            (let ((entered (%enter-command! name)))
              (cond
-               (entered (%apply-command! entered name args))
+               (entered (%run-entered entered name args))
                ((%entry-loaded? plugin entry)
                 (error (string-append "'" name "': plugin '" label
                                       "' loaded but did not define it")))

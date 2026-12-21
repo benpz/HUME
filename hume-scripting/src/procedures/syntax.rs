@@ -168,8 +168,8 @@ pub(crate) fn fold_start(
     run.host.live()?.syntax()?.fold_start(pane, line)
 }
 
-/// [`syntax_captures`] over the text `parsed` names, a `format-text/<lang>`
-/// command's second argument, and every one of its lines. It reads the tree
+/// [`syntax_captures`] over the text `parsed` names, a text formatter's
+/// second argument, and every one of its lines. It reads the tree
 /// the editor parsed the text into and never parses. `Err` when `parsed`
 /// names nothing because its call has returned, `language` has no grammar,
 /// or `query` does not compile.

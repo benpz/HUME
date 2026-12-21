@@ -1021,27 +1021,22 @@ fn a_text_format_decodes_the_lists_the_decoration_setters_take() {
     let mut store = CommandStoreHost::default();
     host.eval_source(
         r#"(define (entry . fields) (apply hashmap (make-default-comparator) fields))
-           (define-function! "format-text/test" "doc"
-             (lambda (text parsed)
+           (register-text-formatter! "test" (lambda (text parsed)
                (entry 'conceals (list (entry 'start-char 0 'end-char 2 'text "*"))
                       'overlaps 'drop
                       'line-backgrounds (list (entry 'line 1 'scope "markup.raw"))
                       'highlights (list (entry 'start-char 0 'end-char (string-length text)
                                                'scope "markup.bold")))))
-           (define-function! "format-text/empty" "doc"
-             (lambda (text parsed) (entry)))
-           (define-function! "format-text/bad" "doc"
-             (lambda (text parsed) (entry 'conceals 5)))"#,
+           (register-text-formatter! "empty" (lambda (text parsed) (entry)))
+           (register-text-formatter! "bad" (lambda (text parsed) (entry 'conceals 5)))"#,
         &mut store,
     )
-    .expect("the commands are defined");
+    .expect("the formatters register");
     let text = hume_editing::text::BufferText::from("ab cd\nef\n");
     let parsed = HostToken::from_script(3);
-    let proc = |store: &CommandStoreHost, name: &str| {
-        store.defined_command(name).expect("the command is defined")
-    };
     let spec = host
-        .format_text(&proc(&store, "format-text/test"), &text, parsed, &mut store)
+        .format_text("test", &text, parsed, &mut store)
+        .expect("the language has a formatter")
         .expect("the format decodes");
     assert_eq!(spec.conceals.len(), 1);
     assert_eq!(spec.overlaps, ConcealOverlaps::DropLater);
@@ -1050,20 +1045,90 @@ fn a_text_format_decodes_the_lists_the_decoration_setters_take() {
     assert_eq!(spec.highlights.spans, [(0, 9, 0)]);
 
     let empty = host
-        .format_text(
-            &proc(&store, "format-text/empty"),
-            &text,
-            parsed,
-            &mut store,
-        )
+        .format_text("empty", &text, parsed, &mut store)
+        .expect("the language has a formatter")
         .expect("an empty format decodes");
     assert!(empty.conceals.is_empty() && empty.line_backgrounds.is_empty());
     assert_eq!(empty.overlaps, ConcealOverlaps::Refuse);
 
     let error = host
-        .format_text(&proc(&store, "format-text/bad"), &text, parsed, &mut store)
+        .format_text("bad", &text, parsed, &mut store)
+        .expect("the language has a formatter")
         .expect_err("a malformed format is an error");
     assert!(error.starts_with("result 'conceals"), "{error}");
+
+    assert!(
+        host.format_text("none", &text, parsed, &mut store)
+            .is_none()
+    );
+}
+
+#[test]
+fn a_text_formatter_registered_later_replaces_the_languages_one() {
+    let (mut host, _) = host();
+    let mut store = CommandStoreHost::default();
+    host.eval_source(
+        r#"(define (entry . fields) (apply hashmap (make-default-comparator) fields))
+           (register-text-formatter! "test" (lambda (text parsed) (entry 'overlaps 'error)))
+           (register-text-formatter! "test" (lambda (text parsed) (entry 'overlaps 'drop)))"#,
+        &mut store,
+    )
+    .expect("the formatters register");
+    let text = hume_editing::text::BufferText::from("ab\n");
+    let spec = host
+        .format_text("test", &text, HostToken::from_script(3), &mut store)
+        .expect("the language has a formatter")
+        .expect("the format decodes");
+    assert_eq!(spec.overlaps, ConcealOverlaps::DropLater);
+}
+
+/// A plugin registers a formatter for a language the user's `init.scm`
+/// already gave one: the user's stays, and the plugin's write is traced.
+#[test]
+fn a_text_formatter_a_higher_origin_registered_stays_and_the_lower_write_is_traced() {
+    let (mut host, _dir) = plugin_host(&[(
+        "acme/fmt/plugin.scm",
+        r#"(register-text-formatter! "test" (lambda (text parsed)
+             (hashmap (make-default-comparator) 'overlaps 'error)))"#,
+    )]);
+    let mut store = CommandStoreHost::default();
+    host.eval_source(
+        r#"(register-text-formatter! "test" (lambda (text parsed)
+             (hashmap (make-default-comparator) 'overlaps 'drop)))
+           (load-plugin! "acme/fmt")"#,
+        &mut store,
+    )
+    .expect("both registrations run");
+
+    assert_eq!(
+        messages(&mut host),
+        [(
+            Severity::Trace,
+            "register-text-formatter!: a higher origin's 'test' formatter applies".to_owned()
+        )]
+    );
+    let text = hume_editing::text::BufferText::from("ab\n");
+    let spec = host
+        .format_text("test", &text, HostToken::from_script(3), &mut store)
+        .expect("the language has a formatter")
+        .expect("the format decodes");
+    assert_eq!(spec.overlaps, ConcealOverlaps::DropLater);
+}
+
+#[test]
+fn a_text_formatter_of_another_arity_is_refused_where_it_is_registered() {
+    let (mut host, _) = host();
+    let mut store = CommandStoreHost::default();
+    let error = host
+        .eval_source(
+            r#"(register-text-formatter! "test" (lambda (text) text))"#,
+            &mut store,
+        )
+        .expect_err("a one-argument procedure is no formatter");
+    assert!(
+        error.starts_with("proc: expected a procedure that accepts 2 arguments "),
+        "{error}"
+    );
 }
 
 const HEADER: &str = ";;; generated header\n\n";

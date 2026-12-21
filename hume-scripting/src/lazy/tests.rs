@@ -22,7 +22,7 @@ fn id_user(user: &str, repo: &str) -> EntryId {
 fn declare_resolved_path_inserts_declared_state() {
     let mut reg = LazyRegistry::default();
     let id = id_core("plum");
-    reg.declare(id.clone(), fake_path(), vec![], vec![]);
+    reg.declare(id.clone(), fake_path(), vec![], vec![], vec![]);
     assert!(
         matches!(reg.plugins[&id], PluginState::Declared { .. }),
         "resolved plugin must be Declared"
@@ -34,7 +34,7 @@ fn declare_resolved_path_inserts_declared_state() {
 #[test]
 fn an_entry_is_found_whatever_its_casing() {
     let mut reg = LazyRegistry::default();
-    reg.declare(id_user("Alice", "Foo"), fake_path(), vec![], vec![]);
+    reg.declare(id_user("Alice", "Foo"), fake_path(), vec![], vec![], vec![]);
     assert!(reg.plugins.contains_key(&id_user("alice", "foo")));
 }
 
@@ -44,8 +44,8 @@ fn an_entry_is_found_whatever_its_casing() {
 #[should_panic(expected = "declared twice")]
 fn declaring_an_entry_twice_panics() {
     let mut reg = LazyRegistry::default();
-    reg.declare(id_user("Alice", "Foo"), fake_path(), vec![], vec![]);
-    reg.declare(id_user("alice", "foo"), fake_path(), vec![], vec![]);
+    reg.declare(id_user("Alice", "Foo"), fake_path(), vec![], vec![], vec![]);
+    reg.declare(id_user("alice", "foo"), fake_path(), vec![], vec![], vec![]);
 }
 
 // ── Activation map recording ───────────────────────────────────────────
@@ -59,6 +59,7 @@ fn event_plugins_lists_the_entries_declared_for_that_event_only() {
         fake_path(),
         vec!["on-buffer-save".to_string()],
         vec![],
+        Vec::new(),
     );
 
     assert_eq!(reg.event_plugins("on-buffer-save"), [a]);
@@ -75,12 +76,14 @@ fn activation_events_are_one_to_many() {
         fake_path(),
         vec!["on-buffer-save".to_string()],
         vec![],
+        Vec::new(),
     );
     reg.declare(
         b.clone(),
         fake_path(),
         vec!["on-buffer-save".to_string()],
         vec![],
+        Vec::new(),
     );
     let handlers = &reg.activation_events["on-buffer-save"];
     assert_eq!(
@@ -97,8 +100,20 @@ fn language_plugins_are_one_to_many() {
     let mut reg = LazyRegistry::default();
     let a = id_user("a", "x");
     let b = id_user("b", "y");
-    reg.declare(a.clone(), fake_path(), vec![], vec!["rust".to_string()]);
-    reg.declare(b.clone(), fake_path(), vec![], vec!["rust".to_string()]);
+    reg.declare(
+        a.clone(),
+        fake_path(),
+        vec![],
+        vec!["rust".to_string()],
+        vec![],
+    );
+    reg.declare(
+        b.clone(),
+        fake_path(),
+        vec![],
+        vec!["rust".to_string()],
+        vec![],
+    );
     assert_eq!(reg.language_plugins("rust"), [a, b]);
 }
 
@@ -107,7 +122,13 @@ fn language_plugins_skips_an_entry_that_is_not_declared() {
     let mut reg = LazyRegistry::default();
     let (loaded, failed, waiting) = (id_core("loaded"), id_core("failed"), id_core("waiting"));
     for id in [&loaded, &failed, &waiting] {
-        reg.declare(id.clone(), fake_path(), vec![], vec!["rust".to_string()]);
+        reg.declare(
+            id.clone(),
+            fake_path(),
+            vec![],
+            vec!["rust".to_string()],
+            vec![],
+        );
     }
     reg.plugins.insert(loaded, PluginState::Loaded);
     reg.plugins.insert(failed, PluginState::Failed);
@@ -124,6 +145,7 @@ fn event_plugins_skips_an_entry_that_is_not_declared() {
             fake_path(),
             vec!["on-buffer-save".to_string()],
             vec![],
+            Vec::new(),
         );
     }
     reg.plugins.insert(loaded, PluginState::Loaded);
@@ -140,6 +162,7 @@ fn declared_languages_are_kept_once_the_entry_loads() {
         fake_path(),
         vec![],
         vec!["rust".to_string(), "toml".to_string()],
+        Vec::new(),
     );
     reg.plugins.insert(id.clone(), PluginState::Loaded);
     assert_eq!(
@@ -157,6 +180,7 @@ fn an_entry_declared_without_languages_has_none() {
         fake_path(),
         vec!["on-buffer-open".to_string()],
         vec![],
+        Vec::new(),
     );
     assert_eq!(reg.declared_languages(&id), None);
 }
@@ -170,6 +194,7 @@ fn multiple_events_for_one_plugin() {
         fake_path(),
         vec!["on-buffer-open".to_string(), "on-buffer-save".to_string()],
         vec![],
+        Vec::new(),
     );
     assert!(reg.activation_events["on-buffer-open"].contains(&id));
     assert!(reg.activation_events["on-buffer-save"].contains(&id));
@@ -183,8 +208,8 @@ fn loaded_plugins_derived_from_state() {
     let loaded_id = id_user("loaded", "one");
     let declared_id = id_user("pending", "two");
 
-    reg.declare(loaded_id.clone(), fake_path(), vec![], vec![]);
-    reg.declare(declared_id.clone(), fake_path(), vec![], vec![]);
+    reg.declare(loaded_id.clone(), fake_path(), vec![], vec![], vec![]);
+    reg.declare(declared_id.clone(), fake_path(), vec![], vec![], vec![]);
 
     // Manually advance one to Loaded to simulate finish_lazy_activation.
     *reg.plugins.get_mut(&loaded_id).unwrap() = PluginState::Loaded;
@@ -220,6 +245,7 @@ fn format_status_waiting_with_triggers() {
         fake_path(),
         vec!["on-focus-gained".to_string()],
         vec!["rust".to_string()],
+        Vec::new(),
     );
     let lazy_cmds = vec![
         ("my-cmd".to_string(), id.clone(), CommandKind::Mappable),
@@ -242,15 +268,13 @@ fn format_status_waiting_with_triggers() {
     );
 }
 
-// The data layer accepts zero-activation plugins (LazyRegistry::declare has no
-// policy gate); the policy guard lives in declare_plugin (builtins layer).
-// This test exercises the defensive placeholder fallback in
-// pending_activations. Which glyph is used is an appearance detail, not
-// asserted here.
+// An entry declared with nothing to wait on, as `load-plugin!` declares the
+// main entry of a plugin without a manifest, shows a placeholder. Which
+// glyph is used is an appearance detail, not asserted here.
 #[test]
 fn format_status_zero_trigger_shows_a_placeholder() {
     let mut reg = LazyRegistry::default();
-    reg.declare(id_user("bob", "bare"), fake_path(), vec![], vec![]);
+    reg.declare(id_user("bob", "bare"), fake_path(), vec![], vec![], vec![]);
     let out = reg.format_status([], &[]);
     let row = out
         .lines()
@@ -266,11 +290,53 @@ fn format_status_zero_trigger_shows_a_placeholder() {
     assert!(!row.contains("cmd:"), "no cmd prefix for zero-entry plugin");
 }
 
+/// An entry declared with `#:text-formatters` alone waits for a text of one
+/// of those languages.
+#[test]
+fn format_status_shows_the_languages_an_entry_waits_to_format() {
+    let mut reg = LazyRegistry::default();
+    reg.declare(
+        id_user("dave", "fmt"),
+        fake_path(),
+        vec![],
+        vec![],
+        vec!["rust".to_string(), "markdown".to_string()],
+    );
+    let out = reg.format_status([], &[]);
+    let row = out
+        .lines()
+        .find(|line| line.contains("dave/fmt"))
+        .expect("the entry has a row");
+    let fields: Vec<&str> = row.split_whitespace().collect();
+    assert_eq!(fields, ["dave/fmt", "declared", "formatter:markdown,rust"]);
+}
+
+#[test]
+fn format_status_lists_formatter_languages_after_the_entrys_own() {
+    let mut reg = LazyRegistry::default();
+    reg.declare(
+        id_user("dave", "both"),
+        fake_path(),
+        vec!["on-focus-gained".to_string()],
+        vec!["rust".to_string()],
+        vec!["markdown".to_string()],
+    );
+    let out = reg.format_status([], &[]);
+    let row = out
+        .lines()
+        .find(|line| line.contains("dave/both"))
+        .expect("the entry has a row");
+    assert!(
+        row.ends_with("event:on-focus-gained  lang:rust  formatter:markdown"),
+        "{row}"
+    );
+}
+
 #[test]
 fn format_status_loaded_shows_no_triggers() {
     let mut reg = LazyRegistry::default();
     let id = id_user("carol", "eager");
-    reg.declare(id.clone(), fake_path(), vec![], vec![]);
+    reg.declare(id.clone(), fake_path(), vec![], vec![], vec![]);
     // Simulate finish_lazy_activation: set Loaded. The editor's Lazy stub for
     // "eager-cmd" is gone by now too (unregister_lazy_stubs_of already
     // ran), so the caller passes an empty lazy_cmds, exactly what a real
@@ -296,6 +362,7 @@ fn format_status_loaded_entry_shows_its_languages() {
         fake_path(),
         vec!["on-focus-gained".to_string()],
         vec!["toml".to_string(), "rust".to_string()],
+        Vec::new(),
     );
     *reg.plugins.get_mut(&id).unwrap() = PluginState::Loaded;
 
@@ -319,6 +386,7 @@ fn format_status_loaded_wildcard_entry_shows_every_language() {
         fake_path(),
         vec![],
         vec!["rust".to_string(), "*".to_string()],
+        Vec::new(),
     );
     *reg.plugins.get_mut(&id).unwrap() = PluginState::Loaded;
 
@@ -334,7 +402,7 @@ fn format_status_loaded_wildcard_entry_shows_every_language() {
 fn format_status_failed_shows_no_triggers() {
     let mut reg = LazyRegistry::default();
     let id = id_core("broken");
-    reg.declare(id.clone(), fake_path(), vec![], vec![]);
+    reg.declare(id.clone(), fake_path(), vec![], vec![], vec![]);
     *reg.plugins.get_mut(&id).unwrap() = PluginState::Failed;
 
     let out = reg.format_status([], &[]);
@@ -349,8 +417,8 @@ fn format_status_failed_shows_no_triggers() {
 #[test]
 fn format_status_sorts_by_id() {
     let mut reg = LazyRegistry::default();
-    reg.declare(id_user("z", "last"), fake_path(), vec![], vec![]);
-    reg.declare(id_user("a", "first"), fake_path(), vec![], vec![]);
+    reg.declare(id_user("z", "last"), fake_path(), vec![], vec![], vec![]);
+    reg.declare(id_user("a", "first"), fake_path(), vec![], vec![], vec![]);
     let out = reg.format_status([], &[]);
     let z_pos = out.find("z/last").expect("z/last must appear");
     let a_pos = out.find("a/first").expect("a/first must appear");
@@ -360,7 +428,7 @@ fn format_status_sorts_by_id() {
 #[test]
 fn format_status_lists_a_plugin_without_entries_on_its_own_row() {
     let mut reg = LazyRegistry::default();
-    reg.declare(id_user("m", "present"), fake_path(), vec![], vec![]);
+    reg.declare(id_user("m", "present"), fake_path(), vec![], vec![], vec![]);
     let gone = PluginId::parse("z/gone").unwrap();
     let broken = PluginId::parse("a/broken").unwrap();
     let has_entries = PluginId::parse("m/present").unwrap();
@@ -395,14 +463,27 @@ fn format_status_lists_a_plugin_without_entries_on_its_own_row() {
 fn language_plugins_lists_the_language_then_the_wildcard_each_once() {
     let mut reg = LazyRegistry::default();
     let (rust, both, any) = (id_core("rust"), id_core("both"), id_core("any"));
-    reg.declare(rust.clone(), fake_path(), vec![], vec!["rust".to_string()]);
+    reg.declare(
+        rust.clone(),
+        fake_path(),
+        vec![],
+        vec!["rust".to_string()],
+        vec![],
+    );
     reg.declare(
         both.clone(),
         fake_path(),
         vec![],
         vec!["rust".to_string(), "*".to_string()],
+        Vec::new(),
     );
-    reg.declare(any.clone(), fake_path(), vec![], vec!["*".to_string()]);
+    reg.declare(
+        any.clone(),
+        fake_path(),
+        vec![],
+        vec!["*".to_string()],
+        vec![],
+    );
 
     assert_eq!(
         reg.language_plugins("rust"),
@@ -417,7 +498,13 @@ fn language_plugins_lists_the_language_then_the_wildcard_each_once() {
 fn visibility_of_a_scoped_entry_lists_its_languages() {
     let mut reg = LazyRegistry::default();
     let id = id_core("p");
-    reg.declare(id.clone(), fake_path(), vec![], vec!["rust".to_string()]);
+    reg.declare(
+        id.clone(),
+        fake_path(),
+        vec![],
+        vec!["rust".to_string()],
+        vec![],
+    );
     let v = reg.visibility_of(&Owner::Plugin(id));
     assert!(v.sees(Some("rust")));
     assert!(!v.sees(Some("markdown")));
@@ -433,6 +520,7 @@ fn visibility_of_a_wildcard_entry_is_unscoped() {
         fake_path(),
         vec![],
         vec!["rust".to_string(), "*".to_string()],
+        Vec::new(),
     );
     let v = reg.visibility_of(&Owner::Plugin(id));
     assert!(v.sees(Some("markdown")));
@@ -448,6 +536,7 @@ fn visibility_of_an_entry_without_languages_is_unscoped() {
         fake_path(),
         vec!["on-buffer-open".to_string()],
         vec![],
+        Vec::new(),
     );
     assert!(reg.visibility_of(&Owner::Plugin(id)).sees(None));
 }
@@ -457,4 +546,23 @@ fn visibility_of_user_and_core_code_is_unscoped() {
     let reg = LazyRegistry::default();
     assert!(reg.visibility_of(&Owner::User).sees(None));
     assert!(reg.visibility_of(&Owner::Core).sees(None));
+}
+
+#[test]
+fn formatter_plugins_lists_the_declared_entries_of_that_language_only() {
+    let mut reg = LazyRegistry::default();
+    let waiting = id_user("alice", "waiting");
+    let loaded = id_user("alice", "loaded");
+    for id in [&waiting, &loaded] {
+        reg.declare(
+            id.clone(),
+            fake_path(),
+            vec![],
+            vec![],
+            vec!["markdown".to_string()],
+        );
+    }
+    reg.plugins.insert(loaded, PluginState::Loaded);
+    assert_eq!(reg.formatter_plugins("markdown"), [waiting]);
+    assert!(reg.formatter_plugins("rust").is_empty());
 }

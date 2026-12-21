@@ -310,7 +310,7 @@ pub(crate) enum Call {
     UpdateDrawerList {
         token: HostToken,
         items: DrawerShown,
-        selected: usize,
+        selected: Option<usize>,
     },
     DrawerSelection(HostToken),
     OpenPicker {
@@ -1895,7 +1895,7 @@ impl UiWrites for RecordingHost {
         token: HostToken,
         items: DrawerItems,
         callback: Callback,
-        selected: usize,
+        selected: Option<usize>,
     ) -> Result<bool, SetError> {
         let (items, payloads, render) = DrawerShown::split(items);
         self.calls.push(Call::UpdateDrawerList {
@@ -1910,7 +1910,7 @@ impl UiWrites for RecordingHost {
             return Ok(false);
         };
         open.payloads = payloads;
-        open.selected = selected;
+        open.selected = selected.unwrap_or(open.selected);
         Ok(true)
     }
     fn open_picker(

@@ -92,7 +92,7 @@ script_value!(JobHandle as "a job" => |h| format!("#<job {}>", h.raw()));
 script_value!(SupersedeKey as "a supersede key" => |k| format!("#<supersede-key {}>", k.raw())
 );
 
-/// A `format-text/<lang>` call's parsed text: the editor lends that call
+/// The parsed text of a text formatter's call: the editor lends that call
 /// the tree it parsed the text into, and this value names the loan. Once the
 /// call returns it names nothing, so a value a plugin keeps reads no tree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

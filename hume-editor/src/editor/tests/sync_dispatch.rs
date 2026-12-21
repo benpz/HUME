@@ -234,19 +234,18 @@ fn run_command_sync_selection_updates_sel() {
     );
 }
 
-// ── Native arg validation (classify-then-parse) ───────────────────────────────
+// ── Native command arguments ──────────────────────────────────────────────────
 
-/// `(call! "move-right" bid 5)` from Scheme moves the cursor 5 positions synchronously.
-///
-/// Verifies the native count path: classify → `Ok(true)` → `parse_native_args`
-/// extracts `count=5` → `run_command_sync("move-right", pane, 5, false)` runs immediately.
+/// `(call! "move-right" bid #:count 5)` moves the cursor five positions before
+/// the call returns: `call_keywords` reads `#:count 5` as a typed count of five,
+/// which `run_command_sync` receives in its `NativeCall`.
 #[test]
 fn call_bang_count_arg_dispatches_synchronously() {
     let mut ed = editor_from("-[a]>bcdef\n");
 
     attach_script(
         &mut ed,
-        r#"(define-command! "move-right-5" "" (lambda (bid) (call! "move-right" bid 5)))"#,
+        r#"(define-command! "move-right-5" "" (lambda (bid) (call! "move-right" bid #:count 5)))"#,
     );
     ed.execute_keymap_command("move-right-5", Count::typed(1), false);
 
@@ -262,7 +261,7 @@ fn call_bang_count_arg_dispatches_synchronously() {
     assert_eq!(
         idx,
         co(5),
-        "cursor must be at position 5 after (call! \"move-right\" bid 5)"
+        "cursor must be at position 5 after (call! \"move-right\" bid #:count 5)"
     );
 }
 
@@ -299,10 +298,9 @@ fn a_native_command_is_reached_through_call_bang_only() {
     assert_eq!(warning_log(&ed), ["ac"]);
 }
 
-/// `(call! "move-right" bid "garbage")` must raise a script error and NOT move the cursor.
-///
-/// Verifies fail-fast: classify happens before `run_command_sync`, so the command
-/// never executes. The error message must mention the malformed args.
+/// `(call! "move-right" bid "garbage")` raises and leaves the cursor where it
+/// was: `move-right` takes no operand, so `run_command_sync` refuses the call
+/// before the command runs.
 #[test]
 fn call_bang_malformed_arg_to_native_cmd_errors_without_side_effect() {
     let mut ed = editor_from("-[a]>bc\n");
@@ -649,9 +647,9 @@ fn script_call_source_order_native_after_script() {
 /// **Native count preserved across plugin→native chain**: a native
 /// command that follows a plugin command in the same body must use its own count.
 ///
-/// `noop-script` is applied inline (no effect); `(call! "move-down" bid 3)` dispatches
-/// via `%call-native!` → `parse_native_args` extracts `count=3` →
-/// `run_command_sync("move-down", pane, 3, false)` → lands on line 4.
+/// `noop-script` is applied inline (no effect); `(call! "move-down" bid #:count 3)`
+/// reaches `run_command_sync` through `%call-native!` with the typed count of
+/// three `call_keywords` reads, and moves down three lines.
 #[test]
 fn script_native_via_call_preserves_own_count() {
     // Buffer with at least 5 lines; cursor starts at line 1.
@@ -665,7 +663,7 @@ fn script_native_via_call_preserves_own_count() {
                (define-command! "count-chain-test" ""
                  (lambda (bid)
                    (call! "noop-script")
-                   (call! "move-down" bid 3)))"#,
+                   (call! "move-down" bid #:count 3)))"#,
     );
     ed.execute_keymap_command("count-chain-test", Count::typed(1), false);
 
@@ -717,6 +715,31 @@ fn script_unknown_cmd_raises_and_stops_the_body() {
 //   arity ≥ 2 or variadic → [count, extend]
 // The body then decides what to repeat / extend.
 
+/// A script command called by name receives the `#:count` and `#:extend` of
+/// the call in the parameters it declares, as it receives a key's.
+#[test]
+fn a_script_command_called_with_count_and_extend_receives_them() {
+    let mut ed = editor_from("-[a]>bcdefghij\n");
+
+    attach_script(
+        &mut ed,
+        r#"(define-command! "step-right" ""
+             (lambda (pane count extend)
+               (call! "move-right" pane #:count count #:extend extend)))
+           (define-command! "three-right-extending" ""
+             (lambda (pane) (call! "step-right" pane #:count 3 #:extend #t)))"#,
+    );
+
+    ed.execute_keymap_command("three-right-extending", Count::UNTYPED, false);
+    let view = ed.current_view();
+    let primary = view.primary();
+    assert_eq!(
+        (primary.anchor().offset(), primary.head().offset()),
+        (co(0), co(3)),
+        "the inner command moves three places and extends from the anchor"
+    );
+}
+
 /// A `(lambda (bid count extend))` command receives the leading bid, the
 /// keymap count, and the extend flag.
 #[test]
@@ -727,7 +750,7 @@ fn script_lambda_receives_bid_count_and_extend() {
     attach_script(
         &mut ed,
         r#"(define-command! "step-right" ""
-             (lambda (bid count extend) (call! "move-right" bid count extend)))"#,
+             (lambda (bid count extend) (call! "move-right" bid #:count count #:extend extend)))"#,
     );
 
     // Dispatch with count=4: cursor must land at position 4.
@@ -872,7 +895,7 @@ fn script_arity_2_lambda_receives_bid_and_count() {
     attach_script(
         &mut ed,
         r#"(define-command! "step-count-only" ""
-             (lambda (bid count) (get-buffer-option bid "language") (call! "move-right" bid count)))"#,
+             (lambda (bid count) (get-buffer-option bid "language") (call! "move-right" bid #:count count)))"#,
     );
 
     // Dispatch with count=3: cursor must land 3 positions to the right.
@@ -938,7 +961,7 @@ fn a_lambda_with_an_optional_fourth_argument_runs_from_a_key() {
         &mut ed,
         r#"(define-command! "step-or-jump" ""
              (lambda (pane count extend . choice)
-               (call! "move-right" pane (if (null? choice) count (car choice)))))"#,
+               (call! "move-right" pane #:count (if (null? choice) count (car choice)))))"#,
     );
 
     ed.execute_keymap_command("step-or-jump", Count::typed(2), false);
@@ -1004,14 +1027,15 @@ fn script_call_delete_in_extend_exits_extend_mode() {
 // dispatching the same native command via the keypress path AND via a Scheme
 // `(call! …)` wrapper leaves IDENTICAL `BookkeepingSnapshot` state.
 
-/// **Parity: repeatable edit**: `delete` dispatched via keypress vs via Scheme
-/// `(call! "delete" bid)` must produce the same `last_repeatable`.
+/// **Parity: repeatable edit**: `delete` dispatched via a bare keypress vs via
+/// Scheme `(call! "delete" bid)`, which names no count either, must produce the
+/// same `last_repeatable`.
 #[test]
 fn parity_delete_bookkeeping_keypress_vs_script() {
     // Path A: keypress.
     let mut ed_key = editor_from("-[f]>oo\n");
     let before_key = snapshot_bookkeeping(&ed_key);
-    ed_key.execute_keymap_command("delete", Count::typed(1), false);
+    ed_key.execute_keymap_command("delete", Count::UNTYPED, false);
     let snap_key = snapshot_bookkeeping(&ed_key);
 
     // Path B: Scheme (call! "delete" bid).
@@ -1172,7 +1196,7 @@ fn parity_extend_exit_keypress_vs_script() {
     // Path A: keypress.
     let mut ed_key = editor_from("-[f]>oo\n");
     ed_key.state.input.set_extend(true);
-    ed_key.execute_keymap_command("delete", Count::typed(1), false);
+    ed_key.execute_keymap_command("delete", Count::UNTYPED, false);
     let snap_key = snapshot_bookkeeping(&ed_key);
 
     // Path B: Scheme (call! "delete" bid).

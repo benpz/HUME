@@ -108,7 +108,7 @@ fn buffer_selections_script_roundtrip() {
         r#"(define-command! "probe-selections-roundtrip" ""
              (lambda (bid)
                (unless (equal? (buffer-selections bid) (list (list 0 0 0 1 #t)))
-                 (call! "delete" bid 1))))"#,
+                 (call! "delete" bid #:count 1))))"#,
         &mut init_host,
     )
     .expect("define-command! must succeed");

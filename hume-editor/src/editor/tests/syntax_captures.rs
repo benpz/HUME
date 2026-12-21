@@ -456,7 +456,7 @@ fn entries_of_one_capture_name_share_one_string() {
 
 // ── parsed-text-captures ─────────────────────────────────────────────────
 
-/// Defines `format-text/markdown`, which logs what `call` returns for its
+/// Registers a markdown formatter, which logs what `call` returns for its
 /// `parsed` argument as `captures-text` renders it, then shows `text` as a
 /// markdown popup through it. What it logged, and the errors logged.
 fn popup_captures(ed: &mut Editor, tmp: &std::path::Path, text: &str, call: &str) -> String {
@@ -465,7 +465,7 @@ fn popup_captures(ed: &mut Editor, tmp: &std::path::Path, text: &str, call: &str
         tmp,
         &format!(
             r#"{CAPTURES_TEXT}
-               (define-function! "format-text/markdown" "" (lambda (text parsed)
+               (register-text-formatter! "markdown" (lambda (text parsed)
                  (log! 'info (captures-text {call}))
                  (hashmap (make-default-comparator))))
                (define-typed-command! "go" "" (lambda (pane) (show-popup! pane {text:?} #:lang "markdown")))"#
@@ -483,7 +483,7 @@ fn popup_capture_errors(ed: &mut Editor, tmp: &std::path::Path, call: &str) -> V
         ed,
         tmp,
         &format!(
-            r##"(define-function! "format-text/markdown" "" (lambda (text parsed) {call} (hashmap (make-default-comparator))))
+            r##"(register-text-formatter! "markdown" (lambda (text parsed) {call} (hashmap (make-default-comparator))))
                (define-typed-command! "go" "" (lambda (pane) (show-popup! pane "# A" #:lang "markdown")))"##
         ),
     );
@@ -546,7 +546,7 @@ fn a_parsed_text_kept_past_its_call_names_nothing() {
         &mut ed,
         tmp.path(),
         r##"(define kept #f)
-            (define-function! "format-text/markdown" "" (lambda (text parsed) (set! kept parsed) (hashmap (make-default-comparator))))
+            (register-text-formatter! "markdown" (lambda (text parsed) (set! kept parsed) (hashmap (make-default-comparator))))
             (define-typed-command! "show" "" (lambda (pane) (show-popup! pane "# A" #:lang "markdown")))"##,
     );
     type_cmd(&mut ed, ":show");
@@ -558,7 +558,7 @@ fn a_parsed_text_kept_past_its_call_names_nothing() {
     );
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(
-        errors[0].contains("only valid during its format-text call"),
+        errors[0].contains("only valid during its formatter's call"),
         "{errors:?}"
     );
 }

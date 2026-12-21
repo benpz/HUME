@@ -88,7 +88,7 @@
                [kept (and (undotree/shows-buffer? session pane)
                           ((undotree/rendered-row-of rendered) (hashmap-ref (car selection) 'id)))]
                [highlight (or kept (undotree/rendered-current rendered))])
-          (if (update-drawer-list! drawer (undotree/rendered-nodes rendered) undotree/on-select highlight
+          (if (update-drawer-list! drawer (undotree/rendered-nodes rendered) undotree/on-select #:selected highlight
                                    #:render (undotree/rendered-render rendered))
               (undotree/commit! drawer pane rendered)
               (undotree/end-session!))))))

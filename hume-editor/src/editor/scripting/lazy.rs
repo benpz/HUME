@@ -33,7 +33,7 @@ impl Editor {
     fn activate_and_trace(
         &mut self,
         plugin: &hume_scripting::attribution::EntryId,
-        activation: &str,
+        activation: impl std::fmt::Display,
     ) {
         let was_declared = self
             .scripting
@@ -63,7 +63,7 @@ impl Editor {
         plugin: &hume_scripting::attribution::EntryId,
         name: &str,
     ) {
-        self.activate_and_trace(plugin, &format!("by command '{name}'"));
+        self.activate_and_trace(plugin, format_args!("by command '{name}'"));
     }
 
     /// Activate every still-`Declared` lazy plugin registered for the event
@@ -73,18 +73,23 @@ impl Editor {
     /// Called before an event's handlers are looked up, so a plugin's
     /// `register-hook!` handlers are installed before the hook fires.
     pub(in crate::editor) fn activate_lazy_event_plugins(&mut self, name: &str) -> bool {
-        let pending = match self.scripting.as_ref() {
-            Some(host) => {
-                let plugins = host.activation_event_plugins(name);
-                if plugins.is_empty() {
-                    return false;
-                }
-                plugins
-            }
-            None => return false,
+        let Some(host) = self.scripting.as_ref() else {
+            return false;
         };
-        self.activate_pending_plugins(pending, &format!("by event '{name}'"));
-        true
+        let pending = host.activation_event_plugins(name);
+        let any_pending = !pending.is_empty();
+        self.activate_pending_plugins(pending, format_args!("by event '{name}'"));
+        any_pending
+    }
+
+    /// Activate every still-`Declared` lazy plugin that declared a text
+    /// formatter for `language`, before the formatter is looked up.
+    pub(in crate::editor) fn activate_lazy_formatter_plugins(&mut self, language: &str) {
+        let Some(host) = self.scripting.as_ref() else {
+            return;
+        };
+        let pending = host.activation_formatter_plugins(language);
+        self.activate_pending_plugins(pending, format_args!("by text formatter '{language}'"));
     }
 
     /// Activate every still-`Declared` lazy plugin registered for language `lang`.
@@ -98,20 +103,18 @@ impl Editor {
         };
         let name = self.state.config.languages.name_of(lang);
         let pending = host.activation_language_plugins(name);
-        if pending.is_empty() {
-            return;
-        }
         let activation = format!("by language '{name}'");
-        self.activate_pending_plugins(pending, &activation);
+        self.activate_pending_plugins(pending, activation);
     }
 
+    /// Activate each of `pending` in order, traced as `activation`.
     fn activate_pending_plugins(
         &mut self,
         pending: Vec<hume_scripting::attribution::EntryId>,
-        activation: &str,
+        activation: impl std::fmt::Display,
     ) {
         for plugin in &pending {
-            self.activate_and_trace(plugin, activation);
+            self.activate_and_trace(plugin, &activation);
         }
     }
 }

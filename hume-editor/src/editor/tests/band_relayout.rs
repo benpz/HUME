@@ -239,7 +239,7 @@ fn centring_in_the_script_call_that_grew_a_drawer_counts_the_new_rows() {
              (set! *tok* (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "a")) (lambda (row tok) (if #f #f))))))
            (define-typed-command! "grow" "" (lambda (pane)
              (begin
-               (update-drawer-list! *tok* (map (lambda (row) (cons row row)) (list "a" "b" "c")) (lambda (row tok) (if #f #f)) 0)
+               (update-drawer-list! *tok* (map (lambda (row) (cons row row)) (list "a" "b" "c")) (lambda (row tok) (if #f #f)) #:selected 0)
                (call! "center-view-on-cursor" pane))))"#,
     );
     ed.execute_typed("goto", Some("150")).unwrap();

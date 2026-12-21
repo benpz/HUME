@@ -16,15 +16,13 @@ use super::base::BaseLayer;
 use super::list_row::script_rows;
 use super::paste::ignore_paste;
 use super::placement::{NoBox, focused_cursor, popup_placement};
-use super::stack::{
-    InputEvent, Layer, LayerHandler, LayerRef, PasteHandler, Removal, RemovalScope,
-};
+use super::stack::{InputEvent, Layer, LayerHandler, LayerRef, PasteHandler, RemovalScope};
 
 /// `(show-menu! items on-select)`'s raw content, held on `EditorState`
 /// until the next frame's `Editor::sync_menu_view` resolves it into a
 /// positioned `hume_ui::menu::MenuState` with `selected` set. `callback`
-/// fires at most once, on a selection or a dismissal and never on
-/// `close-menu!`, then the whole model is dropped.
+/// fires at most once, with the chosen row's payload or `#f`, then the
+/// whole model is dropped.
 ///
 /// `rows` is built once at construction, not rebuilt per frame: labels
 /// never change during a menu's lifetime (only `selected` does), so
@@ -78,7 +76,7 @@ pub(in crate::editor) fn open_menu(
                                 .ok_or_else(|| choice.missing())
                         })
                         .transpose()?;
-                    let call = menu_call(callback, index.map(|i| &items[i].1));
+                    let call = menu_call(callback, index.map(|i| &items[i].1), None);
                     Ok(PendingAnswer::Calls(vec![PendingWork::answer(call, scope)]))
                 },
             )
@@ -98,12 +96,11 @@ pub(in crate::editor) fn open_menu(
     let input = state
         .waiting_input(InputOpener::Code)
         .map_err(|refusal| SetError::Call(refusal.to_string()))?;
-    // Retires a prior `Menu` on the self-replace path, firing its callback
-    // with `#f` explicitly (`take_firing_false`, shared with the drawer):
-    // only this path, a genuine refresh, should fire one. Any open popup is
-    // `MenuLayer::setup`'s concern, run by `push_layer` below.
+    // A prior `Menu` on the self-replace path is torn down with whatever
+    // sits above it, so its callback hears `#f`. `push_layer` below evicts
+    // any open popup.
     if let Some(r) = state.input.ref_of::<MenuLayer>() {
-        state.take_firing_false::<MenuLayer>(view, r);
+        state.truncate_layers(view, r);
     }
     let menu = MenuLayer::new(input, rows, callback);
     let token = menu.token();
@@ -111,15 +108,20 @@ pub(in crate::editor) fn open_menu(
     Ok(Some(token))
 }
 
-/// The call of a menu's callback with the chosen row's payload, or `#f`.
+/// The call of a menu's callback with the chosen row's payload, or `#f`,
+/// and the menu's `token`, so an owner can tell which of its menus closed.
+/// `token` is `None`, `#f` to the callback, for a choice `.` hands back with
+/// no menu opened, as `show-menu!` itself answered `#f`.
 fn menu_call(
     callback: hume_scripting::Callback,
     payload: Option<&hume_scripting::Rooted>,
+    token: Option<HostToken>,
 ) -> ScriptCall {
     let arg = payload.map_or(ScriptValue::ABSENT, |payload| {
         ScriptValue::Held(payload.clone())
     });
-    ScriptCall::new(callback, vec![arg])
+    let token = token.map_or(ScriptValue::ABSENT, ScriptValue::Token);
+    ScriptCall::new(callback, vec![arg, token])
 }
 
 impl MenuLayer {
@@ -150,7 +152,11 @@ impl MenuLayer {
         state.queue_answered_call(
             self.input.take_scope(),
             Answer::Menu(picked),
-            menu_call(self.callback.clone(), choice.map(|i| &self.payloads[i])),
+            menu_call(
+                self.callback.clone(),
+                choice.map(|i| &self.payloads[i]),
+                Some(self.token),
+            ),
         );
     }
 
@@ -207,45 +213,19 @@ impl Layer for MenuLayer {
     // (`PopupEviction::Both`) is right: a `Menu` can land directly
     // above a `Popup` (non-modal, so `is_settled_for` doesn't treat it as
     // the stack having moved), and `push_layer` evicts it on the way in,
-    // keeping `PopupLayer`'s "never buried" invariant true. A prior `Menu`
-    // on the self-replace path is retired separately (`take_firing_false`,
-    // shared with the drawer) before pushing the new one.
-    /// Fires `#f` when `why` is [`Removal::Incidental`], swept up as
-    /// collateral above some other target. No concrete path reaches this
-    /// today: a `Menu` only ever opens while the mode layer is `Base`
-    /// (`show_menu`'s own `async_opener_stale::<BaseLayer, MenuLayer>`), and
-    /// the only two things that can land above one without `is_settled_for`
-    /// reading the stack as moved are a `Popup` (never buried: nothing
-    /// lands above it either, so closing it never reaches below to a `Menu`)
-    /// and a `Drawer`, which excises in place on close
-    /// ([`RemovalScope::SelfOnly`], below) rather than taking a `Menu` above
-    /// it along; see `close_drawer_leaves_a_menu_open_when_one_sits_above_it`.
-    /// Still branches on `why`, matching `DrawerLayer`'s own fix for the same
-    /// bug class, rather than leaving "silent unless swept as collateral"
-    /// true only by that accident of what happens to land where today.
-    /// Stays silent on [`Removal::Explicit`]: an explicit `close-menu!`
-    /// (routed through `EditorState::retire`, which reaches this as the
-    /// named target) must stay silent, not fire `#f` on a widget its caller
-    /// may already be finishing its own way. `menu_input`'s own retirement
-    /// arms (Enter/Escape/a stray key/a fresh mouse gesture) and
-    /// `show_menu`'s self-replace path all take the layer *by value* via
-    /// `EditorState::take_layer` instead and fire their own callback
-    /// explicitly, so neither ever reaches this at all.
-    fn tear_down(mut self: Box<Self>, state: &mut EditorState, _view: &EngineView, why: Removal) {
-        if let Removal::Incidental = why {
-            self.fire(state, None);
-        }
+    // keeping `PopupLayer`'s "never buried" invariant true.
+    /// Queues the callback with `#f`: `Esc`, a stray key, a fresh mouse
+    /// gesture, `close-menu!`, a `show-menu!` replacing this menu, a frame
+    /// that cannot draw it and a removal that sweeps it from above another
+    /// layer all end here. `Enter` takes the layer by value
+    /// (`EditorState::take_layer`) and fires the choice itself.
+    fn tear_down(mut self: Box<Self>, state: &mut EditorState, _view: &EngineView) {
+        self.fire(state, None);
     }
     /// A non-modal `Popup` can land directly above a `Menu` by design:
     /// closing the menu must not take it along.
     fn removal_scope(&self) -> RemovalScope {
         RemovalScope::SelfOnly
-    }
-}
-
-impl super::stack::FiresFalseOnReplace for MenuLayer {
-    fn close_firing_false(mut self: Box<Self>, state: &mut EditorState) {
-        self.fire(state, None);
     }
 }
 
@@ -274,7 +254,7 @@ impl Editor {
         let resolved = match self.resolve_open_menu(r, screen, cursor_cell) {
             Ok(menu) => Some(menu),
             Err(NoBox) => {
-                self.state.take_firing_false::<MenuLayer>(&self.view, r);
+                self.state.truncate_layers(&self.view, r);
                 None
             }
         };
@@ -345,7 +325,7 @@ pub(in crate::editor) fn menu_input(ed: &mut Editor, r: LayerRef, ev: InputEvent
                 ed.fall_through(r, InputEvent::Mouse(mouse));
                 return;
             }
-            take_menu(ed, r).fire(&mut ed.state, None);
+            ed.state.truncate_layers(&ed.view, r);
             ed.fall_through(r, InputEvent::Mouse(mouse));
             return;
         }
@@ -370,21 +350,14 @@ pub(in crate::editor) fn menu_input(ed: &mut Editor, r: LayerRef, ev: InputEvent
             menu.selected = menu.selected.saturating_sub(1);
         }
         KeyCode::Enter => {
-            let mut menu = take_menu(ed, r);
+            let mut menu = ed.state.take_layer::<MenuLayer>(&ed.view, r);
             let selected = menu.selected;
             menu.fire(&mut ed.state, Some(selected));
         }
-        KeyCode::Escape => take_menu(ed, r).fire(&mut ed.state, None),
+        KeyCode::Escape => ed.state.truncate_layers(&ed.view, r),
         _ => {
-            take_menu(ed, r).fire(&mut ed.state, None);
+            ed.state.truncate_layers(&ed.view, r);
             ed.fall_through(r, InputEvent::Key(key));
         }
     }
-}
-
-/// Take the menu at `r` off the stack, handing back its model so the
-/// caller can fire the one callback this layer owes
-/// (`.take()`-equivalent one-shot discipline via `EditorState::take_layer`).
-fn take_menu(ed: &mut Editor, r: LayerRef) -> MenuLayer {
-    *ed.state.take_layer::<MenuLayer>(&ed.view, r)
 }
