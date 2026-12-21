@@ -106,9 +106,9 @@
 
 ;; ── Word tokenization ─────────────────────────────────────────────────────────
 
-;;; `split-words` with `pane`'s `word-chars` — see README.md's "Word tokenization".
-(define (stdlib/split-words pane str)
-  (split-words str (get-buffer-option pane "word-chars")))
+;;; `split-words` with `buffer`'s `word-chars` — see README.md's "Word tokenization".
+(define (stdlib/split-words buffer str)
+  (split-words str (get-buffer-option buffer "word-chars")))
 
 ;; ── Reports ───────────────────────────────────────────────────────────────────
 ;; See README.md's "Reports".

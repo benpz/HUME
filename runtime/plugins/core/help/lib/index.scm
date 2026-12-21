@@ -31,10 +31,7 @@
         lines)))
 
 (define (help/index-from s ch start)
-  (let loop ([i start])
-    (cond [(>= i (string-length s)) #f]
-          [(char=? (string-ref s i) ch) i]
-          [else (loop (+ i 1))])))
+  (string-index s (lambda (c) (char=? c ch)) start))
 
 ;;; The text of each code span in `text`. A span opens with a run of
 ;;; backticks and closes at the next run as long; a space at both of its ends
@@ -57,8 +54,7 @@
         [else (reverse spans)]))))
 
 (define (help/backticks s i)
-  (let loop ([j i])
-    (if (and (< j (string-length s)) (char=? (string-ref s j) #\`)) (loop (+ j 1)) (- j i))))
+  (- (or (string-skip s (lambda (c) (char=? c #\`)) i) (string-length s)) i))
 
 ;;; The start of the first run of `n` backticks, no more and no fewer, in `s` from `i`, or `#f`.
 (define (help/backtick-run s i n)

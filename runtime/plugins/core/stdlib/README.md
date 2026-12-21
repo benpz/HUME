@@ -159,10 +159,10 @@ its file warns and answers `#f`.
 
 ### Word tokenization
 
-`(stdlib/split-words pane str)` is `(split-words str (get-buffer-option pane
+`(stdlib/split-words buffer str)` is `(split-words str (get-buffer-option buffer
 "word-chars"))`. It tokenizes `str` with that buffer's `word-chars`, the same
 classification the `w` and `b` motions and text objects use, without the caller fetching
-`word-chars` itself. A plugin tokenizing text that is not `pane`'s own content calls the
+`word-chars` itself. A plugin tokenizing text that is not `buffer`'s own content calls the
 builtin `split-words` directly.
 
 `stdlib/whitespace-words` splits at runs of whitespace alone, for text in a fixed format

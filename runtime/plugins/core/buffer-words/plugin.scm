@@ -93,13 +93,6 @@
 (define (bw/line-chars lines)
   (fold (lambda (line n) (+ n (string-length line))) 0 lines))
 
-;;; `words` plus each one's case twin — see README.md's "Case twins".
-(define (bw/with-twins words)
-  (append-map (lambda (w)
-                (let ([twin (bw/case-twin w)])
-                  (if twin (list w twin) (list w))))
-              words))
-
 ;;; Whether `w` or its case twin still occurs as a word — see README.md's "Updating after an edit".
 (define (bw/present? buffer w)
   (let* ([head (string-ref w 0)]
@@ -122,7 +115,7 @@
                     (let* ([gone (remove (lambda (w) (bw/present? buffer w)) candidates)]
                            [kept (if (null? gone)
                                      set
-                                     (set-difference set (list->set (make-default-comparator) (bw/with-twins gone))))])
+                                     (set-difference set (bw/add-words (list->set (make-default-comparator) '()) gone)))])
                       (bw/add-words kept (set->list new-words)))))))))
 
 ;;; Walk position `p` moved through `changes` on `side` — see README.md's "Updating after an edit".

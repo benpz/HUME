@@ -17,7 +17,7 @@
     (and buffer (buffer-live? buffer))))
 
 (define (help/check-pane pane)
-  (unless (and (help/open?) (equal? (pane-buffer pane) (pane-buffer (unbox help/*buffer*))))
+  (unless (and (help/open?) (equal? (pane-buffer pane) (unbox help/*buffer*)))
     (error "help: this pane shows no help page")))
 
 ;;; The pane that shows `buffer`: see README.md's "Where help opens".
@@ -31,13 +31,14 @@
 ;;; Show the `(page . line)` place `place`, the cursor on its line.
 (define (help/show! pane place)
   (let* ([text (string-join (help/page-lines (car place)) "\n")]
-         [shown (help/present! pane (read-only-buffer! "help" text))])
-    (set-box! help/*buffer* shown)
+         [buffer (read-only-buffer! "help" text)]
+         [shown (help/present! pane buffer)])
+    (set-box! help/*buffer* buffer)
     (set-box! help/*page* (car place))
-    (set-buffer-option! shown "language" "markdown")
-    (set-buffer-option! shown "wrap-mode" "indent")
-    (attach-keymap! shown help/keymap)
-    (goto-location! shown (hash 'target shown 'char-offset (line->char-offset shown (cdr place))))))
+    (set-buffer-option! buffer "language" "markdown")
+    (set-buffer-option! buffer "wrap-mode" "indent")
+    (attach-keymap! buffer help/keymap)
+    (goto-location! shown (hash 'target shown 'char-offset (line->char-offset buffer (cdr place))))))
 
 (define (help/here pane)
   (cons (unbox help/*page*) (pane-cursor-line pane)))
