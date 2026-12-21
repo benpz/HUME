@@ -1,4 +1,4 @@
-//! `(hume fs)`: the directories, paths, files and locks of a script, over the
+//! `(hume fs)`: the directories, paths and files of a script, over the
 //! natives of `(hume %fs)`.
 //!
 //! `(hume %fs)` holds every procedure that is a native. `(hume fs)` is a
@@ -19,8 +19,8 @@ use hume_scheme::{Arity, Error, Heap, NamedParameter, Value};
 
 use super::{keyword, raise, raise_fs, string_list, string_or_absent, text_or_absent};
 use crate::procedures::fs::{
-    FsError, data_file, data_file_names, dir_entries, first_path_outside, path_join,
-    path_to_display, remove_dir_tree_if_present, replace_dir, stems_with_suffix,
+    FsError, data_file, data_file_names, dir_entries, path_join, path_to_display,
+    remove_dir_tree_if_present,
 };
 use crate::scheme_host::HostNative;
 use crate::scheme_host::libraries::{Arguments, Keyed, or_false};
@@ -48,15 +48,7 @@ pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[
     HostNative::new("path-join", Arity::AtLeast(1), join),
     HostNative::with_parameters("path->display", &TO_DISPLAY),
     HostNative::new("safe-path-segment?", Arity::Exactly(1), safe_path_segment),
-    HostNative::new("replace-dir!", Arity::Exactly(2), replace_dir_native),
-    HostNative::new(
-        "first-path-outside",
-        Arity::Exactly(2),
-        first_path_outside_native,
-    ),
     HostNative::new("path-entries", Arity::Exactly(2), path_entries),
-    HostNative::new("try-lock-file!", Arity::Exactly(1), try_lock_file),
-    HostNative::new("unlock-file!", Arity::Exactly(1), unlock_file),
     HostNative::new("dir?", Arity::Exactly(1), is_dir),
     HostNative::new("file?", Arity::Exactly(1), is_file),
     HostNative::new("symlink?", Arity::Exactly(1), is_symlink),
@@ -71,7 +63,6 @@ pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[
     HostNative::new("path-file-name", Arity::Exactly(1), path_file_name),
     HostNative::new("path-absolute?", Arity::Exactly(1), path_absolute),
     HostNative::new("path-separator", Arity::Exactly(0), path_separator),
-    HostNative::new("stems-with-suffix", Arity::Exactly(2), stems),
     HostNative::new("data-file-names", Arity::Exactly(1), data_file_stems),
     HostNative::new("data-file", Arity::Exactly(2), data_file_path),
 ];
@@ -154,31 +145,6 @@ fn safe_path_segment(
     ))
 }
 
-/// `(replace-dir! src dest)`: see [`replace_dir`].
-fn replace_dir_native(
-    ctx: &mut ScriptCtx<'_>,
-    heap: &mut Heap,
-    arguments: &[Value],
-) -> Result<Value, Error> {
-    let src = ctx.path_arg(heap, arguments[0], "src")?;
-    let dest = ctx.path_arg(heap, arguments[1], "dest")?;
-    replace_dir(ctx, &src, &dest).map_err(raise_fs)?;
-    Ok(Value::Unspecified)
-}
-
-/// `(first-path-outside dir paths)`: see [`first_path_outside`]. The path as
-/// it was passed, or `#f`.
-fn first_path_outside_native(
-    ctx: &mut ScriptCtx<'_>,
-    heap: &mut Heap,
-    arguments: &[Value],
-) -> Result<Value, Error> {
-    let dir = ctx.path_arg(heap, arguments[0], "dir")?;
-    let paths = decode::strings(heap, arguments[1], "paths")?;
-    let outside = first_path_outside(ctx, &dir, paths).map_err(raise)?;
-    Ok(string_or_absent(heap, outside))
-}
-
 /// `(path-entries dir prefix)`: the names in `dir` that a typed path ending
 /// in `prefix` completes to, as `:e` lists them.
 fn path_entries(
@@ -189,31 +155,6 @@ fn path_entries(
     let dir = ctx.path_arg(heap, arguments[0], "dir")?;
     let prefix = decode::string(heap, arguments[1], "prefix")?;
     Ok(string_list(heap, completion_entries(&dir, &prefix, false)))
-}
-
-/// `(try-lock-file! path)`: see
-/// [`FileLocks::try_lock`](crate::procedures::fs::FileLocks::try_lock).
-fn try_lock_file(
-    ctx: &mut ScriptCtx<'_>,
-    heap: &mut Heap,
-    arguments: &[Value],
-) -> Result<Value, Error> {
-    let path = ctx.path_arg(heap, arguments[0], "path")?;
-    ctx.file_locks
-        .try_lock(&path)
-        .map(Value::Bool)
-        .map_err(raise_fs)
-}
-
-/// `(unlock-file! path)`: releases the lock this run took on `path`.
-fn unlock_file(
-    ctx: &mut ScriptCtx<'_>,
-    heap: &mut Heap,
-    arguments: &[Value],
-) -> Result<Value, Error> {
-    let path = ctx.path_arg(heap, arguments[0], "path")?;
-    ctx.file_locks.unlock(&path).map_err(raise)?;
-    Ok(Value::Unspecified)
 }
 
 /// `(dir? path)`: whether `path`, links followed, is a directory.
@@ -364,14 +305,6 @@ fn path_separator(_: &mut ScriptCtx<'_>, heap: &mut Heap, _: &[Value]) -> Result
     Ok(Value::String(
         heap.alloc_string(std::path::MAIN_SEPARATOR_STR.to_owned()),
     ))
-}
-
-/// `(stems-with-suffix dir suffix)`: see [`stems_with_suffix`].
-fn stems(ctx: &mut ScriptCtx<'_>, heap: &mut Heap, arguments: &[Value]) -> Result<Value, Error> {
-    let dir = ctx.path_arg(heap, arguments[0], "dir")?;
-    let suffix = decode::string(heap, arguments[1], "suffix")?;
-    let names = stems_with_suffix(&dir, &suffix).map_err(raise_fs)?;
-    Ok(string_list(heap, names))
 }
 
 /// `(data-file-names dir)`: see [`data_file_names`].

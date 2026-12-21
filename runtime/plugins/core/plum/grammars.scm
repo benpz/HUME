@@ -1,5 +1,6 @@
 ;;; core:plum/grammars.scm — the grammar install pipeline; see docs/grammars.md.
 
+(import (hume grammars) (hume install))
 (include "lib/helpers.scm")
 
 ;; ── Grammar source ────────────────────────────────────────────────────────────

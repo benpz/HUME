@@ -46,6 +46,7 @@ macro_rules! config {
 
 pub(super) mod editor;
 pub(super) mod fs;
+pub(super) mod install;
 pub(super) mod platform;
 pub(super) mod process;
 pub(super) mod text;
@@ -82,8 +83,8 @@ pub(super) struct NativeLibrary {
     pub(super) private: &'static [&'static [HostNative]],
 }
 
-/// One library HUME provides.
-pub(super) enum HumeLibrary {
+/// What a [`HumeLibrary`] is made of.
+pub(super) enum LibraryParts {
     /// A library of natives.
     Natives(NativeLibrary),
     /// A source library.
@@ -95,27 +96,58 @@ pub(super) enum HumeLibrary {
     },
 }
 
+/// Which scripts find a library's names bound.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Import {
+    /// `init.scm` and every plugin, with no import of their own.
+    Always,
+    /// The scripts that import the library by name.
+    OnRequest,
+}
+
+/// One library HUME provides.
+pub(super) struct HumeLibrary {
+    parts: LibraryParts,
+    import: Import,
+}
+
 impl HumeLibrary {
+    /// A library every script finds imported.
+    pub(super) const fn new(parts: LibraryParts) -> Self {
+        Self {
+            parts,
+            import: Import::Always,
+        }
+    }
+
+    /// The library as one a script imports by name.
+    pub(super) const fn on_request(self) -> Self {
+        Self {
+            parts: self.parts,
+            import: Import::OnRequest,
+        }
+    }
+
     pub(super) fn natives(&self) -> Option<&NativeLibrary> {
-        match self {
-            Self::Natives(natives) | Self::Both { natives, .. } => Some(natives),
-            Self::Source(_) => None,
+        match &self.parts {
+            LibraryParts::Natives(natives) | LibraryParts::Both { natives, .. } => Some(natives),
+            LibraryParts::Source(_) => None,
         }
     }
 
     pub(super) fn source(&self) -> Option<&SourceLibrary> {
-        match self {
-            Self::Source(source) | Self::Both { source, .. } => Some(source),
-            Self::Natives(_) => None,
+        match &self.parts {
+            LibraryParts::Source(source) | LibraryParts::Both { source, .. } => Some(source),
+            LibraryParts::Natives(_) => None,
         }
     }
 
     /// The members of the name scripts import the library by: its source
     /// library's when it has one, its library of natives' otherwise.
     pub(super) fn name(&self) -> &'static [&'static str] {
-        match self {
-            Self::Source(source) | Self::Both { source, .. } => source.name,
-            Self::Natives(natives) => natives.name,
+        match &self.parts {
+            LibraryParts::Source(source) | LibraryParts::Both { source, .. } => source.name,
+            LibraryParts::Natives(natives) => natives.name,
         }
     }
 
@@ -150,6 +182,17 @@ impl HumeLibrary {
             .into_iter()
             .chain(self.runtime_file().map(RuntimeFile::Library))
     }
+
+    /// The import set that loads the library into a script: all of its
+    /// names when every script finds them bound, none of them when a script
+    /// imports them by name.
+    pub(super) fn import_set(&self) -> String {
+        let name = format!("({})", self.name().join(" "));
+        match self.import {
+            Import::Always => name,
+            Import::OnRequest => format!("(only {name})"),
+        }
+    }
 }
 
 /// A library of natives with no source library.
@@ -157,26 +200,26 @@ const fn natives_only(
     name: &'static [&'static str],
     exported: &'static [&'static [HostNative]],
 ) -> HumeLibrary {
-    HumeLibrary::Natives(NativeLibrary {
+    HumeLibrary::new(LibraryParts::Natives(NativeLibrary {
         name,
         exported,
         private: &[],
-    })
+    }))
 }
 
 /// The library `name` whose declarations are a runtime file, loaded after
 /// the runtime script `after` when it names one.
 const fn runtime(name: &'static [&'static str], after: Option<&'static str>) -> HumeLibrary {
-    HumeLibrary::Source(SourceLibrary {
+    HumeLibrary::new(LibraryParts::Source(SourceLibrary {
         name,
         text: SourceText::Runtime { after },
-    })
+    }))
 }
 
 /// Every library HUME provides. A runtime library comes after the libraries
 /// its declarations import.
 pub(super) const LIBRARIES: &[HumeLibrary] = &[
-    HumeLibrary::Both {
+    HumeLibrary::new(LibraryParts::Both {
         natives: NativeLibrary {
             name: fs::NAME,
             exported: &[fs::NATIVES],
@@ -186,11 +229,12 @@ pub(super) const LIBRARIES: &[HumeLibrary] = &[
             name: fs::SOURCE_NAME,
             text: SourceText::Embedded(include_str!("libraries/fs.scm")),
         },
-    },
+    }),
+    natives_only(install::NAME, &[install::NATIVES]).on_request(),
     natives_only(platform::NAME, &[platform::NATIVES]),
     natives_only(process::NAME, &[process::NATIVES]),
     natives_only(text::NAME, &[text::NATIVES]),
-    HumeLibrary::Both {
+    HumeLibrary::new(LibraryParts::Both {
         natives: NativeLibrary {
             name: editor::NAME,
             exported: &[
@@ -225,12 +269,12 @@ pub(super) const LIBRARIES: &[HumeLibrary] = &[
             name: editor::SOURCE_NAME,
             text: SourceText::Embedded(include_str!("libraries/editor.scm")),
         },
-    },
+    }),
     runtime(&["hume", "prelude"], None),
-    runtime(&["hume", "shells"], None),
+    runtime(&["hume", "shells"], None).on_request(),
     // Its body registers the installed grammars, for the languages
     // `languages.scm` defines.
-    runtime(&["hume", "grammars"], Some("languages")),
+    runtime(&["hume", "grammars"], Some("languages")).on_request(),
 ];
 
 /// Whether `source` is the name a report gives the code of a source library
@@ -256,9 +300,10 @@ fn name_parts(name: &[&str]) -> Vec<LibraryNamePart> {
         .collect()
 }
 
-/// What a script finds imported: the libraries `hume-scheme` provides
-/// besides R7RS-small, the libraries compiled into HUME, and the runtime
-/// libraries that loaded.
+/// What a script finds loaded: the libraries `hume-scheme` provides besides
+/// R7RS-small, the libraries compiled into HUME, and the runtime libraries
+/// that loaded. It finds the names of all but the libraries it imports on
+/// request bound.
 ///
 /// Each method that changes the layers takes the interpreter, which a
 /// native never holds, so the layers a run lends its natives stay as they
@@ -291,29 +336,21 @@ impl Layers {
         })
     }
 
-    /// The import set of each layer, under the name scripts import it by.
-    pub(super) fn import_sets(&self) -> Vec<Vec<LibraryNamePart>> {
-        provided_libraries()
-            .map(|name| name.into_vec())
-            .chain(self.available().map(|library| name_parts(library.name())))
-            .collect()
-    }
-
-    /// The text of the declaration that imports every layer.
+    /// The text of the declaration that loads every layer and imports the
+    /// names of those every script finds bound.
     pub(super) fn import_text(&self) -> String {
-        let sets: Vec<String> = self
-            .import_sets()
-            .iter()
-            .map(|set| {
-                let parts: Vec<String> = set
-                    .iter()
-                    .map(|part| match part {
-                        LibraryNamePart::Identifier(name) => name.to_string(),
-                        LibraryNamePart::Integer(n) => n.to_string(),
-                    })
-                    .collect();
-                format!("({})", parts.join(" "))
-            })
+        let provided = provided_libraries().map(|name| {
+            let parts: Vec<String> = name
+                .iter()
+                .map(|part| match part {
+                    LibraryNamePart::Identifier(name) => name.to_string(),
+                    LibraryNamePart::Integer(n) => n.to_string(),
+                })
+                .collect();
+            format!("({})", parts.join(" "))
+        });
+        let sets: Vec<String> = provided
+            .chain(self.available().map(HumeLibrary::import_set))
             .collect();
         format!("(import {})", sets.join(" "))
     }
@@ -333,8 +370,9 @@ impl Layers {
             .map(String::as_str)
     }
 
-    /// Whether a library of HUME a script can import exports `name`: the
-    /// name `command-exists?` answers for without evaluating it.
+    /// Whether a library of HUME a script can import exports `name`,
+    /// imported for every script or on request: the name `command-exists?`
+    /// answers for without evaluating it.
     pub(super) fn exports(&self, name: &str) -> bool {
         self.available().any(|library| {
             self.exported_names(library)

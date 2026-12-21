@@ -7,7 +7,8 @@ use hume_scripting::{SchemeHost, ScriptValue};
 /// Marks the cursor in a test line; `|` would read as an operator.
 const CURSOR: char = '‸';
 
-/// A scripting host that has loaded `(hume shells)`, as startup does.
+/// A scripting host that has loaded `(hume shells)`, as startup does, and
+/// whose user code imports it.
 pub(super) fn shells_host() -> SchemeHost {
     let mut host = bare_host(&repo_runtime_dirs());
     host.eval_runtime(
@@ -16,6 +17,11 @@ pub(super) fn shells_host() -> SchemeHost {
         &mut crate::testing::MockHost::new(),
     )
     .expect("(hume shells) loads");
+    host.eval_source(
+        "(import (hume shells))",
+        &mut crate::testing::MockHost::new(),
+    )
+    .expect("(hume shells) imports");
     host
 }
 
@@ -788,7 +794,8 @@ fn the_shell_option_picks_the_dialect_that_completes() {
 fn a_plugin_registers_a_dialect_for_its_shell() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("my notes.txt"), b"").unwrap();
-    let plugin = r#"(register-shell-dialect! "probe" #:programs '("probe-shell")
+    let plugin = r#"(import (hume shells))
+                    (register-shell-dialect! "probe" #:programs '("probe-shell")
                      #:parse shell/posix-parse
                      #:write (lambda (word name close?)
                                (string-append (shell-word-typed word) "probe-" name)))"#;
@@ -797,10 +804,32 @@ fn a_plugin_registers_a_dialect_for_its_shell() {
 }
 
 #[test]
+fn a_script_that_does_not_import_the_library_finds_no_dialect_call() {
+    let mut host = bare_host(&repo_runtime_dirs());
+    host.eval_runtime(
+        hume_scripting::RuntimeFile::Library("shells"),
+        10_000,
+        &mut crate::testing::MockHost::new(),
+    )
+    .expect("(hume shells) loads");
+    let error = host
+        .eval_source(
+            "(procedure? register-shell-dialect!)",
+            &mut crate::testing::MockHost::new(),
+        )
+        .expect_err("the name is bound with no import");
+    assert!(
+        error.starts_with("unbound variable register-shell-dialect!"),
+        "{error}"
+    );
+}
+
+#[test]
 fn a_dialect_whose_parse_returns_no_word_is_reported_by_name() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("my notes.txt"), b"").unwrap();
-    let plugin = r#"(register-shell-dialect! "probe" #:programs '("probe-shell")
+    let plugin = r#"(import (hume shells))
+                    (register-shell-dialect! "probe" #:programs '("probe-shell")
                      #:parse (lambda (input cursor) '())
                      #:write shell/posix-write)"#;
     let ed = tab_on_pipe_line(dir.path(), "probe-shell", Some(plugin), "cat my");
@@ -818,7 +847,8 @@ fn a_dialect_whose_parse_returns_no_word_is_reported_by_name() {
 fn a_dialect_whose_write_returns_no_string_is_reported_by_name() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("my notes.txt"), b"").unwrap();
-    let plugin = r#"(register-shell-dialect! "probe" #:programs '("probe-shell")
+    let plugin = r#"(import (hume shells))
+                    (register-shell-dialect! "probe" #:programs '("probe-shell")
                      #:parse shell/posix-parse
                      #:write (lambda (word name close?) 0))"#;
     let ed = tab_on_pipe_line(dir.path(), "probe-shell", Some(plugin), "cat my");

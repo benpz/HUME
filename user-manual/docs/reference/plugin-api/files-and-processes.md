@@ -27,7 +27,7 @@ The time a script spends waiting for a program it runs doesn't count toward its 
 
 ## Filesystem & directories
 
-The standard procedures of `(scheme file)` open, test and delete files: `open-input-file`, `call-with-output-file`, `file-exists?`, `delete-file` and the rest. These add what they lack. A failure to read, write, create, rename or delete a file raises an error that `file-error?` is true for.
+The standard procedures of `(scheme file)` open, test and delete files: `open-input-file`, `call-with-output-file`, `file-exists?`, `delete-file` and the rest. These add what they lack. What an installer needs on top of them (replacing a directory whole, checking where links lead, file locks) is in the [`(hume install)`](../libraries.md#hume-install) library. A failure to read, write, create, rename or delete a file raises an error that `file-error?` is true for.
 
 A path given to any of these calls is taken as written, a relative one against HUME's working directory: see [Paths](#paths).
 
@@ -44,9 +44,7 @@ A path given to any of these calls is taken as written, a relative one against H
 | `set-cwd!` | `(set-cwd! path)`{.sig} Change HUME's working directory, the one `:cd` moves. `path` is taken as written (see [Paths](#paths)), a relative one joined onto the current directory. Raises if `path` is not a directory. Works from `init.scm` too |
 | `make-dir!` | `(make-dir! dir)`{.sig} Create directory `dir` and its missing parents. A directory already there is no error |
 | `remove-dir!` | `(remove-dir! dir)`{.sig} Delete directory `dir` and everything in it. A missing `dir` is no error |
-| `replace-dir!` | `(replace-dir! src dest)`{.sig} Move directory `src` to `dest`, replacing the directory at `dest` and creating `dest`'s parent if needed. Either `src` ends up at `dest`, or the call raises and leaves `dest` as it was, even if the [script time budget](../plugin-api.md#script-time-budget) runs out during it |
 | `dir-entries` | `(dir-entries dir)`{.sig} The names of every entry of `dir`, files and directories, sorted. Raises when `dir` can't be read, a missing one included |
-| `stems-with-suffix` | `(stems-with-suffix dir suffix)`{.sig} The names of `dir`'s entries that end in `suffix`, with `suffix` cut off, sorted; `'()` when `dir` doesn't exist |
 | `path-entries` | `(path-entries dir prefix)`{.sig} The names in directory `dir` starting with `prefix` (ignoring letter case on Windows), sorted, as `:e` completes them. A directory's name ends in `/` (a link to a directory included), and hidden entries appear only when `prefix` starts with `.`. `'()` when `dir` can't be read |
 
 ### Files
@@ -71,7 +69,6 @@ A path given to any of these calls is taken as written, a relative one against H
 | `path-separator` | `(path-separator)`{.sig} The operating system's directory separator, `"/"` or `"\\"` |
 | `safe-path-segment?` | `(safe-path-segment? name)`{.sig} `#t` if `name` is a string safe to use as one path component on every platform: not empty, not `.` or `..`, and free of `/`, `\`, `:`, `"` and NUL; `#f` for anything else. Use it before joining a user-typed or downloaded name onto a path |
 | `path->display` | `(path->display path [#:relative dir])`{.sig} `path` as `buffer-display-path` shows a file: absolute with the home directory as `~`, or with `#:relative dir`, relative to `dir` when inside it. See [Paths](#paths) |
-| `first-path-outside` | `(first-path-outside dir paths)`{.sig} The first of `paths` that lies outside directory `dir` once every symbolic link in both is resolved, returned as you wrote it, or `#f` when none does. Use it to check that links, such as the ones an archive held, stay inside a directory. See [Paths](#paths) |
 
 HUME has one working directory: `(cwd)` reads it, and `(set-cwd! path)` and `:cd` move it. A path given to a HUME call is taken as written:
 
@@ -84,8 +81,6 @@ The standard file procedures, `load` and the programs HUME starts resolve a rela
 `path-absolute?` is `#t` for a path starting with `/` on macOS and Linux. On Windows it is `#t` for a drive path (`C:\x` or `C:/x`) or a network path (`\\server\share`), and `/x` is not absolute there.
 
 For `path->display`, a relative `path` or `dir` is taken against the working directory. A `..` in either is followed on disk, so it raises when the folder before it doesn't exist (on Windows a `..` just removes the folder before it). The paths are then compared as written, without following symbolic links.
-
-For `first-path-outside`, `dir` itself counts as inside. A link to a missing file counts as the path it names. The call raises when a path can't be resolved, such as a link that points back to itself.
 
 ### Listing programs
 
@@ -105,16 +100,3 @@ For `first-path-outside`, `dir` itself counts as inside. A link to a missing fil
 | `data-file-names` | `(data-file-names dir)`{.sig} The names of `dir`'s `.scm` files without the suffix, sorted; `'()` when `dir` doesn't exist |
 
 `read-data-file` reads with `read`, so text that doesn't parse raises. It adds the file's name to the error and checks that the file holds one value and nothing more.
-
-### File locks
-
-| Call | Effect |
-|------|--------|
-| `try-lock-file!` | `(try-lock-file! path)`{.sig} Take an exclusive lock on file `path`, creating the file if needed: `#t` when taken, `#f` when another HUME or program holds it. Taking a lock the same run already holds raises. [File locks](#file-locks) says how long it lasts |
-| `unlock-file!` | `(unlock-file! path)`{.sig} Release a lock `try-lock-file!` took; raises when this run doesn't hold it |
-
-A lock from `try-lock-file!` lasts until `unlock-file!`, or until the run that took it ends, or until HUME exits, so no lock is left behind. A run is everything one event starts:
-
-- the command a key or the `:` prompt runs, along with every command it `call!`s;
-- one hook, timer or callback;
-- loading `init.scm` and its plugins at startup.

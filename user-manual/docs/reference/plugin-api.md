@@ -1,9 +1,10 @@
 # Plugin API
 
-Reference for the editor functions a plugin or `init.scm` can call, the procedures of HUME's libraries. The editor commands keys run are on [Editor Commands](editor-commands.md); [Commands and functions](#commands-and-functions) explains the difference. This surface has three layers:
+Reference for the editor functions a plugin or `init.scm` can call, the procedures of HUME's libraries. The editor commands keys run are on [Editor Commands](editor-commands.md); [Commands and functions](#commands-and-functions) explains the difference. This surface has four layers:
 
 - **Editor functions**: always available, called by name as plain Scheme: `(buffer-text buffer)`, `(get-option "indent-width")`.
 - **[Language Server API](lsp-api.md)**: the editor functions for registering, configuring, and sending requests to language servers.
+- **[Importable Libraries](libraries.md)**: the editor functions a script imports before using them, for installing files and grammars and for teaching the `|` prompt a shell.
 - **[Standard Library](standard-library.md)**: `core:stdlib`, an optional core plugin. Reach its script functions through `call!`, like any plugin's: `(call! "stdlib/git-toplevel")`.
 
 The language they are called from, R7RS-small with its SRFIs, is described on [Scripting Language](../scripting.md).
@@ -33,7 +34,7 @@ A script can run four kinds of things:
 | **Editor command** | `move-left`, `completion-trigger`, one a plugin defines with `define-command!` | A key, or a script | Yes | Yes | [Editor Commands](editor-commands.md) for the built-in ones, a plugin's own docs for its commands |
 | **Typed command** | `:write`, one defined with `define-typed-command!` | The `:` prompt | No | No | [Command mode](command-mode.md), a plugin's own docs |
 | **Script function** | `stdlib/git-toplevel`, one a plugin defines with `define-function!` | A script | No | Yes | [Standard Library](standard-library.md), a plugin's own docs |
-| **Editor function** | `buffer-text`, `edit-text!`, `bind-key!` | A script | No | No | The Plugin API pages and the [Language Server API](lsp-api.md) |
+| **Editor function** | `buffer-text`, `edit-text!`, `bind-key!` | A script | No | No | The Plugin API pages, the [Language Server API](lsp-api.md) and [Importable Libraries](libraries.md) |
 
 An editor command takes what a key press supplies: the pane, then an optional count and extend flag. A script runs one, built in or defined by a plugin, with `call!`: `(call! "move-left" pane)`.
 

@@ -66,7 +66,7 @@ It raises for a name that is no editor command. When `pane` has closed or lost f
 `command-exists?` is `#t` for:
 
 - a command or script function `call!` reaches: built-in, Scheme-defined, or a not-yet-loaded plugin's, but not a key-only command such as `pipe`;
-- a name one of HUME's libraries exports: an editor function, `call!` included, or a form such as `bind-keys!`.
+- a name one of HUME's libraries exports, an [importable](../libraries.md) one included: an editor function, `call!` included, or a form such as `bind-keys!`.
 
 It is `#f` otherwise, including for a standard or SRFI procedure and for your own `define`s. Nothing is evaluated to answer.
 

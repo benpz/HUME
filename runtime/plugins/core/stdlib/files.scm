@@ -1,5 +1,7 @@
 ;;; core:stdlib/files.scm
 
+(import (hume install))
+
 ;; ── Filesystem helpers (internal) ───────────────────────────────────────────
 ;; See README.md's "Filesystem".
 

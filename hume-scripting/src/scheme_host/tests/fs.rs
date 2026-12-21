@@ -19,11 +19,7 @@ pub(super) const FS_NAMES: &[&str] = &[
     "path-join",
     "path->display",
     "safe-path-segment?",
-    "replace-dir!",
-    "first-path-outside",
     "path-entries",
-    "try-lock-file!",
-    "unlock-file!",
     "read-data-file",
     "dir?",
     "file?",
@@ -39,18 +35,31 @@ pub(super) const FS_NAMES: &[&str] = &[
     "path-file-name",
     "path-absolute?",
     "path-separator",
-    "stems-with-suffix",
     "data-file-names",
     "data-file",
 ];
 
-/// A host whose interaction environment imports `(hume fs)`, and whose
-/// directories are `dirs`.
+/// The names `(hume install)` exports.
+pub(super) const INSTALL_NAMES: &[&str] = &[
+    "replace-dir!",
+    "first-path-outside",
+    "try-lock-file!",
+    "unlock-file!",
+    "stems-with-suffix",
+];
+
+/// A host whose interaction environment imports `(hume fs)` and
+/// `(hume install)`, and whose directories are `dirs`.
 fn fs_host_in(dirs: &Dirs) -> SchemeHost {
     let (mut host, _) = host_in(dirs);
-    host.eval("import", "(import (hume fs))", 1000, &mut NullHost)
-        .outcome
-        .expect("the library imports");
+    host.eval(
+        "import",
+        "(import (hume fs) (hume install))",
+        1000,
+        &mut NullHost,
+    )
+    .outcome
+    .expect("the library imports");
     host
 }
 

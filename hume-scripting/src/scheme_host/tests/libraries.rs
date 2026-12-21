@@ -1,9 +1,9 @@
 use hume_platform::version;
 
 use super::editor;
-use super::fs::FS_NAMES;
+use super::fs::{FS_NAMES, INSTALL_NAMES};
 use super::*;
-use crate::scheme_host::libraries::{NativeLibrary, SourceLibrary, SourceText};
+use crate::scheme_host::libraries::{LibraryParts, NativeLibrary, SourceLibrary, SourceText};
 
 const PLATFORM_NAMES: &[&str] = &[
     "platform-os",
@@ -58,6 +58,7 @@ fn libraries_host() -> SchemeHost {
 fn expected_names(name: &[&str]) -> Vec<&'static str> {
     match name {
         ["hume", "fs"] => FS_NAMES.to_vec(),
+        ["hume", "install"] => INSTALL_NAMES.to_vec(),
         ["hume", "platform"] => PLATFORM_NAMES.to_vec(),
         ["hume", "process"] => PROCESS_NAMES.to_vec(),
         ["hume", "text"] => TEXT_NAMES.to_vec(),
@@ -101,6 +102,23 @@ fn every_exported_name_of_a_library_compiled_into_hume_imports() {
     }
 }
 
+#[test]
+fn a_library_imported_on_request_binds_nothing_until_a_script_imports_it() {
+    let (mut host, _) = host();
+    let Halted::Error(report) = halted(&mut host, "(procedure? replace-dir!)") else {
+        panic!("replace-dir! is bound with no import");
+    };
+    assert!(
+        report.starts_with("unbound variable replace-dir!"),
+        "{report}"
+    );
+    assert!(host.layers.exports("replace-dir!"));
+    host.eval("import", "(import (hume install))", 1000, &mut NullHost)
+        .outcome
+        .expect("the library imports");
+    holds(&mut host, "(procedure? replace-dir!)");
+}
+
 fn shown(_: &mut ScriptCtx<'_>, _: &mut Heap, _: &[Value]) -> Result<Value, Error> {
     Ok(Value::Fixnum(1))
 }
@@ -111,7 +129,7 @@ fn hidden(_: &mut ScriptCtx<'_>, _: &mut Heap, _: &[Value]) -> Result<Value, Err
 
 /// A library with one exported native, one private native and a procedure
 /// of its own that calls the private one.
-static PROBE: &[HumeLibrary] = &[HumeLibrary::Both {
+static PROBE: &[HumeLibrary] = &[HumeLibrary::new(LibraryParts::Both {
     natives: NativeLibrary {
         name: &["hume", "%probe"],
         exported: &[&[HostNative::new("shown", Arity::Exactly(0), shown)]],
@@ -125,7 +143,7 @@ static PROBE: &[HumeLibrary] = &[HumeLibrary::Both {
                (begin (define (hidden-result) (hidden)))",
         ),
     },
-}];
+})];
 
 #[test]
 fn a_private_native_is_called_by_the_source_library_and_not_imported_from_it() {

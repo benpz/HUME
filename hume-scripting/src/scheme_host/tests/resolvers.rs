@@ -1,7 +1,7 @@
 use hume_platform::dirs::Dirs;
 
 use super::*;
-use crate::scheme_host::libraries::{HumeLibrary, SourceLibrary, SourceText};
+use crate::scheme_host::libraries::{HumeLibrary, LibraryParts, SourceLibrary, SourceText};
 
 #[cfg(unix)]
 mod unix;
@@ -51,14 +51,14 @@ fn a_load_of_an_absent_file_is_a_file_error() {
     );
 }
 
-static GREETING: &[HumeLibrary] = &[HumeLibrary::Source(SourceLibrary {
+static GREETING: &[HumeLibrary] = &[HumeLibrary::new(LibraryParts::Source(SourceLibrary {
     name: &["hume", "greeting"],
     text: SourceText::Embedded(
         "(import (scheme base))
                (export greeting (rename hidden renamed))
                (begin (define greeting 42) (define hidden 1) (define private 2))",
     ),
-})];
+}))];
 
 /// A shipped library's declarations say what it exports, and the layers
 /// read the same declarations: a renamed export under its new name, and

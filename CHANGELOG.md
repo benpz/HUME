@@ -51,6 +51,7 @@
 - `core:markdown` draws a horizontal rule written longer than `'rule-width` at its own length.
 - A buffer and a pane are now two kinds of value. `(buffers)`, `open-buffer!`, `read-only-buffer!` and the hooks about a buffer give a buffer value, which a call that acts through a pane refuses: pick a pane with `(buffer-panes buffer)`. `buffer-key` is replaced by `pane-buffer`. See [Buffer and pane values](user-manual/docs/reference/plugin-api.md#buffer-and-pane-values).
 - `diff-lines`, `diff-buffer-lines`, `buffer-revision-diff` and `diff-words` return the list of hunks itself: drop the `(hashmap-ref … 'hunks)` around them. A diagnostic's missing `'code` or `'source` and `symbol-under-cursor` off a word are `#f`, and `completion-top` items have symbol keys.
+- The grammar-install calls, the shell-dialect calls, `replace-dir!`, `first-path-outside`, `stems-with-suffix`, `try-lock-file!` and `unlock-file!` are in libraries a script imports: add `(import (hume grammars))`, `(import (hume shells))` or `(import (hume install))` to the file that uses them. See [Importable Libraries](user-manual/docs/reference/libraries.md).
 
 ### Performance
 - Files with very long lines, such as minified JSON, draw and scroll much faster when `wrap-mode` is `none`.

@@ -289,6 +289,10 @@
         "link": "/reference/lsp-api"
       },
       {
+        "text": "Importable Libraries",
+        "link": "/reference/libraries"
+      },
+      {
         "text": "Standard Library",
         "link": "/reference/standard-library"
       }

@@ -121,11 +121,11 @@ Two kinds of name can't be taken over this way. Defining one after a procedure a
 
 ## What a script can call
 
-A script finds three layers already imported, in `init.scm` and in every plugin. It imports none of them.
+A script finds three layers already imported, in `init.scm` and in every plugin. It imports none of them, except the three HUME libraries marked below, which it imports by name.
 
 - **R7RS-small.** Everything the report's standard libraries define, except `(scheme complex)`: lists, strings, characters, vectors, bytevectors, records (`define-record-type`), `guard` and error objects, parameters, ports, `call/cc`, `dynamic-wind`, `eval`, and the procedures of `(scheme file)`, `(scheme process-context)` and `(scheme time)`. The report is the reference for each.
 - **SRFIs.** The libraries below, each in full, so its text is the reference.
-- **HUME's libraries.** The editor functions, listed on the [Plugin API](reference/plugin-api.md) and [Language Server API](reference/lsp-api.md) pages.
+- **HUME's libraries.** The editor functions, listed on the [Plugin API](reference/plugin-api.md), [Language Server API](reference/lsp-api.md) and [Importable Libraries](reference/libraries.md) pages.
 
 | SRFI | Gives |
 |------|-------|
@@ -151,15 +151,16 @@ HUME's libraries:
 | Library | Holds |
 |---------|-------|
 | `(hume editor)` | Settings, keys, commands, plugins, hooks, registers, buffers, edits, syntax, decorations, completion, pickers and other widgets, timers, language servers, `hash`, `log!`, `error-text`, `command-exists?` |
-| `(hume fs)` | Directories, paths, files and locks, and the data files a plugin reads |
+| `(hume fs)` | Directories, paths and files, and the data files a plugin reads |
+| `(hume install)` | Imported by name. What an installer needs: `replace-dir!`, `first-path-outside`, `stems-with-suffix` and the file locks. See [Importable Libraries](reference/libraries.md#hume-install) |
 | `(hume process)` | Running programs: `run-capture!`, `spawn-async!`, `cancel-async!`, `run-inline-output!`, `find-program`, `path-programs` |
 | `(hume platform)` | `platform-os`, `platform-arch`, `hume-version`, `hume-version>=?` |
 | `(hume text)` | Regular expressions, word splitting, text fitted to terminal cells, diffs and JSON |
 | `(hume prelude)` | `bind-keys!`, `bind-keys-extend!`, `unbind-keys!` and `configure-statusline!` |
-| `(hume shells)` | The [shell dialects](writing-plugins/completion.md#shell-dialects) of the `\|` prompt: `register-shell-dialect!`, the `shell-word` record and the shipped dialects' procedures |
-| `(hume grammars)` | Where installed grammars live, and the steps that install one: see [Installed grammars](reference/plugin-api/languages.md#installed-grammars) |
+| `(hume shells)` | Imported by name. The [shell dialects](writing-plugins/completion.md#shell-dialects) of the `\|` prompt: `register-shell-dialect!`, the `shell-word` record and the shipped dialects' procedures |
+| `(hume grammars)` | Imported by name. Where installed grammars live, and the steps that install one: see [Importable Libraries](reference/libraries.md#hume-grammars) |
 
-The last three are read from the runtime directory (see [File locations](configuration.md#file-locations)). Without one, HUME runs without them.
+A library imported by name is brought in with `(import (hume install))`, a form of its own at the top level of `init.scm` or of a plugin's entry file. The last three are read from the runtime directory (see [File locations](configuration.md#file-locations)). Without one, HUME runs without them.
 
 [`command-exists?`](reference/plugin-api/commands.md#commands) lets a plugin check for an editor function that newer releases add (see [Supporting several HUME versions](reference/plugin-api/plugins.md#supporting-several-hume-versions)).
 

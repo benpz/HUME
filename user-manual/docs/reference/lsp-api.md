@@ -45,7 +45,7 @@ When several lists are set for a language:
 - A `set-default-language-servers!` list applies only while nobody has set a `set-language-servers!` list.
 - `#f` clears only the caller's own list, so the next lower one applies again.
 
-Registrations and lists apply once the code that made them finishes, but `lsp-server-registered?` and `lsp-language-servers` already see the ones made earlier in the same run. A run is everything one event starts: see [File locks](plugin-api/files-and-processes.md#file-locks).
+Registrations and lists apply once the code that made them finishes, but `lsp-server-registered?` and `lsp-language-servers` already see the ones made earlier in the same run. A run is everything one event starts: see [File locks](libraries.md#file-locks).
 
 ## Running servers
 

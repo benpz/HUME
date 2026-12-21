@@ -548,7 +548,7 @@ impl SchemeHost {
                     .layers
                     .runtime_library(name)
                     .unwrap_or_else(|| panic!("HUME provides no runtime library '{name}'"));
-                let import = format!("(import ({}))", library.name().join(" "));
+                let import = format!("(import {})", library.import_set());
                 let outcome = self.eval_user(
                     prefix.trim_end_matches(": "),
                     &import,

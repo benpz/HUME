@@ -892,6 +892,8 @@ fn installed_grammar_folders_pair_each_known_checked_directory_with_its_install(
     let mut host = ed.scripting.take().expect("init_scripting installs a host");
     let listed = {
         let mut ih = init_host!(ed);
+        host.eval_source("(import (hume grammars))", &mut ih)
+            .expect("(hume grammars) imports");
         host.eval_source_for_value(r#"(string-join (map (lambda (p) (string-append (car p) "/" (path-file-name (cdr p)))) (installed-grammar-folders)) ",")"#, &mut ih)
     };
     let listed = host.read_for_test(&listed.expect("installed-grammar-folders"));
@@ -1039,7 +1041,8 @@ fn registering_a_grammar_from_a_command_does_not_count_its_load() {
     run(
         &mut ed,
         data_tmp.path(),
-        r#"(define-typed-command! "probe" "" (lambda () (register-installed-grammar! "yaml" (path-join (grammar-dir "yaml") (car (grammar-installs "yaml"))))))"#,
+        r#"(import (hume grammars))
+           (define-typed-command! "probe" "" (lambda () (register-installed-grammar! "yaml" (path-join (grammar-dir "yaml") (car (grammar-installs "yaml"))))))"#,
     );
 
     run_probe(&mut ed);

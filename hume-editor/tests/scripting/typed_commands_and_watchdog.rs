@@ -404,7 +404,8 @@ fn define_lock_command(
 ) {
     h.eval_source(
         &format!(
-            r#"(define-command! "{name}" "doc" (lambda () (let ((path {path:?})) {body})))"#,
+            r#"(import (hume install))
+               (define-command! "{name}" "doc" (lambda () (let ((path {path:?})) {body})))"#,
             path = lock.to_str().expect("temp paths are UTF-8")
         ),
         mock,

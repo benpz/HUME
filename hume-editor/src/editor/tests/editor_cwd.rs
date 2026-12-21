@@ -65,6 +65,7 @@ fn a_lock_taken_through_a_dot_dot_path_is_released_by_its_plain_name() {
     std::fs::create_dir(tmp.path().join("sub")).unwrap();
     let mut ed = editor_in(tmp.path());
 
+    run(&mut ed, tmp.path(), "(import (hume install))");
     let out = log_probe(
         &mut ed,
         tmp.path(),
