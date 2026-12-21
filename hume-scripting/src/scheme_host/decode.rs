@@ -682,7 +682,7 @@ pub(super) fn tagged_json(
     Ok((handle, encoding))
 }
 
-/// One entry of a `buffer-selections` list: `(anchor head start end
+/// One entry of a `pane-selections` list: `(anchor head start end
 /// primary?)`, the four offsets non-negative exact integers.
 pub(super) fn selection(
     heap: &Heap,
@@ -708,7 +708,7 @@ pub(super) fn selection(
     }
     Err(refuse(
         parameter,
-        "a buffer-selections entry (anchor head start end primary?)",
+        "a pane-selections entry (anchor head start end primary?)",
         value,
     ))
 }

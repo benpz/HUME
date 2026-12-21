@@ -8,9 +8,7 @@ use crate::editor::clock::Clock;
 use crate::editor::edit_session::EditGroup;
 use crate::editor::position_stores::PositionStores;
 use crate::editor::settings::BufferOverrides;
-use hume_core::{
-    BufferId, BufferLanguageTie, BufferTarget, Claim, ConfigOrigin, LaterWins, PaneId, Ranked,
-};
+use hume_core::{BufferId, BufferTarget, Claim, ConfigOrigin, PaneId, Ranked};
 use hume_editing::change_log::ChangeLog;
 use hume_editing::changeset::{ChangeSet, changeset_from_line_diff};
 use hume_editing::edit::{Edited, TextChange};
@@ -145,7 +143,7 @@ enum Origin {
     /// empty, it is writable.
     Real {
         backing: Backing,
-        lock: Ranked<bool, LaterWins>,
+        lock: Ranked<bool>,
     },
     /// A read-only view of text the editor or a plugin built, such as
     /// `[messages]`, named by its label in the statusline and `:ls`.
@@ -280,11 +278,11 @@ pub(crate) struct Buffer {
     /// replaces it. `:reload-config`'s reset reads this (before clearing it)
     /// to restore the assertion, with its origin, across the reload instead
     /// of letting re-detection pick something else. See `clear_languages_all`.
-    pub(in crate::editor) language_by: Claim<BufferLanguageTie>,
+    pub(in crate::editor) language_by: Claim,
     /// The origin of the `line-ending` write that set the text's line
     /// ending, empty when the text it came with decided it. A line-ending
     /// write from one origin replaces the earlier one.
-    line_ending_by: Claim<LaterWins>,
+    line_ending_by: Claim,
     /// The text generation most recently announced as an `on-text-changed`
     /// event. `Buffer` cannot reach the event queue (it holds no
     /// `EditorState`), so the hook is raised by diffing this against the

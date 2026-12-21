@@ -1,7 +1,7 @@
 ;;; core:stdlib
 
 ;; ── Selection helpers (internal) ────────────────────────────────────────────
-;; Over buffer-selections' entries — see README.md's "Selections".
+;; Over pane-selections' entries — see README.md's "Selections".
 
 (define (stdlib/primary-selection sels)
   (and sels (find selection-primary? sels)))

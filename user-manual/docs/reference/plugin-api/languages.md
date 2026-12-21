@@ -4,10 +4,10 @@ Every call here follows the Plugin API's [Conventions](../plugin-api.md#conventi
 
 | Call | Effect |
 |------|--------|
-| `define-language!` | `(define-language! name [exts] [globs] [shebangs])`{.sig} Define a language, or replace how an existing one is detected. `exts`, `globs` and `shebangs` are lists of strings that default to `'()`: file extensions without the leading dot, glob patterns matched against the end of a file's path, and the names of the interpreters a file's first line may run. Of two definitions from the same rank, the first wins and the later is ignored with a warning |
+| `define-language!` | `(define-language! name [exts] [globs] [shebangs])`{.sig} Define a language, or replace how an existing one is detected. `exts`, `globs` and `shebangs` are lists of strings that default to `'()`: file extensions without the leading dot, glob patterns matched against the end of a file's path, and the names of the interpreters a file's first line may run |
 | `configure-language!` | `(configure-language! name [#:roots files] [#:language-id id] [#:comment-tokens tokens] [#:block-comment-tokens pairs])`{.sig} Set a defined language's project root markers, language server identifier and comment tokens. See [Configuring a language](#configuring-a-language) |
 | `bundled-languages` | `(bundled-languages)`{.sig} Every language HUME ships language data for, sorted |
-| `register-grammar!` | `(register-grammar! name grammar-path symbol highlights-path [#:injections path] [#:textobjects path] [#:indents path] [#:context path] [#:folds path] [#:locals path])`{.sig} Register an already-compiled tree-sitter grammar for language `name`. `grammar-path` is the path of the grammar's library, `symbol` the C symbol that library exposes, as a string, and `highlights-path` the path of its highlight query. Each keyword is the path of one more query file. Of two grammars from the same rank, the later replaces the earlier. See [Registering a grammar](#registering-a-grammar) |
+| `register-grammar!` | `(register-grammar! name grammar-path symbol highlights-path [#:injections path] [#:textobjects path] [#:indents path] [#:context path] [#:folds path] [#:locals path])`{.sig} Register an already-compiled tree-sitter grammar for language `name`. `grammar-path` is the path of the grammar's library, `symbol` the C symbol that library exposes, as a string, and `highlights-path` the path of its highlight query. Each keyword is the path of one more query file. See [Registering a grammar](#registering-a-grammar) |
 | `language-has-grammar?` | `(language-has-grammar? name)`{.sig} `#t` if `name` has a registered grammar that hasn't failed to load |
 | `syntax-captures` | `(syntax-captures buffer language query [#:ranges ranges])`{.sig} The matches a tree-sitter `query` finds in the buffer's syntax tree, as a list with one item per match. Each match is a list of `(name start-char end-char)` entries, one per node it captures, `name` being the capture's name without its `@`. See [Syntax captures](#syntax-captures) |
 | `parsed-text-captures` | `(parsed-text-captures parsed language query)`{.sig} The matches `query` finds in the text a [text formatter](ui.md#formatting-popup-text) is drawing, as `syntax-captures` returns them for a buffer, over every line. `parsed` is the formatter's second argument, and names that text only while the formatter runs. See [Syntax captures](#syntax-captures) |
@@ -23,7 +23,7 @@ Every call here follows the Plugin API's [Conventions](../plugin-api.md#conventi
 - `#:comment-tokens`: its line comment tokens, a list of strings;
 - `#:block-comment-tokens`: its block comment pairs, a list of `(start . end)` string pairs.
 
-A keyword left out leaves its setting as it is. Values rank as `define-language!`'s definitions do. A `name` no language defines logs an error and changes nothing.
+A keyword left out leaves its setting as it is. A `name` no language defines logs an error and changes nothing.
 
 ## Registering a grammar
 

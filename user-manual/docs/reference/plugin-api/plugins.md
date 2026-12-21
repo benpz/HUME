@@ -61,7 +61,7 @@ A development build reports the release it is heading toward: `(hume-version>=? 
 To use something added after the latest release, check for it directly instead of comparing versions:
 
 ```scheme
-(if (command-exists? "set-inlay-hints!")
+(if (name-exists? "set-inlay-hints!")
     (set-inlay-hints! pane source hints)
     (log! 'warning "inlay hints need a newer HUME"))
 ```

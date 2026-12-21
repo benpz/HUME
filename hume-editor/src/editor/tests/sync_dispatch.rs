@@ -177,7 +177,7 @@ fn current_line_number_reads_live_position() {
     let _bid = ed.focused_buffer_id();
     let pane = focused_pane(&ed);
     let before = live_host!(ed)
-        .buffer_cursor_line(hume_scripting::host::ShownHandle::for_test(pane))
+        .pane_cursor_line(hume_scripting::host::ShownHandle::for_test(pane))
         .expect("line before");
     assert_eq!(before.index(), 0, "cursor starts on line 0");
 
@@ -196,7 +196,7 @@ fn current_line_number_reads_live_position() {
     }
 
     let after = live_host!(ed)
-        .buffer_cursor_line(hume_scripting::host::ShownHandle::for_test(pane))
+        .pane_cursor_line(hume_scripting::host::ShownHandle::for_test(pane))
         .expect("line after");
     assert_eq!(
         after.index(),
@@ -324,12 +324,12 @@ fn call_bang_malformed_arg_to_native_cmd_errors_without_side_effect() {
 // ── Case B integration test ───────────────────────────────────────────────────
 
 /// **Case B**: a script function can observe the effect of `(move-down bid)` in
-/// the same eval via `(buffer-cursor-line bid)`.
+/// the same eval via `(pane-cursor-line bid)`.
 ///
 /// The discriminating logic:
 /// - Start on line 1.  Call `(move-down bid)`.
 /// - Cursor is immediately on line 2 (index 1), so the `(when (=
-///   (buffer-cursor-line bid) 1) ...)` arm fires and calls `(move-down bid)`
+///   (pane-cursor-line bid) 1) ...)` arm fires and calls `(move-down bid)`
 ///   a second time → final line 3.
 #[test]
 fn case_b_sync_cursor_read_reflects_motion() {
@@ -341,7 +341,7 @@ fn case_b_sync_cursor_read_reflects_motion() {
         r#"(define-command! "test-case-b" "Case B probe"
                  (lambda (bid)
                    (call! "move-down" bid)
-                   (when (= (buffer-cursor-line bid) 1)
+                   (when (= (pane-cursor-line bid) 1)
                      (call! "move-down" bid))))"#,
     );
 
@@ -351,7 +351,7 @@ fn case_b_sync_cursor_read_reflects_motion() {
     // Both moves ran inside the lambda → cursor on line 3, "a\nb\n-[c]>\n".
     assert_eq!(
         final_state, "a\nb\n-[c]>\n",
-        "sync dispatch: (buffer-cursor-line bid) must reflect (call! \"move-down\") effect within same eval"
+        "sync dispatch: (pane-cursor-line bid) must reflect (call! \"move-down\") effect within same eval"
     );
 }
 
@@ -671,8 +671,8 @@ fn script_native_via_call_preserves_own_count() {
     let pane = focused_pane(&ed);
     let host = live_host!(ed);
     let line = host
-        .buffer_cursor_line(hume_scripting::host::ShownHandle::for_test(pane))
-        .expect("buffer_cursor_line");
+        .pane_cursor_line(hume_scripting::host::ShownHandle::for_test(pane))
+        .expect("pane_cursor_line");
     // Started on line 0, moved down 3 → should be on line 3.
     assert_eq!(
         line.index(),
@@ -1262,7 +1262,7 @@ fn parity_typed_run_invalidation_keypress_vs_script() {
 /// the inner command's effect via a state read in the same body.
 ///
 /// `inner-move` is applied inline, in the run that called it, so the cursor
-/// is on line 2 by the time `(buffer-cursor-line bid)` is evaluated → the
+/// is on line 2 by the time `(pane-cursor-line bid)` is evaluated → the
 /// `(when …)` branch fires → second move-down → line 3.
 ///
 /// This depends on `call!` applying a script command's procedure itself
@@ -1282,7 +1282,7 @@ fn plugin_calls_plugin_cursor_read_is_live() {
                (define-command! "outer-cmd" ""
                  (lambda (bid)
                    (call! "inner-move")
-                   (when (> (buffer-cursor-line bid) 0)
+                   (when (> (pane-cursor-line bid) 0)
                      (call! "move-down" bid))))"#,
     );
     ed.execute_keymap_command("outer-cmd", Count::typed(1), false);

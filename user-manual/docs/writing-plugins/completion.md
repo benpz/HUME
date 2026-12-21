@@ -21,6 +21,9 @@ A bare string is shorthand for an item with only a label. For more control, pass
 - `filterText` and `sortText`: change what the typed text is matched and tie-broken against.
 - `kind`: an LSP `CompletionItemKind` number.
 - `documentation`: a string, or a hashmap of `"kind"` and `"value"` such as `(hash "kind" "markdown" "value" text)`, shown below `detail` in a box beside the menu while the item is highlighted. `"kind" "plaintext"` shows it as plain text.
+- `textEdit`: a range of the buffer to replace, where `insertText` replaces only the word being typed. [Item fields](../reference/plugin-api/completion.md#item-fields) describes it.
+
+A key that is not a `CompletionItem` field raises an error, and so does a value of the wrong type, so a misspelled key doesn't go unnoticed.
 
 ```scheme
 (register-completion-source! "todo-markers"

@@ -77,7 +77,7 @@
   (let ([wanted (list->set (make-default-comparator) ranges)]
         [n (length ranges)])
     (call! "sift-within" pane pattern)
-    (let* ([sels (buffer-selections pane)]
+    (let* ([sels (pane-selections pane)]
            [flags (map (lambda (sel)
                          (set-contains? wanted (cons (selection-start-char sel) (selection-end-char sel))))
                        sels)]
@@ -129,7 +129,7 @@
 
 (define (md-tables/select-cells! pane around?)
   (let* ([reader (md-tables/reader pane)]
-         [sels (buffer-selections pane)]
+         [sels (pane-selections pane)]
          [located (map (lambda (sel) (md-tables/locate reader (selection-head sel))) sels)]
          [selectable (filter (lambda (f) (and f (not (md-tables/empty-cell? reader (cadr f))))) located)]
          [targets (list-delete-neighbor-dups
@@ -146,7 +146,7 @@
 
 (define (md-tables/select-column! pane)
   (let* ([reader (md-tables/reader pane)]
-         [found (md-tables/locate reader (call! "stdlib/cursor-char-offset" (buffer-selections pane)))])
+         [found (md-tables/locate reader (call! "stdlib/cursor-char-offset" (pane-selections pane)))])
     (when found
       (let* ([own (cadr found)]
              [targets (remove (lambda (cell) (md-tables/empty-cell? reader cell))
@@ -188,7 +188,7 @@
                                out
                                (iota (- (cdr lines) (car lines)) (car lines)))))
                     '()
-                    (buffer-selections pane)))))))
+                    (pane-selections pane)))))))
 
 (define (md-tables/move-rows! pane down?)
   (let* ([reader (md-tables/reader pane)]

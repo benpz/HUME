@@ -74,7 +74,7 @@ pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[
     ),
     HostNative::new("selection-end-char", Arity::Exactly(1), selection_end_char),
     HostNative::new("selection-primary?", Arity::Exactly(1), selection_primary),
-    HostNative::new("buffer-selections", Arity::Exactly(1), buffer_selections),
+    HostNative::new("pane-selections", Arity::Exactly(1), pane_selections),
     HostNative::new(
         "selections-linewise?",
         Arity::Exactly(1),
@@ -102,7 +102,7 @@ pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[
     HostNative::new("buffer-line-count", Arity::Exactly(1), buffer_line_count),
     HostNative::new("buffer-char-count", Arity::Exactly(1), buffer_char_count),
     HostNative::with_parameters("buffer-lines", &BUFFER_LINES),
-    HostNative::new("buffer-cursor-line", Arity::Exactly(1), buffer_cursor_line),
+    HostNative::new("pane-cursor-line", Arity::Exactly(1), pane_cursor_line),
     HostNative::new("char-offset->line", Arity::Exactly(2), char_offset_to_line),
     HostNative::new("line->char-offset", Arity::Exactly(2), line_to_char_offset),
     HostNative::new("viewport-range", Arity::Exactly(1), viewport_range),
@@ -166,7 +166,7 @@ fn is_buffer(_: &mut ScriptCtx<'_>, heap: &mut Heap, arguments: &[Value]) -> Res
     ))
 }
 
-/// The entry `arguments[0]` of a `buffer-selections` list, which the five
+/// The entry `arguments[0]` of a `pane-selections` list, which the five
 /// `selection-` readers take.
 fn selection(heap: &Heap, arguments: &[Value]) -> Result<SelectionInfo, Error> {
     decode::selection(heap, arguments[0], "sel")
@@ -218,17 +218,17 @@ fn selection_primary(
     Ok(Value::Bool(selection(heap, arguments)?.primary))
 }
 
-/// `(buffer-selections pane)`: one `(anchor head start end primary?)` list
+/// `(pane-selections pane)`: one `(anchor head start end primary?)` list
 /// per selection of the pane, sorted by start. See
-/// [`buffers::buffer_selections`].
-fn buffer_selections(
+/// [`buffers::pane_selections`].
+fn pane_selections(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     arguments: &[Value],
 ) -> Result<Value, Error> {
     let pane = decode::shown_pane(heap, ctx, arguments[0], "pane")?;
-    let selections = buffers::buffer_selections(ctx.host.live().map_err(raise)?.cursor(), pane)
-        .map_err(raise)?;
+    let selections =
+        buffers::pane_selections(ctx.host.live().map_err(raise)?.cursor(), pane).map_err(raise)?;
     let entries: Vec<Value> = selections
         .into_iter()
         .map(|sel| {
@@ -507,15 +507,15 @@ fn buffer_lines(
     Ok(string_list(heap, lines))
 }
 
-/// `(buffer-cursor-line pane)`: see [`buffers::buffer_cursor_line`].
-fn buffer_cursor_line(
+/// `(pane-cursor-line pane)`: see [`buffers::pane_cursor_line`].
+fn pane_cursor_line(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     arguments: &[Value],
 ) -> Result<Value, Error> {
     let pane = decode::shown_pane(heap, ctx, arguments[0], "pane")?;
-    let line = buffers::buffer_cursor_line(ctx.host.live().map_err(raise)?.cursor(), pane)
-        .map_err(raise)?;
+    let line =
+        buffers::pane_cursor_line(ctx.host.live().map_err(raise)?.cursor(), pane).map_err(raise)?;
     Ok(convert::integer(line))
 }
 

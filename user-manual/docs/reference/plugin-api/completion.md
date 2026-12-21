@@ -45,8 +45,17 @@ All answers are ranked together in one menu, each against its own source's token
 A source answers request `id` by calling `completion-emit!` with it, at once or later from a callback. Each of `items` is one of:
 
 - a string, an item with only a label;
-- a hashmap with the fields of an LSP `CompletionItem` as string keys: `"label"`, which is required, and any of `"detail"`, `"insertText"`, `"filterText"`, `"sortText"`, `"kind"` and `"documentation"`;
+- a hashmap with the fields of an LSP `CompletionItem` as string keys: `"label"`, which is required, and any other of them. See [Item fields](#item-fields);
 - a server's whole `textDocument/completion` response, as `lsp-request!` or `lsp-request-all!` delivered it.
+
+### Item fields
+
+Of a hashmap item's fields, HUME uses `"label"`, `"detail"`, `"insertText"`, `"filterText"`, `"sortText"`, `"kind"`, `"documentation"`, `"textEdit"` and `"additionalTextEdits"`. The item reaches the `on-completion-accept` hook whole, so `"data"` can carry a value of your own to it.
+
+- `"textEdit"` replaces a range of the buffer when the item is accepted, in place of the word being completed. It is a hashmap of `"newText"` and `"range"`, whose `"start"` and `"end"` are each a hashmap of `"line"` and `"character"`, both 0-based, with `"character"` counted in characters.
+- `completion-emit!` raises, and applies none of the answer, for a hashmap item with a key that is not a `CompletionItem` field or a value of the wrong type. The error names the item by its 0-based place in `items`, and the key.
+
+An item inside a server's response is read leniently: one without a string `"label"` is left out, and a field HUME can't read is ignored.
 
 `completion-emit!` takes:
 

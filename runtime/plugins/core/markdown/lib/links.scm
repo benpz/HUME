@@ -107,7 +107,7 @@
         text)))
 
 (define (md-links/ask-server! pane)
-  (and (command-exists? "lsp/goto-definition")
+  (and (name-exists? "lsp/goto-definition")
        (begin (call! "lsp/goto-definition" pane) #t)))
 
 ;;; `target`'s scheme, lowercased, or `#f`. See docs/links.md's "Following links".
@@ -220,7 +220,7 @@
             [fragment (md-links/wait-fragment waiting)])
         (when (and (pane-live? pane)
                    (equal? (buffer-generation pane) (md-links/wait-generation waiting))
-                   (= 0 (call! "stdlib/cursor-char-offset" (buffer-selections pane))))
+                   (= 0 (call! "stdlib/cursor-char-offset" (pane-selections pane))))
           (let ([offset (md-links/heading-at pane fragment)])
             (cond
               [offset (md-links/goto! pane pane offset)]
@@ -243,7 +243,7 @@
 ;;; See docs/links.md's "Following links".
 (define (md-links/follow! pane)
   (md-links/stop-waiting!)
-  (let ([match (md-links/link-at pane (call! "stdlib/cursor-char-offset" (buffer-selections pane)))])
+  (let ([match (md-links/link-at pane (call! "stdlib/cursor-char-offset" (pane-selections pane)))])
     (and match
          (let ([kind (car (car match))])
            (cond

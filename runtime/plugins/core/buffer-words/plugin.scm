@@ -82,7 +82,7 @@
 ;;; 0-indexed cursor line, or the top of the buffer when no pane shows it — see README.md's "Anchor line".
 (define (bw/anchor-line buffer)
   (let ([panes (buffer-panes buffer)])
-    (if (null? panes) 0 (buffer-cursor-line (car panes)))))
+    (if (null? panes) 0 (pane-cursor-line (car panes)))))
 
 ;; ── Updating after an edit ────────────────────────────────────────────────────
 

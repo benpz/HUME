@@ -405,19 +405,19 @@ pub(crate) fn open_tab(
 
 /// The 0-indexed content line of the primary cursor of `pane`'s pane, read
 /// live: it reflects the edits and motions that ran earlier in the same eval.
-pub(crate) fn buffer_cursor_line(
+pub(crate) fn pane_cursor_line(
     cursor: &mut dyn CursorHost,
     pane: ShownHandle,
 ) -> Result<usize, String> {
-    cursor.buffer_cursor_line(pane).map(ContentLine::index)
+    cursor.pane_cursor_line(pane).map(ContentLine::index)
 }
 
 /// The selections of `pane`'s pane, sorted by start, one of them primary.
-pub(crate) fn buffer_selections(
+pub(crate) fn pane_selections(
     cursor: &mut dyn CursorHost,
     pane: ShownHandle,
 ) -> Result<Vec<SelectionInfo>, String> {
-    cursor.buffer_selections(pane)
+    cursor.pane_selections(pane)
 }
 
 /// Whether every selection of `pane`'s pane covers whole lines.

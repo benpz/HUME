@@ -101,7 +101,7 @@ Three kinds of value take another shape, and each entry says which it uses:
 
 - A fixed pair or short list, read in order, where the parts need no names: a picker item `(display . payload)`, a `string-matches` match `(start . end)`, a `syntax-captures` entry `(name start-char end-char)`, an `#:env` pair `("KEY" . "VALUE")`.
 - JSON for a language server keeps the protocol's own field names, as strings. A server's answer is a JSON handle (see [JSON handles](lsp-api.md#json-handles)), where JSON `null` reads as the symbol `null`. What you build for a server is a hashmap with string keys: the `lsp-*-params` results (`(hashmap-ref (lsp-position-params pane) "position")`) and a completion item (`"insertText"`).
-- A selection from `buffer-selections` is read with the `selection-*` calls. A picker's keymap is a hashmap with key-spec string keys.
+- A selection from `pane-selections` is read with the `selection-*` calls. A picker's keymap is a hashmap with key-spec string keys.
 
 A value from a fixed set of names (a mode, a hook name, a log level) is a symbol, like `'insert`. A symbol the editor hands you is `eq?` to the same one you wrote.
 
@@ -123,6 +123,17 @@ It depends on what the call touches:
 - Registrations raise inside a command, hook, timer, or callback. Call them at the top level of `init.scm` or in a plugin body. They are `bind-key!` and its variants without `#:keymap`, `define-command!`, `define-function!`, `define-typed-command!`, `register-hook!`, `register-lsp-notification-hook!`, `register-completion-source!`, `register-text-formatter!`, `define-language!` and `configure-language!`.
 - `load-plugin!` works only at the top level of `init.scm`. `declare-plugin!` works there and in a plugin's own `manifest.scm`.
 
+### When a call takes effect
+
+Most calls act at once, and raise when they can't. These are applied once your code returns:
+
+- `bind-key!`, `unbind-key!` and their variants, `attach-keymap!` and `detach-keymap!`;
+- `define-language!`, `configure-language!`, and `set-buffer-option!` for `language`;
+- `register-completion-source!` and the trigger character setters;
+- language server registrations and server lists.
+
+Each still raises at the call for a malformed argument. A problem that shows only when the call is applied is reported in `:messages`, after the rest of your code has run: a key bound to a command nothing defines, a keymap with nothing bound into it, a setting for a language no one defined, trigger characters for a source that is not registered.
+
 ### Runs
 
 A run is everything one event starts:
@@ -143,7 +154,7 @@ A procedure you hand over to be called later (a hook handler, a callback, a `#:r
 
 ### Ranking
 
-Settings, key bindings, language definitions and grammars rank by whose behalf they are made: the user's beat a plugin's, and a plugin's beat HUME's own. Each call's entry says which of two values from the same rank wins.
+Settings, key bindings, languages and their settings, grammars and text formatters rank by whose behalf they are made: the user's beat a plugin's, and a plugin's beat HUME's own. Of two values from the same rank, the later wins.
 
 - Code acts for the user in `init.scm`, at `:set`, and in any command run from a key or the `:` prompt, including one a plugin defined, along with the hooks, timers and callbacks that code sets up.
 - A plugin's body acts for the plugin, as do the hooks, timers and callbacks the body sets up.

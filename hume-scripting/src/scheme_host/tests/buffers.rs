@@ -80,7 +80,7 @@ fn a_buffer_parameter_takes_a_pane_value_and_a_pane_parameter_refuses_a_buffer_v
                 (equal? (buffer-name (pane-buffer (open-pane))) "*scratch*"))"#,
     );
     for call in [
-        "(buffer-cursor-line (car (buffers)))",
+        "(pane-cursor-line (car (buffers)))",
         "(pane-live? (car (buffers)))",
         r#"(show-popup! (car (buffers)) "text")"#,
     ] {
@@ -125,19 +125,19 @@ fn a_selection_reader_refuses_what_is_no_entry() {
         ("(selection-head 5)", "sel: expected a proper list 5"),
         (
             "(selection-start-char '(1 2 3))",
-            "sel: expected a buffer-selections entry (anchor head start end primary?) (1 2 3)",
+            "sel: expected a pane-selections entry (anchor head start end primary?) (1 2 3)",
         ),
         (
             "(selection-end-char '(1 2 3 4 #t 6))",
-            "sel: expected a buffer-selections entry (anchor head start end primary?) (1 2 3 4 #t 6)",
+            "sel: expected a pane-selections entry (anchor head start end primary?) (1 2 3 4 #t 6)",
         ),
         (
             "(selection-primary? '(1 2 -3 4 #t))",
-            "sel: expected a buffer-selections entry (anchor head start end primary?) (1 2 -3 4 #t)",
+            "sel: expected a pane-selections entry (anchor head start end primary?) (1 2 -3 4 #t)",
         ),
         (
             "(selection-anchor '(1 2 3 4 1))",
-            "sel: expected a buffer-selections entry (anchor head start end primary?) (1 2 3 4 1)",
+            "sel: expected a pane-selections entry (anchor head start end primary?) (1 2 3 4 1)",
         ),
     ] {
         assert_eq!(refusal_on(&mut host, &mut editor, call), text, "{call}");
@@ -145,7 +145,7 @@ fn a_selection_reader_refuses_what_is_no_entry() {
 }
 
 #[test]
-fn buffer_selections_lists_the_entries_the_readers_read() {
+fn pane_selections_lists_the_entries_the_readers_read() {
     let mut host = editor_host();
     let mut editor = RecordingHost::new();
     editor.selections = vec![
@@ -167,7 +167,7 @@ fn buffer_selections_lists_the_entries_the_readers_read() {
     holds_on(
         &mut host,
         &mut editor,
-        r#"(let ((sels (buffer-selections (open-pane))))
+        r#"(let ((sels (pane-selections (open-pane))))
              (and (equal? sels '((9 3 3 10 #t) (12 12 12 13 #f)))
                   (equal? (map selection-head sels) '(3 12))
                   (equal? (map selection-primary? sels) '(#t #f))))"#,

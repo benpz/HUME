@@ -458,6 +458,51 @@ fn an_answer_after_the_session_closed_is_dropped() {
     assert!(ed.state.input.buffer_completion().is_none());
 }
 
+/// The texts of the errors logged so far.
+fn logged_errors(ed: &Editor) -> Vec<String> {
+    ed.state
+        .message_log
+        .entries()
+        .filter(|e| e.severity == Severity::Error)
+        .map(|e| e.text.to_string())
+        .collect()
+}
+
+/// A hand-built item is checked strictly: a key that is no `CompletionItem`
+/// field raises, and none of the answer's items apply.
+#[test]
+fn a_hand_built_item_with_an_unknown_key_raises_and_nothing_applies() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ed = editor_from("-[a]>bcdef\n");
+    insert_with_source(
+        &mut ed,
+        tmp.path(),
+        r#"(list "good" (hash "label" "bad" "insertTex" "x"))"#,
+    );
+    assert_eq!(menu_labels(&ed), Vec::<String>::new());
+    let errors = logged_errors(&ed);
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.contains("item 1") && e.contains("insertTex")),
+        "the error must name the item and the key; errors: {errors:?}"
+    );
+}
+
+/// A hand-built item's value of the wrong type raises too.
+#[test]
+fn a_hand_built_item_with_a_wrong_typed_value_raises() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ed = editor_from("-[a]>bcdef\n");
+    insert_with_source(&mut ed, tmp.path(), r#"(list (hash "label" 5))"#);
+    assert_eq!(menu_labels(&ed), Vec::<String>::new());
+    let errors = logged_errors(&ed);
+    assert!(
+        errors.iter().any(|e| e.contains("item 0")),
+        "the error must name the item; errors: {errors:?}"
+    );
+}
+
 /// A malformed item in a server's response (missing the spec-required
 /// `label`) must not take down the whole batch: the well-formed item next
 /// to it still survives.

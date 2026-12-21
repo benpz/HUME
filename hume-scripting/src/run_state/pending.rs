@@ -3,9 +3,7 @@
 
 use std::collections::HashMap;
 
-use hume_core::{
-    BufferId, Claim, ConfigOrigin, LanguageLists, ListEntry, ServerName, ServerRegistrationTie,
-};
+use hume_core::{BufferId, Claim, ConfigOrigin, LanguageLists, ListEntry, ServerName};
 
 use crate::host::StoredLanguage;
 use crate::types::{Effect, PendingLspServerOp, QueuedEffect};
@@ -42,7 +40,7 @@ impl Registration {
 
     /// Applies the change to `held`, as the editor's registry applies it: a
     /// write a higher origin holds against changes nothing.
-    fn apply(self, held: &mut Claim<ServerRegistrationTie>) {
+    fn apply(self, held: &mut Claim) {
         match self {
             Self::Claim(origin) => {
                 let _ = held.claim(origin);
@@ -87,11 +85,7 @@ impl<'q> Pending<'q> {
 
     /// Whether the server `name`, whose registration the editor holds as
     /// `held`, is registered once the queued registrations apply.
-    pub(crate) fn server_registered(
-        &self,
-        name: &ServerName,
-        mut held: Claim<ServerRegistrationTie>,
-    ) -> bool {
+    pub(crate) fn server_registered(&self, name: &ServerName, mut held: Claim) -> bool {
         for effect in self.effects() {
             if let Effect::LspServerOp(op) = effect
                 && let Some((named, change)) = Registration::of(op)
@@ -111,9 +105,9 @@ impl<'q> Pending<'q> {
         &self,
         language: &str,
         mut lists: LanguageLists,
-        held: impl Fn(&ServerName) -> Claim<ServerRegistrationTie>,
+        held: impl Fn(&ServerName) -> Claim,
     ) -> Vec<ListEntry> {
-        let mut claims: HashMap<&ServerName, Claim<ServerRegistrationTie>> = HashMap::new();
+        let mut claims: HashMap<&ServerName, Claim> = HashMap::new();
         for effect in self.effects() {
             let Effect::LspServerOp(op) = effect else {
                 continue;

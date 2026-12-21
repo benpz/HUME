@@ -141,7 +141,7 @@ A new drawer replaces the one already open. The outgoing drawer's `callback` fir
 
 | Call | Effect |
 |------|--------|
-| `register-text-formatter!` | `(register-text-formatter! language proc)`{.sig} Make `proc` the text formatter of `language`: the procedure that draws popup text of that language. Of two registrations from the same rank, the later wins |
+| `register-text-formatter!` | `(register-text-formatter! language proc)`{.sig} Make `proc` the text formatter of `language`: the procedure that draws popup text of that language |
 
 A popup shown with `#:lang language` is drawn through the language's text formatter when one is registered and `language` has a grammar installed. The completion menu's documentation box uses the Markdown formatter for Markdown documentation, under the same condition. A plugin whose manifest lists the language in `#:text-formatters` is loaded the first time such a popup opens.
 

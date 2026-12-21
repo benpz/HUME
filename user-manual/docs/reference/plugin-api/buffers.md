@@ -63,11 +63,11 @@ The `range` of `buffer-text` and `buffer-lines` is end-exclusive, and raises ins
 
 | Call | Effect |
 |------|--------|
-| `buffer-selections` | `(buffer-selections pane)`{.sig} A list of opaque selections in `pane`, one per selection, sorted by start; read each with the `selection-*` calls below. Anchor and head each sit at the start of a character, and start..end (exclusive) is what the selection covers |
-| `selection-anchor`<br>`selection-head` | `(selection-anchor sel)`{.sig} `(selection-head sel)`{.sig} The char offset a `buffer-selections` selection is anchored at, and its head's: the cursor |
+| `pane-selections` | `(pane-selections pane)`{.sig} A list of opaque selections in `pane`, one per selection, sorted by start; read each with the `selection-*` calls below. Anchor and head each sit at the start of a character, and start..end (exclusive) is what the selection covers |
+| `selection-anchor`<br>`selection-head` | `(selection-anchor sel)`{.sig} `(selection-head sel)`{.sig} The char offset a `pane-selections` selection is anchored at, and its head's: the cursor |
 | `selection-start-char`<br>`selection-end-char` | `(selection-start-char sel)`{.sig} `(selection-end-char sel)`{.sig} The first char offset `sel` covers, and the one past the last |
 | `selection-primary?` | `(selection-primary? sel)`{.sig} `#t` if `sel` is the primary selection |
-| `buffer-cursor-line` | `(buffer-cursor-line pane)`{.sig} The line of the primary cursor in `pane`; never the empty line after the final line break |
+| `pane-cursor-line` | `(pane-cursor-line pane)`{.sig} The line of the primary cursor in `pane`; never the empty line after the final line break |
 | `symbol-under-cursor` | `(symbol-under-cursor pane)`{.sig} The identifier under the primary cursor in `pane`, as a string; `#f` when the cursor is not on a word character |
 | `selections-linewise?` | `(selections-linewise? pane)`{.sig} `#t` if every selection in `pane` covers whole lines, cursors on empty lines aside |
 | `selections-charwise?` | `(selections-charwise? pane)`{.sig} `#t` if no selection in `pane` covers whole lines, cursors on empty lines aside |

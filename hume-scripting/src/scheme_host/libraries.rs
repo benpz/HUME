@@ -371,7 +371,7 @@ impl Layers {
     }
 
     /// Whether a library of HUME a script can import exports `name`,
-    /// imported for every script or on request: the name `command-exists?`
+    /// imported for every script or on request: the name `name-exists?`
     /// answers for without evaluating it.
     pub(super) fn exports(&self, name: &str) -> bool {
         self.available().any(|library| {

@@ -203,7 +203,7 @@ fn the_cursor_line_and_the_symbol_are_what_the_host_reads_for_a_shown_pane() {
         &mut host,
         &mut editor,
         r#"(let ((p (open-pane)))
-             (and (= (buffer-cursor-line p) 2)
+             (and (= (pane-cursor-line p) 2)
                   (equal? (symbol-under-cursor p) "ef")))"#,
     );
 }

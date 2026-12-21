@@ -150,7 +150,7 @@ HUME's libraries:
 
 | Library | Holds |
 |---------|-------|
-| `(hume editor)` | Settings, keys, commands, plugins, hooks, registers, buffers, edits, syntax, decorations, completion, pickers and other widgets, timers, language servers, `hash`, `log!`, `error-text`, `command-exists?` |
+| `(hume editor)` | Settings, keys, commands, plugins, hooks, registers, buffers, edits, syntax, decorations, completion, pickers and other widgets, timers, language servers, `hash`, `log!`, `error-text`, `name-exists?` |
 | `(hume fs)` | Directories, paths and files, and the data files a plugin reads |
 | `(hume install)` | Imported by name. What an installer needs: `replace-dir!`, `first-path-outside`, `stems-with-suffix` and the file locks. See [Importable Libraries](reference/libraries.md#hume-install) |
 | `(hume process)` | Running programs: `run-capture!`, `spawn-async!`, `cancel-async!`, `run-inline-output!`, `find-program`, `path-programs` |
@@ -164,7 +164,7 @@ A library marked *Imported by name* is brought in with an import such as `(impor
 
 `(hume prelude)`, `(hume shells)` and `(hume grammars)` are read from the runtime directory (see [File locations](configuration.md#file-locations)). Without a runtime directory, HUME runs without those three.
 
-[`command-exists?`](reference/plugin-api/commands.md#commands) lets a plugin check for an editor function that newer releases add (see [Supporting several HUME versions](reference/plugin-api/plugins.md#supporting-several-hume-versions)).
+[`name-exists?`](reference/plugin-api/commands.md#commands) lets a plugin check for an editor function that newer releases add (see [Supporting several HUME versions](reference/plugin-api/plugins.md#supporting-several-hume-versions)).
 
 ## Where it differs from the report
 

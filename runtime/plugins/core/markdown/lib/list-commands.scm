@@ -9,7 +9,7 @@
   (md-lists/groups pane md-lists/query (map (lambda (line) (cons line (+ line 1))) lines)))
 
 (define (md-lists/prefix-edits pane prefixes)
-  (let ([sels (buffer-selections pane)])
+  (let ([sels (pane-selections pane)])
     (unless (= (length sels) (length prefixes))
       (error "markdown: the selection count differs from the list prefixes planned for it"))
     (append-map (lambda (sel prefix)
@@ -29,7 +29,7 @@
   (let* ([reader (md-preview/line-reader pane)]
          [line-of (md-preview/lines-line-of reader)]
          [line-info (md-preview/lines-info reader)]
-         [heads (map selection-head (buffer-selections pane))]
+         [heads (map selection-head (pane-selections pane))]
          [lines (map line-of heads)])
     (if (find (lambda (line) (md-lists/may-start-prefix? (cdr (line-info line)))) lines)
         (let* ([groups (md-lists/line-groups pane lines)]
@@ -55,7 +55,7 @@
                     equal?
                     (map (lambda (sel)
                            (line-of (if below? (- (selection-end-char sel) 1) (selection-start-char sel))))
-                         (buffer-selections pane)))]
+                         (pane-selections pane)))]
          [groups (md-lists/line-groups pane sources)]
          [prefixes (md-lists/next-prefixes (md-lists/items sources groups line-info)
                                            (md-lists/numbered-lists groups reader)
@@ -91,7 +91,7 @@
     (let* ([reader (md-preview/line-reader pane)]
            [line-of (md-preview/lines-line-of reader)]
            [line-info (md-preview/lines-info reader)]
-           [sels (buffer-selections pane)]
+           [sels (pane-selections pane)]
            [spans (map (lambda (sel) (md-preview/selection-span line-of sel)) sels)]
            [lines (md-preview/span-lines spans)]
            [items (md-lists/items lines (md-lists/groups pane md-lists/query spans) line-info)]

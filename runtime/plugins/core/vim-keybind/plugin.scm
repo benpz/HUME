@@ -10,7 +10,7 @@
   ;; count 0 is "no count typed" — see README.md's "How it works".
   (lambda (pane count)
     (if (and (= count 0)
-             (call! "stdlib/all-single-char?" (buffer-selections pane)))
+             (call! "stdlib/all-single-char?" (pane-selections pane)))
         (call! "vim-keybind/change-to-eol" pane)
         (call! "copy-selection-on-next-line" pane #:count count))))
 

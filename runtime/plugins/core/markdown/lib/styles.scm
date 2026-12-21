@@ -48,7 +48,7 @@
 
 ;;; `#f` when the primary is in no `style` span, else `(marks . step-left?)`. See docs/architecture.md.
 (define (md-styles/removal pane style)
-  (let* ([sels (buffer-selections pane)]
+  (let* ([sels (pane-selections pane)]
          [spans (md-styles/spans pane style sels)]
          [around (lambda (sel)
                    (let ([span (md-preview/innermost spans (selection-start-char sel) (selection-end-char sel) car)])
@@ -66,7 +66,7 @@
 
 (define (md-styles/wrap! pane marker)
   (call! "trim-selection-whitespace" pane)
-  (let* ([sels (buffer-selections pane)]
+  (let* ([sels (pane-selections pane)]
          [back (if (and (call! "stdlib/single-selection?" sels)
                         (call! "stdlib/all-single-char?" sels))
                   "move-left"

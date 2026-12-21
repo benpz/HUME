@@ -55,7 +55,7 @@ fn list(language: &str, tier: ListTier, servers: &[&str]) -> Effect {
     })
 }
 
-fn claim_of(origin: Option<ConfigOrigin>) -> Claim<ServerRegistrationTie> {
+fn claim_of(origin: Option<ConfigOrigin>) -> Claim {
     let mut claim = Claim::default();
     if let Some(origin) = origin {
         let _ = claim.claim(origin);

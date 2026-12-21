@@ -322,15 +322,10 @@ impl Editor {
                         .register_identity_no_rebuild(&name, identity, origin);
                     match outcome {
                         WriteOutcome::Applied => any_identity = true,
-                        WriteOutcome::Ignored => self.report(
-                            Severity::Warning,
-                            format!(
-                                "define-language! '{name}': already defined; this definition is ignored"
-                            ),
+                        WriteOutcome::Shadowed => self.state.report_shadowed(
+                            "define-language!",
+                            format_args!("'{name}' definition"),
                         ),
-                        WriteOutcome::Shadowed => self
-                            .state
-                            .report_shadowed("define-language!", format_args!("'{name}' definition")),
                     }
                 }
                 PendingLanguageReg::Configure {
@@ -368,9 +363,8 @@ impl Editor {
     }
 
     /// Apply one `configure-language!` call made by `by`. A name with no
-    /// identity is an error. A field already set by the same tier keeps its
-    /// value and the ignored write is logged as a warning; a plugin write
-    /// under a user value is dropped and traced.
+    /// identity is an error. A plugin write under a user value is dropped
+    /// and traced.
     fn configure_language(&mut self, name: &str, fields: LanguageFields, by: ConfigOrigin) {
         let languages = &mut self.state.config.languages;
         let Some(id) = languages.defined_id(name) else {
@@ -384,12 +378,6 @@ impl Editor {
             let key = field.name();
             match outcome {
                 WriteOutcome::Applied => {}
-                WriteOutcome::Ignored => self.report(
-                    Severity::Warning,
-                    format!(
-                        "configure-language! '{name}': {key} is already configured; this value is ignored"
-                    ),
-                ),
                 WriteOutcome::Shadowed => self
                     .state
                     .report_shadowed("configure-language!", format_args!("'{name}' {key}")),

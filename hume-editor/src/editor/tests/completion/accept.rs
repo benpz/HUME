@@ -567,11 +567,11 @@ fn accept_fires_on_completion_accept_with_the_raw_item_after_the_edit() {
     insert_with_source_and(
         &mut ed,
         tmp.path(),
-        r#"(list (hashmap (make-default-comparator) "label" "foobar" "insertText" "hello" "extra" "e1"))"#,
+        r#"(list (hashmap (make-default-comparator) "label" "foobar" "insertText" "hello" "data" "e1"))"#,
         &format!(
             "{ACCEPT_0}\n{}",
             r#"(register-hook! 'on-completion-accept (lambda (bid item)
-                 (log! 'info (json-ref item "extra"))))"#
+                 (log! 'info (json-ref item "data"))))"#
         ),
     );
     accept_via_script(&mut ed);

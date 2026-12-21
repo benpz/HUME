@@ -282,14 +282,15 @@ fn declare_collision_with_builtin_raises_and_claims_nothing() {
 // `CommandRegistry` collision detection (a real `Editor` + `EditorHostImpl`),
 // which `MockHost` (this file's host) does not reimplement.
 
-/// What `(command-plugin name)` returns.
-fn command_plugin(h: &mut SchemeHost, mock: &mut MockHost, name: &str) -> String {
+/// What `(command-plugin name)` returns: `None` for `#f`.
+fn command_plugin(h: &mut SchemeHost, mock: &mut MockHost, name: &str) -> Option<String> {
     match h
         .eval_source_for_value(&format!(r#"(command-plugin "{name}")"#), mock)
         .map(|value| h.read_for_test(&value))
     {
-        Ok(ScriptValue::String(s)) => s,
-        other => panic!("command-plugin {name} must return a string: {other:?}"),
+        Ok(ScriptValue::String(s)) => Some(s),
+        Ok(ScriptValue::Bool(false)) => None,
+        other => panic!("command-plugin {name} must return a string or #f: {other:?}"),
     }
 }
 
@@ -307,7 +308,10 @@ fn command_plugin_names_lazy_stub_owner_before_activation() {
     h.eval_init(&init_path, 10_000, &mut mock)
         .expect("init must succeed");
 
-    assert_eq!(command_plugin(&mut h, &mut mock, "bar"), "user/tp");
+    assert_eq!(
+        command_plugin(&mut h, &mut mock, "bar").as_deref(),
+        Some("user/tp")
+    );
 }
 
 /// A declared command the plugin body never defines stops existing once the
@@ -330,8 +334,11 @@ fn command_plugin_forgets_undefined_stub_after_activation() {
     h.activate_plugin_inline(&id, 10_000, &mut mock)
         .expect("activate_plugin_inline must succeed");
 
-    assert_eq!(command_plugin(&mut h, &mut mock, "bar"), "user/tp");
-    assert_eq!(command_plugin(&mut h, &mut mock, "baz"), "hume");
+    assert_eq!(
+        command_plugin(&mut h, &mut mock, "bar").as_deref(),
+        Some("user/tp")
+    );
+    assert_eq!(command_plugin(&mut h, &mut mock, "baz"), None);
 }
 
 /// `activate_plugin` drops the plugin's `Lazy` stub after the plugin body is

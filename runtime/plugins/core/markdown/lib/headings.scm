@@ -163,7 +163,7 @@
 
 (define (md-headings/set! pane level)
   (when (md-preview/tree-ready? pane "headings" '("markdown"))
-    (let* ([sels (buffer-selections pane)]
+    (let* ([sels (pane-selections pane)]
            [primary (call! "stdlib/primary-selection" sels)]
            [reader (md-preview/line-reader pane)]
            [line-of (md-preview/lines-line-of reader)]

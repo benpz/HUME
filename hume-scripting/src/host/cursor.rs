@@ -22,14 +22,14 @@ pub struct SelectionInfo {
 
 /// Live cursor/selection reads, accessed through [`EditorHost::cursor`](super::EditorHost::cursor).
 pub trait CursorHost {
-    /// `(buffer-cursor-line pane)`: 0-indexed content line of the primary
+    /// `(pane-cursor-line pane)`: 0-indexed content line of the primary
     /// cursor in `pane`'s pane.
-    fn buffer_cursor_line(&self, pane: ShownHandle) -> Result<ContentLine, String>;
+    fn pane_cursor_line(&self, pane: ShownHandle) -> Result<ContentLine, String>;
 
-    /// `(buffer-selections pane)`: every selection in `pane`'s pane, as
+    /// `(pane-selections pane)`: every selection in `pane`'s pane, as
     /// [`SelectionInfo`]s sorted by selection start, with exactly one flagged
     /// primary.
-    fn buffer_selections(&self, pane: ShownHandle) -> Result<Vec<SelectionInfo>, String>;
+    fn pane_selections(&self, pane: ShownHandle) -> Result<Vec<SelectionInfo>, String>;
 
     /// `(symbol-under-cursor pane)`: the word at the primary cursor head in
     /// `pane`'s pane, `None` on whitespace or punctuation.

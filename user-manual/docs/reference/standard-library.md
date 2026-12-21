@@ -21,7 +21,7 @@ For lists, strings and files, use the procedures every script already has: [SRFI
 | `stdlib/cursor-char-offset` | `(call! "stdlib/cursor-char-offset" sels)`{.sig} The char offset of the primary selection's cursor in `sels`, or `#f` |
 | `stdlib/primary-selection` | `(call! "stdlib/primary-selection" sels)`{.sig} The primary selection in `sels`, or `#f` |
 
-`sels` is the list of selections `(buffer-selections pane)` returns; read one selection with the [`selection-*` calls](plugin-api/buffers.md). All four return `#f` when `sels` is `#f`.
+`sels` is the list of selections `(pane-selections pane)` returns; read one selection with the [`selection-*` calls](plugin-api/buffers.md). All four return `#f` when `sels` is `#f`.
 
 ## Directories
 

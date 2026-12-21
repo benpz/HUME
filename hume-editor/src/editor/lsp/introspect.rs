@@ -127,10 +127,7 @@ fn sorted_instances(lsp: &LspState) -> Vec<&super::instances::Instance> {
 }
 
 /// The origin of `name`'s registration, empty when it is not registered.
-pub(in crate::editor) fn server_claim(
-    lsp: &LspState,
-    name: &ServerName,
-) -> hume_core::Claim<hume_core::ServerRegistrationTie> {
+pub(in crate::editor) fn server_claim(lsp: &LspState, name: &ServerName) -> hume_core::Claim {
     lsp.registry.claim(name)
 }
 

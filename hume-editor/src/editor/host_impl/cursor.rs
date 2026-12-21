@@ -54,13 +54,13 @@ impl<'a> EditorHostImpl<'a> {
 }
 
 impl<'a> CursorHost for EditorHostImpl<'a> {
-    fn buffer_cursor_line(&self, pane: ShownHandle) -> Result<ContentLine, String> {
+    fn pane_cursor_line(&self, pane: ShownHandle) -> Result<ContentLine, String> {
         let t = self.shown(pane)?;
         let (buf, sels) = self.buffer_and_selections(t);
         Ok(buf.text().char_to_line(sels.primary().head().offset()))
     }
 
-    fn buffer_selections(&self, pane: ShownHandle) -> Result<Vec<SelectionInfo>, String> {
+    fn pane_selections(&self, pane: ShownHandle) -> Result<Vec<SelectionInfo>, String> {
         let t = self.shown(pane)?;
         let (_, sels) = self.buffer_and_selections(t);
         Ok(sels

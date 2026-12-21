@@ -175,7 +175,7 @@ The arguments, in order, are:
 
 You can drop trailing arguments you don't need: `(define-language! "my-lang" '("myl"))` is fine. Now `my-lang` is detected like any built-in.
 
-Redefining a language with `define-language!` replaces only its extensions, globs and shebangs; its [settings](#language-settings) stay. A definition in your `init.scm` beats a plugin's, whichever runs first. A second one in your `init.scm` is ignored with a note in `:messages`.
+Redefining a language with `define-language!` replaces only its extensions, globs and shebangs; its [settings](#language-settings) stay. A definition in your `init.scm` beats a plugin's, whichever runs first. A second one in your `init.scm` replaces the first.
 
 ::: details When several languages claim the same file
 Several languages can list the same extension or interpreter, or have globs that match the same file. When they do:

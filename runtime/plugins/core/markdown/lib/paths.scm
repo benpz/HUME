@@ -46,8 +46,8 @@
                                                          (if closes? ">" "")))))))
 
 (define (md-paths/answer pane)
-  (let* ([head (call! "stdlib/cursor-char-offset" (buffer-selections pane))]
-         [line (and head (buffer-cursor-line pane))]
+  (let* ([head (call! "stdlib/cursor-char-offset" (pane-selections pane))]
+         [line (and head (pane-cursor-line pane))]
          [line-start (and line (line->char-offset pane line))]
          [found (and line
                      (md-paths/destination-before

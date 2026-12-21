@@ -286,7 +286,7 @@ fn a_runtime_file_is_nothing_with_no_runtime_directory_or_no_file() {
     }
     in_empty
         .eval_source(
-            r#"(when (command-exists? "configure-statusline!")
+            r#"(when (name-exists? "configure-statusline!")
                  (error "a library that did not load is no layer"))"#,
             &mut store,
         )
@@ -339,7 +339,7 @@ fn a_runtime_library_that_loads_is_a_layer_of_every_environment() {
     let mut host = plain_host(&dirs);
     let mut store = CommandStoreHost::default();
     host.eval_source(
-        r#"(when (command-exists? "configure-statusline!") (error "exported before it loaded"))"#,
+        r#"(when (name-exists? "configure-statusline!") (error "exported before it loaded"))"#,
         &mut store,
     )
     .expect("the library is no layer yet");
@@ -355,7 +355,7 @@ fn a_runtime_library_that_loads_is_a_layer_of_every_environment() {
 
     let effects = host
         .eval_source(
-            r#"(unless (command-exists? "configure-statusline!") (error "not exported"))
+            r#"(unless (name-exists? "configure-statusline!") (error "not exported"))
                (unless (equal? (configure-statusline! 1 2 3) '(1 2 3)) (error "not the library's"))
                (bind-keys! 'normal ("g a" "move-left") ("g b" "move-down"))
                (load-plugin! "acme/demo")
@@ -390,7 +390,7 @@ fn a_failed_runtime_library_reports_its_file_and_is_no_layer() {
     assert!(position.ends_with("prelude.scm:4:3"), "{position}");
 
     host.eval_source(
-        r#"(when (command-exists? "configure-statusline!") (error "a failed library is a layer"))
+        r#"(when (name-exists? "configure-statusline!") (error "a failed library is a layer"))
            (load-plugin! "acme/demo")"#,
         &mut store,
     )

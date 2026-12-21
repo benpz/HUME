@@ -223,3 +223,81 @@ fn a_default_insert_replace_pair_with_a_malformed_insert_half_is_none() {
     }}});
     assert_eq!(item_defaults_edit_range(&list), None);
 }
+
+#[test]
+fn item_fields_are_the_fields_of_the_protocol_item() {
+    use lsp_types::{
+        Command, CompletionItem, CompletionItemKind, CompletionItemLabelDetails,
+        CompletionTextEdit, Documentation, InsertTextFormat, InsertTextMode, TextEdit,
+    };
+
+    let text_edit = TextEdit {
+        range: lsp_types::Range::default(),
+        new_text: String::new(),
+    };
+    let item = CompletionItem {
+        label: String::new(),
+        label_details: Some(CompletionItemLabelDetails::default()),
+        kind: Some(CompletionItemKind::TEXT),
+        detail: Some(String::new()),
+        documentation: Some(Documentation::String(String::new())),
+        deprecated: Some(false),
+        preselect: Some(false),
+        sort_text: Some(String::new()),
+        filter_text: Some(String::new()),
+        insert_text: Some(String::new()),
+        insert_text_format: Some(InsertTextFormat::PLAIN_TEXT),
+        insert_text_mode: Some(InsertTextMode::AS_IS),
+        text_edit: Some(CompletionTextEdit::Edit(text_edit.clone())),
+        additional_text_edits: Some(vec![text_edit]),
+        command: Some(Command::new(String::new(), String::new(), None)),
+        commit_characters: Some(Vec::new()),
+        data: Some(serde_json::Value::Null),
+        tags: Some(Vec::new()),
+    };
+
+    let json = serde_json::to_value(item).expect("an item serializes");
+    let mut written: Vec<&str> = json
+        .as_object()
+        .expect("an item is an object")
+        .keys()
+        .map(String::as_str)
+        .collect();
+    written.sort_unstable();
+    let mut fields = ITEM_FIELDS;
+    fields.sort_unstable();
+    assert_eq!(written, fields);
+}
+
+#[test]
+fn check_item_accepts_an_item_of_protocol_fields() {
+    let item = serde_json::json!({
+        "label": "a.txt",
+        "filterText": "a.txt",
+        "kind": 17,
+        "documentation": {"kind": "markdown", "value": "*a*"},
+        "textEdit": {
+            "range": {"start": {"line": 0, "character": 1}, "end": {"line": 0, "character": 3}},
+            "newText": "a.txt",
+        },
+    });
+    assert_eq!(check_item(&item), Ok(()));
+}
+
+#[test]
+fn check_item_refuses_a_key_that_is_no_field() {
+    let item = serde_json::json!({"label": "a", "insertTex": "b"});
+    assert_eq!(
+        check_item(&item),
+        Err("\"insertTex\" is not a CompletionItem field".to_owned())
+    );
+}
+
+#[test]
+fn check_item_names_the_field_whose_value_has_the_wrong_type() {
+    let item = serde_json::json!({"label": "a", "detail": 5, "kind": 1});
+    assert_eq!(
+        check_item(&item),
+        Err("\"detail\": invalid type: integer `5`, expected a string".to_owned())
+    );
+}

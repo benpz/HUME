@@ -1,7 +1,7 @@
 //! Every store that ranks a write by its `ConfigOrigin`, driven through the
 //! editor's own apply paths. The expected winner comes from the rule alone:
 //! the higher origin is in force whichever write came first, and a tie goes
-//! to the first or the later write as the store's contract says.
+//! to the later write.
 
 use super::*;
 
@@ -31,30 +31,15 @@ fn level(origin: ConfigOrigin) -> u8 {
     }
 }
 
-/// Which of two equal-origin writes a store keeps.
-#[derive(Clone, Copy)]
-enum OnTie {
-    FirstWins,
-    LaterWins,
-}
-
 /// Which of two writes, in arrival order, is in force: `1` or `2`.
-fn winner(first: ConfigOrigin, second: ConfigOrigin, on_tie: OnTie) -> u8 {
-    match level(first).cmp(&level(second)) {
-        std::cmp::Ordering::Greater => 1,
-        std::cmp::Ordering::Less => 2,
-        std::cmp::Ordering::Equal => match on_tie {
-            OnTie::FirstWins => 1,
-            OnTie::LaterWins => 2,
-        },
-    }
+fn winner(first: ConfigOrigin, second: ConfigOrigin) -> u8 {
+    if level(first) > level(second) { 1 } else { 2 }
 }
 
 /// One ranked store: a write of label `1` or `2` from an origin, and a read
 /// of the label in force.
 struct Store {
     name: &'static str,
-    on_tie: OnTie,
     prepare: fn(&mut Editor),
     write: fn(&mut Editor, ConfigOrigin, u8),
     read: fn(&Editor) -> Option<u8>,
@@ -346,84 +331,72 @@ fn read_scope_style(ed: &Editor) -> Option<u8> {
 const STORES: &[Store] = &[
     Store {
         name: "global option",
-        on_tie: OnTie::LaterWins,
         prepare: nothing,
         write: write_global_option,
         read: read_global_option,
     },
     Store {
         name: "buffer option",
-        on_tie: OnTie::LaterWins,
         prepare: nothing,
         write: write_buffer_option,
         read: read_buffer_option,
     },
     Store {
         name: "line ending",
-        on_tie: OnTie::LaterWins,
         prepare: nothing,
         write: write_line_ending,
         read: read_line_ending,
     },
     Store {
         name: "read-only lock",
-        on_tie: OnTie::LaterWins,
         prepare: nothing,
         write: write_read_only,
         read: read_read_only,
     },
     Store {
         name: "buffer language",
-        on_tie: OnTie::LaterWins,
         prepare: with_host,
         write: write_buffer_language,
         read: read_buffer_language,
     },
     Store {
         name: "key binding",
-        on_tie: OnTie::LaterWins,
         prepare: nothing,
         write: write_binding,
         read: read_binding,
     },
     Store {
         name: "key binding against unbinding",
-        on_tie: OnTie::LaterWins,
         prepare: nothing,
         write: write_binding_or_unbinding,
         read: read_binding_or_unbinding,
     },
     Store {
         name: "server registration",
-        on_tie: OnTie::LaterWins,
         prepare: nothing,
         write: write_registration,
         read: read_registration,
     },
     Store {
         name: "server registration against unregistration",
-        on_tie: OnTie::LaterWins,
         prepare: nothing,
         write: write_registration_or_unregistration,
         read: read_registration_or_unregistration,
     },
     Store {
         name: "language server list",
-        on_tie: OnTie::LaterWins,
         prepare: register_list_servers,
         write: write_server_list,
         read: read_server_list,
     },
     Store {
         name: "language field",
-        on_tie: OnTie::FirstWins,
         prepare: define_matrix_language,
         write: write_language_field,
         read: read_language_field,
     },
     Store {
         name: "scope style",
-        on_tie: OnTie::LaterWins,
         prepare: settle_theme,
         write: write_scope_style,
         read: read_scope_style,
@@ -448,7 +421,7 @@ fn every_ranked_store_keeps_the_higher_origin_whichever_write_came_first() {
                 (store.write)(&mut ed, first, 1);
                 (store.write)(&mut ed, second, 2);
 
-                let expected = winner(first, second, store.on_tie);
+                let expected = winner(first, second);
                 assert_eq!(
                     (store.read)(&ed),
                     Some(expected),
@@ -566,7 +539,7 @@ fn a_registration_read_back_agrees_with_the_registry_for_every_origin_pair() {
                 .expect_open();
             ed.settle();
 
-            let stays = winner(held_by, hook_by, OnTie::LaterWins) == 1;
+            let stays = winner(held_by, hook_by) == 1;
             let case = format!("held by {held_by:?}, unregistered by {hook_by:?}");
             let warnings: Vec<&str> = ed
                 .state
@@ -612,7 +585,7 @@ fn a_server_list_read_back_agrees_with_the_registry_for_every_origin_pair() {
                 .expect_open();
             ed.settle();
 
-            let kept = winner(held_by, hook_by, OnTie::LaterWins);
+            let kept = winner(held_by, hook_by);
             let case = format!("held by {held_by:?}, set by {hook_by:?}");
             let warnings: Vec<&str> = ed
                 .state
@@ -771,7 +744,7 @@ fn the_higher_origins_text_formatter_formats_whichever_registered_first() {
             let (mut ed, _fixture) = boot(&sources.bundled, &[], &init, &sources.plugin);
             register_markdown(&mut ed);
 
-            let expected = winner(first, second, OnTie::LaterWins);
+            let expected = winner(first, second);
             assert_eq!(formatter_in_force(&mut ed), Some(expected), "{case}");
             assert_eq!(error_log(&ed), Vec::<String>::new(), "{case}");
 

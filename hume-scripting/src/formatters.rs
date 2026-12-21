@@ -7,7 +7,7 @@
 
 use std::rc::Rc;
 
-use hume_core::{LaterWins, Ranked, WriteOutcome};
+use hume_core::{Ranked, WriteOutcome};
 use rustc_hash::FxHashMap;
 
 use crate::Callback;
@@ -25,7 +25,7 @@ struct Formatter {
 /// The formatter each language has, held on [`super::SchemeHost`].
 #[derive(Debug, Default)]
 pub(crate) struct TextFormatters {
-    by_language: FxHashMap<String, Ranked<Formatter, LaterWins>>,
+    by_language: FxHashMap<String, Ranked<Formatter>>,
 }
 
 impl TextFormatters {

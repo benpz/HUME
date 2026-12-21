@@ -23,7 +23,7 @@
 (define undotree/release-command "git-diff/release-diff")
 
 (define (undotree/diff-available?)
-  (and (command-exists? undotree/diff-command) (command-exists? undotree/release-command)))
+  (and (name-exists? undotree/diff-command) (name-exists? undotree/release-command)))
 
 (define (undotree/draw-diff! pane node)
   (let ([parent (hashmap-ref node 'parent)])

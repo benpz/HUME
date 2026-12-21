@@ -772,7 +772,7 @@ const MARKDOWN_HEADING: &str = r#"
     (skip (skip 0 #\#) #\space)))
 
 (define (anchor-lines pane)
-  (let loop ((sels (buffer-selections pane)) (lines '()))
+  (let loop ((sels (pane-selections pane)) (lines '()))
     (if (null? sels)
         (reverse lines)
         (let ((line (char-offset->line pane (selection-anchor (car sels)))))

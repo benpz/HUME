@@ -3,16 +3,13 @@
 //!
 //! A store keeps a value per key (a key binding, an option, a language, a
 //! server registration) in a [`Ranked`] slot, or the origin alone in a
-//! [`Claim`] when the value lives elsewhere. The slot's type carries its
-//! [`TiePolicy`], and every write goes through [`Ranked::write`],
-//! [`Ranked::clear`] or [`Claim::claim`], which rank it against the held
-//! origin. [`ConfigOrigin`] has no ordering, so no store compares origins
+//! [`Claim`] when the value lives elsewhere. Every write goes through
+//! [`Ranked::write`], [`Ranked::clear`] or [`Claim::claim`], which rank it
+//! against the held origin. [`ConfigOrigin`] has no ordering, so no store compares origins
 //! itself. [`ByOrigin`] keeps one value per origin for a store whose lower
 //! layers stay visible when a higher one is cleared.
 
-use std::cmp::Ordering;
 use std::fmt;
-use std::marker::PhantomData;
 
 /// Whose code made a registration, lowest first: the user's beats a plugin's,
 /// and either beats HUME's bundled data, whichever arrives first.
@@ -35,9 +32,6 @@ pub enum ConfigOrigin {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WriteOutcome {
     Applied,
-    /// The slot holds a value from the same origin and its policy is
-    /// [`FirstWins`].
-    Ignored,
     /// The slot holds a value from a higher origin.
     Shadowed,
 }
@@ -74,47 +68,18 @@ const _: () = {
     assert!(ConfigOrigin::LOWEST_FIRST.len() == ConfigOrigin::User as usize + 1);
 };
 
-mod sealed {
-    pub trait Sealed {}
-}
-
-/// Which of two writes from one origin a slot keeps.
-pub trait TiePolicy: sealed::Sealed {
-    /// What a write does to a slot whose value the same origin set.
-    const SAME_ORIGIN: WriteOutcome;
-}
-
-/// Detection data and a configured field: a second write from the same
-/// origin is ignored.
-pub struct FirstWins;
-
-/// Everything else a script sets: a second write from the same origin
-/// replaces the first.
-pub struct LaterWins;
-
-impl sealed::Sealed for FirstWins {}
-impl sealed::Sealed for LaterWins {}
-
-impl TiePolicy for FirstWins {
-    const SAME_ORIGIN: WriteOutcome = WriteOutcome::Ignored;
-}
-
-impl TiePolicy for LaterWins {
-    const SAME_ORIGIN: WriteOutcome = WriteOutcome::Applied;
-}
-
 /// A slot: the value it holds, if any, and the origin of the write that set
-/// it, ranked under the tie policy `P`.
+/// it. A write from the held origin or a higher one replaces the value.
 ///
 /// A write to an empty slot always applies, so
 /// `map.entry(key).or_default().write(..)` never leaves an empty entry.
-pub struct Ranked<T, P> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ranked<T> {
     held: Option<(T, ConfigOrigin)>,
-    tie: PhantomData<P>,
 }
 
 /// The origin of a value the store keeps elsewhere.
-pub type Claim<P> = Ranked<(), P>;
+pub type Claim = Ranked<()>;
 
 /// What a write or a clear did, and the value it took out of the slot.
 #[must_use]
@@ -126,16 +91,12 @@ pub struct Written<T> {
     pub displaced: Option<T>,
 }
 
-impl<T, P: TiePolicy> Ranked<T, P> {
+impl<T> Ranked<T> {
     /// What a write from `by` would do to this slot.
     pub fn rank(&self, by: ConfigOrigin) -> WriteOutcome {
-        let Some((_, held)) = &self.held else {
-            return WriteOutcome::Applied;
-        };
-        match held.level().cmp(&by.level()) {
-            Ordering::Less => WriteOutcome::Applied,
-            Ordering::Greater => WriteOutcome::Shadowed,
-            Ordering::Equal => P::SAME_ORIGIN,
+        match &self.held {
+            Some((_, held)) if held.level() > by.level() => WriteOutcome::Shadowed,
+            _ => WriteOutcome::Applied,
         }
     }
 
@@ -144,7 +105,7 @@ impl<T, P: TiePolicy> Ranked<T, P> {
         let outcome = self.rank(by);
         let displaced = match outcome {
             WriteOutcome::Applied => self.held.replace((value, by)).map(|(old, _)| old),
-            WriteOutcome::Ignored | WriteOutcome::Shadowed => None,
+            WriteOutcome::Shadowed => None,
         };
         Written { outcome, displaced }
     }
@@ -154,7 +115,7 @@ impl<T, P: TiePolicy> Ranked<T, P> {
         let outcome = self.rank(by);
         let displaced = match outcome {
             WriteOutcome::Applied => self.take(),
-            WriteOutcome::Ignored | WriteOutcome::Shadowed => None,
+            WriteOutcome::Shadowed => None,
         };
         Written { outcome, displaced }
     }
@@ -179,54 +140,25 @@ impl<T, P: TiePolicy> Ranked<T, P> {
     }
 
     /// This slot's origin, without its value.
-    pub fn as_claim(&self) -> Claim<P> {
+    pub fn as_claim(&self) -> Claim {
         Ranked {
             held: self.by().map(|by| ((), by)),
-            tie: PhantomData,
         }
     }
 }
 
-impl<P: TiePolicy> Claim<P> {
+impl Claim {
     /// Records `by` as the slot's origin when a write from it applies.
     pub fn claim(&mut self, by: ConfigOrigin) -> WriteOutcome {
         self.write((), by).outcome
     }
 }
 
-impl<T, P> Default for Ranked<T, P> {
+impl<T> Default for Ranked<T> {
     fn default() -> Self {
-        Self {
-            held: None,
-            tie: PhantomData,
-        }
+        Self { held: None }
     }
 }
-
-impl<T: Clone, P> Clone for Ranked<T, P> {
-    fn clone(&self) -> Self {
-        Self {
-            held: self.held.clone(),
-            tie: PhantomData,
-        }
-    }
-}
-
-impl<T: Copy, P> Copy for Ranked<T, P> {}
-
-impl<T: fmt::Debug, P> fmt::Debug for Ranked<T, P> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Ranked").field("held", &self.held).finish()
-    }
-}
-
-impl<T: PartialEq, P> PartialEq for Ranked<T, P> {
-    fn eq(&self, other: &Self) -> bool {
-        self.held == other.held
-    }
-}
-
-impl<T: Eq, P> Eq for Ranked<T, P> {}
 
 /// One `T` per origin, indexed by its level.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

@@ -62,7 +62,7 @@ pub enum PaneSplit {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StoredLanguage {
     pub name: Option<String>,
-    pub by: hume_core::Claim<hume_core::BufferLanguageTie>,
+    pub by: hume_core::Claim,
 }
 
 /// The reads of open buffers and panes: what is open, what each buffer is

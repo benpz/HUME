@@ -52,5 +52,5 @@ a malformed one is reported and does the same. Either way the file is not read a
 `:reload-config`.
 A value from `configure-language!` always wins, whether it arrives before or after the file is
 read. A value from `init.scm` beats a plugin's in either order, and the plugin's is dropped
-with only a trace in `:messages`; between two values from the same side the first wins and the
-ignored write is logged as a warning. `:reload-config` drops both and reads the files again.
+with only a trace in `:messages`; between two values from the same side the later wins.
+`:reload-config` drops both and reads the files again.

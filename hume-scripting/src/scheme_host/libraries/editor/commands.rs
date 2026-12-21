@@ -11,7 +11,7 @@ use crate::ids::ScriptPane;
 use crate::procedures::commands::{self, Called, FirstArg, NativeArg};
 use crate::scheme_host::HostNative;
 use crate::scheme_host::libraries::{Arguments, Keyed, or_false};
-use crate::scheme_host::libraries::{keyword, raise, string_list};
+use crate::scheme_host::libraries::{keyword, raise, string_list, string_or_absent};
 use crate::scheme_host::{ScriptCtx, convert, decode, keep, report};
 use crate::types::LeadingParams;
 
@@ -149,15 +149,14 @@ fn define_typed_command(
 }
 
 /// `(command-plugin name)`: the owner of the command `name`, as
-/// [`commands::command_plugin`] says.
+/// [`commands::command_plugin`] says, or `#f` for a name nothing holds.
 fn command_plugin(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     arguments: &[Value],
 ) -> Result<Value, Error> {
     let name = decode::string(heap, arguments[0], "name")?;
-    let owner = commands::command_plugin(ctx, &name);
-    Ok(convert::string(heap, owner))
+    Ok(string_or_absent(heap, commands::command_plugin(ctx, &name)))
 }
 
 /// `(key-commands buffer)`: see [`commands::key_commands`].

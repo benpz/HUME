@@ -113,7 +113,7 @@ fn a_user_definition_replaces_the_bundled_one_and_a_plugins_does_not_replace_it(
 }
 
 #[test]
-fn a_second_definition_from_one_tier_is_ignored() {
+fn a_second_definition_from_one_tier_replaces_the_first() {
     let mut reg = LanguageRegistry::for_testing();
     assert_eq!(
         define(&mut reg, "tsx", "first", ConfigOrigin::Plugin),
@@ -121,10 +121,10 @@ fn a_second_definition_from_one_tier_is_ignored() {
     );
     assert_eq!(
         define(&mut reg, "tsx", "second", ConfigOrigin::Plugin),
-        WriteOutcome::Ignored
+        WriteOutcome::Applied
     );
-    assert_eq!(reg.by_file_name("a.first", None), reg.id_of("tsx"));
-    assert_eq!(reg.by_file_name("a.second", None), None);
+    assert_eq!(reg.by_file_name("a.second", None), reg.id_of("tsx"));
+    assert_eq!(reg.by_file_name("a.first", None), None);
 }
 
 /// A grammar defines the language it names with no detection data, which

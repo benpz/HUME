@@ -1,14 +1,14 @@
-// End-to-end coverage for `(command-exists? name)`.
+// End-to-end coverage for `(name-exists? name)`.
 
 use super::*;
 use hume_platform::dirs::Dirs;
 
-/// Defines the fixtures, then a `:check` command that logs `(command-exists? name)`
+/// Defines the fixtures, then a `:check` command that logs `(name-exists? name)`
 /// for each of `names`, and returns the logged values in order.
 fn exists(ed: &mut Editor, tmp: &std::path::Path, setup: &str, names: &[&str]) -> Vec<bool> {
     let calls: String = names
         .iter()
-        .map(|n| format!(r#"(command-exists? "{n}")"#))
+        .map(|n| format!(r#"(name-exists? "{n}")"#))
         .collect::<Vec<_>>()
         .join(" ");
     let source = format!(

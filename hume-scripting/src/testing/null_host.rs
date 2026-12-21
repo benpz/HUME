@@ -382,11 +382,11 @@ impl DispatchGroup for NullHost {
 }
 
 impl CursorHost for NullHost {
-    fn buffer_cursor_line(&self, _pane: ShownHandle) -> Result<ContentLine, String> {
-        Err("NullHost: buffer_cursor_line not available".into())
+    fn pane_cursor_line(&self, _pane: ShownHandle) -> Result<ContentLine, String> {
+        Err("NullHost: pane_cursor_line not available".into())
     }
-    fn buffer_selections(&self, _pane: ShownHandle) -> Result<Vec<SelectionInfo>, String> {
-        Err("NullHost: buffer_selections not available".into())
+    fn pane_selections(&self, _pane: ShownHandle) -> Result<Vec<SelectionInfo>, String> {
+        Err("NullHost: pane_selections not available".into())
     }
     fn symbol_under_cursor(&self, _pane: ShownHandle) -> Result<Option<String>, String> {
         Err("NullHost: symbol_under_cursor not available".into())
@@ -790,10 +790,7 @@ impl LspRegistryReads for EmptyLspHost {
     fn lsp_method_feature(&self, _method: &str) -> Option<hume_core::LspFeature> {
         None
     }
-    fn lsp_server_claim(
-        &self,
-        _name: &hume_core::ServerName,
-    ) -> hume_core::Claim<hume_core::ServerRegistrationTie> {
+    fn lsp_server_claim(&self, _name: &hume_core::ServerName) -> hume_core::Claim {
         hume_core::Claim::default()
     }
     fn new_supersede_key(&mut self) -> crate::host::SupersedeKey {

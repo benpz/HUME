@@ -2,7 +2,7 @@
 
 ## Reading selections
 
-`(buffer-selections pane)` returns `pane`'s selections as a list of opaque values whose positions are character offsets. Each selection has:
+`(pane-selections pane)` returns `pane`'s selections as a list of opaque values whose positions are character offsets. Each selection has:
 
 - an anchor and a head, each the start of a character (a letter with its combining marks is one);
 - a start and an exclusive end, bounding what it covers;
@@ -14,7 +14,7 @@ A command body reading its own buffer's selections declares a leading `pane` par
 (define-command! "my-plugin/cursor-offset"
   "Log the cursor's offset when there is a single one-character cursor."
   (lambda (pane)
-    (let ((sels (buffer-selections pane)))
+    (let ((sels (pane-selections pane)))
       (when (and (call! "stdlib/single-selection?" sels)
                  (call! "stdlib/all-single-char?" sels))
         (log! 'info "cursor at" (call! "stdlib/cursor-char-offset" sels))))))
@@ -26,7 +26,7 @@ To work with one selection (the primary one, say), pick it out and read it with 
 (define-command! "my-plugin/primary-line"
   "Log the line the primary selection's head is on."
   (lambda (pane)
-    (let ((primary (call! "stdlib/primary-selection" (buffer-selections pane))))
+    (let ((primary (call! "stdlib/primary-selection" (pane-selections pane))))
       (log! 'info "primary head on line" (char-offset->line pane (selection-head primary))))))
 ```
 
@@ -94,7 +94,7 @@ This command turns lines into Markdown headings. `G H` makes a level-one heading
   (skip-char line (skip-char line 0 #\#) #\space))
 
 (define (anchor-lines pane)
-  (let loop ((sels (buffer-selections pane)) (lines '()))
+  (let loop ((sels (pane-selections pane)) (lines '()))
     (if (null? sels)
         (reverse lines)
         (let ((line (char-offset->line pane (selection-anchor (car sels)))))

@@ -27,7 +27,7 @@ fn configure_fields_reports_each_given_field_in_order() {
     );
     assert_eq!(
         reg.configure_fields(id, all(), ConfigOrigin::User),
-        tagged(WriteOutcome::Ignored)
+        tagged(WriteOutcome::Applied)
     );
     assert_eq!(
         reg.configure_fields(id, LanguageFields::default(), ConfigOrigin::User),
@@ -111,7 +111,7 @@ fn a_configured_value_replaces_a_bundled_one() {
 }
 
 #[test]
-fn a_second_configured_value_is_ignored() {
+fn a_second_configured_value_replaces_the_first() {
     let (mut reg, id) = tsx();
     let user = ConfigOrigin::User;
     assert_eq!(
@@ -122,16 +122,16 @@ fn a_second_configured_value_is_ignored() {
 
     assert_eq!(
         set_roots(&mut reg, id, &["package.json"], user),
-        WriteOutcome::Ignored
+        WriteOutcome::Applied
     );
-    assert_eq!(set_id(&mut reg, id, "second", user), WriteOutcome::Ignored);
+    assert_eq!(set_id(&mut reg, id, "second", user), WriteOutcome::Applied);
 
-    assert_eq!(reg.roots_of(id), ["deno.json"]);
-    assert_eq!(reg.lsp_language_id_of(id), "first");
+    assert_eq!(reg.roots_of(id), ["package.json"]);
+    assert_eq!(reg.lsp_language_id_of(id), "second");
 }
 
 #[test]
-fn a_second_plugin_value_is_ignored() {
+fn a_second_plugin_value_replaces_the_first() {
     let (mut reg, id) = tsx();
     let plugin = ConfigOrigin::Plugin;
     assert_eq!(
@@ -141,10 +141,10 @@ fn a_second_plugin_value_is_ignored() {
 
     assert_eq!(
         set_roots(&mut reg, id, &["package.json"], plugin),
-        WriteOutcome::Ignored
+        WriteOutcome::Applied
     );
 
-    assert_eq!(reg.roots_of(id), ["deno.json"]);
+    assert_eq!(reg.roots_of(id), ["package.json"]);
 }
 
 #[test]
@@ -336,7 +336,7 @@ fn comment_tokens_follow_the_configurer_tiers() {
     );
     assert_eq!(
         set_block(&mut reg, id, &[("(*", "*)")], user),
-        WriteOutcome::Ignored
+        WriteOutcome::Applied
     );
     assert_eq!(
         set_block(&mut reg, id, &[("{-", "-}")], plugin),
@@ -348,13 +348,13 @@ fn comment_tokens_follow_the_configurer_tiers() {
     );
     assert_eq!(
         set_line(&mut reg, id, &[";"], plugin),
-        WriteOutcome::Ignored
+        WriteOutcome::Applied
     );
 
     let tokens = reg.comment_tokens_of(id).expect("comment tokens");
-    assert_eq!(tokens.line(), Some(&LineCommentTokens::from_strs(&["--"])));
+    assert_eq!(tokens.line(), Some(&LineCommentTokens::from_strs(&[";"])));
     assert_eq!(
         tokens.block(),
-        Some(&BlockCommentTokens::from_pairs(&[("/*", "*/")]))
+        Some(&BlockCommentTokens::from_pairs(&[("(*", "*)")]))
     );
 }

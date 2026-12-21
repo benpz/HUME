@@ -14,7 +14,7 @@ The editor functions on the [Plugin API](plugin-api.md) pages are bound in `init
 
 An import is a form of its own at the top level of `init.scm`, or of a plugin's entry file before the files it includes. Written inside a procedure, a `begin`, or an included file, it is not an import. Once it has run, every file of that plugin finds the names bound.
 
-[`command-exists?`](plugin-api/commands.md#checking-a-name) answers `#t` for these names whether or not the calling code imports them.
+[`name-exists?`](plugin-api/commands.md#checking-a-name) answers `#t` for these names whether or not the calling code imports them.
 
 ## (hume install)
 

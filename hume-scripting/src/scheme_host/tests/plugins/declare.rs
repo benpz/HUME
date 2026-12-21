@@ -171,7 +171,7 @@ fn declare_plugin_absent_on_disk_attributes_nothing() {
     let owner = host
         .eval_source_for_value(r#"(command-plugin "my-cmd")"#, &mut editor_host)
         .map(|owner| host.read_for_test(&owner));
-    assert_eq!(owner, Ok(ScriptValue::String("hume".to_owned())));
+    assert_eq!(owner, Ok(ScriptValue::Bool(false)));
 }
 
 // ── Absent plugin logging ──────────────────────────────────────────────────

@@ -22,7 +22,7 @@
   (let ((diags (diagnostics-for-buffer pane)))
     (if (null? diags)
         (log! 'info "No diagnostics")
-        (let ((target (pick diags (call! "stdlib/cursor-char-offset" (buffer-selections pane)))))
+        (let ((target (pick diags (call! "stdlib/cursor-char-offset" (pane-selections pane)))))
           (lsp/diag-jump-to! pane target)
           (show-popup! (focused-pane) (hashmap-ref target 'message) #:kind 'scrollable)))))
 

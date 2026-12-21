@@ -187,8 +187,8 @@ through `git-diff/release-diff`, `core:git-diff` hides its own inline diff of th
 changed lines are not drawn twice. On the root it stays hidden too, since a diff against git
 there would read as the revision's own.
 
-The plugin calls no other plugin's code unless `(command-exists? "git-diff/render-diff")`
-and `(command-exists? "git-diff/release-diff")` hold. `command-exists?` reads the live
+The plugin calls no other plugin's code unless `(name-exists? "git-diff/render-diff")`
+and `(name-exists? "git-diff/release-diff")` hold. `name-exists?` reads the live
 command table, where `core:git-diff`'s manifest declares both, so they hold once it is
 loaded, even before it has run. Without them nothing is drawn and no error is raised;
 opening the drawer shows one message in the status line saying to load `core:git-diff`. An

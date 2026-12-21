@@ -17,7 +17,7 @@ use hume_core::{
     AnswerEnd, BufferId, BufferOptionWrite, BufferTarget, Claim, ConfigOrigin, DiagSeverity,
     GrammarSource, HostToken, LanguageLists, LanguageOptionText, LspFeature, NonEmpty, OnUnsaved,
     OptionInput, OptionValue, OptionalQuery, PaneId, PaneRef, PopupLayout, ScopeStyleInput,
-    ServerName, ServerRegistrationTie, Side, TimerId, TimerIds, TruncateEnd,
+    ServerName, Side, TimerId, TimerIds, TruncateEnd,
 };
 use hume_editing::hunk::{ChangeHunk, text_hunks};
 use hume_editing::text::BufferText;
@@ -1019,11 +1019,11 @@ impl SyntaxHost for RecordingHost {
 }
 
 impl CursorHost for RecordingHost {
-    fn buffer_cursor_line(&self, pane: ShownHandle) -> Result<ContentLine, String> {
+    fn pane_cursor_line(&self, pane: ShownHandle) -> Result<ContentLine, String> {
         self.shown(pane)?;
         Ok(self.cursor_line)
     }
-    fn buffer_selections(&self, pane: ShownHandle) -> Result<Vec<SelectionInfo>, String> {
+    fn pane_selections(&self, pane: ShownHandle) -> Result<Vec<SelectionInfo>, String> {
         self.shown(pane)?;
         Ok(self.selections.clone())
     }
@@ -1627,7 +1627,7 @@ impl LspRegistryReads for RecordingHost {
         self.lsp.lsp_method_feature(method)
     }
 
-    fn lsp_server_claim(&self, name: &ServerName) -> Claim<ServerRegistrationTie> {
+    fn lsp_server_claim(&self, name: &ServerName) -> Claim {
         self.lsp.lsp_server_claim(name)
     }
 
