@@ -254,7 +254,7 @@ fn a_read_made_under_a_popup_queues_behind_the_pending_one() {
     probe(
         &mut ed,
         r#"(on-next-char! (lambda (a) (call! "replace" (focused-pane) a)))
-           (show-popup! (focused-pane) "type a delimiter" #:kind 'scrollable)
+           (popup-show! (focused-pane) "type a delimiter" #:kind 'scrollable)
            (on-next-char! (lambda (b) (call! "surround-add" (focused-pane) b)))"#,
     );
     feed_settled(&mut ed, "x(");
@@ -344,7 +344,7 @@ fn call_search_forward_without_a_pattern_raises() {
     assert_eq!(ed.state.mode(), Mode::Normal);
 }
 
-/// The `prompt!` example in the user manual's `call!` section.
+/// The `prompt-show!` example in the user manual's `call!` section.
 #[test]
 fn a_pattern_read_with_prompt_runs_the_search() {
     let mut ed = editor_from("-[h]>ello world\n");
@@ -352,7 +352,7 @@ fn a_pattern_read_with_prompt_runs_the_search() {
         &mut ed,
         r#"(define-command! "search-prompt" "Search forward for a pattern you type."
              (lambda (pane)
-               (prompt! pane "search:"
+               (prompt-show! pane "search:"
                  (lambda (pat) (when pat (call! "search-forward" pane pat))))))"#,
     );
     ed.execute_keymap_command("search-prompt", Count::typed(1), false);

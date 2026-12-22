@@ -4,7 +4,7 @@
   (lambda (pane)
     (lsp/with-servers pane "rename"
       (lambda (servers)
-        (prompt! pane "Rename: "
+        (prompt-show! pane "Rename: "
           (lambda (new-name)
             (when new-name
               (let ((gen (buffer-generation pane)))

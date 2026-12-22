@@ -119,7 +119,7 @@ fn an_open_picker_keeps_its_callback_and_payloads_across_a_collection() {
         &format!(
             r#"{CHURN}
             (define (open-picker! pane msg)
-              (picker! pane (list (cons "one" (hashmap (make-default-comparator) 'cell (box "payload-alive"))))
+              (picker-show! pane (list (cons "one" (hashmap (make-default-comparator) 'cell (box "payload-alive"))))
                 (test-picker-keys (lambda (choice)
                   (log! 'warning (unbox msg))
                   (log! 'warning (unbox (hashmap-ref choice 'cell)))))))

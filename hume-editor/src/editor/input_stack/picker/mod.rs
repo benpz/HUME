@@ -61,7 +61,7 @@ impl Layer for PickerLayer {
     /// run automatically by `push_layer` right after this returns:
     ///
     /// - Dismisses any open completion session first. A picker opening
-    ///   mid-completion (e.g. `picker!` bound to a key pressed while
+    ///   mid-completion (e.g. `picker-show!` bound to a key pressed while
     ///   completing) must not leave a stale session behind it.
     /// - Retires an already-open picker, firing its `#:on-close`, before
     ///   this one lands: the fire-once callback contract leaves no window
@@ -217,7 +217,7 @@ pub(in crate::editor) fn session_for_feed(
         .filter(|session| session.feed_token() == token)
 }
 
-/// Single open chokepoint for the picker, `picker!` and `live-picker!`
+/// Single open chokepoint for the picker, `picker-show!` and `picker-show-live!`
 /// alike. Entry policy (dismiss-completion,
 /// replace-a-live-picker, clear-popups) lives on [`PickerLayer::setup`],
 /// run by [`EditorState::push_layer`]. This function is the named door to
@@ -464,13 +464,13 @@ fn picker_paste(
 /// mutator just returned, if any, with `(token query)` as it stands right
 /// now, via `queue_script_call`, never invoked inline, same discipline as
 /// every other picker callback (`close_picker`). The token is the session's
-/// feed token for this query, so everything `live-picker!` (`hume-scripting`'s
+/// feed token for this query, so everything `picker-show-live!` (`hume-scripting`'s
 /// `editor.scm`) feeds through it is dropped once the query changes again.
 /// A bare `None` is a silent no-op: the mutator itself already decided
-/// there was nothing to fire (a `picker!` session, or a key or paste that
+/// there was nothing to fire (a `picker-show!` session, or a key or paste that
 /// left the query unchanged). Debouncing (a query changes on every
 /// keystroke, but a live source shouldn't re-spawn on every one) is
-/// composed once inside `live-picker!`'s own wrapper, not hand-wired by
+/// composed once inside `picker-show-live!`'s own wrapper, not hand-wired by
 /// every plugin author. Keystrokes are human-rate, unlike
 /// `debounce_viewport_change`'s fire site (`timer_bridge.rs`), which is
 /// every scroll step of every frame and so earns its own Rust-side

@@ -21,7 +21,7 @@ fn centring_in_the_script_call_that_opened_a_drawer_counts_the_drawer() {
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
              (begin
-               (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "a")) (lambda (row tok) (if #f #f)))
+               (drawer-show-list! pane (map (lambda (row) (cons row row)) (list "a")) (lambda (row tok) (if #f #f)))
                (call! "center-view-on-cursor" pane))))"#,
     );
     ed.execute_typed("goto", Some("150")).unwrap();
@@ -46,7 +46,7 @@ fn goto_location_in_the_script_call_that_opened_a_drawer_centres_against_the_dra
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
              (begin
-               (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "a")) (lambda (row tok) (if #f #f)))
+               (drawer-show-list! pane (map (lambda (row) (cons row row)) (list "a")) (lambda (row tok) (if #f #f)))
                (goto-location! pane (hashmap (make-default-comparator) 'target pane 'char-offset 486)))))"#,
     );
     frame(&mut ed, 80, 24);
@@ -66,7 +66,7 @@ fn half_page_on_the_key_that_retires_a_docked_popup_scrolls_by_the_full_pane() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "go" "" (lambda (pane) (show-popup! pane "hello" #:kind 'scrollable #:anchor 'bottom)))"#,
+        r#"(define-typed-command! "go" "" (lambda (pane) (popup-show! pane "hello" #:kind 'scrollable #:anchor 'bottom)))"#,
     );
     type_cmd(&mut ed, ":go");
     frame(&mut ed, 80, 25);
@@ -91,7 +91,7 @@ fn half_page_on_the_key_that_retires_a_docked_popup_scrolls_by_the_full_pane() {
 fn tall_docked_popup_command() -> String {
     let text = popup_lines(30);
     format!(
-        r#"(define-typed-command! "go" "" (lambda (pane) (show-popup! pane "{text}" #:kind 'scrollable #:anchor 'bottom)))"#
+        r#"(define-typed-command! "go" "" (lambda (pane) (popup-show! pane "{text}" #:kind 'scrollable #:anchor 'bottom)))"#
     )
 }
 
@@ -162,7 +162,7 @@ fn pane_viewport_range_in_the_script_call_that_opened_a_drawer_counts_the_drawer
         &mut ed,
         tmp.path(),
         r#"(begin
-             (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "a")) (lambda (row tok) (if #f #f)))
+             (drawer-show-list! pane (map (lambda (row) (cons row row)) (list "a")) (lambda (row tok) (if #f #f)))
              (text-of (hashmap-ref (pane-viewport-range pane) 'end-line)))"#,
     );
 
@@ -236,10 +236,10 @@ fn centring_in_the_script_call_that_grew_a_drawer_counts_the_new_rows() {
         tmp.path(),
         r#"(define *tok* #f)
            (define-typed-command! "open" "" (lambda (pane)
-             (set! *tok* (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "a")) (lambda (row tok) (if #f #f))))))
+             (set! *tok* (drawer-show-list! pane (map (lambda (row) (cons row row)) (list "a")) (lambda (row tok) (if #f #f))))))
            (define-typed-command! "grow" "" (lambda (pane)
              (begin
-               (update-drawer-list! *tok* (map (lambda (row) (cons row row)) (list "a" "b" "c")) (lambda (row tok) (if #f #f)) #:selected 0)
+               (drawer-update-list! *tok* (map (lambda (row) (cons row row)) (list "a" "b" "c")) (lambda (row tok) (if #f #f)) #:selected 0)
                (call! "center-view-on-cursor" pane))))"#,
     );
     ed.execute_typed("goto", Some("150")).unwrap();
@@ -263,7 +263,7 @@ fn a_typed_split_after_a_drawer_opens_counts_the_drawer() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "open" "" (lambda (pane)
-             (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "a" "b" "c")) (lambda (row tok) (if #f #f)))))"#,
+             (drawer-show-list! pane (map (lambda (row) (cons row row)) (list "a" "b" "c")) (lambda (row tok) (if #f #f)))))"#,
     );
     frame(&mut ed, 80, 10);
 
@@ -313,8 +313,8 @@ fn open_both_bands(ed: &mut Editor, tmp: &std::path::Path) {
         &format!(
             r#"(define-typed-command! "go" "" (lambda (pane)
                  (begin
-                   (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "first" "second")) (lambda (row tok) (if #f #f)))
-                   (show-popup! pane "{text}" #:anchor 'bottom))))"#
+                   (drawer-show-list! pane (map (lambda (row) (cons row row)) (list "first" "second")) (lambda (row tok) (if #f #f)))
+                   (popup-show! pane "{text}" #:anchor 'bottom))))"#
         ),
     );
     frame(ed, 40, 16);

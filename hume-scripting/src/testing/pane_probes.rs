@@ -127,23 +127,26 @@ const PANE_PROBES: &[(PaneNeed, &str)] = &[
     (PaneNeed::Shown, "(track-position! p)"),
     (PaneNeed::Shown, "(lsp-primary-range-params p)"),
     (PaneNeed::Shown, "(lsp-linewise-ranges-params p)"),
-    (PaneNeed::Focused, r#"(prompt! p "label" (lambda (s) s))"#),
-    (PaneNeed::Focused, r#"(show-popup! p "text")"#),
     (
         PaneNeed::Focused,
-        r#"(show-menu! p (list (cons "a" 'a)) (lambda (i token) i))"#,
+        r#"(prompt-show! p "label" (lambda (s) s))"#,
+    ),
+    (PaneNeed::Focused, r#"(popup-show! p "text")"#),
+    (
+        PaneNeed::Focused,
+        r#"(menu-show! p (list (cons "a" 'a)) (lambda (i token) i))"#,
     ),
     (
         PaneNeed::Focused,
-        r#"(show-drawer-list! p (list (cons "a" 'a)) (lambda (i t) i))"#,
+        r#"(drawer-show-list! p (list (cons "a" 'a)) (lambda (i t) i))"#,
     ),
     (
         PaneNeed::Focused,
-        r#"(picker! p (list) (hashmap (make-default-comparator) "esc" (lambda (i t) (picker-close! t))))"#,
+        r#"(picker-show! p (list) (hashmap (make-default-comparator) "esc" (lambda (i t) (picker-close! t))))"#,
     ),
     (
         PaneNeed::Focused,
-        r#"(live-picker! p (hashmap (make-default-comparator) "esc" (lambda (i t) (picker-close! t))) #:source (lambda (t q) q))"#,
+        r#"(picker-show-live! p (hashmap (make-default-comparator) "esc" (lambda (i t) (picker-close! t))) #:source (lambda (t q) q))"#,
     ),
     (PaneNeed::Focused, r#"(insert-key! p "tab")"#),
     (PaneNeed::Focused, "(split-pane! p p)"),

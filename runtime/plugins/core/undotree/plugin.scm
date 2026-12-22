@@ -88,7 +88,7 @@
                [kept (and (undotree/shows-buffer? session pane)
                           ((undotree/rendered-row-of rendered) (hashmap-ref (car selection) 'id)))]
                [highlight (or kept (undotree/rendered-current rendered))])
-          (if (update-drawer-list! drawer (undotree/rendered-nodes rendered) undotree/on-select #:selected highlight
+          (if (drawer-update-list! drawer (undotree/rendered-nodes rendered) undotree/on-select #:selected highlight
                                    #:render (undotree/rendered-render rendered))
               (undotree/commit! drawer pane rendered)
               (undotree/end-session!))))))
@@ -102,7 +102,7 @@
 (define (undotree/open! pane)
   (undotree/end-session!)
   (let* ([rendered (undotree/render (buffer-undo-tree pane))]
-         [drawer (show-drawer-list! (focused-pane) (undotree/rendered-nodes rendered)
+         [drawer (drawer-show-list! (focused-pane) (undotree/rendered-nodes rendered)
                                     undotree/on-select
                                     #:selected (undotree/rendered-current rendered)
                                     #:render (undotree/rendered-render rendered))])
@@ -115,7 +115,7 @@
   (let ([session undotree/*session*])
     (if (and session (drawer-selection (undotree/session-drawer session)))
         (begin
-          (close-drawer! (undotree/session-drawer session))
+          (drawer-close! (undotree/session-drawer session))
           (undotree/end-session!))
         (undotree/open! pane))))
 

@@ -117,7 +117,7 @@ Give your own helper a name of its own. A `define` of a name that is already ava
 Two kinds of name can't be taken over this way. Defining one after a procedure above it refers to it raises `imported binding defined after its use`:
 
 - a procedure the R7RS report defines, such as `car` or `map`;
-- a HUME procedure written in Scheme, which is `hash`, `call!`, `load-plugin!`, `paste-text!`, `debounce`, `debounce-by`, `live-picker!`, `picker-command-source`, `read-data-file` and every procedure of `(hume prelude)`, `(hume shells)` and `(hume grammars)`.
+- a HUME procedure written in Scheme, which is `hash`, `call!`, `load-plugin!`, `paste-text!`, `debounce`, `debounce-by`, `picker-show-live!`, `picker-command-source`, `read-data-file` and every procedure of `(hume prelude)`, `(hume shells)` and `(hume grammars)`.
 
 ## What a script can call
 

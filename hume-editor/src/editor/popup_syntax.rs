@@ -1,4 +1,4 @@
-//! A popup's text as the box shows it (`show-popup! #:lang`, the completion
+//! A popup's text as the box shows it (`popup-show! #:lang`, the completion
 //! documentation box): parsed once, highlighted from that parse, and drawn
 //! with the conceals, highlights and line backgrounds a text formatter
 //! returns for it, through the layout and style stages a pane draws
@@ -268,7 +268,7 @@ pub(in crate::editor) struct MarkupSyntax {
 /// Where an open popup text lives.
 #[derive(Clone, Copy)]
 enum MarkupSite {
-    /// The `show-popup!` popup, in either of its homes.
+    /// The `popup-show!` popup, in either of its homes.
     Popup,
     /// The completion documentation box's text for the selected item.
     DocBox,
@@ -287,7 +287,7 @@ impl MarkupSite {
 
 impl Editor {
     /// Formats every open popup text still waiting for its format: the
-    /// `show-popup!` popup and the documentation box's text. Run in the
+    /// `popup-show!` popup and the documentation box's text. Run in the
     /// settle pass, so the first frame that shows a text shows it formatted.
     pub(in crate::editor) fn format_pending_markups(&mut self) {
         self.format_markup(MarkupSite::Popup);

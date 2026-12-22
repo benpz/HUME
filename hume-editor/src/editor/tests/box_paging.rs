@@ -3,12 +3,12 @@
 
 use super::*;
 
-/// `show-popup!` commands for a 1-line and a 30-line cursor-anchored popup.
+/// `popup-show!` commands for a 1-line and a 30-line cursor-anchored popup.
 fn popup_commands() -> String {
     let long = popup_lines(30);
     format!(
-        r#"(define-typed-command! "short" "" (lambda (pane) (show-popup! pane "one" #:kind 'scrollable)))
-           (define-typed-command! "long" "" (lambda (pane) (show-popup! pane "{long}" #:kind 'scrollable)))"#
+        r#"(define-typed-command! "short" "" (lambda (pane) (popup-show! pane "one" #:kind 'scrollable)))
+           (define-typed-command! "long" "" (lambda (pane) (popup-show! pane "{long}" #:kind 'scrollable)))"#
     )
 }
 
@@ -78,8 +78,8 @@ fn half_page_on_a_cursor_popup_opened_with_a_drawer_measures_the_shorter_pane() 
         &format!(
             r#"(define-typed-command! "go" "" (lambda (pane)
                  (begin
-                   (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "a" "b" "c" "d" "e")) (lambda (row tok) (if #f #f)))
-                   (show-popup! pane "{long}" #:kind 'scrollable))))"#
+                   (drawer-show-list! pane (map (lambda (row) (cons row row)) (list "a" "b" "c" "d" "e")) (lambda (row tok) (if #f #f)))
+                   (popup-show! pane "{long}" #:kind 'scrollable))))"#
         ),
     );
     frame(&mut ed, 80, 24);
@@ -104,7 +104,7 @@ fn half_page_on_a_docked_fit_popup_before_its_first_frame_pages_by_the_band() {
         &mut ed,
         tmp.path(),
         &format!(
-            r#"(define-typed-command! "go" "" (lambda (pane) (show-popup! pane "{long}" #:kind 'scrollable #:anchor 'fit)))"#
+            r#"(define-typed-command! "go" "" (lambda (pane) (popup-show! pane "{long}" #:kind 'scrollable #:anchor 'fit)))"#
         ),
     );
     frame(&mut ed, 80, 24);
@@ -140,7 +140,7 @@ fn half_page_on_a_fit_popup_that_fits_falls_through() {
     run(
         &mut ed,
         tmp.path(),
-        r#"(define-typed-command! "go" "" (lambda (pane) (show-popup! pane "one" #:kind 'scrollable #:anchor 'fit)))"#,
+        r#"(define-typed-command! "go" "" (lambda (pane) (popup-show! pane "one" #:kind 'scrollable #:anchor 'fit)))"#,
     );
     frame(&mut ed, 80, 24);
 
@@ -168,8 +168,8 @@ fn page_down_in_a_picker_that_evicted_a_docked_popup_pages_by_the_full_pane() {
         &mut ed,
         tmp.path(),
         &format!(
-            r#"(define-typed-command! "dock" "" (lambda (pane) (show-popup! pane "{long}" #:anchor 'bottom)))
-               (define-command! "pick" "" (lambda (pane) (picker! pane (list {items}) (hashmap (make-default-comparator) "pagedown" (lambda (item token) (picker-move! token 1 #:by 'page))))))
+            r#"(define-typed-command! "dock" "" (lambda (pane) (popup-show! pane "{long}" #:anchor 'bottom)))
+               (define-command! "pick" "" (lambda (pane) (picker-show! pane (list {items}) (hashmap (make-default-comparator) "pagedown" (lambda (item token) (picker-move! token 1 #:by 'page))))))
                (bind-key! 'normal "Z" "pick")"#
         ),
     );

@@ -625,7 +625,7 @@ fn picker_keymap_editor() -> (Editor, RuntimeDirs, tempfile::TempDir) {
     let source = format!(
         r#"(define-typed-command! "pick" ""
              (lambda (pane)
-               (picker! pane (list {items})
+               (picker-show! pane (list {items})
                  (call! "stdlib/picker-keymap"
                    (lambda (item place)
                      (when item (place (focused-pane)))
@@ -741,7 +741,7 @@ fn picker_keymap_takes_an_overriding_key_through_hashmap_set() {
     let (mut ed, mut host, _guard, _init_dir) = setup_stdlib_editor();
     let source = r#"(define-typed-command! "pick" ""
          (lambda (pane)
-           (picker! pane (list (cons "a" "A") (cons "b" "B"))
+           (picker-show! pane (list (cons "a" "A") (cons "b" "B"))
              (hashmap-set (call! "stdlib/picker-keymap" (lambda (item place) (log! 'info item)))
                           "esc" (lambda (item token) (picker-close! token) (log! 'info "custom esc"))))))"#;
     eval(&mut ed, &mut host, source).expect("define the pick command");

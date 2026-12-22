@@ -70,7 +70,7 @@ pub use types::{
 pub use value::ScriptValue;
 
 // Test-only external visibility: every test crate that builds `.scm` source
-// by interpolating a real filesystem path (`open-buffer!`, `picker!`, …)
+// by interpolating a real filesystem path (`open-buffer!`, `picker-show!`, …)
 // needs this same Windows-safe escaping.
 #[cfg(any(test, feature = "test-util"))]
 pub use testing::script_path_literal;

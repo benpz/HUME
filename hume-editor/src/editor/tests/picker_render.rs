@@ -52,9 +52,9 @@ fn open(ed: &mut Editor, tmp: &Path, items: &str, extra: &str) {
         &format!(
             r#"{PRELUDE}
 (define-typed-command! "go" "" (lambda (pane)
-  (set! tok (picker! pane {items}
-                     (test-picker-keys (lambda (x) (log! 'info (text-of x))))
-                     #:on-close on-close {extra}))))"#
+  (set! tok (picker-show! pane {items}
+                          (test-picker-keys (lambda (x) (log! 'info (text-of x))))
+                          #:on-close on-close {extra}))))"#
         ),
     );
     type_cmd(ed, ":go");
@@ -519,12 +519,12 @@ fn open_live(ed: &mut Editor, tmp: &Path, extra: &str) {
         &format!(
             r#"{PRELUDE}
 (define-typed-command! "go" "" (lambda (pane)
-  (live-picker! pane (test-picker-keys (lambda (x) (if #f #f)))
-                #:source (lambda (token q) (picker-replace! token (list (cons q 'q))))
-                #:render (lambda (rows budget query)
-                           (map (lambda (row) (string-append "<" (car row) "@" query ">"))
-                                rows))
-                {extra})))"#
+  (picker-show-live! pane (test-picker-keys (lambda (x) (if #f #f)))
+                     #:source (lambda (token q) (picker-replace! token (list (cons q 'q))))
+                     #:render (lambda (rows budget query)
+                                (map (lambda (row) (string-append "<" (car row) "@" query ">"))
+                                     rows))
+                     {extra})))"#
         ),
     );
     type_cmd(ed, ":go");

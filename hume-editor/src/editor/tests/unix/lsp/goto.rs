@@ -1,7 +1,7 @@
 // Goto definition family: `lsp/goto-definition` /
 // `-declaration` / `-type-definition` / `-implementation`, composing
 // `lsp-request!`, `lsp-capabilities`, `goto-location!`,
-// `show-drawer-list!` (via locations.scm's lsp/show-locations!). Loads the real
+// `drawer-show-list!` (via locations.scm's lsp/show-locations!). Loads the real
 // shipped `core:lsp` plugin in place (`RealRuntimeDirs`).
 //
 // Not on Windows: Scheme require strings embed OS paths; backslashes are not

@@ -154,7 +154,7 @@ A count and the extend flag are written as keywords, after every other argument:
 A few built-in commands take one more argument after the pane: what the command acts with. A key press asks for it; a script passes it.
 
 - `find-forward`, `find-backward`, `till-forward`, `till-backward`, `replace`, `surround-add`, and `surround-select` take a Scheme character: `(call! "find-forward" pane #\x)`, `(call! "find-forward" pane #\x #:count 2)`. The character is required: to use one the user types, read it with [`on-next-char!`](input.md#reading-characters) and pass it on. Convert a one-character string with `(string-ref s 0)`.
-- `search-forward`, `search-backward`, and `sift-within` take a pattern, and work as if you had typed it at their prompt and pressed `Enter`, without opening the prompt. The pattern is required: to use one the user types, read it with [`prompt!`](input.md#reading-a-line-of-text) and pass it on. `call!` returns `#f` when:
+- `search-forward`, `search-backward`, and `sift-within` take a pattern, and work as if you had typed it at their prompt and pressed `Enter`, without opening the prompt. The pattern is required: to use one the user types, read it with [`prompt-show!`](input.md#reading-a-line-of-text) and pass it on. `call!` returns `#f` when:
   - a search finds no match. The pattern still becomes the current search, as after `Enter`.
   - the pattern is invalid or empty. This is also reported in `:messages`, and the current search stays as it was.
   - `sift-within` would leave no selection: nothing matches, or with `!/` or `k!/` everything does.
@@ -207,7 +207,7 @@ To make the following `(call! …)`s in a command body target a register, call `
 
 The prefix persists for the rest of the command body. The command passes its `count` on, so a count typed before its key repeats the paste.
 
-A register the user types before the command's key, as in `"5` and then the key, goes to the first `call!` that yanks, deletes, changes or pastes, whether the command body makes it or a callback of a question the command asks (see [Asking the User](input.md)): that of an `on-next-char!`, a `prompt!` or a [`show-menu!`](../reference/plugin-api/ui.md#other-ui-widgets) selection menu, or a picker's `#:on-close`.
+A register the user types before the command's key, as in `"5` and then the key, goes to the first `call!` that yanks, deletes, changes or pastes, whether the command body makes it or a callback of a question the command asks (see [Asking the User](input.md)): that of an `on-next-char!`, a `prompt-show!` or a [`menu-show!`](../reference/plugin-api/ui.md#other-ui-widgets) selection menu, or a picker's `#:on-close`.
 
 The black hole register (`"b"`) discards a selection without touching the kill ring or clipboard, for a command that throws text away as a side effect:
 
@@ -233,7 +233,7 @@ An editor command that `.` should repeat takes `#:repeatable #t`. `define-typed-
 
 `.` repeats a `#:repeatable` command with its first run's `count`, `0` included, unless you type a count before `.`.
 
-When the command asks the user for something, `.` hands it the same answer instead of asking, and the command decides again what to do with it. The questions are those of [Asking the User](input.md) (`on-next-char!`, `prompt!`, `picker!`, `live-picker!`) and the selection menu of [`show-menu!`](../reference/plugin-api/ui.md#other-ui-widgets). This covers questions its callbacks ask, and a `#:repeatable` command bound to an Insert-mode key.
+When the command asks the user for something, `.` hands it the same answer instead of asking, and the command decides again what to do with it. The questions are those of [Asking the User](input.md) (`on-next-char!`, `prompt-show!`, `picker-show!`, `picker-show-live!`) and the selection menu of [`menu-show!`](../reference/plugin-api/ui.md#other-ui-widgets). This covers questions its callbacks ask, and a `#:repeatable` command bound to an Insert-mode key.
 
 - Anything else that asks the user while a change is recorded (a non-repeatable command bound in Insert mode, a hook, a timer) ends the change there: `.` repeats only what came before.
 - `.` raises an error when the re-run asks for something different or more than the first run did.

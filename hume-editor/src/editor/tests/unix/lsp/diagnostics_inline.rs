@@ -1,6 +1,6 @@
 // Diagnostics end-of-line summary (`set-eol-text!`, wired from
 // `on-diagnostics-changed` in `diagnostics.scm`) and the gn/gp
-// dismiss-on-any-key overlay (`show-popup! #:kind 'scrollable`). Gutter signs
+// dismiss-on-any-key overlay (`popup-show! #:kind 'scrollable`). Gutter signs
 // from the same hook are covered by `lsp_diagnostic_signs.rs`, sharing this
 // file's `setup_diagnostics` fixture (hoisted to `tests/unix/mod.rs`).
 
@@ -212,7 +212,7 @@ fn goto_next_diagnostic_opens_a_dismiss_on_key_popup_with_the_full_message() {
 
     // The real `g n` keybinding, not `lsp/goto-next-diagnostic`: invoking via
     // the command line round-trips Command -> Normal mode, firing
-    // hover.scm's unconditional `on-mode-change` -> `close-popup!` and
+    // hover.scm's unconditional `on-mode-change` -> `popup-close!` and
     // wiping the popup this same command just set. `g n` stays in Normal
     // mode throughout, matching real usage.
     ed.feed_key(key('g'));

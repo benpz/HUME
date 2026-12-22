@@ -697,7 +697,7 @@ fn an_explicit_server_list_beats_a_default_from_any_origin_in_any_order() {
 // ── Text formatters ──────────────────────────────────────────────────────
 
 const SHOW_MARKDOWN: &str =
-    r#"(define-typed-command! "go" "" (lambda (pane) (show-popup! pane "ab" #:lang "markdown")))"#;
+    r#"(define-typed-command! "go" "" (lambda (pane) (popup-show! pane "ab" #:lang "markdown")))"#;
 
 /// What `:go`'s popup reads once the formatter of label `1` or `2` drew it.
 const FORMATTED: [&str; 2] = ["1b", "2b"];

@@ -232,7 +232,7 @@ fn dot_after_macro_leaves_insert_open_repeats_the_macros_own_session() {
 }
 
 /// `completion-trigger` refuses loudly under `.`, the same discipline
-/// `completion-accept!`/`picker!` follow: a binding that reaches it during
+/// `completion-accept!`/`picker-show!` follow: a binding that reaches it during
 /// replay decided differently than it did live, and there is no completion
 /// request to make sense of replaying.
 #[test]
@@ -468,7 +468,7 @@ fn dot_repeat_keeps_a_pick_whose_on_close_is_lost_to_the_drain_cap() {
         tmp.path(),
         r#"(define-command! "pick-word" ""
              (lambda (pane)
-               (picker! pane (list (cons "alpha" "ALPHA"))
+               (picker-show! pane (list (cons "alpha" "ALPHA"))
                  (test-picker-keys (lambda (payload) (if #f #f)))
                  #:on-close (lambda () (if #f #f))))
              #:repeatable #t)
@@ -562,7 +562,7 @@ fn picker_torn_down_by_a_reload_fires_on_close_and_records_a_dismissal() {
         r#"(define-command! "edit-then-pick" ""
              (lambda (pane)
                (insert-key! pane "x")
-               (picker! pane (list (cons "alpha" "ALPHA"))
+               (picker-show! pane (list (cons "alpha" "ALPHA"))
                  (test-picker-keys (lambda (payload)
                    (when payload (call! "delete-word-backward" pane))))
                  #:on-close (lambda () (log! 'info "closed"))))

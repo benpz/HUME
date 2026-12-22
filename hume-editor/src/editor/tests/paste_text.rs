@@ -140,7 +140,7 @@ fn paste_text_runs_the_live_sift_like_a_paste() {
 fn paste_text_lands_in_a_prompt_like_a_paste() {
     let (pasted, scripted) = terminal_paste_then_paste_text(
         "-[h]>ello\n",
-        r#"(define-command! "ask" "" (lambda (pane) (prompt! pane "q: " (lambda (t) (+ 1 0)))))"#,
+        r#"(define-command! "ask" "" (lambda (pane) (prompt-show! pane "q: " (lambda (t) (+ 1 0)))))"#,
         |ed| ed.execute_keymap_command("ask", Count::typed(1), false),
         "abc",
     );

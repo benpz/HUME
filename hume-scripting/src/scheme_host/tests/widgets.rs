@@ -58,19 +58,19 @@ fn prompt_opens_over_the_focused_pane_and_hands_the_host_its_procedure() {
         &mut host,
         &mut editor,
         r#"(define got #f)
-           (prompt! (open-pane) "Name" (lambda (text) (set! got text)))
-           (prompt! (open-pane) "Other" (lambda (text) text) #:prefill "pre")"#,
+           (prompt-show! (open-pane) "Name" (lambda (text) (set! got text)))
+           (prompt-show! (open-pane) "Other" (lambda (text) text) #:prefill "pre")"#,
     );
     let pane = editor.pane();
     assert_eq!(
         editor.calls,
         [
-            Call::Prompt {
+            Call::PromptShow {
                 pane,
                 label: "Name".to_owned(),
                 prefill: String::new(),
             },
-            Call::Prompt {
+            Call::PromptShow {
                 pane,
                 label: "Other".to_owned(),
                 prefill: "pre".to_owned(),
@@ -102,16 +102,16 @@ fn on_next_char_hands_the_host_its_procedure() {
 }
 
 #[test]
-fn show_popup_opens_with_the_defaults_of_its_keywords_and_close_popup_names_the_token() {
+fn popup_show_opens_with_the_defaults_of_its_keywords_and_popup_close_names_the_token() {
     let (mut host, mut editor) = opened();
     run_on(
         &mut host,
         &mut editor,
-        r#"(define a (show-popup! (open-pane) "plain"))
-           (define b (show-popup! (open-pane) "styled" #:anchor 'bottom
+        r#"(define a (popup-show! (open-pane) "plain"))
+           (define b (popup-show! (open-pane) "styled" #:anchor 'bottom
                                   #:kind 'scrollable #:lang "rust"))
-           (close-popup! a)
-           (close-popup! #f)"#,
+           (popup-close! a)
+           (popup-close! #f)"#,
     );
     let pane = editor.pane();
     let a = token_of(&mut host, "a");
@@ -119,43 +119,43 @@ fn show_popup_opens_with_the_defaults_of_its_keywords_and_close_popup_names_the_
     assert_eq!(
         editor.calls,
         [
-            Call::ShowPopup {
+            Call::PopupShow {
                 pane,
                 text: "plain".to_owned(),
                 kind: PopupKind::Sticky,
                 layout: PopupLayout::Cursor,
                 lang: None,
             },
-            Call::ShowPopup {
+            Call::PopupShow {
                 pane,
                 text: "styled".to_owned(),
                 kind: PopupKind::Scrollable,
                 layout: PopupLayout::Docked,
                 lang: Some("rust".to_owned()),
             },
-            Call::ClosePopup(a),
-            Call::ClosePopup(HostToken::NONE),
+            Call::PopupClose(a),
+            Call::PopupClose(HostToken::NONE),
         ]
     );
 }
 
 #[test]
-fn show_popup_refuses_a_keyword_outside_its_names() {
+fn popup_show_refuses_a_keyword_outside_its_names() {
     let (mut host, mut editor) = opened();
     for (call, expected) in [
         (
-            "(show-popup! (open-pane) \"x\" #:anchor 'left)",
+            "(popup-show! (open-pane) \"x\" #:anchor 'left)",
             "#:anchor: expected 'cursor, 'bottom, or 'fit left",
         ),
         (
-            "(show-popup! (open-pane) \"x\" #:kind 'loud)",
+            "(popup-show! (open-pane) \"x\" #:kind 'loud)",
             "#:kind: expected 'sticky or 'scrollable loud",
         ),
         (
-            "(show-popup! (open-pane) \"x\" #:lang 5)",
+            "(popup-show! (open-pane) \"x\" #:lang 5)",
             "#:lang: expected a string 5",
         ),
-        ("(show-popup! (open-pane) 5)", "text: expected a string 5"),
+        ("(popup-show! (open-pane) 5)", "text: expected a string 5"),
     ] {
         assert_eq!(refusal_on(&mut host, &mut editor, call), expected);
     }
@@ -163,13 +163,13 @@ fn show_popup_refuses_a_keyword_outside_its_names() {
 }
 
 #[test]
-fn show_menu_hands_the_host_its_rows_payloads_and_procedure() {
+fn menu_show_hands_the_host_its_rows_payloads_and_procedure() {
     let (mut host, mut editor) = opened();
     run_on(
         &mut host,
         &mut editor,
         r#"(define chosen #f)
-           (define t (show-menu! (open-pane)
+           (define t (menu-show! (open-pane)
                        (list (cons "a" 'x)
                              (cons (hashmap (make-default-comparator)
                                             'text "bc"
@@ -179,7 +179,7 @@ fn show_menu_hands_the_host_its_rows_payloads_and_procedure() {
                                             'selected-scope "u")
                                    'y))
                        (lambda (item token) (set! chosen item))))
-           (close-menu! t)"#,
+           (menu-close! t)"#,
     );
     let token = token_of(&mut host, "t");
     let styled = RowDisplay {
@@ -200,11 +200,11 @@ fn show_menu_hands_the_host_its_rows_payloads_and_procedure() {
     assert_eq!(
         editor.calls,
         [
-            Call::ShowMenu {
+            Call::MenuShow {
                 pane: editor.pane(),
                 items: vec![plain("a"), styled],
             },
-            Call::CloseMenu(token),
+            Call::MenuClose(token),
         ]
     );
     let second = editor.handed.payloads[1].clone();
@@ -227,11 +227,11 @@ fn a_row_written_as_a_proper_list_is_the_pair_of_its_display_and_its_tail() {
         &mut host,
         &mut editor,
         r#"(define chosen #f)
-           (show-menu! (open-pane) (list (list "a" "b")) (lambda (item token) (set! chosen item)))"#,
+           (menu-show! (open-pane) (list (list "a" "b")) (lambda (item token) (set! chosen item)))"#,
     );
     assert_eq!(
         editor.calls,
-        [Call::ShowMenu {
+        [Call::MenuShow {
             pane: editor.pane(),
             items: vec![plain("a")],
         }]
@@ -253,7 +253,7 @@ fn a_menu_row_and_its_text_and_scopes_may_be_symbols_read_as_their_names() {
     run_on(
         &mut host,
         &mut editor,
-        r#"(show-menu! (open-pane)
+        r#"(menu-show! (open-pane)
              (list (cons 'plain 'x)
                    (cons (hashmap (make-default-comparator)
                                   'text 'bc
@@ -280,7 +280,7 @@ fn a_menu_row_and_its_text_and_scopes_may_be_symbols_read_as_their_names() {
     };
     assert_eq!(
         editor.calls,
-        [Call::ShowMenu {
+        [Call::MenuShow {
             pane: editor.pane(),
             items: vec![plain("plain"), styled],
         }]
@@ -293,13 +293,13 @@ fn a_row_display_without_spans_keeps_its_selected_scope() {
     run_on(
         &mut host,
         &mut editor,
-        r#"(show-menu! (open-pane)
+        r#"(menu-show! (open-pane)
              (list (cons (hashmap (make-default-comparator) 'text "a" 'selected-scope "u") 'x))
              (lambda (item token) item))"#,
     );
     assert_eq!(
         editor.calls,
-        [Call::ShowMenu {
+        [Call::MenuShow {
             pane: editor.pane(),
             items: vec![RowDisplay {
                 content: SpannedText::plain("a".to_owned()),
@@ -312,7 +312,7 @@ fn a_row_display_without_spans_keeps_its_selected_scope() {
 #[test]
 fn a_menu_row_is_refused_for_each_way_it_can_be_wrong() {
     let (mut host, mut editor) = opened();
-    let menu = |items: &str| format!("(show-menu! (open-pane) {items} (lambda (item token) item))");
+    let menu = |items: &str| format!("(menu-show! (open-pane) {items} (lambda (item token) item))");
     for (items, expected) in [
         ("'()", "items: must not be empty"),
         ("5", "items: expected a proper list 5"),
@@ -347,16 +347,16 @@ fn a_menu_row_is_refused_for_each_way_it_can_be_wrong() {
 }
 
 #[test]
-fn show_drawer_list_opens_with_the_defaults_of_its_keywords() {
+fn drawer_show_list_opens_with_the_defaults_of_its_keywords() {
     let (mut host, mut editor) = opened();
     run_on(
         &mut host,
         &mut editor,
         r#"(define chosen #f)
-           (define a (show-drawer-list! (open-pane)
+           (define a (drawer-show-list! (open-pane)
                        (list (cons "a" 'x) (cons "b" 'y))
                        (lambda (item index) (set! chosen item))))
-           (define b (show-drawer-list! (open-pane) (list 'k1 'k2 'k3)
+           (define b (drawer-show-list! (open-pane) (list 'k1 'k2 'k3)
                        (lambda (item index) item)
                        #:selected 1 #:truncate 'head
                        #:render (lambda (keys budget) keys)))"#,
@@ -365,13 +365,13 @@ fn show_drawer_list_opens_with_the_defaults_of_its_keywords() {
     assert_eq!(
         editor.calls,
         [
-            Call::ShowDrawerList {
+            Call::DrawerShowList {
                 pane,
                 items: DrawerShown::Rows(vec![plain("a"), plain("b")]),
                 selected: 0,
                 truncate: TruncateEnd::Tail,
             },
-            Call::ShowDrawerList {
+            Call::DrawerShowList {
                 pane,
                 items: DrawerShown::Keys(3),
                 selected: 1,
@@ -397,17 +397,17 @@ fn a_drawer_is_updated_read_and_closed_by_the_token_its_opener_returned() {
     run_on(
         &mut host,
         &mut editor,
-        r#"(define t (show-drawer-list! (open-pane)
+        r#"(define t (drawer-show-list! (open-pane)
                        (list (cons "a" 'x) (cons "b" 'y))
                        (lambda (item index) item)
                        #:selected 1))
            (define picked (drawer-selection t))
-           (define updated (update-drawer-list! t (list (cons "c" 'z)) (lambda (item index) item) #:selected 0))
-           (define stale (update-drawer-list! 12345 (list (cons "c" 'z)) (lambda (item index) item) #:selected 0))
-           (define rendered (update-drawer-list! t (list 'k1) (lambda (item index) item) #:selected 0
+           (define updated (drawer-update-list! t (list (cons "c" 'z)) (lambda (item index) item) #:selected 0))
+           (define stale (drawer-update-list! 12345 (list (cons "c" 'z)) (lambda (item index) item) #:selected 0))
+           (define rendered (drawer-update-list! t (list 'k1) (lambda (item index) item) #:selected 0
                               #:render (lambda (keys budget) keys)))
            (define after-update (drawer-selection t))
-           (close-drawer! t)
+           (drawer-close! t)
            (define after-close (drawer-selection t))"#,
     );
     holds_on(
@@ -423,18 +423,18 @@ fn a_drawer_is_updated_read_and_closed_by_the_token_its_opener_returned() {
     let token = token_of(&mut host, "t");
     let [
         _,
-        Call::UpdateDrawerList {
+        Call::DrawerUpdateList {
             token: first,
             items: DrawerShown::Rows(rows),
             selected: Some(0),
         },
-        Call::UpdateDrawerList { token: second, .. },
-        Call::UpdateDrawerList {
+        Call::DrawerUpdateList { token: second, .. },
+        Call::DrawerUpdateList {
             token: third,
             items: DrawerShown::Keys(1),
             selected: Some(0),
         },
-        Call::CloseDrawer(closed),
+        Call::DrawerClose(closed),
     ] = editor.calls.as_slice()
     else {
         panic!("the calls the script made: {:?}", editor.calls);
@@ -451,27 +451,27 @@ fn drawer_rows_and_selection_are_refused_for_each_way_they_can_be_wrong() {
     let (mut host, mut editor) = opened();
     for (call, expected) in [
         (
-            "(show-drawer-list! (open-pane) '() (lambda (i x) i))",
+            "(drawer-show-list! (open-pane) '() (lambda (i x) i))",
             "items: must not be empty",
         ),
         (
-            "(show-drawer-list! (open-pane) '() (lambda (i x) i) #:render (lambda (k b) k))",
+            "(drawer-show-list! (open-pane) '() (lambda (i x) i) #:render (lambda (k b) k))",
             "items: must not be empty",
         ),
         (
-            "(show-drawer-list! (open-pane) (list #f) (lambda (i x) i) #:render (lambda (k b) k))",
+            "(drawer-show-list! (open-pane) (list #f) (lambda (i x) i) #:render (lambda (k b) k))",
             "items: item payload must not be #f (#f is reserved for no item)",
         ),
         (
-            "(show-drawer-list! (open-pane) (list (cons \"a\" 1)) (lambda (i x) i) #:selected -1)",
+            "(drawer-show-list! (open-pane) (list (cons \"a\" 1)) (lambda (i x) i) #:selected -1)",
             "#:selected: expected a non-negative exact integer -1",
         ),
         (
-            "(update-drawer-list! 1 (list (cons \"a\" 1)) (lambda (i x) i) #:selected -1)",
+            "(drawer-update-list! 1 (list (cons \"a\" 1)) (lambda (i x) i) #:selected -1)",
             "#:selected: expected a non-negative exact integer -1",
         ),
         (
-            "(show-drawer-list! (open-pane) (list (cons \"a\" 1)) (lambda (i x) i) #:truncate 'middle)",
+            "(drawer-show-list! (open-pane) (list (cons \"a\" 1)) (lambda (i x) i) #:truncate 'middle)",
             "#:truncate: expected 'head or 'tail middle",
         ),
         (
@@ -479,7 +479,7 @@ fn drawer_rows_and_selection_are_refused_for_each_way_they_can_be_wrong() {
             "token: expected a non-negative exact integer x",
         ),
         (
-            "(close-drawer! -1)",
+            "(drawer-close! -1)",
             "token: expected a non-negative exact integer -1",
         ),
     ] {
@@ -495,24 +495,24 @@ fn picker_opens_with_the_defaults_of_its_keywords() {
         &mut host,
         &mut editor,
         &format!(
-            r#"(picker! (open-pane) (list (cons "a" 1) (cons "b" 2)) {KEYMAP})
-               (picker! (open-pane) '() {KEYMAP} #:prompt "P> " #:pending #t #:query "q"
-                        #:truncate 'tail #:render (lambda (item score width) item)
-                        #:on-close (lambda () 1))"#
+            r#"(picker-show! (open-pane) (list (cons "a" 1) (cons "b" 2)) {KEYMAP})
+               (picker-show! (open-pane) '() {KEYMAP} #:prompt "P> " #:pending #t #:query "q"
+                             #:truncate 'tail #:render (lambda (item score width) item)
+                             #:on-close (lambda () 1))"#
         ),
     );
     let pane = editor.pane();
     assert_eq!(
         editor.calls,
         [
-            Call::OpenPicker {
+            Call::PickerShow {
                 pane,
                 items: vec!["a".to_owned(), "b".to_owned()],
                 keymap: vec!["esc".to_owned()],
                 shown: default_picker(),
                 pending: false,
             },
-            Call::OpenPicker {
+            Call::PickerShow {
                 pane,
                 items: Vec::new(),
                 keymap: vec!["esc".to_owned()],
@@ -536,12 +536,12 @@ fn a_picker_keymap_hands_the_host_each_binding_with_its_spec() {
         &mut host,
         &mut editor,
         r#"(define seen '())
-           (picker! (open-pane) (list (cons "a" 1))
-                    (hashmap (make-default-comparator)
-                             "esc" (lambda (item token) (set! seen (cons (list 'esc item token) seen)))
-                             "ctrl-n" (lambda (item token) (set! seen (cons (list 'next item token) seen)))))"#,
+           (picker-show! (open-pane) (list (cons "a" 1))
+                         (hashmap (make-default-comparator)
+                                  "esc" (lambda (item token) (set! seen (cons (list 'esc item token) seen)))
+                                  "ctrl-n" (lambda (item token) (set! seen (cons (list 'next item token) seen)))))"#,
     );
-    let Call::OpenPicker { keymap, .. } = &editor.calls[0] else {
+    let Call::PickerShow { keymap, .. } = &editor.calls[0] else {
         panic!("the picker opens: {:?}", editor.calls);
     };
     let mut specs = keymap.clone();
@@ -572,32 +572,32 @@ fn a_picker_refuses_the_items_and_the_keymap_it_cannot_read() {
     let (mut host, mut editor) = opened();
     for (call, expected) in [
         (
-            format!("(picker! (open-pane) (list (cons 5 1)) {KEYMAP})"),
+            format!("(picker-show! (open-pane) (list (cons 5 1)) {KEYMAP})"),
             "items 0: expected a string 5".to_owned(),
         ),
         (
-            format!("(picker! (open-pane) (list (cons \"a\" #f)) {KEYMAP})"),
+            format!("(picker-show! (open-pane) (list (cons \"a\" #f)) {KEYMAP})"),
             "items 0: item payload must not be #f (#f is reserved for no item)".to_owned(),
         ),
         (
-            "(picker! (open-pane) '() 5)".to_owned(),
+            "(picker-show! (open-pane) '() 5)".to_owned(),
             "keymap: expected a hashmap with symbol or string keys 5".to_owned(),
         ),
         (
-            r#"(picker! (open-pane) '() (hashmap (make-default-comparator) "z f" (lambda (i t) i)))"#
+            r#"(picker-show! (open-pane) '() (hashmap (make-default-comparator) "z f" (lambda (i t) i)))"#
                 .to_owned(),
             "keymap: key spec 'z f' must name exactly one key, not a sequence".to_owned(),
         ),
         (
-            format!("(picker! (open-pane) '() {KEYMAP} #:pending 1)"),
+            format!("(picker-show! (open-pane) '() {KEYMAP} #:pending 1)"),
             "#:pending: expected a boolean 1".to_owned(),
         ),
         (
-            format!("(picker! (open-pane) '() {KEYMAP} #:truncate 'middle)"),
+            format!("(picker-show! (open-pane) '() {KEYMAP} #:truncate 'middle)"),
             "#:truncate: expected 'head or 'tail middle".to_owned(),
         ),
         (
-            format!("(picker! (open-pane) '() {KEYMAP} #:prompt 5)"),
+            format!("(picker-show! (open-pane) '() {KEYMAP} #:prompt 5)"),
             "#:prompt: expected a string 5".to_owned(),
         ),
     ] {
@@ -613,7 +613,7 @@ fn a_picker_is_fed_moved_and_closed_by_the_token_its_opener_returned() {
         &mut host,
         &mut editor,
         &format!(
-            r#"(define t (picker! (open-pane) '() {KEYMAP}))
+            r#"(define t (picker-show! (open-pane) '() {KEYMAP}))
                (define pushed (picker-push! t (list (cons "b" 2))))
                (define replaced (picker-replace! t '()))
                (define stale (picker-push! 12345 '()))
@@ -698,7 +698,7 @@ fn picker_source_spawn_runs_in_the_editors_directory_unless_a_keyword_says_other
         &mut host,
         &mut editor,
         &format!(
-            r#"(define t (picker! (open-pane) '() {KEYMAP}))
+            r#"(define t (picker-show! (open-pane) '() {KEYMAP}))
                (define ran-first (picker-source-spawn! t "rg" '("--files")))
                (define ran-second (picker-source-spawn! 12345 "rg" '() #:cwd "sub" #:nul #t
                                                     #:ok-exit-codes '(0 1)))"#
@@ -778,7 +778,7 @@ fn a_procedure_with_the_wrong_count_of_arguments_is_refused_where_a_widget_keeps
     let two = "(lambda (item index) item)";
     for (call, expected) in [
         (
-            r#"(prompt! (open-pane) "l" (lambda () 1))"#.to_owned(),
+            r#"(prompt-show! (open-pane) "l" (lambda () 1))"#.to_owned(),
             "on-confirm: expected a procedure that accepts 1 argument ",
         ),
         (
@@ -786,52 +786,52 @@ fn a_procedure_with_the_wrong_count_of_arguments_is_refused_where_a_widget_keeps
             "callback: expected a procedure that accepts 1 argument ",
         ),
         (
-            format!("(show-menu! (open-pane) {items} (lambda () 1))"),
+            format!("(menu-show! (open-pane) {items} (lambda () 1))"),
             "on-select: expected a procedure that accepts 2 arguments ",
         ),
         (
-            format!("(show-drawer-list! (open-pane) {items} (lambda (item) item))"),
+            format!("(drawer-show-list! (open-pane) {items} (lambda (item) item))"),
             "on-select: expected a procedure that accepts 2 arguments ",
         ),
         (
-            format!("(show-drawer-list! (open-pane) {items} {two} #:render (lambda (keys) keys))"),
+            format!("(drawer-show-list! (open-pane) {items} {two} #:render (lambda (keys) keys))"),
             "#:render: expected a procedure that accepts 2 arguments ",
         ),
         (
-            format!("(update-drawer-list! 1 {items} (lambda (item) item) #:selected 0)"),
+            format!("(drawer-update-list! 1 {items} (lambda (item) item) #:selected 0)"),
             "on-select: expected a procedure that accepts 2 arguments ",
         ),
         (
-            format!("(update-drawer-list! 1 {items} {two} #:selected 0 #:render (lambda (keys) keys))"),
+            format!("(drawer-update-list! 1 {items} {two} #:selected 0 #:render (lambda (keys) keys))"),
             "#:render: expected a procedure that accepts 2 arguments ",
         ),
         (
-            r#"(picker! (open-pane) '() (hashmap (make-default-comparator) "esc" (lambda (item) item)))"#
+            r#"(picker-show! (open-pane) '() (hashmap (make-default-comparator) "esc" (lambda (item) item)))"#
                 .to_owned(),
             "keymap: expected a procedure that accepts 2 arguments ",
         ),
         (
-            format!("(picker! (open-pane) '() {KEYMAP} #:render (lambda (item score) item))"),
+            format!("(picker-show! (open-pane) '() {KEYMAP} #:render (lambda (item score) item))"),
             "#:render: expected a procedure that accepts 3 arguments ",
         ),
         (
-            format!("(picker! (open-pane) '() {KEYMAP} #:on-close (lambda (x) x))"),
+            format!("(picker-show! (open-pane) '() {KEYMAP} #:on-close (lambda (x) x))"),
             "#:on-close: expected a procedure that accepts 0 arguments ",
         ),
         (
             format!(
-                "(live-picker! (open-pane) {KEYMAP} #:source (lambda (t q) q) #:render (lambda (a) a))"
+                "(picker-show-live! (open-pane) {KEYMAP} #:source (lambda (t q) q) #:render (lambda (a) a))"
             ),
             "#:render: expected a procedure that accepts 3 arguments ",
         ),
         (
             format!(
-                "(live-picker! (open-pane) {KEYMAP} #:source (lambda (t q) q) #:on-close (lambda (a) a))"
+                "(picker-show-live! (open-pane) {KEYMAP} #:source (lambda (t q) q) #:on-close (lambda (a) a))"
             ),
             "#:on-close: expected a procedure that accepts 0 arguments ",
         ),
         (
-            r#"(live-picker! (open-pane) (hashmap (make-default-comparator) "esc" (lambda (item) item))
+            r#"(picker-show-live! (open-pane) (hashmap (make-default-comparator) "esc" (lambda (item) item))
                             #:source (lambda (t q) q))"#
                 .to_owned(),
             "keymap: expected a procedure that accepts 2 arguments ",
@@ -841,7 +841,11 @@ fn a_procedure_with_the_wrong_count_of_arguments_is_refused_where_a_widget_keeps
         assert!(refused.starts_with(expected), "{call}: {refused}");
     }
     assert_eq!(
-        refusal_on(&mut host, &mut editor, r#"(prompt! (open-pane) "l" 5)"#),
+        refusal_on(
+            &mut host,
+            &mut editor,
+            r#"(prompt-show! (open-pane) "l" 5)"#
+        ),
         "on-confirm: expected a procedure 5"
     );
     assert!(editor.calls.is_empty());
@@ -854,14 +858,14 @@ fn a_keyword_a_widget_does_not_declare_is_refused_by_the_binder() {
     let one = "(lambda (item) item)";
     let two = "(lambda (item index) item)";
     for call in [
-        format!(r#"(prompt! (open-pane) "l" {one} #:nope 1)"#),
-        r#"(show-popup! (open-pane) "x" #:nope 1)"#.to_owned(),
-        format!("(show-drawer-list! (open-pane) {rows} {two} #:nope 1)"),
-        format!("(update-drawer-list! 1 {rows} {two} #:selected 0 #:nope 1)"),
-        format!("(picker! (open-pane) {rows} {KEYMAP} #:nope 1)"),
+        format!(r#"(prompt-show! (open-pane) "l" {one} #:nope 1)"#),
+        r#"(popup-show! (open-pane) "x" #:nope 1)"#.to_owned(),
+        format!("(drawer-show-list! (open-pane) {rows} {two} #:nope 1)"),
+        format!("(drawer-update-list! 1 {rows} {two} #:selected 0 #:nope 1)"),
+        format!("(picker-show! (open-pane) {rows} {KEYMAP} #:nope 1)"),
         r#"(picker-source-spawn! 1 "rg" '() #:nope 1)"#.to_owned(),
         "(picker-move! 1 1 #:nope 1)".to_owned(),
-        format!("(live-picker! (open-pane) {KEYMAP} #:source (lambda (t q) q) #:nope 1)"),
+        format!("(picker-show-live! (open-pane) {KEYMAP} #:source (lambda (t q) q) #:nope 1)"),
         "(picker-command-source (lambda (q) #f) #:nope 1)".to_owned(),
     ] {
         let refused = refusal_on(&mut host, &mut editor, &call);
@@ -878,13 +882,13 @@ fn live_picker_opens_with_the_defaults_of_its_keywords_and_does_not_query_an_emp
         &mut editor,
         &format!(
             r#"(define seen '())
-               (define t (live-picker! (open-pane) {KEYMAP}
+               (define t (picker-show-live! (open-pane) {KEYMAP}
                            #:source (lambda (token query) (set! seen (cons query seen)))))"#
         ),
     );
     assert_eq!(
         editor.calls,
-        [Call::OpenLivePicker {
+        [Call::PickerShowLive {
             pane: editor.pane(),
             keymap: vec!["esc".to_owned()],
             shown: default_picker(),
@@ -902,7 +906,7 @@ fn live_picker_passes_each_keyword_it_is_given_and_queries_a_non_empty_query_at_
         &mut editor,
         &format!(
             r#"(define seen '())
-               (define t (live-picker! (open-pane) {KEYMAP}
+               (define t (picker-show-live! (open-pane) {KEYMAP}
                            #:source (lambda (token query) (set! seen (cons (list token query) seen)))
                            #:prompt "rg> " #:query "abc" #:truncate 'tail
                            #:render (lambda (item score width) item)
@@ -911,7 +915,7 @@ fn live_picker_passes_each_keyword_it_is_given_and_queries_a_non_empty_query_at_
     );
     assert_eq!(
         editor.calls,
-        [Call::OpenLivePicker {
+        [Call::PickerShowLive {
             pane: editor.pane(),
             keymap: vec!["esc".to_owned()],
             shown: PickerShown {
@@ -977,7 +981,7 @@ fn a_query_change_stops_the_running_source_and_calls_the_source_after_the_delay(
         &mut editor,
         &format!(
             r#"(define seen '())
-               (define t (live-picker! (open-pane) {KEYMAP}
+               (define t (picker-show-live! (open-pane) {KEYMAP}
                            #:source (lambda (token query) (set! seen (cons query seen)))))"#
         ),
     );
@@ -1016,7 +1020,7 @@ fn the_debounce_delay_of_a_live_picker_is_150_ms_unless_a_keyword_says_otherwise
             &mut host,
             &mut editor,
             &format!(
-                r#"(define t (live-picker! (open-pane) {KEYMAP}
+                r#"(define t (picker-show-live! (open-pane) {KEYMAP}
                                #:source (lambda (token query) query) {keyword}))"#
             ),
         );
@@ -1038,7 +1042,7 @@ fn a_source_that_raises_empties_the_rows_and_raises() {
         &mut host,
         &mut editor,
         &format!(
-            r#"(define t (live-picker! (open-pane) {KEYMAP}
+            r#"(define t (picker-show-live! (open-pane) {KEYMAP}
                            #:source (lambda (token query) (error "source failed" query))))"#
         ),
     );
@@ -1071,37 +1075,37 @@ fn a_live_picker_without_a_source_or_with_one_it_cannot_call_is_refused() {
     let missing = refusal_on(
         &mut host,
         &mut editor,
-        &format!("(live-picker! (open-pane) {KEYMAP})"),
+        &format!("(picker-show-live! (open-pane) {KEYMAP})"),
     );
     assert!(missing.starts_with("missing keyword argument"), "{missing}");
     assert!(missing.contains("#:source"), "{missing}");
     for (keywords, expected) in [
         (
             "#:source (lambda (token) token)",
-            "live-picker!: #:source must be a procedure of two arguments (the picker token and the query)",
+            "picker-show-live!: #:source must be a procedure of two arguments (the picker token and the query)",
         ),
         (
             "#:source 5",
-            "live-picker!: #:source must be a procedure of two arguments (the picker token and the query)",
+            "picker-show-live!: #:source must be a procedure of two arguments (the picker token and the query)",
         ),
         (
             "#:source (lambda (t q) q) #:debounce-ms -1",
-            "live-picker!: #:debounce-ms must be a non-negative integer",
+            "picker-show-live!: #:debounce-ms must be a non-negative integer",
         ),
         (
             "#:source (lambda (t q) q) #:debounce-ms 1.5",
-            "live-picker!: #:debounce-ms must be a non-negative integer",
+            "picker-show-live!: #:debounce-ms must be a non-negative integer",
         ),
         (
             "#:source (lambda (t q) q) #:debounce-ms 'soon",
-            "live-picker!: #:debounce-ms must be a non-negative integer",
+            "picker-show-live!: #:debounce-ms must be a non-negative integer",
         ),
     ] {
         assert_eq!(
             refusal_on(
                 &mut host,
                 &mut editor,
-                &format!("(live-picker! (open-pane) {KEYMAP} {keywords})")
+                &format!("(picker-show-live! (open-pane) {KEYMAP} {keywords})")
             ),
             expected,
             "{keywords}"
@@ -1192,10 +1196,10 @@ fn an_opener_refuses_a_pane_that_is_not_the_focused_one() {
     editor.open_pane(other);
     run_on(&mut host, &mut editor, "(define other (cadr (panes)))");
     for call in [
-        r#"(prompt! other "l" (lambda (text) text))"#,
-        r#"(show-popup! other "x")"#,
-        r#"(show-menu! other (list (cons "a" 1)) (lambda (item token) item))"#,
-        r#"(show-drawer-list! other (list (cons "a" 1)) (lambda (item index) item))"#,
+        r#"(prompt-show! other "l" (lambda (text) text))"#,
+        r#"(popup-show! other "x")"#,
+        r#"(menu-show! other (list (cons "a" 1)) (lambda (item token) item))"#,
+        r#"(drawer-show-list! other (list (cons "a" 1)) (lambda (item index) item))"#,
     ] {
         assert_eq!(
             refusal_on(&mut host, &mut editor, call),

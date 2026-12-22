@@ -88,8 +88,8 @@
                               (lsp/answer-items results)))))
     (if (null? rows)
         (log! 'info "No symbols found")
-        (picker! pane rows (call! "stdlib/picker-keymap" lsp/goto-symbol!)
-                 #:prompt "symbols: " #:truncate 'tail #:render lsp/render-symbol-rows))))
+        (picker-show! pane rows (call! "stdlib/picker-keymap" lsp/goto-symbol!)
+                      #:prompt "symbols: " #:truncate 'tail #:render lsp/render-symbol-rows))))
 
 (define-command! "lsp/document-symbols" "Pick a symbol of the current file and jump to it."
   (lambda (pane)
@@ -138,8 +138,8 @@
   (lambda (pane)
     (lsp/with-servers pane "workspace symbols"
       (lambda (servers)
-        (live-picker! pane (call! "stdlib/picker-keymap" lsp/goto-symbol!)
-                      #:prompt "workspace symbols: " #:truncate 'tail
-                      #:render lsp/render-symbol-rows
-                      #:source (lsp/workspace-symbol-source pane)))
+        (picker-show-live! pane (call! "stdlib/picker-keymap" lsp/goto-symbol!)
+                           #:prompt "workspace symbols: " #:truncate 'tail
+                           #:render lsp/render-symbol-rows
+                           #:source (lsp/workspace-symbol-source pane)))
       #:feature 'workspace-symbols)))

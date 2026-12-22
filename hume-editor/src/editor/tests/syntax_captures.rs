@@ -468,7 +468,7 @@ fn popup_captures(ed: &mut Editor, tmp: &std::path::Path, text: &str, call: &str
                (register-text-formatter! "markdown" (lambda (text parsed)
                  (log! 'info (captures-text {call}))
                  (hashmap (make-default-comparator))))
-               (define-typed-command! "go" "" (lambda (pane) (show-popup! pane {text:?} #:lang "markdown")))"#
+               (define-typed-command! "go" "" (lambda (pane) (popup-show! pane {text:?} #:lang "markdown")))"#
         ),
     );
     type_cmd(ed, ":go");
@@ -484,7 +484,7 @@ fn popup_capture_errors(ed: &mut Editor, tmp: &std::path::Path, call: &str) -> V
         tmp,
         &format!(
             r##"(register-text-formatter! "markdown" (lambda (text parsed) {call} (hashmap (make-default-comparator))))
-               (define-typed-command! "go" "" (lambda (pane) (show-popup! pane "# A" #:lang "markdown")))"##
+               (define-typed-command! "go" "" (lambda (pane) (popup-show! pane "# A" #:lang "markdown")))"##
         ),
     );
     type_cmd(ed, ":go");
@@ -547,7 +547,7 @@ fn a_parsed_text_kept_past_its_call_names_nothing() {
         tmp.path(),
         r##"(define kept #f)
             (register-text-formatter! "markdown" (lambda (text parsed) (set! kept parsed) (hashmap (make-default-comparator))))
-            (define-typed-command! "show" "" (lambda (pane) (show-popup! pane "# A" #:lang "markdown")))"##,
+            (define-typed-command! "show" "" (lambda (pane) (popup-show! pane "# A" #:lang "markdown")))"##,
     );
     type_cmd(&mut ed, ":show");
     frame(&mut ed, 80, 24);

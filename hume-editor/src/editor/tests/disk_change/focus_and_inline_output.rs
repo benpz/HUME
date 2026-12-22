@@ -41,7 +41,7 @@ fn picker_accept_onto_an_externally_changed_buffer_opens_the_reload_confirm() {
         &mut host,
         &format!(
             r#"(define-typed-command! "go" "" (lambda (pane)
-                 (picker! pane (list (cons "target" {script_target}))
+                 (picker-show! pane (list (cons "target" {script_target}))
                    (test-picker-keys (lambda (p) (when p (switch-to-buffer! pane (open-buffer! p))))))))"#
         ),
         tmp.path(),

@@ -112,14 +112,14 @@
        rows))
 
 (define (help/pick! pane entries)
-  (picker! pane
-           (map (lambda (entry)
-                  (cons (string-append (car entry) "  (" (help/place-title (cdr entry)) ")") (cdr entry)))
-                entries)
-           (hashmap-delete (call! "stdlib/picker-keymap"
-                                  (lambda (place show) (when place (help/open-place! pane place))))
-                           "ctrl-t" "ctrl-v" "ctrl-s")
-           #:prompt "help: " #:render help/render-rows))
+  (picker-show! pane
+                (map (lambda (entry)
+                       (cons (string-append (car entry) "  (" (help/place-title (cdr entry)) ")") (cdr entry)))
+                     entries)
+                (hashmap-delete (call! "stdlib/picker-keymap"
+                                       (lambda (place show) (when place (help/open-place! pane place))))
+                                "ctrl-t" "ctrl-v" "ctrl-s")
+                #:prompt "help: " #:render help/render-rows))
 
 (define (help/run pane arg)
   (let ([text (help/query pane arg)])

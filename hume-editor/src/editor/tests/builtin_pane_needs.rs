@@ -69,7 +69,7 @@ fn only_a_shown_or_focused_need_refuses_a_pane_on_another_buffer() {
 fn a_malformed_argument_is_reported_before_a_pane_refusal() {
     let cases = [
         (
-            r#"(show-popup! p "x" #:kind 'bogus)"#,
+            r#"(popup-show! p "x" #:kind 'bogus)"#,
             "#:kind: expected 'sticky or 'scrollable bogus",
         ),
         (
@@ -80,9 +80,12 @@ fn a_malformed_argument_is_reported_before_a_pane_refusal() {
             r#"(goto-location! p (hashmap (make-default-comparator) 'target "x.txt" 'char-offset 0))"#,
             "a path target takes 'line and 'char-col, not 'char-offset",
         ),
-        ("(prompt! p 42 (lambda (s) s))", "label: expected a string"),
         (
-            "(picker! p (list) (test-picker-keys (lambda (i) i)) #:prompt 42)",
+            "(prompt-show! p 42 (lambda (s) s))",
+            "label: expected a string",
+        ),
+        (
+            "(picker-show! p (list) (test-picker-keys (lambda (i) i)) #:prompt 42)",
             "#:prompt: expected a string",
         ),
         (
@@ -90,7 +93,7 @@ fn a_malformed_argument_is_reported_before_a_pane_refusal() {
             "revision: expected a non-negative exact integer -1",
         ),
         (
-            r#"(show-menu! p (list (cons "a" 'a)) 42)"#,
+            r#"(menu-show! p (list (cons "a" 'a)) 42)"#,
             "on-select: expected a procedure 42",
         ),
     ];

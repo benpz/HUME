@@ -105,8 +105,8 @@ struct AttachedSource {
     query: String,
 }
 
-/// Whether the query drives the local fuzzy filter (`picker!`) or an
-/// external source (`live-picker!`). Its `Live`-ness is read directly
+/// Whether the query drives the local fuzzy filter (`picker-show!`) or an
+/// external source (`picker-show-live!`). Its `Live`-ness is read directly
 /// wherever "is this session live" matters: no separate bool duplicating
 /// it, and no `Option` whose `None` arm stands for a mode without naming it.
 enum PickerMode {
@@ -149,7 +149,7 @@ enum Population {
 
 /// Rust-side store for one open picker: items, query, ranked indices,
 /// selection, scroll, keymap, and a stale-push-or-replace guard token. Scheme
-/// drives it through `picker!`/`live-picker!`/`picker-push!`/
+/// drives it through `picker-show!`/`picker-show-live!`/`picker-push!`/
 /// `picker-replace!`/`picker-move!`/`picker-close!`;
 /// this module has no script-facing surface of its own.
 pub(in crate::editor) struct PickerSession {
@@ -218,16 +218,16 @@ pub(in crate::editor) struct PickerSession {
     /// scan, not a map: a keymap holds a dozen entries or so, where scanning
     /// a `Vec` beats hashing into a map.
     keymap: Vec<(CanonicalKey, Callback)>,
-    /// Whether every item came from the list `picker!` opened with: no
-    /// `#:pending`, no `live-picker!`, and nothing fed since (`push`,
-    /// `replace`, an attached source). Only then does a re-run `picker!`
+    /// Whether every item came from the list `picker-show!` opened with: no
+    /// `#:pending`, no `picker-show-live!`, and nothing fed since (`push`,
+    /// `replace`, an attached source). Only then does a re-run `picker-show!`
     /// rebuild the same items as it opens, so `.` can replay a pick by its
     /// text; see [`Self::picked`].
     items_from_opener: bool,
 }
 
 impl PickerSession {
-    /// `picker!`: opens with `items`, the list it was given. An empty list
+    /// `picker-show!`: opens with `items`, the list it was given. An empty list
     /// is not a batch arrival: nothing has come back yet, so `#:pending`
     /// survives it; a non-empty one goes through `append`, which clears
     /// `pending` because a populated list needs no "still arriving" marker.
@@ -250,8 +250,8 @@ impl PickerSession {
         Ok(session)
     }
 
-    /// `live-picker!`: always live from construction, and always opens
-    /// empty: unlike `picker!`, there is no `items`/`#:pending` here for the
+    /// `picker-show-live!`: always live from construction, and always opens
+    /// empty: unlike `picker-show!`, there is no `items`/`#:pending` here for the
     /// caller to seed with, since a live session is populated entirely
     /// through its own `on_query_change` (which itself drives
     /// `picker-push!`/`picker-replace!`/`picker-source-spawn!`):
@@ -499,7 +499,7 @@ impl PickerSession {
     ///
     /// `supersedes_rows` is set only for a live session (`self.mode.is_live()`):
     /// its rows always belong to one query, so the next source's
-    /// first batch should replace them. A `picker!` session driving
+    /// first batch should replace them. A `picker-show!` session driving
     /// `picker-source-spawn!` itself may legitimately spawn a second source
     /// to *add* rows to an already-seeded list, so it keeps `append`'s
     /// ordinary behavior.
@@ -818,7 +818,7 @@ impl PickerSession {
     }
 
     /// The payload of the item `choice` names, `None` with no such item.
-    /// A re-run `picker!` answered by `.` holds only the items it opened
+    /// A re-run `picker-show!` answered by `.` holds only the items it opened
     /// with, which is what a [`Picked::Choice`] was recorded against.
     pub(in crate::editor) fn payload_for(&self, choice: &Choice) -> Option<ScriptValue> {
         choice

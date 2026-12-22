@@ -203,7 +203,7 @@ impl<'a> CommandDispatch for EditorHostImpl<'a> {
         ) {
             Ok(bound) => bound,
             // A missing operand is refused too: a script passes the operand
-            // it got from `on-next-char!` or `prompt!`, as reading it here
+            // it got from `on-next-char!` or `prompt-show!`, as reading it here
             // would return before the command ran, so the script's next call
             // would run first.
             Err(e) => return Err(format!("'{name}': {e}")),

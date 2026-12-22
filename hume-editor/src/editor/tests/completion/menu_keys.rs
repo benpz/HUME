@@ -9,10 +9,10 @@ use termina::event::{KeyCode, Modifiers};
 
 // ── Interaction with the two popup homes ─────────────────────────────────────
 //
-// `show_popup` is called directly through `EditorHostImpl` rather than a
+// `popup_show` is called directly through `EditorHostImpl` rather than a
 // typed `:` command: `:` while already in Insert inserts a literal colon
 // instead of entering Command mode, and both real callers (hover,
-// signature help) reach `show_popup` the same way, via an async LSP
+// signature help) reach `popup_show` the same way, via an async LSP
 // response landing outside the keymap dispatcher.
 
 /// A completion session opening while a `Scrollable` popup (hover, or the
@@ -26,14 +26,14 @@ fn completion_over_a_live_scrollable_popup_clears_it() {
 
     let pane = focused_pane(&ed);
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
-    host.show_popup(
+    host.popup_show(
         hume_scripting::host::FocusedHandle::for_test(pane),
         "hover".to_string(),
         PopupKind::Scrollable,
         hume_core::PopupLayout::Cursor,
         None,
     )
-    .expect("show-popup! must succeed");
+    .expect("popup-show! must succeed");
     assert!(ed.state.input.popup().is_some(), "sanity: popup open");
 
     open_completion_session(&mut ed, &["foo"]);
@@ -58,14 +58,14 @@ fn completion_over_a_sticky_popup_leaves_it_open() {
 
     let pane = focused_pane(&ed);
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
-    host.show_popup(
+    host.popup_show(
         hume_scripting::host::FocusedHandle::for_test(pane),
         "sig-help".to_string(),
         PopupKind::Sticky,
         hume_core::PopupLayout::Cursor,
         None,
     )
-    .expect("show-popup! must succeed");
+    .expect("popup-show! must succeed");
     assert!(ed.state.input.popup().is_some(), "sanity: sighelp open");
 
     open_completion_session(&mut ed, &["foo"]);
@@ -100,14 +100,14 @@ fn a_popup_landing_above_a_live_session_does_not_strand_it() {
 
     let pane = focused_pane(&ed);
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
-    host.show_popup(
+    host.popup_show(
         hume_scripting::host::FocusedHandle::for_test(pane),
         "hover".to_string(),
         PopupKind::Scrollable,
         hume_core::PopupLayout::Cursor,
         None,
     )
-    .expect("show-popup! must succeed");
+    .expect("popup-show! must succeed");
     assert!(
         ed.state.input.popup().is_some(),
         "sanity: popup landed above the session"
@@ -138,14 +138,14 @@ fn dismissing_the_session_leaves_a_popup_above_it_open() {
 
     let pane = focused_pane(&ed);
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
-    host.show_popup(
+    host.popup_show(
         hume_scripting::host::FocusedHandle::for_test(pane),
         "hover".to_string(),
         PopupKind::Scrollable,
         hume_core::PopupLayout::Cursor,
         None,
     )
-    .expect("show-popup! must succeed");
+    .expect("popup-show! must succeed");
     assert!(
         ed.state.input.popup().is_some(),
         "sanity: popup landed above the session"

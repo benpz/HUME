@@ -389,7 +389,7 @@ impl InputStack {
 
     /// Whether nothing modal ([`Layer::is_modal`]) other than a layer of
     /// type `L` sits above the current mode layer: the staleness check an
-    /// async opener (`show-menu!`, `show-drawer-list!`) makes before
+    /// async opener (`menu-show!`, `drawer-show-list!`) makes before
     /// landing, since the user may have opened something else while the
     /// request was in flight. A synchronous opener needs no check: dispatch
     /// order already proves where the stack is.
@@ -577,7 +577,7 @@ impl InputStack {
     }
 
     /// The current mode layer's sticky-popup slot, if that layer has one
-    /// (`Base`, `Insert`): what `show_popup` gates a `Sticky` popup on.
+    /// (`Base`, `Insert`): what `popup_show` gates a `Sticky` popup on.
     pub(in crate::editor) fn sticky_popup_slot_mut(&mut self) -> Option<&mut Option<PopupLayer>> {
         let mode_depth = self.mode_layer().depth;
         self.layers[mode_depth].1.sticky_popup_slot_mut()
@@ -609,9 +609,9 @@ impl InputStack {
 
     /// Clears both popup homes. [`EditorState::push_layer`] calls it for
     /// every layer whose [`Layer::popup_eviction`] is
-    /// [`PopupEviction::Both`]; the other callers are `show_popup`'s
+    /// [`PopupEviction::Both`]; the other callers are `popup_show`'s
     /// `Sticky` arm, so a new popup replaces one in either home, and
-    /// `close_popup`.
+    /// `popup_close`.
     pub(in crate::editor) fn clear_popups(&mut self) {
         self.clear_popup_layer();
         if let Some(slot) = self.sticky_popup_slot_mut() {
@@ -637,7 +637,7 @@ impl EditorState {
     /// in `Base`'s slot, so a popup is never buried.
     ///
     /// Never gated: a key only reaches `Base` after every overlay above it
-    /// fell through, and a script-initiated push (a timer's `prompt!`) lands on
+    /// fell through, and a script-initiated push (a timer's `prompt-show!`) lands on
     /// top of an open picker, which stays suspended until the layer retires.
     pub(in crate::editor) fn push_mode_layer<L: Layer>(&mut self, view: &EngineView, layer: L) {
         let mode_layer = self.input.mode_layer();
@@ -762,8 +762,8 @@ impl EditorState {
     }
 
     /// The staleness gate for an opener whose script callback fires after the
-    /// key path that triggered it returned (`show-menu!`,
-    /// `show-drawer-list!`). `M` is the mode layer the request requires, `L`
+    /// key path that triggered it returned (`menu-show!`,
+    /// `drawer-show-list!`). `M` is the mode layer the request requires, `L`
     /// the overlay it is about to push. `true` when the request should be
     /// dropped, for one of two reasons:
     ///

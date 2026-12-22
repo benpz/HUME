@@ -73,8 +73,8 @@ pub trait AsyncProcessHost {
     /// child, a status the OS never returned, or a spawn failure (missing
     /// binary, bad `cwd`).
     /// No error channel: a plugin holding a callback should never have to
-    /// handle failure in two places, matching `lsp-request!`/`prompt!`/
-    /// `picker!`'s exactly-once contract.
+    /// handle failure in two places, matching `lsp-request!`/`prompt-show!`/
+    /// `picker-show!`'s exactly-once contract.
     fn spawn_async(
         &mut self,
         cmd: &str,

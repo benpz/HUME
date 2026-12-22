@@ -135,7 +135,7 @@ fn fifo_order_preserved_across_call_and_event_items() {
         &mut host,
         r#"(register-hook! 'on-buffer-save (lambda (buffer) (log! 'trace "event")))
            (define-typed-command! "arm" "" (lambda (pane)
-             (prompt! pane "x" (lambda (s) (log! 'trace "call-0")))))
+             (prompt-show! pane "x" (lambda (s) (log! 'trace "call-0")))))
            (define-typed-command! "start" "" (lambda ()
              (after! 0 (lambda () (log! 'trace "call-a")))
              (after! 0 (lambda () (log! 'trace "call-b")))))"#,

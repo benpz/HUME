@@ -22,7 +22,7 @@
 (define lsp/*sighelp-popup* #f)
 
 (define (lsp/close-sighelp!)
-  (close-popup! lsp/*sighelp-popup*)
+  (popup-close! lsp/*sighelp-popup*)
   (set! lsp/*sighelp-popup* #f))
 
 (define (lsp/show-sighelp pane res)
@@ -33,7 +33,7 @@
                (idx (lsp/clamp-index active-sig-idx sigs))
                (sig (list-ref sigs idx))
                (active-param-idx (json-ref-or res #f "activeParameter")))
-          (set! lsp/*sighelp-popup* (show-popup! pane (lsp/sighelp-text sig active-param-idx)))))))
+          (set! lsp/*sighelp-popup* (popup-show! pane (lsp/sighelp-text sig active-param-idx)))))))
 
 (define lsp/sighelp-request
   (debounce 150

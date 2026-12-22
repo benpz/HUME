@@ -19,10 +19,10 @@
   (pickers/show! (and path (open-buffer! path)) place))
 
 (define (pickers/source-picker! pane prompt handler cmd args #:render [render #f])
-  (picker-source-spawn! (picker! pane '()
-                                 (call! "stdlib/picker-keymap" handler)
-                                 #:prompt prompt
-                                 #:render render)
+  (picker-source-spawn! (picker-show! pane '()
+                                      (call! "stdlib/picker-keymap" handler)
+                                      #:prompt prompt
+                                      #:render render)
                         cmd args #:nul #t))
 
 ;; ── Files picker ──────────────────────────────────────────────────────────────
@@ -98,13 +98,13 @@
   "Fuzzy-pick an open buffer and switch to it."
   (lambda (pane)
     (let ([current (pane-buffer pane)])
-      (picker! pane (map (lambda (buffer)
-                           (cons (or (buffer-display-path buffer) (buffer-name buffer)) buffer))
-                         (buffers))
-               (call! "stdlib/picker-keymap" pickers/show!)
-               #:prompt "buffers: "
-               #:render (lambda (rows budget query)
-                          (map (lambda (row) (pickers/buffer-row row current)) rows))))))
+      (picker-show! pane (map (lambda (buffer)
+                                (cons (or (buffer-display-path buffer) (buffer-name buffer)) buffer))
+                              (buffers))
+                    (call! "stdlib/picker-keymap" pickers/show!)
+                    #:prompt "buffers: "
+                    #:render (lambda (rows budget query)
+                               (map (lambda (row) (pickers/buffer-row row current)) rows))))))
 
 ;; ── Command palette ───────────────────────────────────────────────────────────
 
@@ -151,25 +151,25 @@
                       (key-commands pane))]
            [key-widest (pickers/widest (map car rows))]
            [name-widest (pickers/widest (map (lambda (row) (hashmap-ref (cdr row) 'name)) rows))])
-      (picker! pane
-               (map (lambda (row)
-                      (cons (string-append (hashmap-ref (cdr row) 'name) " " (car row)
-                                           " " (hashmap-ref (cdr row) 'doc))
-                            row))
-                    rows)
-               (hashmap-delete (call! "stdlib/picker-keymap"
-                                      (lambda (row place)
-                                        (when row
-                                          (run-command-as-key! pane (hashmap-ref (cdr row) 'name)))))
-                               "ctrl-t" "ctrl-v" "ctrl-s")
-               #:prompt "commands: "
-               #:truncate 'tail
-               #:render (lambda (items budget query)
-                          (let ([key-cells (pickers/column-cells key-widest budget)]
-                                [name-cells (pickers/column-cells name-widest budget)])
-                            (map (lambda (item)
-                                   (pickers/command-row (cddr item) (cadr item) key-cells name-cells))
-                                 items)))))))
+      (picker-show! pane
+                    (map (lambda (row)
+                           (cons (string-append (hashmap-ref (cdr row) 'name) " " (car row)
+                                                " " (hashmap-ref (cdr row) 'doc))
+                                 row))
+                         rows)
+                    (hashmap-delete (call! "stdlib/picker-keymap"
+                                           (lambda (row place)
+                                             (when row
+                                               (run-command-as-key! pane (hashmap-ref (cdr row) 'name)))))
+                                    "ctrl-t" "ctrl-v" "ctrl-s")
+                    #:prompt "commands: "
+                    #:truncate 'tail
+                    #:render (lambda (items budget query)
+                               (let ([key-cells (pickers/column-cells key-widest budget)]
+                                     [name-cells (pickers/column-cells name-widest budget)])
+                                 (map (lambda (item)
+                                        (pickers/command-row (cddr item) (cadr item) key-cells name-cells))
+                                      items)))))))
 
 ;; ── Keybindings ───────────────────────────────────────────────────────────────
 

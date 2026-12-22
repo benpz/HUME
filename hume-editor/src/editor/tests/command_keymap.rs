@@ -1,5 +1,5 @@
 //! Keys bound with `(bind-key! 'command …)`: the command mode prompt's
-//! keymap, which applies on the `:` line and in `prompt!` prompts.
+//! keymap, which applies on the `:` line and in `prompt-show!` prompts.
 
 use super::*;
 use pretty_assertions::assert_eq;
@@ -40,7 +40,7 @@ fn command_binding_runs_in_a_prompt() {
         &mut ed,
         tmp.path(),
         r#"(bind-key! 'command "ctrl-w" "put-w")
-           (define-command! "ask" "" (lambda (pane) (prompt! pane "q: " (lambda (t) (+ 1 0)))))"#,
+           (define-command! "ask" "" (lambda (pane) (prompt-show! pane "q: " (lambda (t) (+ 1 0)))))"#,
     );
     ed.execute_keymap_command("ask", Count::typed(1), false);
     ed.feed_key(key('a'));

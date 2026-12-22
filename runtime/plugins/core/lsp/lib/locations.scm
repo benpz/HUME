@@ -58,7 +58,7 @@
 
 (define (lsp/close-locations!)
   (when lsp/*locations*
-    (close-drawer! (lsp/locations-session-drawer lsp/*locations*))
+    (drawer-close! (lsp/locations-session-drawer lsp/*locations*))
     (lsp/end-locations-session!)))
 
 (define (lsp/locations-on-select place drawer)
@@ -90,7 +90,7 @@
 ;; `tracked` is the request's position; `shape` maps position params to request params.
 (define (lsp/show-locations! pane tracked places method shape not-found)
   (lsp/end-locations-session!)
-  (let ((drawer (show-drawer-list! (focused-pane) (lsp/payload-rows lsp/place-row places)
+  (let ((drawer (drawer-show-list! (focused-pane) (lsp/payload-rows lsp/place-row places)
                                    lsp/locations-on-select)))
     (when drawer
       (keep-tracked-position! tracked)

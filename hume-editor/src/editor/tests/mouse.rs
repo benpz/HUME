@@ -1072,7 +1072,7 @@ fn a_click_on_a_docked_popup_s_band_dismisses_it_without_moving_the_cursor() {
         &mut ed,
         tmp.path(),
         &format!(
-            r#"(define-typed-command! "go" "" (lambda (pane) (show-popup! pane "{text}" #:kind 'scrollable #:anchor 'bottom)))"#
+            r#"(define-typed-command! "go" "" (lambda (pane) (popup-show! pane "{text}" #:kind 'scrollable #:anchor 'bottom)))"#
         ),
     );
     type_cmd(&mut ed, ":go");

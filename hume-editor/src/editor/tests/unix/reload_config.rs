@@ -1012,7 +1012,7 @@ fn a_collection_after_reload_traces_nothing_from_the_old_engine() {
                (after! 100000 (let ((cell (box 1))) (lambda () (unbox cell))))
                (spawn-async! "sleep" '("10")
                  (let ((cell (box 1))) (lambda (result) (unbox cell))))
-               (picker! pane (list (cons "one" (hashmap (make-default-comparator) 'cell (box 1))))
+               (picker-show! pane (list (cons "one" (hashmap (make-default-comparator) 'cell (box 1))))
                  (hashmap (make-default-comparator) "enter" (let ((cell (box 1))) (lambda (choice token) (unbox cell)))))))"#,
     );
     let mut ed = editor_from("-[a]>b\n");

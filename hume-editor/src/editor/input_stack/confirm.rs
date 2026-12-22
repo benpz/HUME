@@ -106,7 +106,7 @@ impl ConfirmAction {
 /// A reusable native yes/no confirmation overlay, rendered in the
 /// statusline row.
 ///
-/// Unlike [`super::menu::MenuLayer`] (a script-facing `(show-menu! …)`
+/// Unlike [`super::menu::MenuLayer`] (a script-facing `(menu-show! …)`
 /// primitive with a script callback), a confirm is Rust-native: its
 /// action is a plain enum of `fn` pointers, with no closure capturing `&mut
 /// Editor` and no round-trip through a script. It exists for
@@ -264,7 +264,7 @@ impl super::stack::InputStack {
 impl EditorState {
     /// The confirm that owns the statusline row right now, `crate::statusline`'s
     /// reader, and *not* the same query as `InputStack::confirm()`: a confirm
-    /// can be buried (a timer's `prompt!` lands above it; `push_mode_layer`
+    /// can be buried (a timer's `prompt-show!` lands above it; `push_mode_layer`
     /// only truncates the outgoing *mode* layer, never an overlay sitting on
     /// top of `Base`), in which case it's still on the stack and still the
     /// right target for `buffer::disk`/`buffer::lifecycle`'s retire-on-close

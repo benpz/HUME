@@ -109,7 +109,7 @@ An option's value is the exception: one from a fixed set of names, such as `inde
 
 ### Widget tokens
 
-Every UI opener (`show-popup!`, `show-menu!`, `show-drawer-list!`, `picker!`, `live-picker!`) returns a token, which every call that closes or changes that widget takes.
+Every UI opener (`popup-show!`, `menu-show!`, `drawer-show-list!`, `picker-show!`, `picker-show-live!`) returns a token, which every call that closes or changes that widget takes.
 
 - A stale token (the widget already closed or was replaced) makes the call a no-op, or makes it return `#f` where its entry says so. A late callback can never touch someone else's widget.
 - An opener returns `#f` when the open was dropped before it could happen, and `#f` is a stale token too.

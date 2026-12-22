@@ -2,7 +2,7 @@
 // and close chokepoints (`picker::open_picker`, `picker::close_picker`),
 // selection movement (`picker::move_picker`), and the per-frame write side
 // (`sync_picker_view`). Sessions are still constructed directly rather than
-// through the `picker!` builtin, with marker values standing in for
+// through the `picker-show!` builtin, with marker values standing in for
 // keymap bindings, which these tests only ever see queued; see
 // `tests/picker_script.rs` for end-to-end coverage of the script surface itself.
 
@@ -586,7 +586,7 @@ fn picker_feed_rejects_a_stale_token_and_leaves_items_and_pending_untouched() {
     let mut ed = editor_from("-[a]>bc\n");
     let pane = focused_pane(&ed);
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
-    host.open_picker(
+    host.picker_show(
         hume_scripting::host::FocusedHandle::for_test(pane),
         vec![],
         Vec::new(),
@@ -624,7 +624,7 @@ fn picker_feed_replace_mode_rejects_a_stale_token_and_leaves_items_untouched() {
     let mut ed = editor_from("-[a]>bc\n");
     let pane = focused_pane(&ed);
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
-    host.open_picker(
+    host.picker_show(
         hume_scripting::host::FocusedHandle::for_test(pane),
         vec![("a".to_string(), Rooted::for_test(marker("a")))],
         Vec::new(),
@@ -649,7 +649,7 @@ fn picker_feed_replace_mode_rejects_a_stale_token_and_leaves_items_untouched() {
 // ── Overlay stacking ──────────────────────────────────────────────────────────
 
 /// A picker opening while a menu is already up lands above it, not over a
-/// refusal: `picker!` is key-triggered like every synchronous opener, so
+/// refusal: `picker-show!` is key-triggered like every synchronous opener, so
 /// dispatch order already proves the stack is exactly where the key path
 /// left it. The menu survives underneath, swallowed by the picker's own
 /// full-modal input policy, and resumes driving its own keys once the

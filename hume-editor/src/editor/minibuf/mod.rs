@@ -24,7 +24,7 @@ use hume_core::BindMode;
 pub(in crate::editor) struct MiniBuffer {
     /// The text shown before the input: `:` for commands, `/`/`?` for search,
     /// `⫽` for sift, `|` for a shell command, or a script prompt's `label`
-    /// (`(prompt! label …)`), of arbitrary length.
+    /// (`(prompt-show! label …)`), of arbitrary length.
     pub prompt: String,
     /// The text typed so far and its edit cursor. Private so that every
     /// change to it ends `walk`.
@@ -118,7 +118,7 @@ pub(super) enum MiniBufferEvent {
 impl MiniBuffer {
     /// A fresh minibuffer for `prompt`, with empty input and the cursor at
     /// its start, recording in and recalling from `history`: the shape
-    /// every opener but `prompt!` needs.
+    /// every opener but `prompt-show!` needs.
     pub(in crate::editor) fn new(
         prompt: impl Into<String>,
         completion: Option<PromptCompletion>,
@@ -134,7 +134,7 @@ impl MiniBuffer {
     }
 
     /// A minibuffer for `prompt` pre-populated with `input`, cursor parked
-    /// at its end: `(prompt! label prefill …)`'s shape, which completes
+    /// at its end: `(prompt-show! label prefill …)`'s shape, which completes
     /// nothing and has no history.
     pub(in crate::editor) fn with_prefill(prompt: impl Into<String>, input: String) -> Self {
         Self {
@@ -324,7 +324,7 @@ pub(in crate::editor) fn paste_into_minibuf(state: &mut EditorState, text: &Past
 }
 
 /// The paste handler of a minibuf-mode layer with no follow-up to a
-/// changed line (`:`, `|`, `prompt!`).
+/// changed line (`:`, `|`, `prompt-show!`).
 pub(in crate::editor) fn paste_line(
     state: &mut EditorState,
     _view: &EngineView,

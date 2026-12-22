@@ -68,7 +68,7 @@ fn lazy_repeatable_insert_bindings_pick_is_recorded_on_first_press() {
            (bind-key! 'insert "ctrl-y" "tp-pick")"#,
         r#"(define-command! "tp-pick" ""
              (lambda (pane)
-               (picker! pane (list (cons "a" "A"))
+               (picker-show! pane (list (cons "a" "A"))
                  (hashmap (make-default-comparator) "enter" (lambda (p token) (picker-close! token)))))
              #:repeatable #t)"#,
     );

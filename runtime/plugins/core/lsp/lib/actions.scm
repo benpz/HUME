@@ -74,7 +74,7 @@
                 (let ((offered (lsp/offered-actions results)))
                   (if (null? offered)
                       (log! 'info "No code actions")
-                      (show-menu! pane (lsp/payload-rows (lsp/action-row offered) offered)
+                      (menu-show! pane (lsp/payload-rows (lsp/action-row offered) offered)
                         (lambda (entry token)
                           (when entry
                             (lsp/run-action pane (car entry) (cdr entry) gen))))))))

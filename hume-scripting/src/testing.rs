@@ -27,7 +27,7 @@ pub fn lazy_stub_owner<C: crate::host::CommandReads + ?Sized>(
 /// so a Windows path like `C:\Users\…` survives embedding.
 ///
 /// For a test that builds `.scm` source by string interpolation from a real
-/// filesystem path (`open-buffer!`, `picker!`, `include`, …).
+/// filesystem path (`open-buffer!`, `picker-show!`, `include`, …).
 pub fn script_path_literal(path: &std::path::Path) -> String {
     crate::scheme_host::string_literal(&path.to_string_lossy())
 }

@@ -103,7 +103,7 @@ impl OverlayViews {
     /// the selected candidate's documentation, then the picker last, since
     /// it's full-modal and every other opener clears or truncates it before
     /// landing above it.
-    /// `show-popup!`'s own `'scrollable` arm refuses to push above an open
+    /// `popup-show!`'s own `'scrollable` arm refuses to push above an open
     /// picker for this reason, so this order and input precedence (push
     /// order on `InputStack`, decided per event) always agree.
     pub fn overlays(&self) -> Vec<Box<dyn OverlayProvider>> {

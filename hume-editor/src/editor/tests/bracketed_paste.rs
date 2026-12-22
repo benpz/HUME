@@ -207,7 +207,7 @@ fn newline_only_paste_into_a_live_picker_fires_no_query_change() {
 
 #[test]
 fn picker_paste_into_a_non_live_session_queues_no_callback() {
-    // A `picker!` (`PickerMode::Filter`) session has no `on_query_change`:
+    // A `picker-show!` (`PickerMode::Filter`) session has no `on_query_change`:
     // the query still updates and reranks, but nothing is queued to fire.
     let mut ed = editor_from("-[h]>ello\n");
     open_test_picker(&mut ed, &["foo", "bar"]);
@@ -277,14 +277,14 @@ pub(super) fn open_scrollable_test_popup(ed: &mut Editor) {
     ed.feed_key(key('i'));
     let pane = focused_pane(ed);
     EditorHostImpl::new(&mut ed.state, &mut ed.view)
-        .show_popup(
+        .popup_show(
             hume_scripting::host::FocusedHandle::for_test(pane),
             "doc".to_string(),
             PopupKind::Scrollable,
             hume_core::PopupLayout::Cursor,
             None,
         )
-        .expect("show-popup! succeeds");
+        .expect("popup-show! succeeds");
 }
 
 #[test]

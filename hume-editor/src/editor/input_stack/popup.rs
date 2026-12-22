@@ -27,7 +27,7 @@ pub(in crate::editor) enum ResolvedPopupLayout {
     Docked,
 }
 
-/// `(show-popup! text)`'s raw, unwrapped content, held on `EditorState`
+/// `(popup-show! text)`'s raw, unwrapped content, held on `EditorState`
 /// until `Editor::sync_popup_view` or `EditorState::sync_popup_band_view`
 /// (per its [`ResolvedPopupLayout`]) resolves it into a positioned
 /// `hume_ui::popup::PopupState` or a band's `PopupRows`. Never buried: every
@@ -36,7 +36,7 @@ pub(in crate::editor) enum ResolvedPopupLayout {
 /// which evict any open popup outright; a completion layer, which evicts
 /// only this home via `InputStack::clear_popup_layer`, leaving a `Sticky` popup
 /// in a mode layer's slot untouched) or is itself gated on the stack being
-/// settled, so `close-popup!`/`popup()` never need to look past `top()`.
+/// settled, so `popup-close!`/`popup()` never need to look past `top()`.
 pub(in crate::editor) struct PopupLayer {
     /// First visible wrapped row, for a `Scrollable` popup. Clamped against
     /// `max_scroll` in [`scroll_box`] before each delta is applied, since
@@ -48,7 +48,7 @@ pub(in crate::editor) struct PopupLayer {
     pub(in crate::editor) scroll: usize,
     pub(in crate::editor) layout: hume_core::PopupLayout,
     /// The text, its `#:lang` parse and format, and the content built from
-    /// them against the view's theme, rebuilt fresh on every `show-popup!`
+    /// them against the view's theme, rebuilt fresh on every `popup-show!`
     /// and dropped with the popup on close. The content's own wrap cache is
     /// keyed by width, so an unchanged width across frames is O(1), not a
     /// re-wrap. Rebuilt by [`Layer::theme_changed`] (reached from
@@ -56,7 +56,7 @@ pub(in crate::editor) struct PopupLayer {
     /// `view.theme`'s styles goes through), since the baked styles are the
     /// one input here that can change out from under an open popup.
     markup: Markup,
-    /// Identifies which `show-popup!` call opened this popup; see
+    /// Identifies which `popup-show!` call opened this popup; see
     /// [`Self::token`]'s doc.
     token: HostToken,
 }
@@ -73,7 +73,7 @@ impl PopupLayer {
         }
     }
 
-    /// `show-popup!`'s return value, checked by `close-popup!` so a caller
+    /// `popup-show!`'s return value, checked by `popup-close!` so a caller
     /// only ever closes the popup it opened. Mirrors `DrawerLayer::token`.
     pub(in crate::editor) fn token(&self) -> HostToken {
         self.token
@@ -120,7 +120,7 @@ impl Layer for PopupLayer {
     }
     // No `setup`/`popup_eviction` override: the trait's own default
     // (`PopupEviction::Both`, evicted automatically by `push_layer`) is
-    // exactly `(show-popup! …)`'s documented replace-not-stack contract:
+    // exactly `(popup-show! …)`'s documented replace-not-stack contract:
     // clears whichever of the two popup homes (a pushed `PopupLayer`, or
     // the current mode layer's sticky slot) already holds one, regardless
     // of which kind is landing now.
@@ -141,7 +141,7 @@ impl Editor {
     /// [`EditorState::sync_popup_band_view`] handles instead.
     ///
     /// A popup at the cursor that cannot be drawn ([`NoBox`]) closes, as
-    /// `close-popup!` closes it.
+    /// `popup-close!` closes it.
     ///
     /// Called from `prepare_frame` after its scroll step, with the
     /// `screen` and `layout` its [`EditorState::popup_screen_layout`] gave
@@ -173,7 +173,7 @@ impl Editor {
     /// Ctrl-d/Ctrl-u page against. [`NoBox`] when the cursor is not in view
     /// or the popup has no room beside its row. Geometry (wrap width,
     /// flip/clamp position) is
-    /// never computed at `show-popup!` call time, so a resize or scroll never
+    /// never computed at `popup-show!` call time, so a resize or scroll never
     /// leaves it stale. `screen` and `cursor_cell` are [`popup_placement`]'s.
     fn resolve_cursor_popup(
         &mut self,

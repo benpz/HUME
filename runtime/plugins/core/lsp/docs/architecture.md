@@ -55,7 +55,7 @@ rename, formatting and the code-action follow-ups send `lsp-request!` to one ser
 `buffer-diagnostics`.
 
 ```
-lsp-request-all! ─┬─▶ transform response ──▶ UI builtin (show-popup!/show-menu!/goto-location!/picker!)
+lsp-request-all! ─┬─▶ transform response ──▶ UI builtin (popup-show!/menu-show!/goto-location!/picker-show!)
 lsp-request!   ───┘                      └─▶ store builtin (set-inlay-hints!/completion-emit!/…)
 ```
 
@@ -134,7 +134,7 @@ These read an `lsp-request-all!` answer.
 - **Position formatting.** `lsp/format-position` renders a 0-based line and column as
   1-based `line:col`, so a position reads the same in every drawer.
 - **Payload rows.** `lsp/payload-rows` pairs each item with its display text, the
-  `(display . payload)` rows `show-drawer-list!` and `show-menu!` take, so `on-select`
+  `(display . payload)` rows `drawer-show-list!` and `menu-show!` take, so `on-select`
   gets the item itself.
 
 ## Locations drawer (`locations.scm`)

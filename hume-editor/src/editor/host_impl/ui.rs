@@ -26,7 +26,7 @@ impl<'a> UiWrites for EditorHostImpl<'a> {
         crate::editor::input_stack::read_script_char(self.state, self.view, callback)
     }
 
-    fn prompt(
+    fn prompt_show(
         &mut self,
         pane: FocusedHandle,
         label: String,
@@ -39,25 +39,25 @@ impl<'a> UiWrites for EditorHostImpl<'a> {
 
     // ── Cursor-anchored / docked popup ───────────────────────────────────
     /// `Scrollable` pushes its own `Popup` layer, gated only against a
-    /// full-modal `Picker`. Unlike `show_menu`/`show_drawer_list` below, a
+    /// full-modal `Picker`. Unlike `menu_show`/`drawer_show_list` below, a
     /// late hover response must still open even while a references drawer is
     /// up (browse-while-editing is the drawer's whole point), and a popup
     /// owns no input beyond Ctrl-u/Ctrl-d, so it never conflicts with
     /// whatever else is open. A picker is the one exception: it's
     /// full-modal and paints over everything else, so a popup landing above
     /// it would own Ctrl-u/d without ever being visible, so it is dropped the same
-    /// way a stale `show-menu!`/`show-drawer-list!` response is. `Sticky`
+    /// way a stale `menu-show!`/`drawer-show-list!` response is. `Sticky`
     /// instead writes into the *current* mode layer's own slot:
     /// `Base`/`Insert` are the only kinds with one (`sticky_popup_slot_mut`
-    /// is the SSOT for that), so a `Sticky` `show-popup!` with any other
+    /// is the SSOT for that), so a `Sticky` `popup-show!` with any other
     /// layer on top drops silently (`Trace`, `Ok`), same shape as
-    /// `show_menu`'s own staleness drop. `Scrollable` gets its
+    /// `menu_show`'s own staleness drop. `Scrollable` gets its
     /// clear-every-home-first policy from `PopupLayer::setup`, run by
     /// `push_layer`; the `Sticky` arm never pushes (it writes straight into
     /// the slot), so it clears explicitly here instead. Both kinds end up
-    /// clearing the same way, which is what makes `(show-popup! …)` replace
+    /// clearing the same way, which is what makes `(popup-show! …)` replace
     /// rather than stack regardless of which of the two was showing before.
-    fn show_popup(
+    fn popup_show(
         &mut self,
         pane: FocusedHandle,
         text: String,
@@ -81,7 +81,7 @@ impl<'a> UiWrites for EditorHostImpl<'a> {
                 if self.state.input.sticky_popup_slot_mut().is_none() {
                     self.state.report(
                         Severity::Trace,
-                        "show-popup!: no mode layer can hold a sticky popup right now, ignored",
+                        "popup-show!: no mode layer can hold a sticky popup right now, ignored",
                     );
                     return Ok(None);
                 }
@@ -97,12 +97,12 @@ impl<'a> UiWrites for EditorHostImpl<'a> {
                 // everything else (`OverlayViews::overlays`' fixed z-order), so
                 // a popup landing above it would own Ctrl-u/d without ever
                 // being visible. Dropped the same way a stale
-                // show-menu!/show-drawer-list! response is: the user moved
+                // menu-show!/drawer-show-list! response is: the user moved
                 // on to something that occludes it before this had a
                 // chance to land.
                 if self.state.input.picker().is_some() {
                     self.state
-                        .report(Severity::Trace, "show-popup!: a picker is open, ignored");
+                        .report(Severity::Trace, "popup-show!: a picker is open, ignored");
                     return Ok(None);
                 }
                 self.state.push_layer(self.view, model);
@@ -112,10 +112,10 @@ impl<'a> UiWrites for EditorHostImpl<'a> {
     }
 
     /// Idempotent: a no-op if no popup is showing or the showing one
-    /// carries a different token, same as `close_menu`/`close_drawer`
+    /// carries a different token, same as `menu_close`/`drawer_close`
     /// below. Clearing both homes is sound because at most one popup is
     /// ever showing: every popup opener clears both homes first.
-    fn close_popup(&mut self, token: HostToken) -> Result<(), String> {
+    fn popup_close(&mut self, token: HostToken) -> Result<(), String> {
         if self.state.input.popup().is_some_and(|p| p.token() == token) {
             self.state.input.clear_popups();
         }
@@ -123,7 +123,7 @@ impl<'a> UiWrites for EditorHostImpl<'a> {
     }
 
     // ── Selection menu ────────────────────────────────────────────────────
-    fn show_menu(
+    fn menu_show(
         &mut self,
         pane: FocusedHandle,
         items: NonEmpty<(RowDisplay, hume_scripting::Rooted)>,
@@ -138,8 +138,8 @@ impl<'a> UiWrites for EditorHostImpl<'a> {
     /// at the menu's own ref rather than only when it's `top()`: a `Popup`
     /// (non-modal) can land above it, so being buried is an ordinary state,
     /// not a mistake. `MenuLayer::removal_scope` is `SelfOnly` for this
-    /// reason, same as `close_drawer` below.
-    fn close_menu(&mut self, token: HostToken) -> Result<(), String> {
+    /// reason, same as `drawer_close` below.
+    fn menu_close(&mut self, token: HostToken) -> Result<(), String> {
         if self.state.input.menu().is_some_and(|m| m.token() == token) {
             self.state.retire::<MenuLayer>(self.view);
         }
@@ -147,7 +147,7 @@ impl<'a> UiWrites for EditorHostImpl<'a> {
     }
 
     // ── Bottom drawer ──────────────────────────────────────────────────────
-    fn show_drawer_list(
+    fn drawer_show_list(
         &mut self,
         pane: FocusedHandle,
         items: DrawerItems,
@@ -158,13 +158,13 @@ impl<'a> UiWrites for EditorHostImpl<'a> {
         self.focused(pane).map_err(SetError::Call)?;
         // Async staleness; see `EditorState::async_opener_stale`'s own doc.
         // `top` `Drawer` is the self-replace exception below: a second
-        // `show-drawer-list!` call while the first is still open (a
+        // `drawer-show-list!` call while the first is still open (a
         // `:refresh`-style re-run, or a references response the user
         // re-triggered before the first one closed) replaces it rather than
         // being read as stale.
         if self
             .state
-            .async_opener_stale::<BaseLayer, DrawerLayer>("show-drawer-list!")
+            .async_opener_stale::<BaseLayer, DrawerLayer>("drawer-show-list!")
         {
             return Ok(None);
         }
@@ -175,17 +175,17 @@ impl<'a> UiWrites for EditorHostImpl<'a> {
 
     /// Idempotent: a no-op if no drawer is open, or if `token` doesn't
     /// match the open drawer's own (an expected-normal race, the same shape
-    /// `update_drawer_list` already has: the caller's drawer was closed or
+    /// `drawer_update_list` already has: the caller's drawer was closed or
     /// replaced since). Excises the drawer at its own ref rather than only
     /// when it's `top()`: since the drawer stays open across `Insert`/a
     /// `Popup`/etc. by design, being buried is its *normal* state, not a
-    /// mistake; see `show_drawer_list`'s own doc. Excise, not retire's
+    /// mistake; see `drawer_show_list`'s own doc. Excise, not retire's
     /// default: `DrawerLayer::removal_scope` is `SelfOnly` for exactly this
     /// reason (whatever sits above is browsing over it by coincidence, not
     /// because it depends on the drawer being open). This call excises
     /// directly rather than through `retire::<DrawerLayer>` because it needs
     /// the token-matched ref, not just "topmost of type".
-    fn close_drawer(&mut self, token: HostToken) -> Result<(), String> {
+    fn drawer_close(&mut self, token: HostToken) -> Result<(), String> {
         if let Some(r) = self.state.input.drawer_ref_with_token(token) {
             self.state.excise_layer(self.view, r);
         }
@@ -200,7 +200,7 @@ impl<'a> UiWrites for EditorHostImpl<'a> {
     /// is what `Editor::sync_drawer_view` mirrors, not its stack position. `token`
     /// must match the open drawer's own; see `set_drawer_items`'s own doc
     /// for the no-op contract on a mismatch.
-    fn update_drawer_list(
+    fn drawer_update_list(
         &mut self,
         token: HostToken,
         items: DrawerItems,
@@ -212,7 +212,7 @@ impl<'a> UiWrites for EditorHostImpl<'a> {
     }
 
     // ── Fuzzy picker ──────────────────────────────────────────────────────
-    fn open_picker(
+    fn picker_show(
         &mut self,
         pane: FocusedHandle,
         items: Vec<(String, hume_scripting::Rooted)>,
@@ -224,7 +224,7 @@ impl<'a> UiWrites for EditorHostImpl<'a> {
         picker::open_picker(self.state, self.view, session)
     }
 
-    fn open_live_picker(
+    fn picker_show_live(
         &mut self,
         pane: FocusedHandle,
         keymap: Vec<PickerBinding>,

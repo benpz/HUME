@@ -146,7 +146,7 @@ fn dismiss_a_recorded_menu_with(key: KeyEvent) -> Editor {
         "-[h]>ello\nworld\n",
         r#"(define-command! "menu" ""
              (lambda (pane)
-               (show-menu! pane (list (cons "one" #\o))
+               (menu-show! pane (list (cons "one" #\o))
                  (lambda (c token) (when c (call! "replace" pane c)))))
              #:repeatable #t)"#,
     );
@@ -214,7 +214,7 @@ fn dot_repeats_the_operand_key_that_dismissed_a_recorded_menu() {
     assert_eq!(ed.doc().text().to_string(), "qello\nqorld\n");
 }
 
-/// An Insert-key binding whose `picker!` is refused (here: aimed at a pane
+/// An Insert-key binding whose `picker-show!` is refused (here: aimed at a pane
 /// that isn't focused) leaves nothing open on the recording, so the next
 /// change records normally.
 #[test]
@@ -230,7 +230,7 @@ fn a_refused_picker_in_an_insert_binding_leaves_the_next_change_recordable() {
              (lambda (pane)
                (define other
                  (car (filter (lambda (p) (not (equal? p (focused-pane)))) (panes))))
-               (picker! other (list (cons "alpha" "ALPHA")) (test-picker-keys (lambda (payload) (+ 1 0))))))
+               (picker-show! other (list (cons "alpha" "ALPHA")) (test-picker-keys (lambda (payload) (+ 1 0))))))
            (bind-key! 'insert "ctrl-y" "pick-other")"#,
     );
 

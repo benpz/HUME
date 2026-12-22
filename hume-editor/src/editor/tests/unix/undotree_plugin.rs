@@ -62,7 +62,7 @@ fn rendered_rows_after(earlier: &[&[UndoNode]], nodes: &[UndoNode]) -> String {
   (lambda (pane)
     {}
     (let ([rendered (undotree/render {})])
-      (show-drawer-list! pane (undotree/rendered-nodes rendered) (lambda (i tok) (if #f #f))
+      (drawer-show-list! pane (undotree/rendered-nodes rendered) (lambda (i tok) (if #f #f))
                          #:render (undotree/rendered-render rendered)))))"#,
         earlier.join("\n    "),
         scheme_nodes(nodes)
@@ -1058,7 +1058,7 @@ fn setup_with_foreign_drawer(tmp: &Path) -> (Editor, RealRuntimeDirs) {
         r#"{}
 (define-command! "foreign-drawer" "Open an unrelated drawer."
   (lambda (pane)
-    (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "foreign")) (lambda (i tok) (if #f #f)))))"#,
+    (drawer-show-list! pane (map (lambda (row) (cons row row)) (list "foreign")) (lambda (i tok) (if #f #f)))))"#,
         eager_load_source("core:undotree", None)
     );
     run(&mut ed, tmp, &source);

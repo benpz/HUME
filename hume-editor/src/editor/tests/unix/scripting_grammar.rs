@@ -1065,7 +1065,7 @@ fn a_popup_whose_language_loads_its_grammar_does_not_count_the_load() {
     run(
         &mut ed,
         data_tmp.path(),
-        r#"(define-typed-command! "probe" "" (lambda () (show-popup! (focused-pane) "a: 1" #:lang "yaml")))"#,
+        r#"(define-typed-command! "probe" "" (lambda () (popup-show! (focused-pane) "a: 1" #:lang "yaml")))"#,
     );
 
     run_probe(&mut ed);

@@ -1,5 +1,5 @@
 //! The bottom-drawer layer, browsed with Helix-style "stay open while
-//! editing" semantics. A drawer is opened by `(show-drawer-list! items
+//! editing" semantics. A drawer is opened by `(drawer-show-list! items
 //! on-select)` or by `:ls`.
 
 use std::ops::Range;
@@ -28,7 +28,7 @@ use super::popup::half_page_key;
 use super::stack::{InputEvent, Layer, LayerHandler, LayerRef, PasteHandler, RemovalScope};
 
 /// An open drawer's rows, what `Enter` on one does, and its selection.
-/// Cleared by `Esc` or `close-drawer!`, not by `Enter` (the drawer stays
+/// Cleared by `Esc` or `drawer-close!`, not by `Enter` (the drawer stays
 /// open across selections).
 pub(in crate::editor) struct DrawerLayer {
     pub(in crate::editor) rows: DrawerRows,
@@ -123,9 +123,9 @@ impl DrawerLayer {
         self.select_clamped(selected);
     }
 
-    /// Identifies this drawer to a script owner: `show-drawer-list!`'s return
+    /// Identifies this drawer to a script owner: `drawer-show-list!`'s return
     /// value, and the shared guard every token-scoped drawer mutation
-    /// (`close-drawer!`, `update-drawer-list!`, `drawer-selection`)
+    /// (`drawer-close!`, `drawer-update-list!`, `drawer-selection`)
     /// checks before touching the open drawer. Mirrors
     /// `PickerSession::token`.
     pub(in crate::editor) fn token(&self) -> HostToken {
@@ -331,7 +331,7 @@ impl Layer for DrawerLayer {
     // way a `Menu` can, and `push_layer` evicts it on the way in regardless
     // of which of the two opens second.
     //
-    /// Queues `#f` for a script drawer's callback: `Esc`, `close-drawer!`
+    /// Queues `#f` for a script drawer's callback: `Esc`, `drawer-close!`
     /// (`EditorState::excise_layer`, which leaves what is stacked above it,
     /// such as an `Insert` session browsing the drawer), a drawer replacing
     /// it, a failed row render and a removal that sweeps it from above
@@ -376,7 +376,7 @@ impl EditorState {
 
     /// Replaces the open drawer's list in place, keeping the browse session
     /// and the `#:truncate` end the drawer opened with (the single writer
-    /// behind `update-drawer-list!`). `selected`, or the row selected now
+    /// behind `drawer-update-list!`). `selected`, or the row selected now
     /// when it is `None`, is clamped into the new list; `scroll` is left
     /// as-is; a shrunk list
     /// leaving it pointing past the end is
@@ -432,7 +432,7 @@ impl super::stack::InputStack {
     }
 
     /// The open drawer, but only if its token is `token`: the shared guard
-    /// for every token-scoped drawer mutation (`update-drawer-list!`,
+    /// for every token-scoped drawer mutation (`drawer-update-list!`,
     /// `drawer-selection`). Mirrors `picker::session_for_token`'s own
     /// doc and shape: a mismatch, or no drawer open at all, is
     /// expected-normal (a late callback racing a drawer the user already
@@ -443,7 +443,7 @@ impl super::stack::InputStack {
     }
 
     /// [`Self::drawer_with_token`]'s ref-returning counterpart, for
-    /// `close-drawer!`, which needs a [`LayerRef`] to excise rather than a
+    /// `drawer-close!`, which needs a [`LayerRef`] to excise rather than a
     /// borrow to read.
     pub(in crate::editor) fn drawer_ref_with_token(&self, token: HostToken) -> Option<LayerRef> {
         self.drawer_with_token(token)?;

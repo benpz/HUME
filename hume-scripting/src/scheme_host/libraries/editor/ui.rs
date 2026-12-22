@@ -1,7 +1,7 @@
 //! The widgets group of `(hume editor)` that is native: prompts, popups,
-//! menus, drawers and pickers. `live-picker!` and `picker-command-source` are
-//! in `editor.scm`; `live-picker!` opens its picker through the private
-//! `%live-picker!`.
+//! menus, drawers and pickers. `picker-show-live!` and `picker-command-source` are
+//! in `editor.scm`; `picker-show-live!` opens its picker through the private
+//! `%picker-show-live!`.
 
 use hume_core::{HostToken, PopupLayout, TruncateEnd};
 use hume_scheme::{Arity, Error, Heap, Value};
@@ -16,27 +16,27 @@ use crate::scheme_host::libraries::{Arguments, Keyed, or_false};
 use crate::scheme_host::libraries::{keyword, raise};
 use crate::scheme_host::{ScriptCtx, convert, decode};
 
-const PROMPT: Keyed<3, 1> = Keyed {
+const PROMPT_SHOW: Keyed<3, 1> = Keyed {
     named: &[keyword("prefill")],
-    function: prompt,
+    function: prompt_show,
 };
 
-const SHOW_POPUP: Keyed<2, 3> = Keyed {
+const POPUP_SHOW: Keyed<2, 3> = Keyed {
     named: &[keyword("anchor"), keyword("kind"), keyword("lang")],
-    function: show_popup,
+    function: popup_show,
 };
 
-const SHOW_DRAWER_LIST: Keyed<3, 3> = Keyed {
+const DRAWER_SHOW_LIST: Keyed<3, 3> = Keyed {
     named: &[keyword("selected"), keyword("truncate"), keyword("render")],
-    function: show_drawer_list,
+    function: drawer_show_list,
 };
 
-const UPDATE_DRAWER_LIST: Keyed<3, 2> = Keyed {
+const DRAWER_UPDATE_LIST: Keyed<3, 2> = Keyed {
     named: &[keyword("selected"), keyword("render")],
-    function: update_drawer_list,
+    function: drawer_update_list,
 };
 
-const PICKER: Keyed<3, 6> = Keyed {
+const PICKER_SHOW: Keyed<3, 6> = Keyed {
     named: &[
         keyword("prompt"),
         keyword("pending"),
@@ -45,7 +45,7 @@ const PICKER: Keyed<3, 6> = Keyed {
         keyword("render"),
         keyword("on-close"),
     ],
-    function: picker,
+    function: picker_show,
 };
 
 const PICKER_SOURCE_SPAWN: Keyed<3, 3> = Keyed {
@@ -59,17 +59,17 @@ const PICKER_MOVE: Keyed<2, 1> = Keyed {
 };
 
 pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[
-    HostNative::with_parameters("prompt!", &PROMPT),
+    HostNative::with_parameters("prompt-show!", &PROMPT_SHOW),
     HostNative::new("on-next-char!", Arity::Exactly(1), on_next_char),
-    HostNative::with_parameters("show-popup!", &SHOW_POPUP),
-    HostNative::new("close-popup!", Arity::Exactly(1), close_popup),
-    HostNative::new("show-menu!", Arity::Exactly(3), show_menu),
-    HostNative::new("close-menu!", Arity::Exactly(1), close_menu),
-    HostNative::with_parameters("show-drawer-list!", &SHOW_DRAWER_LIST),
-    HostNative::new("close-drawer!", Arity::Exactly(1), close_drawer),
-    HostNative::with_parameters("update-drawer-list!", &UPDATE_DRAWER_LIST),
+    HostNative::with_parameters("popup-show!", &POPUP_SHOW),
+    HostNative::new("popup-close!", Arity::Exactly(1), popup_close),
+    HostNative::new("menu-show!", Arity::Exactly(3), menu_show),
+    HostNative::new("menu-close!", Arity::Exactly(1), menu_close),
+    HostNative::with_parameters("drawer-show-list!", &DRAWER_SHOW_LIST),
+    HostNative::new("drawer-close!", Arity::Exactly(1), drawer_close),
+    HostNative::with_parameters("drawer-update-list!", &DRAWER_UPDATE_LIST),
     HostNative::new("drawer-selection", Arity::Exactly(1), drawer_selection),
-    HostNative::with_parameters("picker!", &PICKER),
+    HostNative::with_parameters("picker-show!", &PICKER_SHOW),
     HostNative::new("picker-push!", Arity::Exactly(2), picker_push),
     HostNative::new("picker-replace!", Arity::Exactly(2), picker_replace),
     HostNative::with_parameters("picker-source-spawn!", &PICKER_SOURCE_SPAWN),
@@ -79,7 +79,7 @@ pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[
 ];
 
 pub(in crate::scheme_host) const PRIVATE: &[HostNative] = &[
-    HostNative::new("%live-picker!", Arity::Exactly(8), live_picker),
+    HostNative::new("%picker-show-live!", Arity::Exactly(8), picker_show_live),
     HostNative::new("%callable?", Arity::Exactly(2), is_callable),
 ];
 
@@ -89,8 +89,8 @@ fn token_or_absent(heap: &mut Heap, token: Option<HostToken>) -> Value {
     convert::script_value(heap, token.map_or(ScriptValue::ABSENT, ScriptValue::Token))
 }
 
-/// `(prompt! pane label on-confirm #:prefill "")`: see [`ui::prompt`].
-fn prompt(
+/// `(prompt-show! pane label on-confirm #:prefill "")`: see [`ui::prompt_show`].
+fn prompt_show(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     Arguments {
@@ -106,7 +106,7 @@ fn prompt(
     let prefill = prefill.map_or(Ok(String::new()), |value| {
         decode::string(heap, value, "#:prefill").map(std::borrow::Cow::into_owned)
     })?;
-    ui::prompt(ctx, pane, label, prefill, on_confirm).map_err(raise)?;
+    ui::prompt_show(ctx, pane, label, prefill, on_confirm).map_err(raise)?;
     Ok(Value::Unspecified)
 }
 
@@ -121,9 +121,9 @@ fn on_next_char(
     Ok(Value::Unspecified)
 }
 
-/// `(show-popup! pane text #:anchor 'cursor #:kind 'sticky #:lang #f)`: the
-/// token of the popup, or `#f` when it was dropped. See [`ui::show_popup`].
-fn show_popup(
+/// `(popup-show! pane text #:anchor 'cursor #:kind 'sticky #:lang #f)`: the
+/// token of the popup, or `#f` when it was dropped. See [`ui::popup_show`].
+fn popup_show(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     Arguments {
@@ -141,21 +141,21 @@ fn show_popup(
         decode::symbol_of(heap, value, "#:kind", &PopupKind::NAMED)
     })?;
     let lang = decode::optional_string(heap, or_false(lang), "#:lang")?;
-    let token = ui::show_popup(ctx, pane, text, kind, layout, lang).map_err(raise)?;
+    let token = ui::popup_show(ctx, pane, text, kind, layout, lang).map_err(raise)?;
     Ok(token_or_absent(heap, token))
 }
 
-/// `(close-popup! token)`: see [`ui::close_popup`].
-fn close_popup(ctx: &mut ScriptCtx<'_>, _: &mut Heap, arguments: &[Value]) -> Result<Value, Error> {
+/// `(popup-close! token)`: see [`ui::popup_close`].
+fn popup_close(ctx: &mut ScriptCtx<'_>, _: &mut Heap, arguments: &[Value]) -> Result<Value, Error> {
     let token = decode::token_or_none(arguments[0], "token")?;
-    ui::close_popup(ctx, token).map_err(raise)?;
+    ui::popup_close(ctx, token).map_err(raise)?;
     Ok(Value::Unspecified)
 }
 
-/// `(show-menu! pane items on-select)`: `items` is a list of `(display .
+/// `(menu-show! pane items on-select)`: `items` is a list of `(display .
 /// payload)` pairs. The token of the menu, or `#f` when the call was dropped
-/// as stale. See [`ui::show_menu`].
-fn show_menu(
+/// as stale. See [`ui::menu_show`].
+fn menu_show(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     arguments: &[Value],
@@ -164,21 +164,21 @@ fn show_menu(
     let on_select = decode::callback(heap, arguments[2], "on-select", 2, ctx)?;
     let pane = decode::focused_handle(ctx, pane, "pane")?;
     let items = decode::ui::display_items(heap, arguments[1], &ui::ITEMS, decode::ui::row_display)?;
-    let token = ui::show_menu(ctx, pane, items, on_select).map_err(raise)?;
+    let token = ui::menu_show(ctx, pane, items, on_select).map_err(raise)?;
     Ok(token_or_absent(heap, token))
 }
 
-/// `(close-menu! token)`: see [`ui::close_menu`].
-fn close_menu(ctx: &mut ScriptCtx<'_>, _: &mut Heap, arguments: &[Value]) -> Result<Value, Error> {
+/// `(menu-close! token)`: see [`ui::menu_close`].
+fn menu_close(ctx: &mut ScriptCtx<'_>, _: &mut Heap, arguments: &[Value]) -> Result<Value, Error> {
     let token = decode::token_or_none(arguments[0], "token")?;
-    ui::close_menu(ctx, token).map_err(raise)?;
+    ui::menu_close(ctx, token).map_err(raise)?;
     Ok(Value::Unspecified)
 }
 
-/// `(show-drawer-list! pane items on-select #:selected 0 #:truncate 'tail
+/// `(drawer-show-list! pane items on-select #:selected 0 #:truncate 'tail
 /// #:render #f)`: the token of the drawer, or `#f` when the request was
-/// dropped as stale. See [`ui::show_drawer_list`].
-fn show_drawer_list(
+/// dropped as stale. See [`ui::drawer_show_list`].
+fn drawer_show_list(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     Arguments {
@@ -199,25 +199,25 @@ fn show_drawer_list(
         decode::symbol_of(heap, value, "#:truncate", &TruncateEnd::NAMED)
     })?;
     let token =
-        ui::show_drawer_list(ctx, pane, items, on_select, selected, truncate).map_err(raise)?;
+        ui::drawer_show_list(ctx, pane, items, on_select, selected, truncate).map_err(raise)?;
     Ok(token_or_absent(heap, token))
 }
 
-/// `(close-drawer! token)`: see [`ui::close_drawer`].
-fn close_drawer(
+/// `(drawer-close! token)`: see [`ui::drawer_close`].
+fn drawer_close(
     ctx: &mut ScriptCtx<'_>,
     _: &mut Heap,
     arguments: &[Value],
 ) -> Result<Value, Error> {
     let token = decode::token_or_none(arguments[0], "token")?;
-    ui::close_drawer(ctx, token).map_err(raise)?;
+    ui::drawer_close(ctx, token).map_err(raise)?;
     Ok(Value::Unspecified)
 }
 
-/// `(update-drawer-list! token items on-select #:selected row #:render #f)`:
+/// `(drawer-update-list! token items on-select #:selected row #:render #f)`:
 /// whether the update applied. With no `#:selected`, the row selected now
-/// stays selected. See [`ui::update_drawer_list`].
-fn update_drawer_list(
+/// stays selected. See [`ui::drawer_update_list`].
+fn drawer_update_list(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     Arguments {
@@ -235,7 +235,7 @@ fn update_drawer_list(
         decode::callback(heap, render, "#:render", 2, ctx)
     })?;
     let items = decode::ui::drawer_rows(heap, items, render)?;
-    let applied = ui::update_drawer_list(ctx, token, items, on_select, selected).map_err(raise)?;
+    let applied = ui::drawer_update_list(ctx, token, items, on_select, selected).map_err(raise)?;
     Ok(Value::Bool(applied))
 }
 
@@ -258,7 +258,7 @@ fn drawer_selection(
 
 /// `prompt`, `query` and `truncate` as the call supplied them, `None` for the
 /// keyword's own default, with `render` and `on_close` as given: the options
-/// `picker!` and `%live-picker!` share.
+/// `picker-show!` and `%picker-show-live!` share.
 fn common_opts(
     ctx: &ScriptCtx<'_>,
     heap: &Heap,
@@ -285,10 +285,10 @@ fn common_opts(
     Ok(common)
 }
 
-/// `(picker! pane items keymap #:prompt "" #:pending #f #:query ""
+/// `(picker-show! pane items keymap #:prompt "" #:pending #f #:query ""
 /// #:truncate 'head #:render #f #:on-close #f)`: the token of the picker, or
-/// `#f` under `.` replay. See [`ui::picker`].
-fn picker(
+/// `#f` under `.` replay. See [`ui::picker_show`].
+fn picker_show(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     Arguments {
@@ -309,14 +309,14 @@ fn picker(
         or_false(on_close),
     )?;
     let opts = PickerOpts { common, pending };
-    let token = ui::picker(ctx, pane, items, keymap, opts).map_err(raise)?;
+    let token = ui::picker_show(ctx, pane, items, keymap, opts).map_err(raise)?;
     Ok(token_or_absent(heap, token))
 }
 
-/// `(%live-picker! pane keymap prompt query on-query-change truncate render
-/// on-close)`: what `live-picker!` opens its picker through, with every
-/// keyword's value given. See [`ui::live_picker`].
-fn live_picker(
+/// `(%picker-show-live! pane keymap prompt query on-query-change truncate render
+/// on-close)`: what `picker-show-live!` opens its picker through, with every
+/// keyword's value given. See [`ui::picker_show_live`].
+fn picker_show_live(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     arguments: &[Value],
@@ -335,7 +335,7 @@ fn live_picker(
         common,
         on_query_change,
     };
-    let token = ui::live_picker(ctx, pane, keymap, opts).map_err(raise)?;
+    let token = ui::picker_show_live(ctx, pane, keymap, opts).map_err(raise)?;
     Ok(token_or_absent(heap, token))
 }
 
@@ -442,7 +442,7 @@ fn picker_move(
 }
 
 /// `(%callable? value count)`: whether `value` is a procedure that takes
-/// `count` arguments, which `live-picker!` and `picker-command-source` check
+/// `count` arguments, which `picker-show-live!` and `picker-command-source` check
 /// of their procedures before they wrap them.
 fn is_callable(
     _: &mut ScriptCtx<'_>,

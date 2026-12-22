@@ -405,7 +405,7 @@ impl hume_engine::providers::ChromeProvider for HumeStatusline<'_> {
         // An open confirm overlay (disk-change reload, …) owns the whole
         // row when it's still the one driving the keyboard. `EditorState::
         // confirm()` reads `Some` only while the confirm is `top()`: a
-        // script-initiated push (a timer's `prompt!`) can otherwise land
+        // script-initiated push (a timer's `prompt-show!`) can otherwise land
         // above it without truncating it (`push_mode_layer` only truncates
         // the outgoing *mode* layer, never an overlay sitting on `Base`),
         // and rendering a buried confirm's row while the minibuffer above

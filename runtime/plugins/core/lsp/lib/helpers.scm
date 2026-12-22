@@ -28,7 +28,7 @@
 (define (lsp/refresh-drawer-list! token row-text items on-select pick-row)
   (let ((selection (drawer-selection token)))
     (and selection
-         (update-drawer-list! token (lsp/payload-rows row-text items) on-select
+         (drawer-update-list! token (lsp/payload-rows row-text items) on-select
                               #:selected (pick-row selection)))))
 
 ;; ── Trigger-char lifecycle ──────────────────────────────────────────────────

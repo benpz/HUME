@@ -1,5 +1,5 @@
-// Bottom drawer: (show-drawer-list!
-// (map (lambda (row) (cons row row)) items) on-select) / (close-drawer!), the Ctrl-d/Ctrl-u single-step input
+// Bottom drawer: (drawer-show-list!
+// (map (lambda (row) (cons row row)) items) on-select) / (drawer-close!), the Ctrl-d/Ctrl-u single-step input
 // handling in `drawer_input`, and the engine chrome band (see `hume-engine`'s
 // `pane_area_*` tests for the partition math itself).
 
@@ -24,13 +24,13 @@ fn arm_three_items(ed: &mut Editor, tmp: &Path) {
         ed,
         tmp,
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "one.rs:1" "two.rs:2" "three.rs:3"))
+             (drawer-show-list! pane (map (lambda (row) (cons row row)) (list "one.rs:1" "two.rs:2" "three.rs:3"))
                (lambda (row tok) (log! 'info (text-of row))))))"#,
     );
     type_cmd(ed, ":go");
 }
 
-// ── show-drawer-list! / close-drawer! ─────────────────────────────────────────
+// ── drawer-show-list! / drawer-close! ─────────────────────────────────────────
 
 /// Enter hands `on-select` the selected row's payload, as a picker does.
 #[test]
@@ -41,7 +41,7 @@ fn enter_passes_the_selected_rows_payload() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (show-drawer-list! pane (list (cons "one" 'first) (cons "two" 'second))
+             (drawer-show-list! pane (list (cons "one" 'first) (cons "two" 'second))
                (lambda (row tok) (log! 'info (symbol->string row))))))"#,
     );
     type_cmd(&mut ed, ":go");
@@ -61,7 +61,7 @@ fn a_bare_string_row_raises() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (show-drawer-list! pane (list "one") (lambda (row tok) (if #f #f)))))"#,
+             (drawer-show-list! pane (list "one") (lambda (row tok) (if #f #f)))))"#,
     );
     type_cmd(&mut ed, ":go");
 
@@ -76,7 +76,7 @@ fn a_bare_string_row_raises() {
 }
 
 #[test]
-fn show_drawer_list_populates_model_and_view() {
+fn drawer_show_list_populates_model_and_view() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[x]>abcdefgh\n");
     arm_three_items(&mut ed, tmp.path());
@@ -96,7 +96,7 @@ fn open_with_selected(ed: &mut Editor, tmp: &Path, rows: usize, selected: usize)
         tmp,
         &format!(
             r#"(define-typed-command! "go" "" (lambda (pane)
-                 (show-drawer-list! pane (map (lambda (row) (cons row row)) (map text-of (iota {rows})))
+                 (drawer-show-list! pane (map (lambda (row) (cons row row)) (map text-of (iota {rows})))
                    (lambda (row tok) (if #f #f)) #:selected {selected})))"#
         ),
     );
@@ -143,7 +143,7 @@ fn the_drawer_view_holds_only_its_visible_window() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "refresh" "" (lambda (pane)
-             (show-drawer-list! pane (list (cons "replaced" 0)) (lambda (row tok) (if #f #f)))))"#,
+             (drawer-show-list! pane (list (cons "replaced" 0)) (lambda (row tok) (if #f #f)))))"#,
     );
     type_cmd(&mut ed, ":refresh");
     frame(&mut ed, 40, 12);
@@ -151,7 +151,7 @@ fn the_drawer_view_holds_only_its_visible_window() {
 }
 
 #[test]
-fn show_drawer_list_opens_on_the_selected_row() {
+fn drawer_show_list_opens_on_the_selected_row() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[x]>abcdefgh\n");
     open_with_selected(&mut ed, tmp.path(), 3, 2);
@@ -164,7 +164,7 @@ fn show_drawer_list_opens_on_the_selected_row() {
 }
 
 #[test]
-fn show_drawer_list_clamps_selected_past_the_end() {
+fn drawer_show_list_clamps_selected_past_the_end() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[x]>abcdefgh\n");
     open_with_selected(&mut ed, tmp.path(), 3, 9);
@@ -194,43 +194,43 @@ fn drawer_scrolls_a_far_selected_row_into_view() {
 /// A drawer opening while a `Scrollable` popup is up must retire the popup
 /// first: `DrawerLayer::setup` runs `InputStack::clear_popups` before
 /// landing, keeping `PopupLayer`'s "never buried" invariant true. A
-/// `Drawer` is non-modal, so nothing else in `show-drawer-list!`'s own gate
+/// `Drawer` is non-modal, so nothing else in `drawer-show-list!`'s own gate
 /// (`is_settled_for`) would otherwise stop it landing directly above the
 /// popup.
 ///
-/// Calls `EditorHostImpl::show_drawer_list` directly rather than typing a
+/// Calls `EditorHostImpl::drawer_show_list` directly rather than typing a
 /// `:` command to trigger it. Entering Command mode for the keystroke
 /// itself would clear the popup via `push_mode_layer`'s own unconditional
-/// clear, before `show-drawer-list!` ever ran, masking exactly the
+/// clear, before `drawer-show-list!` ever ran, masking exactly the
 /// behavior this test exists to pin.
 #[test]
-fn show_drawer_list_over_a_live_popup_clears_it() {
+fn drawer_show_list_over_a_live_popup_clears_it() {
     use crate::editor::host_impl::EditorHostImpl;
     use hume_scripting::host::{PopupKind, UiWrites};
 
     let mut ed = editor_from("-[x]>abcdefgh\n");
     let pane = focused_pane(&ed);
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
-    host.show_popup(
+    host.popup_show(
         hume_scripting::host::FocusedHandle::for_test(pane),
         "hi".to_string(),
         PopupKind::Scrollable,
         hume_core::PopupLayout::Cursor,
         None,
     )
-    .expect("show-popup! must succeed");
+    .expect("popup-show! must succeed");
     assert!(ed.state.input.popup().is_some(), "sanity: popup open");
 
     let pane = focused_pane(&ed);
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
-    host.show_drawer_list(
+    host.drawer_show_list(
         hume_scripting::host::FocusedHandle::for_test(pane),
         drawer_items(&["one"]),
         hume_scripting::Callback::for_test(hume_scripting::ScriptValue::Bool(false)),
         0,
         hume_core::TruncateEnd::Tail,
     )
-    .expect("show-drawer-list! must succeed");
+    .expect("drawer-show-list! must succeed");
 
     assert!(ed.state.input.drawer().is_some(), "the drawer opened");
     assert!(
@@ -239,13 +239,13 @@ fn show_drawer_list_over_a_live_popup_clears_it() {
     );
 }
 
-/// Same async-staleness rule as `show_drawer_list_from_insert_…` below,
+/// Same async-staleness rule as `drawer_show_list_from_insert_…` below,
 /// triggered the other way: the mode layer is still `Base`, but a picker
 /// landed on top of it while the references response was in flight.
-/// `show-drawer-list!` must not bury a picker under a drawer it never asked
+/// `drawer-show-list!` must not bury a picker under a drawer it never asked
 /// for. It drops silently, same as the mode-changed case.
 #[test]
-fn show_drawer_list_drops_silently_when_a_picker_is_open() {
+fn drawer_show_list_drops_silently_when_a_picker_is_open() {
     use crate::editor::host_impl::EditorHostImpl;
     use hume_core::Severity;
 
@@ -261,7 +261,7 @@ fn show_drawer_list_drops_silently_when_a_picker_is_open() {
 
     let pane = focused_pane(&ed);
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
-    let result = host.show_drawer_list(
+    let result = host.drawer_show_list(
         hume_scripting::host::FocusedHandle::for_test(pane),
         drawer_items(&["a"]),
         hume_scripting::Callback::for_test(hume_scripting::ScriptValue::Bool(false)),
@@ -327,7 +327,7 @@ fn insert_above_an_open_drawer_then_esc_leaves_the_drawer_fully_functional() {
     );
 }
 
-/// `show-drawer-list!` from Insert never errors (it would abort the whole
+/// `drawer-show-list!` from Insert never errors (it would abort the whole
 /// `run_call_batch` a real async callback is batched into) but is not a
 /// silent no-op either: same as the menu's own rule, checked the other
 /// way: the mode layer itself has moved, rather than the stack above it.
@@ -336,7 +336,7 @@ fn insert_above_an_open_drawer_then_esc_leaves_the_drawer_fully_functional() {
 /// Normal) or a plugin calling it from a mode that was never going to
 /// accept it.
 #[test]
-fn show_drawer_list_from_insert_warns_instead_of_opening() {
+fn drawer_show_list_from_insert_warns_instead_of_opening() {
     use crate::editor::host_impl::EditorHostImpl;
     use hume_core::Severity;
 
@@ -353,7 +353,7 @@ fn show_drawer_list_from_insert_warns_instead_of_opening() {
 
     let pane = focused_pane(&ed);
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
-    let result = host.show_drawer_list(
+    let result = host.drawer_show_list(
         hume_scripting::host::FocusedHandle::for_test(pane),
         drawer_items(&["a"]),
         hume_scripting::Callback::for_test(hume_scripting::ScriptValue::Bool(false)),
@@ -428,7 +428,7 @@ fn clamp_drawer_scroll_to_terminal_caps_scroll_when_the_list_shrinks() {
 }
 
 #[test]
-fn close_drawer_calls_the_callback_once_with_false_and_the_drawers_token() {
+fn drawer_close_calls_the_callback_once_with_false_and_the_drawers_token() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[x]>abcdefgh\n");
     run(&mut ed, tmp.path(), super::menu::OWN_TOKEN_PROBE);
@@ -436,8 +436,8 @@ fn close_drawer_calls_the_callback_once_with_false_and_the_drawers_token() {
         &mut ed,
         tmp.path(),
         r##"(define-typed-command! "open-and-close" "" (lambda (pane)
-             (set! *tok* (show-drawer-list! pane (list (cons "a" "a") (cons "b" "b")) probe))
-             (close-drawer! *tok*)))"##,
+             (set! *tok* (drawer-show-list! pane (list (cons "a" "a") (cons "b" "b")) probe))
+             (drawer-close! *tok*)))"##,
     );
     type_cmd(&mut ed, ":open-and-close");
     ed.settle();
@@ -450,10 +450,10 @@ fn close_drawer_calls_the_callback_once_with_false_and_the_drawers_token() {
 /// A token that doesn't name the open drawer must leave it completely
 /// untouched. That is the mechanism that stops a diagnostics refresh from reaching
 /// a references drawer that has since replaced it (or vice versa): each
-/// plugin only ever calls with the token *its own* `show-drawer-list!`
+/// plugin only ever calls with the token *its own* `drawer-show-list!`
 /// returned, and Rust checks it before acting.
 #[test]
-fn close_drawer_with_a_mismatched_token_leaves_it_open() {
+fn drawer_close_with_a_mismatched_token_leaves_it_open() {
     use crate::editor::host_impl::EditorHostImpl;
 
     let mut ed = editor_from("-[x]>abcdefgh\n");
@@ -461,7 +461,7 @@ fn close_drawer_with_a_mismatched_token_leaves_it_open() {
 
     let _pane = focused_pane(&ed);
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
-    host.close_drawer(hume_core::HostToken::mint()).unwrap();
+    host.drawer_close(hume_core::HostToken::mint()).unwrap();
 
     assert!(
         ed.state.input.drawer().is_some(),
@@ -473,10 +473,10 @@ fn close_drawer_with_a_mismatched_token_leaves_it_open() {
     );
 }
 
-/// Same mismatch guard for `update-drawer-list!`: must report `#f` and
+/// Same mismatch guard for `drawer-update-list!`: must report `#f` and
 /// leave the open drawer's rows/callback/selection untouched.
 #[test]
-fn update_drawer_list_with_a_mismatched_token_is_a_noop_false() {
+fn drawer_update_list_with_a_mismatched_token_is_a_noop_false() {
     use crate::editor::host_impl::EditorHostImpl;
 
     let mut ed = editor_from("-[x]>abcdefgh\n");
@@ -485,7 +485,7 @@ fn update_drawer_list_with_a_mismatched_token_is_a_noop_false() {
     let _pane = focused_pane(&ed);
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
     let applied = host
-        .update_drawer_list(
+        .drawer_update_list(
             hume_core::HostToken::mint(),
             drawer_items(&["x"]),
             hume_scripting::Callback::for_test(hume_scripting::ScriptValue::Bool(false)),
@@ -526,7 +526,7 @@ fn drawer_selection_with_a_mismatched_token_reports_none() {
     );
 }
 
-/// `close-drawer!` while the drawer is buried under `Insert` (browsing while
+/// `drawer-close!` while the drawer is buried under `Insert` (browsing while
 /// editing, `insert_above_an_open_drawer_…` above) is the drawer's *normal*
 /// state, not a "wrong widget is active" mistake. It must close the
 /// drawer wherever it sits on the stack, same as every Rust-internal
@@ -536,14 +536,14 @@ fn drawer_selection_with_a_mismatched_token_reports_none() {
 /// with it too (same "closing a buried widget takes everything above it"
 /// contract `lsp_stop_one` already accepts for a `Completion` a picker has
 /// landed on), but unlike that case, an `Insert` session above a drawer is
-/// browsing it by coincidence, not depending on it, so `close-drawer!` must
+/// browsing it by coincidence, not depending on it, so `drawer-close!` must
 /// excise the drawer and leave the session running rather than take it down
 /// as collateral.
 ///
 /// Truncating at the drawer's own ref would sweep the `Insert` layer, and the
 /// second keystroke would be lost.
 #[test]
-fn close_drawer_closes_a_drawer_buried_under_insert_leaving_insert_intact() {
+fn drawer_close_closes_a_drawer_buried_under_insert_leaving_insert_intact() {
     use crate::editor::host_impl::EditorHostImpl;
 
     let tmp = tempfile::tempdir().unwrap();
@@ -561,7 +561,7 @@ fn close_drawer_closes_a_drawer_buried_under_insert_leaving_insert_intact() {
 
     let _pane = focused_pane(&ed);
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
-    host.close_drawer(token).unwrap();
+    host.drawer_close(token).unwrap();
 
     assert!(ed.state.input.drawer().is_none(), "the drawer must be gone");
     assert_eq!(
@@ -578,17 +578,17 @@ fn close_drawer_closes_a_drawer_buried_under_insert_leaving_insert_intact() {
     assert_eq!(
         ed.doc().text().to_string(),
         "XYxabcdefgh\n",
-        "both keystrokes typed before and after close-drawer! must have committed"
+        "both keystrokes typed before and after drawer-close! must have committed"
     );
 }
 
 /// A code-action menu opened above an open references drawer (explicitly
 /// supported: `DrawerLayer::is_modal` returning `false` is exactly what
 /// lets a menu open while the user browses one) is unrelated to, not
-/// dependent on, the drawer beneath it, so `close-drawer!` must excise the
+/// dependent on, the drawer beneath it, so `drawer-close!` must excise the
 /// drawer and leave the menu open and unfired.
 #[test]
-fn close_drawer_leaves_a_menu_open_when_one_sits_above_it() {
+fn drawer_close_leaves_a_menu_open_when_one_sits_above_it() {
     use crate::editor::host_impl::EditorHostImpl;
 
     let tmp = tempfile::tempdir().unwrap();
@@ -597,9 +597,9 @@ fn close_drawer_leaves_a_menu_open_when_one_sits_above_it() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "go-drawer" "" (lambda (pane)
-             (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "one.rs:1")) (lambda (row tok) (if #f #f)))))
+             (drawer-show-list! pane (map (lambda (row) (cons row row)) (list "one.rs:1")) (lambda (row tok) (if #f #f)))))
            (define-typed-command! "go-menu" "" (lambda (pane)
-             (show-menu! pane (list (cons "Extract function" 'extract)) (lambda (choice token) (log! 'info (text-of choice))))))"#,
+             (menu-show! pane (list (cons "Extract function" 'extract)) (lambda (choice token) (log! 'info (text-of choice))))))"#,
     );
     type_cmd(&mut ed, ":go-drawer");
     let token = ed
@@ -616,7 +616,7 @@ fn close_drawer_leaves_a_menu_open_when_one_sits_above_it() {
 
     let _pane = focused_pane(&ed);
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
-    host.close_drawer(token).unwrap();
+    host.drawer_close(token).unwrap();
     ed.settle();
 
     assert!(ed.state.input.drawer().is_none(), "the drawer must be gone");
@@ -633,9 +633,9 @@ fn close_drawer_leaves_a_menu_open_when_one_sits_above_it() {
 
 // ── Self-replace fires #f to the outgoing callback ───────────────────────────
 
-/// A second `show-drawer-list!` while one is open replaces it, and the
+/// A second `drawer-show-list!` while one is open replaces it, and the
 /// outgoing drawer owner must learn its drawer is gone via `#f` (the same
-/// shape as `show-menu!`'s own self-replace). The `:diagnostics` drawer
+/// shape as `menu-show!`'s own self-replace). The `:diagnostics` drawer
 /// refresh relies on this to drop its open-tracking instead of refreshing a
 /// dead drawer over someone else's list.
 #[test]
@@ -646,9 +646,9 @@ fn replace_fires_false_to_the_outgoing_callback() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "a" "b")) (lambda (row tok) (log! 'info (text-of row))))))
+             (drawer-show-list! pane (map (lambda (row) (cons row row)) (list "a" "b")) (lambda (row tok) (log! 'info (text-of row))))))
            (define-typed-command! "other" "" (lambda (pane)
-             (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "c")) (lambda (row tok) (log! 'info "second")))))"#,
+             (drawer-show-list! pane (map (lambda (row) (cons row row)) (list "c")) (lambda (row tok) (log! 'info "second")))))"#,
     );
     // No settle between the two opens: back-to-back shows are the normal
     // self-replace path (see the `Arc` test above). (The second command is
@@ -679,9 +679,9 @@ const TOKEN_PROBE: &str = r#"(define *tok* #f)
   (log! 'info (string-append (text-of row) ":" (text-of (equal? token *tok*))
                              ":" (text-of (equal? token *other*)))))
 (define-typed-command! "go" "" (lambda (pane)
-  (set! *tok* (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "a" "b")) probe))))
+  (set! *tok* (drawer-show-list! pane (map (lambda (row) (cons row row)) (list "a" "b")) probe))))
 (define-typed-command! "other" "" (lambda (pane)
-  (set! *other* (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "c")) probe))))"#;
+  (set! *other* (drawer-show-list! pane (map (lambda (row) (cons row row)) (list "c")) probe))))"#;
 
 #[test]
 fn enter_passes_the_drawers_token() {
@@ -721,7 +721,7 @@ fn replace_passes_the_outgoing_drawers_token() {
     assert_eq!(ed.state.status_msg.text().unwrap().to_owned(), "#f:#t:#f");
 }
 
-// ── update-drawer-list! / drawer-selection ───────────────────────────────────
+// ── drawer-update-list! / drawer-selection ───────────────────────────────────
 
 /// The row an update leaves selected in a drawer opened on row 2 of three:
 /// `update` is the Scheme call's arguments after the token.
@@ -735,8 +735,8 @@ fn selected_after_update(update: &str) -> String {
             r#"(define (rows . names) (map (lambda (name) (cons name name)) names))
                (define (ignore row tok) (if #f #f))
                (define-typed-command! "go" "" (lambda (pane)
-                 (let ((tok (show-drawer-list! pane (rows "a" "b" "c") ignore #:selected 2)))
-                   (update-drawer-list! tok {update})
+                 (let ((tok (drawer-show-list! pane (rows "a" "b" "c") ignore #:selected 2)))
+                   (drawer-update-list! tok {update})
                    (log! 'info (number->string (cdr (drawer-selection tok)))))))"#
         ),
     );
@@ -746,7 +746,7 @@ fn selected_after_update(update: &str) -> String {
 }
 
 #[test]
-fn update_drawer_list_keeps_the_selected_row_unless_told_one() {
+fn drawer_update_list_keeps_the_selected_row_unless_told_one() {
     assert_eq!(
         selected_after_update(r#"(rows "w" "x" "y" "z") ignore"#),
         "2"
@@ -762,7 +762,7 @@ fn update_drawer_list_keeps_the_selected_row_unless_told_one() {
     );
 }
 
-/// `update-drawer-list!` replaces rows + callback in place (no reset to row
+/// `drawer-update-list!` replaces rows + callback in place (no reset to row
 /// 0, no `#f` to the outgoing callback: it is a refresh, not a replace),
 /// clamps an out-of-range selection, and reports whether it applied.
 #[test]
@@ -774,15 +774,15 @@ fn update_replaces_rows_callback_and_selection_in_place() {
         tmp.path(),
         r#"(define *tok* #f)
            (define-typed-command! "go" "" (lambda (pane)
-             (set! *tok* (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "a" "b" "c")) (lambda (row tok) (log! 'info "old"))))))
+             (set! *tok* (drawer-show-list! pane (map (lambda (row) (cons row row)) (list "a" "b" "c")) (lambda (row tok) (log! 'info "old"))))))
            (define-typed-command! "sel" "" (lambda ()
              (let ([selection (drawer-selection *tok*)])
                (log! 'info (string-append (car selection) " " (text-of (cdr selection)))))))
            (define-typed-command! "upd" "" (lambda ()
-             (log! 'info (text-of (update-drawer-list! *tok* (map (lambda (row) (cons row row)) (list "x" "y"))
+             (log! 'info (text-of (drawer-update-list! *tok* (map (lambda (row) (cons row row)) (list "x" "y"))
                (lambda (row tok) (log! 'info (text-of row))) #:selected 1)))))
            (define-typed-command! "upd-big" "" (lambda ()
-             (log! 'info (text-of (update-drawer-list! *tok* (map (lambda (row) (cons row row)) (list "x" "y"))
+             (log! 'info (text-of (drawer-update-list! *tok* (map (lambda (row) (cons row row)) (list "x" "y"))
                (lambda (row tok) (log! 'info (text-of row))) #:selected 99)))))"#,
     );
     type_cmd(&mut ed, ":go");
@@ -844,7 +844,7 @@ fn update_and_selection_with_none_open_report_false() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "upd" "" (lambda ()
-             (log! 'info (text-of (update-drawer-list! 0 (map (lambda (row) (cons row row)) (list "x"))
+             (log! 'info (text-of (drawer-update-list! 0 (map (lambda (row) (cons row row)) (list "x"))
                (lambda (row tok) (if #f #f)) #:selected 0)))))
            (define-typed-command! "sel" "" (lambda ()
              (log! 'info (text-of (drawer-selection 0)))))"#,
@@ -870,7 +870,7 @@ fn show_with_empty_items_raises_and_opens_nothing() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (show-drawer-list! pane (map (lambda (row) (cons row row)) (list)) (lambda (row tok) (if #f #f)))))"#,
+             (drawer-show-list! pane (map (lambda (row) (cons row row)) (list)) (lambda (row tok) (if #f #f)))))"#,
     );
     type_cmd(&mut ed, ":go");
     ed.settle();
@@ -892,7 +892,7 @@ fn show_with_an_unknown_truncate_end_raises_and_opens_nothing() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (show-drawer-list! pane (list (cons "a" 'a)) (lambda (row tok) (if #f #f))
+             (drawer-show-list! pane (list (cons "a" 'a)) (lambda (row tok) (if #f #f))
                                 #:truncate 'middle)))"#,
     );
     type_cmd(&mut ed, ":go");
@@ -911,9 +911,9 @@ fn update_with_empty_items_raises_and_keeps_the_rows() {
         tmp.path(),
         r#"(define *tok* #f)
            (define-typed-command! "go" "" (lambda (pane)
-             (set! *tok* (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "a" "b")) (lambda (row tok) (if #f #f))))))
+             (set! *tok* (drawer-show-list! pane (map (lambda (row) (cons row row)) (list "a" "b")) (lambda (row tok) (if #f #f))))))
            (define-typed-command! "upd" "" (lambda ()
-             (update-drawer-list! *tok* (map (lambda (row) (cons row row)) (list)) (lambda (row tok) (if #f #f)) #:selected 0)))"#,
+             (drawer-update-list! *tok* (map (lambda (row) (cons row row)) (list)) (lambda (row tok) (if #f #f)) #:selected 0)))"#,
     );
     type_cmd(&mut ed, ":go");
     ed.settle();
@@ -970,7 +970,7 @@ fn invalid_spans_on_eager_rows_raise_and_open_nothing() {
             tmp.path(),
             &format!(
                 r#"(define-typed-command! "go" "" (lambda (pane)
-                     (show-drawer-list! pane (list (cons (hashmap (make-default-comparator) 'text "abc" 'spans {spans}) 'a))
+                     (drawer-show-list! pane (list (cons (hashmap (make-default-comparator) 'text "abc" 'spans {spans}) 'a))
                        (lambda (row tok) (if #f #f)))))"#
             ),
         );
@@ -981,7 +981,7 @@ fn invalid_spans_on_eager_rows_raise_and_open_nothing() {
         assert!(
             error_log(&ed)
                 .iter()
-                .any(|e| e.contains("(show-drawer-list! ") && e.contains(needle)),
+                .any(|e| e.contains("(drawer-show-list! ") && e.contains(needle)),
             "{needle}: errors: {:?}",
             error_log(&ed)
         );
@@ -998,7 +998,7 @@ fn an_invalid_span_error_names_its_row_and_interns_none_of_its_scopes() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (show-drawer-list! pane
+             (drawer-show-list! pane
                (list (cons "fine" 'a)
                      (cons (hashmap (make-default-comparator) 'text "abc"
                                  'spans (list (hashmap (make-default-comparator) 'start-char 0 'end-char 9 'scope "zz.rejected")))
@@ -1028,9 +1028,9 @@ fn invalid_spans_on_update_raise_and_keep_the_rows() {
         tmp.path(),
         r#"(define *tok* #f)
            (define-typed-command! "go" "" (lambda (pane)
-             (set! *tok* (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "a" "b")) (lambda (row tok) (if #f #f))))))
+             (set! *tok* (drawer-show-list! pane (map (lambda (row) (cons row row)) (list "a" "b")) (lambda (row tok) (if #f #f))))))
            (define-typed-command! "upd" "" (lambda ()
-             (update-drawer-list! *tok*
+             (drawer-update-list! *tok*
                (list (cons (hashmap (make-default-comparator) 'text "x" 'spans (list (hashmap (make-default-comparator) 'start-char 0 'end-char 9 'scope "keyword"))) 'x))
                (lambda (row tok) (if #f #f)) #:selected 0)))"#,
     );
@@ -1043,7 +1043,7 @@ fn invalid_spans_on_update_raise_and_keep_the_rows() {
     assert!(
         error_log(&ed)
             .iter()
-            .any(|e| e.contains("(update-drawer-list! ") && e.contains("char length 1")),
+            .any(|e| e.contains("(drawer-update-list! ") && e.contains("char length 1")),
         "errors: {:?}",
         error_log(&ed)
     );
@@ -1066,7 +1066,7 @@ fn a_span_takes_the_new_themes_style_after_a_theme_change() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (show-drawer-list! pane
+             (drawer-show-list! pane
                (list (cons "first" 'a)
                      (cons (hashmap (make-default-comparator) 'text "a§b" 'spans (list (hashmap (make-default-comparator) 'start-char 1 'end-char 2 'scope "string"))) 'b))
                (lambda (row tok) (if #f #f)))))"#,
@@ -1298,7 +1298,7 @@ fn long_list_auto_scrolls_to_keep_selection_visible() {
         tmp.path(),
         &format!(
             r#"(define-typed-command! "go" "" (lambda (pane)
-                 (show-drawer-list! pane (map (lambda (row) (cons row row)) (list {items_scm}))
+                 (drawer-show-list! pane (map (lambda (row) (cons row row)) (list {items_scm}))
                    (lambda (row tok) (log! 'info (text-of row))))))"#
         ),
     );
@@ -1348,7 +1348,7 @@ fn arm_twenty_items_in_a_short_terminal(ed: &mut Editor, tmp: &Path) {
         tmp,
         &format!(
             r#"(define-typed-command! "go" "" (lambda (pane)
-                 (show-drawer-list! pane (map (lambda (row) (cons row row)) (list {items_scm}))
+                 (drawer-show-list! pane (map (lambda (row) (cons row row)) (list {items_scm}))
                    (lambda (row tok) (log! 'info (text-of row))))))"#
         ),
     );
@@ -1504,7 +1504,7 @@ fn enter_jump_lands_via_goto_location_and_drawer_stays_open() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "line 3"))
+             (drawer-show-list! pane (map (lambda (row) (cons row row)) (list "line 3"))
                (lambda (row tok) (goto-location! pane (hashmap (make-default-comparator) 'target pane 'char-offset 9))))))"#,
     );
     type_cmd(&mut ed, ":go");
@@ -1546,7 +1546,7 @@ fn render_two_row_drawer(popup_border: bool) -> String {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "src/a.rs:1: unused import" "src/b.rs:9: TODO"))
+             (drawer-show-list! pane (map (lambda (row) (cons row row)) (list "src/a.rs:1: unused import" "src/b.rs:9: TODO"))
                (lambda (row tok) (if #f #f)))))"#,
     );
     type_cmd(&mut ed, ":go");
@@ -1582,7 +1582,7 @@ fn styled_rows_render_their_spans_over_the_row_style() {
         r#"(define long (string-append "0123456789" "0123456789" "0123456789"
                                        "0123456789" "0123456789" "0123456789"))
            (define-typed-command! "go" "" (lambda (pane)
-             (show-drawer-list! pane
+             (drawer-show-list! pane
                (list (cons (hashmap (make-default-comparator) 'text "src/a.rs:1:5"
                                  'spans (list (hashmap (make-default-comparator) 'start-char 11 'end-char 12 'scope "markup.italic")))
                            'a)

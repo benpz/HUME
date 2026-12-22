@@ -3,7 +3,7 @@
 
 named_enum! {
     /// Which end of an over-long row is dropped: the `#:truncate` symbol of
-    /// `picker!`, `live-picker!` and `show-drawer-list!`, and `string-fit`'s
+    /// `picker-show!`, `picker-show-live!` and `drawer-show-list!`, and `string-fit`'s
     /// side, decoded once at the builtin boundary. Menus and tab labels cut
     /// their tail. A path's distinguishing part (the basename) sits at the
     /// end, so cutting the head is the default and the pickers'; a row whose

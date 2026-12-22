@@ -1,5 +1,5 @@
 // Hover: `lsp/hover` composing `lsp-request!`, `lsp-capabilities`,
-// `show-popup!`, `show-drawer-list!`. Loads the
+// `popup-show!`, `drawer-show-list!`. Loads the
 // real shipped `core:lsp` plugin in place (`RealRuntimeDirs` points
 // the runtime dir at the actual on-disk runtime/ dir) so tests exercise the
 // actual code, not a hand-rolled stand-in.

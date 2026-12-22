@@ -34,7 +34,7 @@
 //!   lands the paste with the answers. A handler runs read-only in the frame
 //!   of the code that registered it; one that raises, writes or answers
 //!   anything but text or `#f` is reported and counts as `#f`.
-//! - `live-picker!` opens a picker whose query drives `#:source`, a procedure
+//! - `picker-show-live!` opens a picker whose query drives `#:source`, a procedure
 //!   of the picker's token and the query. A query change stops the source
 //!   that is running and calls it again after `#:debounce-ms`; a source that
 //!   raises leaves the picker with no rows and raises. A non-empty `#:query`

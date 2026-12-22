@@ -35,7 +35,7 @@ fn closing_a_buffer_retires_its_open_reload_confirm() {
 
 /// `enter_buffer_disk_check` retiring a mismatched confirm must leave
 /// whatever else was stacked above it completely untouched: a `Search`
-/// session landed there stands in for a `prompt!` a timer would push the
+/// session landed there stands in for a `prompt-show!` a timer would push the
 /// same way (`push_mode_layer` only truncates the outgoing *mode* layer,
 /// never an overlay sitting on `Base`); `Search` is used here because its
 /// `tear_down` has an easily observed effect (restores selections, clears
@@ -63,7 +63,7 @@ fn enter_buffer_disk_check_leaves_a_layer_stacked_above_the_confirm_untouched() 
         "setup: confirm open on A"
     );
 
-    // Lands above the confirm the same ungated way a timer's `prompt!`
+    // Lands above the confirm the same ungated way a timer's `prompt-show!`
     // would (`push_mode_layer` never gates on what's already open).
     ed.execute_keymap_command("search-forward", Count::typed(1), false);
     for ch in "world".chars() {

@@ -277,7 +277,7 @@ fn dot_repeats_a_picker_pick_from_an_insert_key_binding() {
         tmp.path(),
         r#"(define-command! "pick-word" ""
              (lambda (pane)
-               (picker! pane (list (cons "alpha" "ALPHA"))
+               (picker-show! pane (list (cons "alpha" "ALPHA"))
                  (test-picker-keys (lambda (payload)
                    (when payload (call! "delete-word-backward" pane))))))
              #:repeatable #t)
@@ -334,7 +334,7 @@ fn dot_repeat_ignores_a_foreign_edit_made_while_a_picker_is_open() {
         tmp.path(),
         r#"(define-command! "pick-word" ""
              (lambda (pane)
-               (picker! pane (list (cons "alpha" "ALPHA"))
+               (picker-show! pane (list (cons "alpha" "ALPHA"))
                  (test-picker-keys (lambda (payload)
                    (when payload (call! "delete-word-backward" pane))))))
              #:repeatable #t)
@@ -394,7 +394,7 @@ fn dot_repeat_keeps_a_pick_when_a_foreign_edit_follows_the_bindings_own_edit() {
         r#"(define-command! "edit-then-pick" ""
              (lambda (pane)
                (insert-key! pane "x")
-               (picker! pane (list (cons "alpha" "ALPHA"))
+               (picker-show! pane (list (cons "alpha" "ALPHA"))
                  (test-picker-keys (lambda (payload)
                    (when payload (call! "delete-word-backward" pane))))))
              #:repeatable #t)
@@ -458,7 +458,7 @@ fn dot_repeat_replays_a_dismissed_pick_as_a_dismissal() {
         tmp.path(),
         r#"(define-command! "pick-word" ""
              (lambda (pane)
-               (picker! pane (list (cons "alpha" "ALPHA"))
+               (picker-show! pane (list (cons "alpha" "ALPHA"))
                  (test-picker-keys (lambda (payload)
                    (when payload (call! "delete-word-backward" pane))))))
              #:repeatable #t)

@@ -181,7 +181,7 @@ fn handle_command_event(ed: &mut Editor, r: LayerRef, event: MiniBufferEvent) {
             // Truncate before executing: the body below runs with the mode
             // layer already back at `Base`, so a `:cmd` that enters Insert
             // stays in Insert instead of being stomped back to Normal, and a
-            // body calling `(prompt! …)` pushes `Prompt` on a clean stack
+            // body calling `(prompt-show! …)` pushes `Prompt` on a clean stack
             // with no special case needed.
             ed.state.truncate_layers(&ed.view, r);
             let _ = execute_command_line(ed, &raw);

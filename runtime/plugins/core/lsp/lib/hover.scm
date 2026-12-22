@@ -27,10 +27,10 @@
 (define lsp/*hover-popup* #f)
 
 (define (lsp/show-hover pane text lang)
-  (set! lsp/*hover-popup* (show-popup! pane text #:kind 'scrollable #:lang lang #:anchor 'fit)))
+  (set! lsp/*hover-popup* (popup-show! pane text #:kind 'scrollable #:lang lang #:anchor 'fit)))
 
 (define (lsp/close-hover!)
-  (close-popup! lsp/*hover-popup*)
+  (popup-close! lsp/*hover-popup*)
   (set! lsp/*hover-popup* #f))
 
 ;; ── Command ─────────────────────────────────────────────────────────────────

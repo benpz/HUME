@@ -43,7 +43,7 @@ fn dot_repeats_a_commands_picker_selection() {
     let mut ed = record_pk(
         tmp.path(),
         &format!(
-            r#"(picker! pane (list (cons "a" "A") (cons "b" "B")) (test-picker-keys {PK_SELECT}))"#
+            r#"(picker-show! pane (list (cons "a" "A") (cons "b" "B")) (test-picker-keys {PK_SELECT}))"#
         ),
         &[key_down(), key_enter()],
     );
@@ -73,8 +73,8 @@ fn dot_repeats_a_rendered_pickers_pick_by_its_original_display() {
         tmp.path(),
         &format!(
             r#"(define-command! "pk" "" (lambda (pane)
-                 (picker! pane (list (cons "a" "A") (cons "b" "B")) (test-picker-keys {PK_SELECT})
-                          #:render (lambda (rows budget query) (map (lambda (row) "shown") rows))))
+                 (picker-show! pane (list (cons "a" "A") (cons "b" "B")) (test-picker-keys {PK_SELECT})
+                               #:render (lambda (rows budget query) (map (lambda (row) "shown") rows))))
                  #:repeatable #t)"#
         ),
     );
@@ -113,7 +113,7 @@ fn dot_repeats_a_commands_picker_through_the_closing_binding() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = record_pk(
         tmp.path(),
-        r#"(picker! pane (list (cons "a" "A"))
+        r#"(picker-show! pane (list (cons "a" "A"))
              (hashmap (make-default-comparator) "enter" (lambda (p token) (picker-close! token) (call! "replace" pane #\e))
                    "ctrl-t" (lambda (p token)
                      (picker-close! token)
@@ -134,7 +134,7 @@ fn dot_repeats_the_closing_binding_before_its_close() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = record_pk(
         tmp.path(),
-        r#"(picker! pane (list (cons "a" "A"))
+        r#"(picker-show! pane (list (cons "a" "A"))
              (hashmap (make-default-comparator) "enter" (lambda (p token)
                      (call! "replace" pane #\x)
                      (picker-close! token)
@@ -154,7 +154,7 @@ fn dot_repeats_a_commands_dismissed_picker() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = record_pk(
         tmp.path(),
-        r#"(picker! pane (list (cons "a" "A"))
+        r#"(picker-show! pane (list (cons "a" "A"))
              (test-picker-keys (lambda (p)
                (unless p (call! "replace" pane #\z) (call! "surround-add" pane #\()))))"#,
         &[key_esc()],
@@ -165,7 +165,7 @@ fn dot_repeats_a_commands_dismissed_picker() {
     assert_eq!(ed.doc().text().to_string(), "(z)ello\n(z)orld\n");
 }
 
-/// Under `.`, `picker!` answers `#f`, as `show-menu!` does: the picker the
+/// Under `.`, `picker-show!` answers `#f`, as `menu-show!` does: the picker the
 /// replayed body asks for never opens.
 #[test]
 fn a_replayed_picker_returns_false() {
@@ -173,7 +173,7 @@ fn a_replayed_picker_returns_false() {
     let mut ed = record_pk(
         tmp.path(),
         &format!(
-            r#"(log! 'warning (if (picker! pane (list (cons "a" "A")) (test-picker-keys {PK_SELECT})) "token" "no-token"))"#
+            r#"(log! 'warning (if (picker-show! pane (list (cons "a" "A")) (test-picker-keys {PK_SELECT})) "token" "no-token"))"#
         ),
         &[key_enter()],
     );
@@ -181,19 +181,19 @@ fn a_replayed_picker_returns_false() {
     ed.settle();
     assert!(
         ed.state.message_log.entries().any(|e| e.text == "no-token"),
-        "the replayed picker! must answer #f: {}",
+        "the replayed picker-show! must answer #f: {}",
         ed.state.message_log.format_for_display()
     );
 }
 
-/// The same holds for `live-picker!`.
+/// The same holds for `picker-show-live!`.
 #[test]
 fn a_replayed_live_picker_returns_false() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = record_pk(
         tmp.path(),
         &format!(
-            r#"(let ((tok (live-picker! pane (test-picker-keys {PK_SELECT}) #:source (picker-command-source (lambda (q) #f)))))
+            r#"(let ((tok (picker-show-live! pane (test-picker-keys {PK_SELECT}) #:source (picker-command-source (lambda (q) #f)))))
                  (log! 'warning (if tok "token" "no-token"))
                  (picker-push! tok (list (cons "b" "B"))))"#
         ),
@@ -203,7 +203,7 @@ fn a_replayed_live_picker_returns_false() {
     ed.settle();
     assert!(
         ed.state.message_log.entries().any(|e| e.text == "no-token"),
-        "the replayed live-picker! must answer #f: {}",
+        "the replayed picker-show-live! must answer #f: {}",
         ed.state.message_log.format_for_display()
     );
 }
@@ -215,7 +215,7 @@ fn dot_repeats_a_commands_live_picker_selection() {
     let mut ed = record_pk(
         tmp.path(),
         &format!(
-            r#"(let ((tok (live-picker! pane (test-picker-keys {PK_SELECT}) #:source (picker-command-source (lambda (q) #f)))))
+            r#"(let ((tok (picker-show-live! pane (test-picker-keys {PK_SELECT}) #:source (picker-command-source (lambda (q) #f)))))
                  (picker-push! tok (list (cons "b" "B"))))"#
         ),
         &[key_enter()],
@@ -245,7 +245,7 @@ fn dot_refuses_a_picker_where_a_read_was_recorded() {
                (set! runs (+ runs 1))
                (if (= runs 1)
                    (on-next-char! (lambda (c) (when c (call! "replace" pane c))))
-                   (picker! pane (list (cons "a" "A")) (test-picker-keys (lambda (p) (+ 1 0))))))
+                   (picker-show! pane (list (cons "a" "A")) (test-picker-keys (lambda (p) (+ 1 0))))))
              #:repeatable #t)"#,
     );
     ed.execute_keymap_command("br", Count::typed(1), false);
@@ -267,12 +267,13 @@ fn dot_refuses_a_picker_where_a_read_was_recorded() {
     );
 }
 
-/// A reload keeps a change holding a `picker!` pick: `.` finds the picked
+/// A reload keeps a change holding a `picker-show!` pick: `.` finds the picked
 /// label among the items the reloaded command builds.
 #[test]
 fn reload_keeps_a_label_pick() {
     let tmp = tempfile::tempdir().unwrap();
-    let body = format!(r#"(picker! pane (list (cons "a" "A")) (test-picker-keys {PK_SELECT}))"#);
+    let body =
+        format!(r#"(picker-show! pane (list (cons "a" "A")) (test-picker-keys {PK_SELECT}))"#);
     let mut ed = record_pk(tmp.path(), &body, &[key_enter()]);
     assert_eq!(ed.doc().text().to_string(), "(A)ello\nworld\n");
     ed.reset_config_state();
@@ -286,13 +287,13 @@ fn reload_keeps_a_label_pick() {
     assert_eq!(ed.doc().text().to_string(), "(A)ello\n(A)orld\n");
 }
 
-/// A `live-picker!` pick is replayed from its payload, which a reload
+/// A `picker-show-live!` pick is replayed from its payload, which a reload
 /// forgets: `.` then refuses rather than guess.
 #[test]
 fn reload_forgets_a_live_picks_payload() {
     let tmp = tempfile::tempdir().unwrap();
     let body = format!(
-        r#"(let ((tok (live-picker! pane (test-picker-keys {PK_SELECT}) #:source (picker-command-source (lambda (q) #f)))))
+        r#"(let ((tok (picker-show-live! pane (test-picker-keys {PK_SELECT}) #:source (picker-command-source (lambda (q) #f)))))
              (picker-push! tok (list (cons "b" "B"))))"#
     );
     let mut ed = record_pk(tmp.path(), &body, &[key_enter()]);
@@ -313,7 +314,7 @@ fn reload_forgets_a_live_picks_payload() {
     );
 }
 
-/// A `picker!` that gets its items after it opens is replayed from the
+/// A `picker-show!` that gets its items after it opens is replayed from the
 /// payload its pick got: the re-run picker holds none of them yet when `.`
 /// answers it.
 #[test]
@@ -322,7 +323,7 @@ fn dot_repeats_a_pick_from_items_pushed_after_the_picker_opened() {
     let mut ed = record_pk(
         tmp.path(),
         &format!(
-            r#"(let ((tok (picker! pane '() (test-picker-keys {PK_SELECT}))))
+            r#"(let ((tok (picker-show! pane '() (test-picker-keys {PK_SELECT}))))
                  (picker-push! tok (list (cons "b" "B"))))"#
         ),
         &[key_enter()],
@@ -337,7 +338,7 @@ fn dot_repeats_a_pick_from_items_pushed_after_the_picker_opened() {
     assert_eq!(ed.doc().text().to_string(), "(B)ello\n(B)orld\n");
 }
 
-/// A re-run `picker!` with no item of the picked text: `.` refuses and
+/// A re-run `picker-show!` with no item of the picked text: `.` refuses and
 /// names the item it looked for.
 #[test]
 fn dot_refuses_a_pick_whose_text_is_gone() {
@@ -345,7 +346,7 @@ fn dot_refuses_a_pick_whose_text_is_gone() {
     let mut ed = record_pk(
         tmp.path(),
         &format!(
-            r#"(picker! pane
+            r#"(picker-show! pane
                  (if (= (pane-cursor-line pane) 0) (list (cons "b" "B")) (list (cons "c" "C")))
                  (test-picker-keys {PK_SELECT}))"#
         ),
@@ -370,7 +371,7 @@ fn dot_refuses_a_pick_whose_key_is_unbound() {
     let mut ed = record_pk(
         tmp.path(),
         &format!(
-            r#"(picker! pane (list (cons "a" "A"))
+            r#"(picker-show! pane (list (cons "a" "A"))
                  (if (= (pane-cursor-line pane) 0)
                      (hashmap (make-default-comparator) "ctrl-t" (lambda (p token) (picker-close! token) ({PK_SELECT} p)))
                      (hashmap (make-default-comparator))))"#
@@ -396,7 +397,7 @@ fn dot_runs_the_rerun_commands_own_binding() {
     let mut ed = record_pk(
         tmp.path(),
         r#"(let ((line (number->string (pane-cursor-line pane))))
-             (picker! pane (list (cons "a" "A"))
+             (picker-show! pane (list (cons "a" "A"))
                (hashmap (make-default-comparator) "enter" (lambda (p token)
                  (picker-close! token)
                  (call! "replace" pane (string-ref line 0))))))"#,
@@ -416,7 +417,7 @@ fn dot_skips_bindings_that_left_the_picker_open() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = record_pk(
         tmp.path(),
-        r#"(picker! pane (list (cons "a" #\a) (cons "b" #\b) (cons "c" #\c))
+        r#"(picker-show! pane (list (cons "a" #\a) (cons "b" #\b) (cons "c" #\c))
              (hashmap (make-default-comparator) "down" (lambda (c token) (picker-move! token 1) (call! "replace" pane #\x))
                    "enter" (lambda (c token) (picker-close! token) (call! "replace" pane c))))"#,
         &[key_down(), key_down(), key_enter()],
@@ -439,7 +440,7 @@ fn dot_repeats_a_close_no_binding_made_through_on_close_alone() {
         r#"(define tok #f)
            (define-command! "pk" ""
              (lambda (pane)
-               (set! tok (picker! pane (list (cons "a" "A"))
+               (set! tok (picker-show! pane (list (cons "a" "A"))
                  (hashmap (make-default-comparator) "enter" (lambda (p token) (picker-close! token) (call! "replace" pane #\e)))
                  #:on-close (lambda () (call! "surround-add" pane #\()))))
              #:repeatable #t)
@@ -465,10 +466,10 @@ fn dot_repeats_a_chain_of_pickers() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = record_pk(
         tmp.path(),
-        r#"(picker! pane (list (cons "a" #\a) (cons "b" #\b))
+        r#"(picker-show! pane (list (cons "a" #\a) (cons "b" #\b))
              (hashmap (make-default-comparator) "enter" (lambda (first token)
                (picker-close! token)
-               (picker! pane (list (cons "paren" #\() (cons "bracket" #\[))
+               (picker-show! pane (list (cons "paren" #\() (cons "bracket" #\[))
                  (hashmap (make-default-comparator) "down" (lambda (second token) (picker-move! token 1))
                        "enter" (lambda (second token)
                          (picker-close! token)
@@ -498,7 +499,7 @@ fn a_repeatable_command_after_an_unrecorded_pickers_close_is_its_own_change() {
         tmp.path(),
         r#"(define-command! "pick-op" ""
              (lambda (pane)
-               (picker! pane (list (cons "delete" "delete"))
+               (picker-show! pane (list (cons "delete" "delete"))
                  (hashmap (make-default-comparator) "enter" (lambda (name token) (picker-close! token) (call! name pane))))))"#,
     );
     ed.execute_keymap_command("pick-op", Count::typed(1), false);
@@ -525,7 +526,7 @@ fn a_repeatable_command_from_a_binding_that_leaves_the_picker_open_is_no_change(
         tmp.path(),
         r#"(define-command! "pick-op" ""
              (lambda (pane)
-               (picker! pane (list (cons "a" "A"))
+               (picker-show! pane (list (cons "a" "A"))
                  (hashmap (make-default-comparator) "ctrl-r" (lambda (item token) (call! "replace" pane #\z))
                        "esc" (lambda (item token) (picker-close! token))))))"#,
     );
@@ -565,7 +566,7 @@ fn dot_reruns_an_insert_binding_answering_its_picker() {
         tmp.path(),
         r#"(define-command! "pick-word" ""
              (lambda (pane)
-               (picker! pane (list (cons "alpha" "ALPHA"))
+               (picker-show! pane (list (cons "alpha" "ALPHA"))
                  (test-picker-keys (lambda (payload)
                    (when payload (call! "delete-word-backward" pane))))))
              #:repeatable #t)
@@ -650,7 +651,7 @@ fn record_insert_with_unrepeatable_input(open: &str, answer: KeyEvent) -> Editor
 #[test]
 fn a_non_repeatable_insert_bindings_picker_ends_the_change() {
     let mut ed = record_insert_with_unrepeatable_input(
-        r#"(picker! pane (list (cons "w" "W"))
+        r#"(picker-show! pane (list (cons "w" "W"))
              (test-picker-keys (lambda (p) (when p (call! "delete-word-backward" pane)))))"#,
         key_enter(),
     );
@@ -760,7 +761,7 @@ fn reload_with_a_bindings_picker_open_releases_the_change() {
         &mut ed,
         tmp.path(),
         r#"(define-command! "pick" ""
-             (lambda (pane) (picker! pane (list (cons "a" "A")) (test-picker-keys (lambda (p) (+ 1 0))))))
+             (lambda (pane) (picker-show! pane (list (cons "a" "A")) (test-picker-keys (lambda (p) (+ 1 0))))))
            (bind-key! 'insert "ctrl-y" "pick")"#,
     );
     ed.feed_key(key('i'));

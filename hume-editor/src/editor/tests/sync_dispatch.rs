@@ -1411,7 +1411,7 @@ fn a_register_reaches_the_callback_of_a_prompt_its_command_opens() {
     attach_script(
         &mut ed,
         r#"(define-command! "yank-on-answer" ""
-                 (lambda (pane) (prompt! pane "x: " (lambda (text) (call! "yank" pane)))))"#,
+                 (lambda (pane) (prompt-show! pane "x: " (lambda (text) (call! "yank" pane)))))"#,
     );
     bind_z(&mut ed, "yank-on-answer");
     ed.feed_events([key('"'), key('0'), key('Z'), key_enter()]);
@@ -1446,7 +1446,7 @@ fn a_replayed_picker_binding_runs_without_the_register() {
         &mut ed,
         r#"(define-command! "delete-on-pick" ""
                  (lambda (pane)
-                   (picker! pane (list (cons "x" "X"))
+                   (picker-show! pane (list (cons "x" "X"))
                      (hashmap (make-default-comparator)
                        "enter" (lambda (p token) (picker-close! token) (call! "delete" pane)))))
                  #:repeatable #t)"#,

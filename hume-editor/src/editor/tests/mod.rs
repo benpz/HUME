@@ -828,7 +828,7 @@ pub(in crate::editor) fn plain_drawer(
 
 /// Opens a drawer with `items` through `EditorHostImpl`'s `UiHost` impl
 /// directly (bypassing Scheme), for tests exercising the host seam's own
-/// token contract. Returns the live token; panics if `show-drawer-list!` refused the
+/// token contract. Returns the live token; panics if `drawer-show-list!` refused the
 /// items or the stack read the request as stale. Neither is under test at
 /// any of this helper's callers.
 fn open_drawer_via_host(ed: &mut Editor, items: &[&str]) -> hume_core::HostToken {
@@ -836,7 +836,7 @@ fn open_drawer_via_host(ed: &mut Editor, items: &[&str]) -> hume_core::HostToken
 
     let pane = focused_pane(ed);
     EditorHostImpl::new(&mut ed.state, &mut ed.view)
-        .show_drawer_list(
+        .drawer_show_list(
             hume_scripting::host::FocusedHandle::for_test(pane),
             drawer_items(items),
             hume_scripting::Callback::for_test(hume_scripting::ScriptValue::Bool(false)),
@@ -844,7 +844,7 @@ fn open_drawer_via_host(ed: &mut Editor, items: &[&str]) -> hume_core::HostToken
             hume_core::TruncateEnd::Tail,
         )
         .unwrap()
-        .expect("show-drawer-list! must open, not read as stale")
+        .expect("drawer-show-list! must open, not read as stale")
 }
 
 /// Opens a picker over `items`, each its own payload, with `keymap` and

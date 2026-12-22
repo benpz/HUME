@@ -233,12 +233,12 @@ fn row(text: &str, scope: &str) -> String {
 }
 
 #[test]
-fn show_menu_keeps_the_open_menu_when_a_row_is_refused() {
+fn menu_show_keeps_the_open_menu_when_a_row_is_refused() {
     let tmp = tempfile::tempdir().unwrap();
     let source = format!(
         r#"(define-typed-command! "menus" "" (lambda (pane)
-             (show-menu! pane (list (cons {first} 'first)) (lambda (choice token) (log! 'info "first answered")))
-             (show-menu! pane (list (cons {kept} 'kept) (cons {new} 'new)) (lambda (choice token) (log! 'info "second answered")))))"#,
+             (menu-show! pane (list (cons {first} 'first)) (lambda (choice token) (log! 'info "first answered")))
+             (menu-show! pane (list (cons {kept} 'kept) (cons {new} 'new)) (lambda (choice token) (log! 'info "second answered")))))"#,
         first = row("first", "keyword"),
         kept = row("kept", "string"),
         new = row("new", "brand.new.menu"),
@@ -272,12 +272,12 @@ fn a_refused_menu_leaves_the_change_in_flight_recording() {
     let tmp = tempfile::tempdir().unwrap();
     let source = format!(
         r#"(define-command! "pick" "" (lambda (pane)
-             (show-menu! pane (list (cons "one" #\o))
+             (menu-show! pane (list (cons "one" #\o))
                (lambda (c token)
-                 (show-menu! (focused-pane) (list (cons "two" #\t))
+                 (menu-show! (focused-pane) (list (cons "two" #\t))
                    (lambda (c token) (when c (call! "replace" (focused-pane) c))))))
              (after! 0 (lambda ()
-               (show-menu! (focused-pane) (list (cons {new} 'new)) (lambda (c token) #t)))))
+               (menu-show! (focused-pane) (list (cons {new} 'new)) (lambda (c token) #t)))))
            #:repeatable #t)"#,
         new = row("new", "brand.new.timer"),
     );
@@ -311,7 +311,7 @@ fn a_rendered_row_naming_a_new_scope_closes_the_drawer() {
     let tmp = tempfile::tempdir().unwrap();
     let source = format!(
         r#"(define-typed-command! "drawer" "" (lambda (pane)
-             (show-drawer-list! pane (list 'kept 'new) (lambda (row tok) #t)
+             (drawer-show-list! pane (list 'kept 'new) (lambda (row tok) #t)
                #:render (lambda (rows budget)
                           (map (lambda (r) (if (eq? r 'new) {new} {kept})) rows)))))"#,
         kept = row("kept", "string"),
@@ -332,13 +332,13 @@ fn a_rendered_row_naming_a_new_scope_closes_the_drawer() {
 }
 
 #[test]
-fn show_drawer_list_refuses_a_new_scope_row() {
+fn drawer_show_list_refuses_a_new_scope_row() {
     let tmp = tempfile::tempdir().unwrap();
     let source = format!(
         r#"(define-typed-command! "drawer" "" (lambda (pane)
-             (show-drawer-list! pane (list (cons {first} 'first)) (lambda (row tok) (log! 'info "first answered")))))
+             (drawer-show-list! pane (list (cons {first} 'first)) (lambda (row tok) (log! 'info "first answered")))))
            (define-typed-command! "refused" "" (lambda (pane)
-             (show-drawer-list! pane (list (cons {kept} 'kept) (cons {new} 'new)) (lambda (row tok) #t))))"#,
+             (drawer-show-list! pane (list (cons {kept} 'kept) (cons {new} 'new)) (lambda (row tok) #t))))"#,
         first = row("first", "keyword"),
         kept = row("kept", "string"),
         new = row("new", "brand.new.drawer"),
@@ -359,14 +359,14 @@ fn show_drawer_list_refuses_a_new_scope_row() {
 }
 
 #[test]
-fn update_drawer_list_leaves_the_rows_when_refused() {
+fn drawer_update_list_leaves_the_rows_when_refused() {
     let tmp = tempfile::tempdir().unwrap();
     let source = format!(
         r#"(define token #f)
            (define-typed-command! "drawer" "" (lambda (pane)
-             (set! token (show-drawer-list! pane (list (cons {first} 'first)) (lambda (row tok) #t)))))
+             (set! token (drawer-show-list! pane (list (cons {first} 'first)) (lambda (row tok) #t)))))
            (define-typed-command! "refused" "" (lambda (pane)
-             (update-drawer-list! token (list (cons {kept} 'kept) (cons {new} 'new)) (lambda (row tok) #t) #:selected 0)))"#,
+             (drawer-update-list! token (list (cons {kept} 'kept) (cons {new} 'new)) (lambda (row tok) #t) #:selected 0)))"#,
         first = row("first", "keyword"),
         kept = row("kept", "string"),
         new = row("new", "brand.new.update"),
@@ -402,7 +402,7 @@ fn a_popup_format_with_a_new_scope_logs_and_shows_plain_text() {
         tmp.path(),
         r#"(register-text-formatter! "rust" (lambda (text parsed)
              (hashmap (make-default-comparator) 'highlights (list (hashmap (make-default-comparator) 'start-char 0 'end-char 1 'scope "brand.new.popup")))))
-           (define-typed-command! "go" "" (lambda (pane) (show-popup! pane "ab" #:lang "rust")))"#,
+           (define-typed-command! "go" "" (lambda (pane) (popup-show! pane "ab" #:lang "rust")))"#,
     );
     fill(&mut ed);
 

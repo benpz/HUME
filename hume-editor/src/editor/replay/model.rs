@@ -65,13 +65,13 @@ pub(crate) struct Pick {
 /// pick is made.
 #[derive(Debug, Clone)]
 pub(crate) enum Picked {
-    /// By its text, when every item came from the list `picker!` opened
+    /// By its text, when every item came from the list `picker-show!` opened
     /// with: the re-run builds that list again, so the payload is the one
     /// built for the new spot.
     Choice(Choice),
     /// By the payload the callback got, when items arrived after the picker
     /// opened (`#:pending`, `picker-push!`, a spawned source, a
-    /// `live-picker!`): the re-run picker holds none of them yet when `.`
+    /// `picker-show-live!`): the re-run picker holds none of them yet when `.`
     /// answers it.
     Payload(hume_scripting::ScriptValue),
     /// A `Payload` a reload forgot, since it may hold a value of the Scheme

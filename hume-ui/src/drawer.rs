@@ -1,4 +1,4 @@
-//! Bottom drawer (`show-drawer-list!`): a generic, display-only
+//! Bottom drawer (`drawer-show-list!`): a generic, display-only
 //! scrolling pick-list rendered in a chrome band above the statusline.
 //!
 //! Its position is fixed (bottom band). The write side resolves the view
@@ -16,7 +16,7 @@
 //! browse).
 //!
 //! Long-form text (e.g. hover overflow) is not a drawer use case. That's
-//! the docked popup (`show-popup! #:anchor 'bottom` or `'fit`, [`super::popup`]), a
+//! the docked popup (`popup-show! #:anchor 'bottom` or `'fit`, [`super::popup`]), a
 //! separate bottom band that keeps popup scroll/dismiss semantics instead of
 //! pick-list selection.
 

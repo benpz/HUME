@@ -251,7 +251,7 @@ fn replacing_the_session_kills_the_previous_source_child() {
         .attach_source(source, vec![0]);
 
     // A fresh `open_picker` call replaces (and, via `close_picker`, drops)
-    // whatever session was open, same as a second `picker!` from Scheme.
+    // whatever session was open, same as a second `picker-show!` from Scheme.
     open_test_picker(&mut ed, &[]);
 
     assert!(
@@ -442,7 +442,7 @@ fn filter_session_attach_source_still_appends_not_replaces() {
             .window(10)
             .collect::<Vec<_>>(),
         vec!["seeded", "fresh"],
-        "a non-live (`picker!`) session's attached source must still append \
+        "a non-live (`picker-show!`) session's attached source must still append \
          to whatever was already seeded, not replace it. `supersedes_rows` \
          is only set for a live session"
     );

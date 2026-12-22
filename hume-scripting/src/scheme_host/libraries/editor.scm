@@ -1,6 +1,6 @@
 ;;; (hume editor) declarations; see libraries/editor.rs.
 (import (scheme base) (scheme case-lambda) (scheme eval) (scheme load) (srfi 1) (srfi 128) (srfi 146 hash) (hume fs))
-(export hash debounce debounce-by call! load-plugin! paste-text! live-picker!
+(export hash debounce debounce-by call! load-plugin! paste-text! picker-show-live!
         picker-command-source)
 (begin
   (define hash
@@ -159,25 +159,25 @@
                                     #:cwd cwd #:nul nul #:ok-exit-codes ok-exit-codes))
             (picker-replace! token '())))))
 
-  (define (live-picker! pane keymap #:source source
-                        #:prompt (prompt "") #:query (query "")
-                        #:debounce-ms (debounce-ms 150)
-                        #:truncate (truncate 'head)
-                        #:render (render #f)
-                        #:on-close (on-close #f))
+  (define (picker-show-live! pane keymap #:source source
+                             #:prompt (prompt "") #:query (query "")
+                             #:debounce-ms (debounce-ms 150)
+                             #:truncate (truncate 'head)
+                             #:render (render #f)
+                             #:on-close (on-close #f))
     (unless (%callable? source 2)
-      (error "live-picker!: #:source must be a procedure of two arguments (the picker token and the query)"))
+      (error "picker-show-live!: #:source must be a procedure of two arguments (the picker token and the query)"))
     (unless (and (integer? debounce-ms) (>= debounce-ms 0))
-      (error "live-picker!: #:debounce-ms must be a non-negative integer"))
+      (error "picker-show-live!: #:debounce-ms must be a non-negative integer"))
     (let* ((requery (debounce debounce-ms
                               (lambda (token q)
                                 (guard (e (#t (picker-replace! token '()) (raise e)))
                                   (source token q)))))
-           (token (%live-picker! pane keymap prompt query
-                                 (lambda (token q)
-                                   (picker-source-stop! token)
-                                   (requery token q))
-                                 truncate render on-close)))
+           (token (%picker-show-live! pane keymap prompt query
+                                      (lambda (token q)
+                                        (picker-source-stop! token)
+                                        (requery token q))
+                                      truncate render on-close)))
       (unless (equal? query "")
         (source token query))
       token))

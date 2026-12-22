@@ -98,7 +98,7 @@ fn files_picker_in_git_repo_uses_git_index_and_opens_selection() {
 }
 
 /// End-to-end proof that `(call! "stdlib/picker-keymap" ...)` reaches a real
-/// picker through the full script round-trip (`picker!` → `%picker!` →
+/// picker through the full script round-trip (`picker-show!` →
 /// `picker_keymap` decode → `PickerSession::binding_for` → the binding's
 /// `picker-close!`). The Rust-level unit tests in `tests/picker.rs` cover
 /// the dispatch mechanism itself with a synthetic session; this proves

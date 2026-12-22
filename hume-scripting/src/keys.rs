@@ -38,7 +38,7 @@ pub(crate) fn parse_key_sequence(s: &str) -> Result<Vec<KeyEvent>, String> {
 /// A key spec (`bind-key!`'s own syntax, decoded via [`parse_key_sequence`])
 /// that must name exactly one chord, not a sequence. `ctx_name` names the
 /// argument in the error. Shared by `insert-key!` (one key, no destination
-/// for a sequence) and `picker!`/`live-picker!`'s keymap (one chord
+/// for a sequence) and `picker-show!`/`picker-show-live!`'s keymap (one chord
 /// dispatched at a time).
 pub(crate) fn single_key(spec: &str, ctx_name: &str) -> Result<KeyEvent, String> {
     let mut keys = parse_key_sequence(spec)

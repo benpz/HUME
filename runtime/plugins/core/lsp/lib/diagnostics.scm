@@ -24,7 +24,7 @@
         (log! 'info "No diagnostics")
         (let ((target (pick diags (call! "stdlib/cursor-char-offset" (pane-selections pane)))))
           (lsp/diag-jump-to! pane target)
-          (show-popup! (focused-pane) (hashmap-ref target 'message) #:kind 'scrollable)))))
+          (popup-show! (focused-pane) (hashmap-ref target 'message) #:kind 'scrollable)))))
 
 ;; ── Commands ─────────────────────────────────────────────────────────────────
 
@@ -64,7 +64,7 @@
     (let ((diags (buffer-diagnostics pane)))
       (if (null? diags)
           (log! 'info "No diagnostics")
-          (let ((token (show-drawer-list! pane (lsp/payload-rows lsp/diag-row diags)
+          (let ((token (drawer-show-list! pane (lsp/payload-rows lsp/diag-row diags)
                                           (lsp/diag-select-callback pane))))
             (when token
               (set! lsp/*diag-drawer* (lsp/diag-drawer (pane-buffer pane) token))))))))
@@ -89,7 +89,7 @@
     (when (and drawer (equal? buffer (lsp/diag-drawer-buffer drawer)))
       (let ((token (lsp/diag-drawer-token drawer)))
         (cond
-          ((null? diags) (close-drawer! token) (set! lsp/*diag-drawer* #f))
+          ((null? diags) (drawer-close! token) (set! lsp/*diag-drawer* #f))
           ((not (lsp/refresh-drawer-list! token lsp/diag-row diags (lsp/diag-select-callback buffer)
                   (lambda (selection)
                     (or (lsp/diag-best-match (car selection) diags) (cdr selection)))))

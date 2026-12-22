@@ -219,7 +219,7 @@ fn dot_repeats_a_pick_and_a_character_read_from_one_binding() {
         r#"(define-command! "read-and-pick" ""
              (lambda (pane)
                (on-next-char! (lambda (c) (when c (call! "replace" pane c))))
-               (picker! pane (list (cons "alpha" "ALPHA"))
+               (picker-show! pane (list (cons "alpha" "ALPHA"))
                  (test-picker-keys (lambda (payload)
                    (when payload (call! "delete-word-backward" pane))))))
              #:repeatable #t)
@@ -277,7 +277,7 @@ fn dot_repeats_an_edit_a_binding_makes_after_opening_a_picker() {
         tmp.path(),
         r#"(define-command! "pick-then-type" ""
              (lambda (pane)
-               (picker! pane (list (cons "alpha" "ALPHA"))
+               (picker-show! pane (list (cons "alpha" "ALPHA"))
                  (test-picker-keys (lambda (payload) (when payload (call! "replace" pane #\z)))))
                (insert-key! pane "x"))
              #:repeatable #t)
@@ -334,7 +334,7 @@ fn a_non_repeatable_insert_bindings_prompt_ends_the_change() {
         r#"(define-command! "type-then-ask" ""
              (lambda (pane)
                (insert-key! pane "x")
-               (prompt! pane "x:" (lambda (t) (+ 1 0)))))
+               (prompt-show! pane "x:" (lambda (t) (+ 1 0)))))
            (bind-key! 'insert "ctrl-x" "type-then-ask")"#,
     );
     ed.feed_key(key('i'));
@@ -366,7 +366,7 @@ fn a_non_repeatable_insert_bindings_prompt_ends_the_change() {
 #[test]
 fn dot_repeats_a_commands_menu_choice() {
     let mut ed = record_rd(
-        r#"(show-menu! pane (list (cons "one" #\o) (cons "two" #\t))
+        r#"(menu-show! pane (list (cons "one" #\o) (cons "two" #\t))
              (lambda (c token) (when c (call! "replace" pane c))))"#,
         &[key('j'), key_enter()],
     );
@@ -381,7 +381,7 @@ fn dot_repeats_a_commands_menu_choice() {
 #[test]
 fn dot_repeats_a_styled_menu_choice_by_its_text() {
     let mut ed = record_rd(
-        r#"(show-menu! pane (list (cons "one" #\o)
+        r#"(menu-show! pane (list (cons "one" #\o)
                                  (cons (hashmap (make-default-comparator) 'text "two" 'spans
                                              (list (hashmap (make-default-comparator) 'start-char 0 'end-char 1 'scope "keyword")))
                                        #\t))
@@ -395,15 +395,15 @@ fn dot_repeats_a_styled_menu_choice_by_its_text() {
     assert_eq!(ed.doc().text().to_string(), "tello\ntorld\n");
 }
 
-/// A menu its own command closed with `close-menu!` is dismissed: its
+/// A menu its own command closed with `menu-close!` is dismissed: its
 /// callback hears `#f` after the command's body, and `.` hands it `#f`
 /// again without opening a menu.
 #[test]
 fn dot_replays_a_menu_its_command_closed_as_dismissed() {
     let mut ed = record_rd(
-        r#"(let ((tok (show-menu! pane (list (cons "one" 'one))
+        r#"(let ((tok (menu-show! pane (list (cons "one" 'one))
                         (lambda (c token) (unless c (call! "replace" pane #\x))))))
-             (close-menu! tok)
+             (menu-close! tok)
              (call! "delete" pane))"#,
         &[],
     );
@@ -428,7 +428,7 @@ fn dot_replays_a_menu_its_command_closed_as_dismissed() {
 fn dot_hands_a_menu_callback_false_for_its_token() {
     let mut ed = record_rd(
         r#"(let ((tok #f))
-             (set! tok (show-menu! pane (list (cons "one" #\o) (cons "two" #\t))
+             (set! tok (menu-show! pane (list (cons "one" #\o) (cons "two" #\t))
                (lambda (c token)
                  (log! 'warning (cond ((not token) "no token")
                                       ((equal? token tok) "own token")
@@ -453,7 +453,7 @@ fn dot_replays_an_unanswered_input_as_nothing() {
     const RD: &str = r#"(define-command! "rd" ""
          (lambda (pane)
            (call! "delete" pane)
-           (show-menu! pane (list (cons "one" 'one))
+           (menu-show! pane (list (cons "one" 'one))
              (lambda (c token) (call! "replace" pane #\x))))
          #:repeatable #t)"#;
     let tmp = tempfile::tempdir().unwrap();
@@ -494,7 +494,7 @@ fn a_drawer_pick_is_no_part_of_the_commands_change() {
         r#"(define-command! "dr" ""
              (lambda (pane)
                (call! "replace" pane #\x)
-               (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "a" "b"))
+               (drawer-show-list! pane (map (lambda (row) (cons row row)) (list "a" "b"))
                  (lambda (row tok) (when row (call! "delete" pane)))))
              #:repeatable #t)"#,
     );
@@ -519,7 +519,7 @@ fn dot_refuses_a_menu_choice_missing_from_the_rerun_menu() {
         r#"(define items (list (cons "one" 'one) (cons "two" 'two)))
            (define-command! "rd" ""
              (lambda (pane)
-               (show-menu! pane items
+               (menu-show! pane items
                  (lambda (c token) (when c (call! "replace" pane #\t))))
                (set! items (list (cons "three" 'three))))
              #:repeatable #t)"#,
@@ -545,7 +545,7 @@ fn dot_refuses_a_menu_choice_missing_from_the_rerun_menu() {
 #[test]
 fn dot_repeats_the_second_of_two_menu_items_with_the_same_text() {
     let mut ed = record_rd(
-        r#"(show-menu! pane (list (cons "dup" #\a) (cons "dup" #\b))
+        r#"(menu-show! pane (list (cons "dup" #\a) (cons "dup" #\b))
              (lambda (c token) (when c (call! "replace" pane c))))"#,
         &[key('j'), key_enter()],
     );
@@ -555,11 +555,11 @@ fn dot_repeats_the_second_of_two_menu_items_with_the_same_text() {
     assert_eq!(ed.doc().text().to_string(), "bello\nborld\n");
 }
 
-/// Of two `picker!` items with the same text, `.` repeats the one picked.
+/// Of two `picker-show!` items with the same text, `.` repeats the one picked.
 #[test]
 fn dot_repeats_the_second_of_two_picker_items_with_the_same_text() {
     let mut ed = record_rd(
-        r#"(picker! pane (list (cons "dup" #\a) (cons "dup" #\b))
+        r#"(picker-show! pane (list (cons "dup" #\a) (cons "dup" #\b))
              (test-picker-keys (lambda (c) (when c (call! "replace" pane c)))))"#,
         &[key_down(), key_enter()],
     );
@@ -574,7 +574,7 @@ fn dot_repeats_the_second_of_two_picker_items_with_the_same_text() {
 #[test]
 fn dot_repeats_a_commands_prompt_answer() {
     let mut ed = record_rd(
-        r#"(prompt! pane "x:"
+        r#"(prompt-show! pane "x:"
              (lambda (t) (when t (call! "replace" pane (string-ref t 0)))))"#,
         &[key('z'), key('q'), key_enter()],
     );

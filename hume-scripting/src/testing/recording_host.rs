@@ -281,46 +281,46 @@ pub(crate) enum Call {
     },
     PickerSourceStop(HostToken),
     Cwd,
-    Prompt {
+    PromptShow {
         pane: PaneRef,
         label: String,
         prefill: String,
     },
     OnNextChar,
-    ShowPopup {
+    PopupShow {
         pane: PaneRef,
         text: String,
         kind: PopupKind,
         layout: PopupLayout,
         lang: Option<String>,
     },
-    ClosePopup(HostToken),
-    ShowMenu {
+    PopupClose(HostToken),
+    MenuShow {
         pane: PaneRef,
         items: Vec<RowDisplay>,
     },
-    CloseMenu(HostToken),
-    ShowDrawerList {
+    MenuClose(HostToken),
+    DrawerShowList {
         pane: PaneRef,
         items: DrawerShown,
         selected: usize,
         truncate: TruncateEnd,
     },
-    CloseDrawer(HostToken),
-    UpdateDrawerList {
+    DrawerClose(HostToken),
+    DrawerUpdateList {
         token: HostToken,
         items: DrawerShown,
         selected: Option<usize>,
     },
     DrawerSelection(HostToken),
-    OpenPicker {
+    PickerShow {
         pane: PaneRef,
         items: Vec<String>,
         keymap: Vec<String>,
         shown: PickerShown,
         pending: bool,
     },
-    OpenLivePicker {
+    PickerShowLive {
         pane: PaneRef,
         keymap: Vec<String>,
         shown: PickerShown,
@@ -359,7 +359,7 @@ impl DrawerShown {
     }
 }
 
-/// The options `picker!` and `live-picker!` share, as the host received
+/// The options `picker-show!` and `picker-show-live!` share, as the host received
 /// them: whether a procedure came for `#:render` and `#:on-close`.
 #[derive(Debug, PartialEq)]
 pub(crate) struct PickerShown {
@@ -1797,7 +1797,7 @@ impl UiReads for RecordingHost {
 }
 
 impl UiWrites for RecordingHost {
-    fn prompt(
+    fn prompt_show(
         &mut self,
         pane: FocusedHandle,
         label: String,
@@ -1805,7 +1805,7 @@ impl UiWrites for RecordingHost {
         callback: Callback,
     ) -> Result<(), String> {
         let pane = self.focused(pane)?;
-        self.calls.push(Call::Prompt {
+        self.calls.push(Call::PromptShow {
             pane,
             label,
             prefill,
@@ -1818,7 +1818,7 @@ impl UiWrites for RecordingHost {
         self.handed.callbacks.push(callback);
         Ok(())
     }
-    fn show_popup(
+    fn popup_show(
         &mut self,
         pane: FocusedHandle,
         text: String,
@@ -1827,7 +1827,7 @@ impl UiWrites for RecordingHost {
         lang: Option<String>,
     ) -> Result<Option<HostToken>, String> {
         let pane = self.focused(pane)?;
-        self.calls.push(Call::ShowPopup {
+        self.calls.push(Call::PopupShow {
             pane,
             text,
             kind,
@@ -1836,11 +1836,11 @@ impl UiWrites for RecordingHost {
         });
         Ok(Some(HostToken::mint()))
     }
-    fn close_popup(&mut self, token: HostToken) -> Result<(), String> {
-        self.calls.push(Call::ClosePopup(token));
+    fn popup_close(&mut self, token: HostToken) -> Result<(), String> {
+        self.calls.push(Call::PopupClose(token));
         Ok(())
     }
-    fn show_menu(
+    fn menu_show(
         &mut self,
         pane: FocusedHandle,
         items: NonEmpty<(RowDisplay, Rooted)>,
@@ -1848,7 +1848,7 @@ impl UiWrites for RecordingHost {
     ) -> Result<Option<HostToken>, SetError> {
         let pane = self.focused(pane).map_err(SetError::Call)?;
         let (items, payloads) = items.unzip();
-        self.calls.push(Call::ShowMenu {
+        self.calls.push(Call::MenuShow {
             pane,
             items: items.into_vec(),
         });
@@ -1856,11 +1856,11 @@ impl UiWrites for RecordingHost {
         self.handed.callbacks.push(callback);
         Ok(Some(HostToken::mint()))
     }
-    fn close_menu(&mut self, token: HostToken) -> Result<(), String> {
-        self.calls.push(Call::CloseMenu(token));
+    fn menu_close(&mut self, token: HostToken) -> Result<(), String> {
+        self.calls.push(Call::MenuClose(token));
         Ok(())
     }
-    fn show_drawer_list(
+    fn drawer_show_list(
         &mut self,
         pane: FocusedHandle,
         items: DrawerItems,
@@ -1871,7 +1871,7 @@ impl UiWrites for RecordingHost {
         let pane = self.focused(pane).map_err(SetError::Call)?;
         let (items, payloads, render) = DrawerShown::split(items);
         let token = HostToken::mint();
-        self.calls.push(Call::ShowDrawerList {
+        self.calls.push(Call::DrawerShowList {
             pane,
             items,
             selected,
@@ -1887,14 +1887,14 @@ impl UiWrites for RecordingHost {
         });
         Ok(Some(token))
     }
-    fn close_drawer(&mut self, token: HostToken) -> Result<(), String> {
-        self.calls.push(Call::CloseDrawer(token));
+    fn drawer_close(&mut self, token: HostToken) -> Result<(), String> {
+        self.calls.push(Call::DrawerClose(token));
         if self.drawer.as_ref().is_some_and(|open| open.token == token) {
             self.drawer = None;
         }
         Ok(())
     }
-    fn update_drawer_list(
+    fn drawer_update_list(
         &mut self,
         token: HostToken,
         items: DrawerItems,
@@ -1902,7 +1902,7 @@ impl UiWrites for RecordingHost {
         selected: Option<usize>,
     ) -> Result<bool, SetError> {
         let (items, payloads, render) = DrawerShown::split(items);
-        self.calls.push(Call::UpdateDrawerList {
+        self.calls.push(Call::DrawerUpdateList {
             token,
             items,
             selected,
@@ -1917,7 +1917,7 @@ impl UiWrites for RecordingHost {
         open.selected = selected.unwrap_or(open.selected);
         Ok(true)
     }
-    fn open_picker(
+    fn picker_show(
         &mut self,
         pane: FocusedHandle,
         items: Vec<(String, Rooted)>,
@@ -1927,7 +1927,7 @@ impl UiWrites for RecordingHost {
         let pane = self.focused(pane)?;
         let (items, payloads): (Vec<_>, Vec<_>) = items.into_iter().unzip();
         let (shown, callbacks) = PickerShown::split(opts.common);
-        self.calls.push(Call::OpenPicker {
+        self.calls.push(Call::PickerShow {
             pane,
             items,
             keymap: keymap.iter().map(|binding| binding.spec.clone()).collect(),
@@ -1943,7 +1943,7 @@ impl UiWrites for RecordingHost {
         self.picker = Some(token);
         Ok(Some(token))
     }
-    fn open_live_picker(
+    fn picker_show_live(
         &mut self,
         pane: FocusedHandle,
         keymap: Vec<PickerBinding>,
@@ -1951,7 +1951,7 @@ impl UiWrites for RecordingHost {
     ) -> Result<Option<HostToken>, String> {
         let pane = self.focused(pane)?;
         let (shown, callbacks) = PickerShown::split(opts.common);
-        self.calls.push(Call::OpenLivePicker {
+        self.calls.push(Call::PickerShowLive {
             pane,
             keymap: keymap.iter().map(|binding| binding.spec.clone()).collect(),
             shown,

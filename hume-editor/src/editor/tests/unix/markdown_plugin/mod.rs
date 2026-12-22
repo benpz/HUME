@@ -796,13 +796,13 @@ const POPUP: &str = "# Title\n\nSome *emphasis* and `code`.\n\n- one\n- two\n\n`
 impl Preview {
     /// Shows `text` as a markdown popup docked at the bottom of the screen,
     /// from a typed command.
-    fn show_popup(&mut self, text: &str) {
+    fn popup_show(&mut self, text: &str) {
         run(
             &mut self.ed,
             self.tmp.path(),
             &format!(
                 r#"(define-typed-command! "go" "" (lambda (pane)
-                     (show-popup! pane {text:?} #:lang "markdown" #:anchor 'bottom)))"#
+                     (popup-show! pane {text:?} #:lang "markdown" #:anchor 'bottom)))"#
             ),
         );
         type_cmd(&mut self.ed, ":go");
@@ -824,7 +824,7 @@ impl Preview {
 #[test]
 fn a_markdown_popup_draws_without_its_syntax() {
     let mut p = preview().sized(40, 50);
-    p.show_popup(POPUP);
+    p.popup_show(POPUP);
     p.frame();
     assert_eq!(error_log(&p.ed), Vec::<String>::new());
     insta::assert_snapshot!(p.snapshot());
@@ -842,7 +842,7 @@ fn a_popup_activates_the_plugin_with_no_markdown_buffer_open() {
         1,
         "no markdown buffer has activated the plugin"
     );
-    p.show_popup("# a");
+    p.popup_show("# a");
     p.frame();
     assert_eq!(p.popup_rows(), ["⠈▌ a"]);
     assert_eq!(error_log(&p.ed), Vec::<String>::new());

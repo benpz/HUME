@@ -1,5 +1,5 @@
 // The script surface for the fuzzy picker:
-// (picker! pane items keymap #:prompt "…") / (live-picker! pane keymap #:source …) /
+// (picker-show! pane items keymap #:prompt "…") / (picker-show-live! pane keymap #:source …) /
 // (picker-push! token items) / (picker-replace! token items) /
 // (picker-move! token count) / (picker-close! token).
 // The Rust store/widget/key-handling underneath is covered by
@@ -31,13 +31,13 @@ fn editor_with(source: &str) -> (Editor, tempfile::TempDir) {
     (ed, tmp)
 }
 
-// ── picker! opens a session and returns its token ─────────────────────────
+// ── picker-show! opens a session and returns its token ─────────────────────────
 
 #[test]
 fn picker_bang_opens_session_and_returns_its_token() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (log! 'info (text-of (picker! pane (list (cons "one" "p1") (cons "two" "p2"))
+             (log! 'info (text-of (picker-show! pane (list (cons "one" "p1") (cons "two" "p2"))
                (test-picker-keys (lambda (x) (log! 'info (text-of x))))
                #:prompt "sel: ")))))"#,
     );
@@ -47,7 +47,7 @@ fn picker_bang_opens_session_and_returns_its_token() {
         .state
         .input
         .picker()
-        .expect("picker! must open a session");
+        .expect("picker-show! must open a session");
     assert_eq!(session.total_len(), 2);
     assert_eq!(session.prompt(), "sel: ");
 
@@ -58,7 +58,7 @@ fn picker_bang_opens_session_and_returns_its_token() {
         .unwrap()
         .to_owned()
         .parse()
-        .expect("picker! must return the token as an integer");
+        .expect("picker-show! must return the token as an integer");
     assert_eq!(
         hume_core::HostToken::from_script(logged_token),
         session.token()
@@ -71,7 +71,7 @@ fn picker_bang_opens_session_and_returns_its_token() {
 fn picker_bang_truncate_defaults_to_head() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (picker! pane (list (cons "one" "p1")) (test-picker-keys (lambda (x) (if #f #f))))))"#,
+             (picker-show! pane (list (cons "one" "p1")) (test-picker-keys (lambda (x) (if #f #f))))))"#,
     );
     type_cmd(&mut ed, ":go");
 
@@ -79,7 +79,7 @@ fn picker_bang_truncate_defaults_to_head() {
         .state
         .input
         .picker()
-        .expect("picker! must open a session");
+        .expect("picker-show! must open a session");
     assert_eq!(session.truncate(), TruncateEnd::Head);
 }
 
@@ -87,7 +87,7 @@ fn picker_bang_truncate_defaults_to_head() {
 fn picker_bang_truncate_tail_reaches_the_session() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (picker! pane (list (cons "one" "p1")) (test-picker-keys (lambda (x) (if #f #f))) #:truncate 'tail)))"#,
+             (picker-show! pane (list (cons "one" "p1")) (test-picker-keys (lambda (x) (if #f #f))) #:truncate 'tail)))"#,
     );
     type_cmd(&mut ed, ":go");
 
@@ -95,7 +95,7 @@ fn picker_bang_truncate_tail_reaches_the_session() {
         .state
         .input
         .picker()
-        .expect("picker! must open a session");
+        .expect("picker-show! must open a session");
     assert_eq!(session.truncate(), TruncateEnd::Tail);
 }
 
@@ -103,7 +103,7 @@ fn picker_bang_truncate_tail_reaches_the_session() {
 fn picker_bang_truncate_rejects_an_unknown_symbol() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (picker! pane (list (cons "one" "p1")) (test-picker-keys (lambda (x) (if #f #f))) #:truncate 'middle)))"#,
+             (picker-show! pane (list (cons "one" "p1")) (test-picker-keys (lambda (x) (if #f #f))) #:truncate 'middle)))"#,
     );
     type_cmd(&mut ed, ":go");
 
@@ -122,7 +122,7 @@ fn picker_bang_truncate_rejects_an_unknown_symbol() {
 fn live_picker_bang_truncate_tail_reaches_the_session() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (live-picker! pane (test-picker-keys (lambda (x) (if #f #f)))
+             (picker-show-live! pane (test-picker-keys (lambda (x) (if #f #f)))
                #:source (picker-command-source (lambda (q) #f)) #:truncate 'tail)))"#,
     );
     type_cmd(&mut ed, ":go");
@@ -131,7 +131,7 @@ fn live_picker_bang_truncate_tail_reaches_the_session() {
         .state
         .input
         .picker()
-        .expect("live-picker! must open a session");
+        .expect("picker-show-live! must open a session");
     assert_eq!(session.truncate(), TruncateEnd::Tail);
 }
 
@@ -142,7 +142,7 @@ fn a_binding_gets_the_selected_item_and_the_token_and_leaves_the_picker_open() {
     let (mut ed, _tmp) = editor_with(
         r#"(define tok #f)
            (define-typed-command! "go" "" (lambda (pane)
-             (set! tok (picker! pane (list (cons "one" "p1"))
+             (set! tok (picker-show! pane (list (cons "one" "p1"))
                (hashmap (make-default-comparator) "ctrl-t" (lambda (item token)
                  (log! 'info (text-of (equal? token tok) item))))))))"#,
     );
@@ -162,7 +162,7 @@ fn a_binding_gets_the_selected_item_and_the_token_and_leaves_the_picker_open() {
 fn a_binding_closes_the_picker_with_picker_close() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (picker! pane (list (cons "one" "p1"))
+             (picker-show! pane (list (cons "one" "p1"))
                (hashmap (make-default-comparator) "ctrl-t" (lambda (item token)
                  (picker-close! token)
                  (log! 'info (text-of item)))))))"#,
@@ -180,7 +180,7 @@ fn a_binding_closes_the_picker_with_picker_close() {
 fn picker_move_moves_the_selection_by_rows_through_a_binding() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (picker! pane (list (cons "a" 1) (cons "b" 2) (cons "c" 3))
+             (picker-show! pane (list (cons "a" 1) (cons "b" 2) (cons "c" 3))
                (hashmap (make-default-comparator) "j" (lambda (item token) (picker-move! token 2))
                      "k" (lambda (item token) (picker-move! token -1 #:by 'row))))))"#,
     );
@@ -203,7 +203,7 @@ fn picker_move_moves_the_selection_by_rows_through_a_binding() {
 fn picker_move_rejects_an_unknown_step() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (picker! pane (list (cons "a" 1))
+             (picker-show! pane (list (cons "a" 1))
                (hashmap (make-default-comparator) "j" (lambda (item token) (picker-move! token 1 #:by 'line))))))"#,
     );
     type_cmd(&mut ed, ":go");
@@ -225,7 +225,7 @@ fn keymap_accepts_the_short_modifier_form() {
     // nothing in-tree exercises the short form otherwise.
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (picker! pane (list (cons "one" "p1"))
+             (picker-show! pane (list (cons "one" "p1"))
                (hashmap (make-default-comparator) "c-v" (lambda (item token) (log! 'info (text-of item)))))))"#,
     );
     type_cmd(&mut ed, ":go");
@@ -240,7 +240,7 @@ fn keymap_accepts_the_short_modifier_form() {
 fn keymap_error(keymap: &str) -> String {
     let (mut ed, _tmp) = editor_with(&format!(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (picker! pane (list (cons "one" "p1")) {keymap})))"#
+             (picker-show! pane (list (cons "one" "p1")) {keymap})))"#
     ));
     type_cmd(&mut ed, ":go");
     assert!(
@@ -292,7 +292,7 @@ fn keymap_rejects_two_specs_naming_the_same_key() {
 fn picker_bang_without_a_keymap_raises() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (picker! pane (list (cons "one" "p1")))))"#,
+             (picker-show! pane (list (cons "one" "p1")))))"#,
     );
     type_cmd(&mut ed, ":go");
 
@@ -307,7 +307,7 @@ fn picker_bang_without_a_keymap_raises() {
 fn an_empty_keymap_leaves_only_typing() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (picker! pane (list (cons "one" "p1")) (hashmap (make-default-comparator)))))"#,
+             (picker-show! pane (list (cons "one" "p1")) (hashmap (make-default-comparator)))))"#,
     );
     type_cmd(&mut ed, ":go");
 
@@ -329,7 +329,7 @@ fn on_close_fires_once_after_the_closing_binding() {
         r#"(define seen '())
            (define (note! x) (set! seen (cons x seen)) (log! 'info (text-of (reverse seen))))
            (define-typed-command! "go" "" (lambda (pane)
-             (picker! pane (list (cons "one" "p1"))
+             (picker-show! pane (list (cons "one" "p1"))
                (hashmap (make-default-comparator) "enter" (lambda (item token) (picker-close! token) (picker-close! token) (note! item)))
                #:on-close (lambda () (note! 'closed)))))"#,
     );
@@ -349,7 +349,7 @@ fn on_close_fires_once_after_the_closing_binding() {
 fn on_close_must_take_no_arguments() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (picker! pane (list (cons "one" "p1")) (hashmap (make-default-comparator)) #:on-close (lambda (x) x))))"#,
+             (picker-show! pane (list (cons "one" "p1")) (hashmap (make-default-comparator)) #:on-close (lambda (x) x))))"#,
     );
     type_cmd(&mut ed, ":go");
 
@@ -367,7 +367,7 @@ fn on_close_must_take_no_arguments() {
 fn end_to_end_accept_fires_payload_then_normal_editing_resumes() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (picker! pane (list (cons "one" "p1") (cons "two" "p2"))
+             (picker-show! pane (list (cons "one" "p1") (cons "two" "p2"))
                (test-picker-keys (lambda (x) (log! 'info (text-of x)))))))"#,
     );
     type_cmd(&mut ed, ":go");
@@ -413,7 +413,7 @@ fn picker_push_bang_applies_matching_token_and_rejects_stale_or_no_picker() {
         r#"
         (define tok #f)
         (define-typed-command! "go" "" (lambda (pane)
-          (set! tok (picker! pane (list (cons "one" "p1")) (test-picker-keys (lambda (x) (log! 'info (text-of x))))))))
+          (set! tok (picker-show! pane (list (cons "one" "p1")) (test-picker-keys (lambda (x) (log! 'info (text-of x))))))))
         (define-command! "push-real" "" (lambda ()
           (log! 'info (text-of (picker-push! tok (list (cons "two" "p2")))))))
         (define-command! "push-stale" "" (lambda ()
@@ -448,16 +448,16 @@ fn picker_push_bang_applies_matching_token_and_rejects_stale_or_no_picker() {
     assert!(ed.state.input.picker().is_none());
 }
 
-// ── picker! over an already-open picker fires the old #:on-close once ───────
+// ── picker-show! over an already-open picker fires the old #:on-close once ───────
 
 #[test]
 fn opening_a_second_picker_fires_the_first_on_close_exactly_once() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go-a" "" (lambda (pane)
-             (picker! pane (list (cons "a-item" "pa")) (test-picker-keys (lambda (x) (log! 'info (text-of "A:" x))))
+             (picker-show! pane (list (cons "a-item" "pa")) (test-picker-keys (lambda (x) (log! 'info (text-of "A:" x))))
                #:on-close (lambda () (log! 'info "A closed")))))
            (define-command! "go-b" "" (lambda (pane)
-             (picker! pane (list (cons "b-item" "pb")) (test-picker-keys (lambda (x) (log! 'info (text-of "B:" x)))))))"#,
+             (picker-show! pane (list (cons "b-item" "pb")) (test-picker-keys (lambda (x) (log! 'info (text-of "B:" x)))))))"#,
     );
     type_cmd(&mut ed, ":go-a");
     call(&mut ed, "go-b");
@@ -484,7 +484,7 @@ fn picker_close_bang_fires_on_close_once_and_is_idempotent() {
     let (mut ed, _tmp) = editor_with(
         r#"(define tok #f)
            (define-typed-command! "go" "" (lambda (pane)
-             (set! tok (picker! pane (list (cons "one" "p1")) (test-picker-keys (lambda (x) (log! 'info (text-of x))))
+             (set! tok (picker-show! pane (list (cons "one" "p1")) (test-picker-keys (lambda (x) (log! 'info (text-of x))))
                #:on-close (lambda () (log! 'info "closed"))))))
            (define-command! "close-it" "" (lambda () (picker-close! tok)))"#,
     );
@@ -532,9 +532,9 @@ fn picker_close_bang_with_a_stale_token_leaves_a_later_picker_open() {
         r#"
         (define tok-a #f)
         (define-typed-command! "go-a" "" (lambda (pane)
-          (set! tok-a (picker! pane (list (cons "a-item" "pa")) (test-picker-keys (lambda (x) (log! 'info (text-of "A:" x))))))))
+          (set! tok-a (picker-show! pane (list (cons "a-item" "pa")) (test-picker-keys (lambda (x) (log! 'info (text-of "A:" x))))))))
         (define-command! "go-b" "" (lambda (pane)
-          (picker! pane (list (cons "b-item" "pb")) (test-picker-keys (lambda (x) (log! 'info (text-of "B:" x)))))))
+          (picker-show! pane (list (cons "b-item" "pb")) (test-picker-keys (lambda (x) (log! 'info (text-of "B:" x)))))))
         (define-command! "close-a" "" (lambda () (picker-close! tok-a)))
         "#,
     );
@@ -571,7 +571,7 @@ fn picker_close_bang_with_a_stale_token_leaves_a_later_picker_open() {
 fn picker_bang_rejects_items_that_are_no_pairs_naming_the_arg() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (picker! pane (list (vector "a" "b")) (test-picker-keys (lambda (x) (if #f #f))))))"#,
+             (picker-show! pane (list (vector "a" "b")) (test-picker-keys (lambda (x) (if #f #f))))))"#,
     );
     type_cmd(&mut ed, ":go");
 
@@ -583,7 +583,7 @@ fn picker_bang_rejects_items_that_are_no_pairs_naming_the_arg() {
     assert!(
         raised_by(
             &errors,
-            "picker!",
+            "picker-show!",
             r#"items 0: expected (display . payload) #("a" "b")"#
         ),
         "error should name the offending argument, got {errors:?}"
@@ -596,7 +596,7 @@ fn picker_bang_rejects_items_that_are_no_pairs_naming_the_arg() {
 fn picker_bang_rejects_hash_f_payload() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (picker! pane (list (cons "a" #f)) (test-picker-keys (lambda (x) (if #f #f))))))"#,
+             (picker-show! pane (list (cons "a" #f)) (test-picker-keys (lambda (x) (if #f #f))))))"#,
     );
     type_cmd(&mut ed, ":go");
 
@@ -629,7 +629,7 @@ fn picker_accept_switching_to_shorter_buffer_mid_frame_does_not_panic() {
         tmp.path(),
         &format!(
             r#"(define-typed-command! "go" "" (lambda (pane)
-                 (picker! pane (list (cons "small" {path}))
+                 (picker-show! pane (list (cons "small" {path}))
                    (test-picker-keys (lambda (p) (when p (switch-to-buffer! pane (open-buffer! p))))))))"#
         ),
     );
@@ -685,7 +685,7 @@ fn picker_accept_switching_buffers_mid_frame_scrolls_new_buffer_into_view() {
         tmp.path(),
         &format!(
             r#"(define-typed-command! "go" "" (lambda (pane)
-                 (picker! pane (list (cons "tall" {path}))
+                 (picker-show! pane (list (cons "tall" {path}))
                    (test-picker-keys (lambda (p) (when p (let ((new-bid (open-buffer! p)))
                      (switch-to-buffer! pane new-bid)
                      (call! "goto-last-line" (focused-pane)))))))))"#
@@ -750,7 +750,7 @@ fn direct_host_impl_open_push_and_close_with_no_lsp_borrow() {
     let pane = focused_pane(&ed);
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
     let token = host
-        .open_picker(
+        .picker_show(
             hume_scripting::host::FocusedHandle::for_test(pane),
             vec![(
                 "one".to_string(),
@@ -809,7 +809,7 @@ fn direct_host_impl_picker_close_with_a_stale_token_is_a_no_op() {
     let pane = focused_pane(&ed);
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
     let token = host
-        .open_picker(
+        .picker_show(
             hume_scripting::host::FocusedHandle::for_test(pane),
             vec![(
                 "one".to_string(),
@@ -839,14 +839,14 @@ fn direct_host_impl_picker_close_with_a_stale_token_is_a_no_op() {
     );
 }
 
-// ── picker! does not wire up live-requery keywords ─────────────────────────
+// ── picker-show! does not wire up live-requery keywords ─────────────────────────
 
 #[test]
 fn picker_bang_refuses_an_on_query_change_keyword() {
-    // `picker!` takes no `#:on-query-change`: live requery is `live-picker!`'s.
+    // `picker-show!` takes no `#:on-query-change`: live requery is `picker-show-live!`'s.
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (picker! pane (list (cons "one" "p1")) (test-picker-keys (lambda (x) (if #f #f)))
+             (picker-show! pane (list (cons "one" "p1")) (test-picker-keys (lambda (x) (if #f #f)))
                #:on-query-change (lambda (q) (log! 'info "must never fire")))))"#,
     );
     type_cmd(&mut ed, ":go");
@@ -858,13 +858,13 @@ fn picker_bang_refuses_an_on_query_change_keyword() {
     );
 }
 
-// ── live-picker!: #:query seed spawns synchronously ─────────────────────────
+// ── picker-show-live!: #:query seed spawns synchronously ─────────────────────────
 
 #[test]
 fn live_picker_seed_spawn_is_synchronous_and_not_debounced() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (live-picker! pane (test-picker-keys (lambda (x) (if #f #f)))
+             (picker-show-live! pane (test-picker-keys (lambda (x) (if #f #f)))
                #:query "seed" #:debounce-ms 100000
                #:source (picker-command-source (lambda (q) (log! 'info (string-append "q=" q)) #f)))))"#,
     );
@@ -872,7 +872,7 @@ fn live_picker_seed_spawn_is_synchronous_and_not_debounced() {
     type_cmd(&mut ed, ":go");
 
     // No settle() at all: the seed spawn runs synchronously inside
-    // live-picker! itself, before the command that called it even returns.
+    // picker-show-live! itself, before the command that called it even returns.
     assert_eq!(
         ed.state.status_msg.text().unwrap().to_owned(),
         "q=seed",
@@ -885,7 +885,7 @@ fn live_picker_seed_spawn_is_synchronous_and_not_debounced() {
 fn live_picker_empty_seed_runs_no_source() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (live-picker! pane (test-picker-keys (lambda (x) (if #f #f)))
+             (picker-show-live! pane (test-picker-keys (lambda (x) (if #f #f)))
                #:source (picker-command-source (lambda (q) (log! 'info (string-append "q=" q)) #f)))))"#,
     );
     type_cmd(&mut ed, ":go");
@@ -895,7 +895,7 @@ fn live_picker_empty_seed_runs_no_source() {
     );
 }
 
-// ── live-picker!: keystrokes stop immediately, requery debounced ──
+// ── picker-show-live!: keystrokes stop immediately, requery debounced ──
 
 #[test]
 fn live_picker_keystroke_keeps_previous_rows_until_the_new_search_delivers() {
@@ -903,7 +903,7 @@ fn live_picker_keystroke_keeps_previous_rows_until_the_new_search_delivers() {
         r#"
         (define tok #f)
         (define-typed-command! "go" "" (lambda (pane)
-          (set! tok (live-picker! pane (test-picker-keys (lambda (x) (if #f #f)))
+          (set! tok (picker-show-live! pane (test-picker-keys (lambda (x) (if #f #f)))
             #:debounce-ms 100000
             #:source (picker-command-source (lambda (q) (log! 'info (string-append "q=" q)) #f))))))
         (define-command! "seed-row" "" (lambda ()
@@ -941,7 +941,7 @@ fn requeried_over_a_stale_row(source: &str) -> (Editor, tempfile::TempDir) {
         r#"
         (define tok #f)
         (define-typed-command! "go" "" (lambda (pane)
-          (set! tok (live-picker! pane (test-picker-keys (lambda (x) (if #f #f)))
+          (set! tok (picker-show-live! pane (test-picker-keys (lambda (x) (if #f #f)))
             #:debounce-ms 0
             #:source {source}))))
         (define-command! "seed-row" "" (lambda ()
@@ -1008,7 +1008,7 @@ fn live_picker_debounced_requery_native_raise_clears_rows_and_reaches_the_user()
 fn live_picker_rapid_keystrokes_collapse_to_one_trailing_source_call_with_the_latest_query() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (live-picker! pane (test-picker-keys (lambda (x) (if #f #f)))
+             (picker-show-live! pane (test-picker-keys (lambda (x) (if #f #f)))
                #:debounce-ms 0
                #:source (picker-command-source (lambda (q) (log! 'warning (string-append "fired:" q)) #f)))))"#,
     );
@@ -1041,7 +1041,7 @@ fn live_picker_rapid_keystrokes_collapse_to_one_trailing_source_call_with_the_la
 fn live_picker_backspace_to_empty_cancels_a_pending_nonempty_spawn() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (live-picker! pane (test-picker-keys (lambda (x) (if #f #f)))
+             (picker-show-live! pane (test-picker-keys (lambda (x) (if #f #f)))
                #:debounce-ms 0
                #:source (picker-command-source (lambda (q)
                  (unless (equal? q "") (log! 'warning (string-append "spawned:" q)))
@@ -1070,7 +1070,7 @@ fn live_picker_backspace_to_empty_cancels_a_pending_nonempty_spawn() {
     );
 }
 
-// ── live-picker!: never locally fuzzy-filters ────────────────────────────────
+// ── picker-show-live!: never locally fuzzy-filters ────────────────────────────────
 
 #[test]
 fn live_picker_rows_keep_source_order_regardless_of_query() {
@@ -1078,7 +1078,7 @@ fn live_picker_rows_keep_source_order_regardless_of_query() {
         r#"
         (define tok #f)
         (define-typed-command! "go" "" (lambda (pane)
-          (set! tok (live-picker! pane (test-picker-keys (lambda (x) (if #f #f)))
+          (set! tok (picker-show-live! pane (test-picker-keys (lambda (x) (if #f #f)))
             #:query "zzz-does-not-fuzzy-match-anything"
             #:debounce-ms 100000
             #:source (picker-command-source (lambda (q) #f))))))
@@ -1098,7 +1098,7 @@ fn live_picker_rows_keep_source_order_regardless_of_query() {
     );
 }
 
-// ── live-picker!: token scopes picker-close! same as picker! ────────────────
+// ── picker-show-live!: token scopes picker-close! same as picker-show! ────────────────
 
 #[test]
 fn live_picker_token_scopes_picker_close() {
@@ -1106,7 +1106,7 @@ fn live_picker_token_scopes_picker_close() {
         r#"
         (define tok #f)
         (define-typed-command! "go" "" (lambda (pane)
-          (set! tok (live-picker! pane (test-picker-keys (lambda (x) (log! 'info (text-of x))))
+          (set! tok (picker-show-live! pane (test-picker-keys (lambda (x) (log! 'info (text-of x))))
             #:source (picker-command-source (lambda (q) #f))))))
         (define-command! "close-stale" "" (lambda ()
           (picker-close! (+ tok 1))))
@@ -1126,13 +1126,13 @@ fn live_picker_token_scopes_picker_close() {
     assert!(ed.state.input.picker().is_none());
 }
 
-// ── live-picker! validation ───────────────────────────────────────────────
+// ── picker-show-live! validation ───────────────────────────────────────────────
 
 #[test]
 fn live_picker_rejects_a_non_callable_source() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (live-picker! pane (test-picker-keys (lambda (x) (if #f #f))) #:source '())))"#,
+             (picker-show-live! pane (test-picker-keys (lambda (x) (if #f #f))) #:source '())))"#,
     );
     type_cmd(&mut ed, ":go");
 
@@ -1151,7 +1151,7 @@ fn live_picker_rejects_a_non_callable_source() {
 fn live_picker_rejects_a_negative_debounce_ms() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (live-picker! pane (test-picker-keys (lambda (x) (if #f #f)))
+             (picker-show-live! pane (test-picker-keys (lambda (x) (if #f #f)))
                #:debounce-ms -1 #:source (picker-command-source (lambda (q) #f)))))"#,
     );
     type_cmd(&mut ed, ":go");
@@ -1166,7 +1166,7 @@ fn live_picker_rejects_a_negative_debounce_ms() {
 fn live_picker_source_fills_the_picker_from_the_query() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (live-picker! pane (test-picker-keys (lambda (x) (if #f #f)))
+             (picker-show-live! pane (test-picker-keys (lambda (x) (if #f #f)))
                #:query "ab"
                #:source (lambda (token q)
                           (picker-replace! token
@@ -1185,7 +1185,7 @@ fn live_picker_source_fills_the_picker_from_the_query() {
 fn command_source_rejects_a_non_callable_argv_for() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (live-picker! pane (test-picker-keys (lambda (x) (if #f #f)))
+             (picker-show-live! pane (test-picker-keys (lambda (x) (if #f #f)))
                #:source (picker-command-source '()))))"#,
     );
     type_cmd(&mut ed, ":go");
@@ -1205,13 +1205,13 @@ fn command_source_rejects_a_non_callable_argv_for() {
 fn live_picker_requires_source() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (live-picker! pane (test-picker-keys (lambda (x) (if #f #f))))))"#,
+             (picker-show-live! pane (test-picker-keys (lambda (x) (if #f #f))))))"#,
     );
     type_cmd(&mut ed, ":go");
 
     assert!(
         ed.state.input.picker().is_none(),
-        "live-picker! without #:source must error before opening a picker"
+        "picker-show-live! without #:source must error before opening a picker"
     );
 }
 
@@ -1219,7 +1219,7 @@ fn live_picker_requires_source() {
 fn command_source_rejects_an_argv_for_return_that_is_not_an_argv_list() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (live-picker! pane (test-picker-keys (lambda (x) (if #f #f)))
+             (picker-show-live! pane (test-picker-keys (lambda (x) (if #f #f)))
                #:query "seed"
                #:source (picker-command-source (lambda (q) 42)))))"#,
     );
@@ -1230,8 +1230,8 @@ fn command_source_rejects_an_argv_for_return_that_is_not_an_argv_list() {
         msg.contains("picker-command-source"),
         "an argv-for return that isn't #f or an argv list must raise naming picker-command-source, got {msg:?}"
     );
-    // The raise happens after `%live-picker!` has already installed the
-    // session. `live-picker!` never returns a token to bind, but the
+    // The raise happens after `%picker-show-live!` has already installed the
+    // session. `picker-show-live!` never returns a token to bind, but the
     // picker itself is left open (Esc still closes it), not torn down.
     assert!(
         ed.state.input.picker().is_some(),
@@ -1245,7 +1245,7 @@ fn live_picker_feeds_through_a_superseded_query_token_are_refused() {
         r#"
         (define tok #f)
         (define-typed-command! "go" "" (lambda (pane)
-          (set! tok (live-picker! pane (test-picker-keys (lambda (x) (if #f #f)))
+          (set! tok (picker-show-live! pane (test-picker-keys (lambda (x) (if #f #f)))
             #:debounce-ms 100000
             #:source (lambda (token q) (if #f #f))))))
         (define-command! "seed-row" "" (lambda ()
@@ -1285,7 +1285,7 @@ fn live_picker_feeds_through_a_superseded_query_token_are_refused() {
 fn live_picker_source_feeds_the_query_it_was_called_for() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (live-picker! pane (test-picker-keys (lambda (x) (if #f #f)))
+             (picker-show-live! pane (test-picker-keys (lambda (x) (if #f #f)))
                #:debounce-ms 0
                #:source (lambda (token q) (picker-replace! token (list (cons q q)))))))"#,
     );
@@ -1305,7 +1305,7 @@ fn live_picker_close_through_the_opening_token_works_after_typing() {
         r#"
         (define tok #f)
         (define-typed-command! "go" "" (lambda (pane)
-          (set! tok (live-picker! pane (test-picker-keys (lambda (x) (if #f #f)))
+          (set! tok (picker-show-live! pane (test-picker-keys (lambda (x) (if #f #f)))
             #:debounce-ms 100000
             #:source (lambda (token q) (if #f #f))))))
         (define-command! "close-it" "" (lambda () (picker-close! tok)))
@@ -1326,7 +1326,7 @@ fn live_picker_close_and_stop_through_a_superseded_query_token_are_refused() {
         (define tok-a #f)
         (define tok-b #f)
         (define-typed-command! "go" "" (lambda (pane)
-          (live-picker! pane (test-picker-keys (lambda (x) (if #f #f)))
+          (picker-show-live! pane (test-picker-keys (lambda (x) (if #f #f)))
             #:debounce-ms 0
             #:source (lambda (token q)
                        (if (equal? q "a") (set! tok-a token) (set! tok-b token))))))
@@ -1360,7 +1360,7 @@ fn picker_replace_bang_swaps_items_instead_of_appending() {
         r#"
         (define tok #f)
         (define-typed-command! "go" "" (lambda (pane)
-          (set! tok (picker! pane (list (cons "one" "p1")) (test-picker-keys (lambda (x) (log! 'info (text-of x))))))))
+          (set! tok (picker-show! pane (list (cons "one" "p1")) (test-picker-keys (lambda (x) (log! 'info (text-of x))))))))
         (define-command! "replace-real" "" (lambda ()
           (log! 'info (text-of (picker-replace! tok (list (cons "two" "p2")))))))
         (define-command! "replace-stale" "" (lambda ()
@@ -1397,7 +1397,7 @@ fn picker_source_stop_bang_matches_the_real_token_and_rejects_a_stale_one() {
         r#"
         (define tok #f)
         (define-typed-command! "go" "" (lambda (pane)
-          (set! tok (picker! pane '() (test-picker-keys (lambda (x) (if #f #f)))))))
+          (set! tok (picker-show! pane '() (test-picker-keys (lambda (x) (if #f #f)))))))
         (define-command! "stop-stale" "" (lambda ()
           (log! 'info (text-of (picker-source-stop! (+ tok 1))))))
         (define-command! "stop-real" "" (lambda ()
@@ -1432,7 +1432,7 @@ fn picker_source_stop_bang_matches_the_real_token_and_rejects_a_stale_one() {
 fn picker_binding_entering_insert_fires_on_mode_change_within_the_same_settle() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (picker! pane (list (cons "one" "p1")) (test-picker-keys (lambda (p) (call! "insert-at-selection-start" (focused-pane)))))))
+             (picker-show! pane (list (cons "one" "p1")) (test-picker-keys (lambda (p) (call! "insert-at-selection-start" (focused-pane)))))))
            (register-hook! 'on-mode-change (lambda (old new) (log! 'trace "mode-changed")))"#,
     );
     type_cmd(&mut ed, ":go");
@@ -1465,7 +1465,7 @@ fn picker_binding_entering_insert_fires_on_mode_change_within_the_same_settle() 
 
 // ── Widget-token builtins treat an opener's `#f` (didn't open) as stale ───
 
-/// `show-popup!`/`show-menu!`/`show-drawer!`/`picker!` document returning
+/// `popup-show!`/`menu-show!`/`show-drawer!`/`picker-show!` document returning
 /// `#f` when the open was dropped, and every closer/updater documents a
 /// stale token as a no-op (`plugin-api.md`'s "A stale token … is a no-op").
 /// `#f` is the stale case, so every one of these nine builtins must treat
@@ -1478,12 +1478,12 @@ fn widget_token_builtins_treat_a_false_token_as_stale_not_an_error() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (close-popup! #f)
-             (close-menu! #f)
-             (close-drawer! #f)
+             (popup-close! #f)
+             (menu-close! #f)
+             (drawer-close! #f)
              (picker-close! #f)
              (call! "move-right" pane)
-             (when (not (update-drawer-list! #f (map (lambda (row) (cons row row)) (list "a")) (lambda (x tok) x) #:selected 0))
+             (when (not (drawer-update-list! #f (map (lambda (row) (cons row row)) (list "a")) (lambda (x tok) x) #:selected 0))
                (call! "move-right" pane))
              (when (not (drawer-selection #f))
                (call! "move-right" pane))

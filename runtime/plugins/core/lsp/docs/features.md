@@ -45,14 +45,14 @@ can match that row's background. It leaves the text as it is, so `#:truncate 'ta
 cuts a long row.
 
 `lsp/document-symbols` asks every server offering `documentSymbolProvider` and shows one
-`picker!` over every server's answers. A `DocumentSymbol[]` answer is walked pre-order, a
+`picker-show!` over every server's answers. A `DocumentSymbol[]` answer is walked pre-order, a
 symbol's detail being its parent's name and its jump target its `selectionRange`. A
 `SymbolInformation[]` answer jumps to its `location`'s range and uses `containerName` as
 the detail. Every row's target is the pane and the range as a pair, which
 `lsp-range->char-range` turns into the place to jump to only for the row that is accepted,
 in the server's position encoding. No symbol at all logs "No symbols found".
 
-`lsp/workspace-symbols` opens an empty `live-picker!`. Each query, once the debounce
+`lsp/workspace-symbols` opens an empty `picker-show-live!`. Each query, once the debounce
 window passes, sends `workspace/symbol` to every server offering the feature with one
 `#:supersede` key, so a newer query replaces one still in flight. An empty query clears the
 rows.
@@ -80,7 +80,7 @@ a code block so the popup's markdown injection can highlight it, and a
 `MarkupContent` with `kind: "plaintext"`.
 
 The popup floats near the cursor while all of its wrapped text fits there and docks at
-the bottom otherwise (`show-popup!`'s `#:anchor 'fit`). Each `lsp/hover` closes the
+the bottom otherwise (`popup-show!`'s `#:anchor 'fit`). Each `lsp/hover` closes the
 previous hover popup before sending its request. An empty response logs "No hover info".
 
 ## Signature help

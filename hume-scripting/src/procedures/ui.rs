@@ -84,7 +84,7 @@ fn ui<'s>(run: &'s mut RunState<'_>) -> Result<&'s mut dyn UiWrites, String> {
 
 /// Opens a popup over `pane`'s `text`. The token is `None` when the popup
 /// was dropped.
-pub(crate) fn show_popup(
+pub(crate) fn popup_show(
     run: &mut RunState<'_>,
     pane: FocusedHandle,
     text: String,
@@ -92,17 +92,17 @@ pub(crate) fn show_popup(
     layout: PopupLayout,
     lang: Option<String>,
 ) -> Result<Option<HostToken>, String> {
-    ui(run)?.show_popup(pane, text, kind, layout, lang)
+    ui(run)?.popup_show(pane, text, kind, layout, lang)
 }
 
 /// Dismisses the popup `token` names.
-pub(crate) fn close_popup(run: &mut RunState<'_>, token: HostToken) -> Result<(), String> {
-    ui(run)?.close_popup(token)
+pub(crate) fn popup_close(run: &mut RunState<'_>, token: HostToken) -> Result<(), String> {
+    ui(run)?.popup_close(token)
 }
 
 /// Opens a menu over `pane`. The token is `None` when the call was dropped as
 /// stale.
-pub(crate) fn show_menu(
+pub(crate) fn menu_show(
     run: &mut RunState<'_>,
     pane: FocusedHandle,
     items: Vec<(RowDisplay, Rooted)>,
@@ -110,18 +110,18 @@ pub(crate) fn show_menu(
 ) -> Result<Option<HostToken>, String> {
     let items = non_empty(items)?;
     ui(run)?
-        .show_menu(pane, items, on_select)
+        .menu_show(pane, items, on_select)
         .map_err(|e| e.labeled(&ITEMS))
 }
 
 /// Dismisses the menu `token` names, whose callback hears `#f`.
-pub(crate) fn close_menu(run: &mut RunState<'_>, token: HostToken) -> Result<(), String> {
-    ui(run)?.close_menu(token)
+pub(crate) fn menu_close(run: &mut RunState<'_>, token: HostToken) -> Result<(), String> {
+    ui(run)?.menu_close(token)
 }
 
 /// Opens a drawer over `pane`. The token is `None` when the request was
 /// dropped as stale.
-pub(crate) fn show_drawer_list(
+pub(crate) fn drawer_show_list(
     run: &mut RunState<'_>,
     pane: FocusedHandle,
     items: DrawerRows,
@@ -131,18 +131,18 @@ pub(crate) fn show_drawer_list(
 ) -> Result<Option<HostToken>, String> {
     let items = items.into_items()?;
     ui(run)?
-        .show_drawer_list(pane, items, on_select, selected, truncate)
+        .drawer_show_list(pane, items, on_select, selected, truncate)
         .map_err(|e| e.labeled(&ITEMS))
 }
 
 /// Dismisses the drawer `token` names, whose callback hears `#f`.
-pub(crate) fn close_drawer(run: &mut RunState<'_>, token: HostToken) -> Result<(), String> {
-    ui(run)?.close_drawer(token)
+pub(crate) fn drawer_close(run: &mut RunState<'_>, token: HostToken) -> Result<(), String> {
+    ui(run)?.drawer_close(token)
 }
 
 /// Replaces the open drawer's rows. Whether the update applied: `false` when
 /// no drawer is open or `token` is not its own.
-pub(crate) fn update_drawer_list(
+pub(crate) fn drawer_update_list(
     run: &mut RunState<'_>,
     token: HostToken,
     items: DrawerRows,
@@ -151,7 +151,7 @@ pub(crate) fn update_drawer_list(
 ) -> Result<bool, String> {
     let items = items.into_items()?;
     ui(run)?
-        .update_drawer_list(token, items, on_select, selected)
+        .drawer_update_list(token, items, on_select, selected)
         .map_err(|e| e.labeled(&ITEMS))
 }
 
@@ -166,14 +166,14 @@ pub(crate) fn drawer_selection(
 
 /// Opens a one-shot prompt over `pane`; `on_confirm` gets the confirmed text
 /// or `#f` on cancel.
-pub(crate) fn prompt(
+pub(crate) fn prompt_show(
     run: &mut RunState<'_>,
     pane: FocusedHandle,
     label: String,
     prefill: String,
     on_confirm: Callback,
 ) -> Result<(), String> {
-    ui(run)?.prompt(pane, label, prefill, on_confirm)
+    ui(run)?.prompt_show(pane, label, prefill, on_confirm)
 }
 
 /// Hands the next key typed to `callback`.
@@ -182,24 +182,24 @@ pub(crate) fn on_next_char(run: &mut RunState<'_>, callback: Callback) -> Result
 }
 
 /// Opens a picker over `items`. The token is `None` under `.` replay.
-pub(crate) fn picker(
+pub(crate) fn picker_show(
     run: &mut RunState<'_>,
     pane: FocusedHandle,
     items: Vec<(String, Rooted)>,
     keymap: Vec<PickerBinding>,
     opts: PickerOpts,
 ) -> Result<Option<HostToken>, String> {
-    ui(run)?.open_picker(pane, items, keymap, opts)
+    ui(run)?.picker_show(pane, items, keymap, opts)
 }
 
 /// Opens a picker whose query drives a source the script feeds.
-pub(crate) fn live_picker(
+pub(crate) fn picker_show_live(
     run: &mut RunState<'_>,
     pane: FocusedHandle,
     keymap: Vec<PickerBinding>,
     opts: LivePickerOpts,
 ) -> Result<Option<HostToken>, String> {
-    ui(run)?.open_live_picker(pane, keymap, opts)
+    ui(run)?.picker_show_live(pane, keymap, opts)
 }
 
 /// Appends `items` to the open picker, or replaces its items with them, as

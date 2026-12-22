@@ -441,7 +441,7 @@ fn reset_cancels_pending_script_timers() {
 // ── Overlays ─────────────────────────────────────────────────────────────────
 
 /// `reset_config_state`'s `reset_input` call drops the drawer
-/// layer directly (not through `close-drawer!`, which would queue a callback
+/// layer directly (not through `drawer-close!`, which would queue a callback
 /// the reset already drops). `prepare_frame` resolves the drawer view every
 /// frame, like popup/menu/picker, so the view still learns the model
 /// changed. This drives one frame after the reset and confirms the view
@@ -454,7 +454,7 @@ fn reset_reload_drawer_view_self_heals_on_the_next_frame() {
     let mut ed = editor_from("-[a]>b\n");
     let pane = focused_pane(&ed);
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
-    host.show_drawer_list(
+    host.drawer_show_list(
         hume_scripting::host::FocusedHandle::for_test(pane),
         drawer_items(&["one", "two"]),
         hume_scripting::Callback::for_test(hume_scripting::ScriptValue::Bool(false)),
@@ -502,7 +502,7 @@ fn reset_tears_down_an_open_prompt_session_completely() {
         &mut ed,
         &mut host,
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (prompt! pane "Name: " (lambda (s) (log! 'info (text-of s))))))"#,
+             (prompt-show! pane "Name: " (lambda (s) (log! 'info (text-of s))))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -511,7 +511,7 @@ fn reset_tears_down_an_open_prompt_session_completely() {
     assert_eq!(
         ed.state.mode(),
         hume_engine::types::EditorMode::Command,
-        "sanity: prompt! must open Command mode"
+        "sanity: prompt-show! must open Command mode"
     );
     assert!(
         ed.state.minibuf().is_some(),

@@ -1,4 +1,4 @@
-// Scheme minibuffer prompt: (prompt! label
+// Scheme minibuffer prompt: (prompt-show! label
 // on-confirm #:prefill text), (symbol-under-cursor pane).
 
 use super::*;
@@ -12,7 +12,7 @@ fn prompt_confirm_calls_callback_with_typed_text() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (prompt! pane "Name: " (lambda (s) (log! 'info (text-of s))))))"#,
+             (prompt-show! pane "Name: " (lambda (s) (log! 'info (text-of s))))))"#,
     );
     type_cmd(&mut ed, ":go");
     assert_eq!(ed.state.mode(), hume_engine::types::EditorMode::Command);
@@ -35,7 +35,7 @@ fn prompt_esc_calls_callback_with_false_exactly_once() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (prompt! pane "Name: " (lambda (s) (log! 'info (text-of s))))))"#,
+             (prompt-show! pane "Name: " (lambda (s) (log! 'info (text-of s))))))"#,
     );
     type_cmd(&mut ed, ":go");
 
@@ -55,7 +55,7 @@ fn prompt_prefill_is_visible_and_editable() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (prompt! pane "Name: " (lambda (s) (log! 'info (text-of s))) #:prefill "old")))"#,
+             (prompt-show! pane "Name: " (lambda (s) (log! 'info (text-of s))) #:prefill "old")))"#,
     );
     type_cmd(&mut ed, ":go");
 
@@ -83,15 +83,15 @@ fn second_prompt_while_one_is_open_errors() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (prompt! pane "a" (lambda (s) (log! 'info "cb1")))
-             (prompt! pane "b" (lambda (s) (log! 'info "cb2")))))"#,
+             (prompt-show! pane "a" (lambda (s) (log! 'info "cb1")))
+             (prompt-show! pane "b" (lambda (s) (log! 'info "cb2")))))"#,
     );
     type_cmd(&mut ed, ":go");
 
-    // The first prompt! already took effect (script errors don't roll back
+    // The first prompt-show! already took effect (script errors don't roll back
     // prior host mutations within the same command body).
     assert_eq!(ed.state.minibuf().unwrap().prompt, "a");
-    // The command's overall failure (from the second prompt!'s error) is
+    // The command's overall failure (from the second prompt-show!'s error) is
     // reported rather than silently swallowed.
     let msg = ed.state.status_msg.text().unwrap_or_default().to_owned();
     assert!(
@@ -100,21 +100,21 @@ fn second_prompt_while_one_is_open_errors() {
     );
 }
 
-/// A `Prompt` buried under a `Drawer` (`show-drawer-list!` opens first,
-/// landing below; it isn't a mode layer, so `prompt!`'s `push_mode_layer`
-/// never truncates it; `prompt!` then lands above it) must stay open and
-/// unfired when `close-drawer!` closes the drawer beneath it. The prompt is
+/// A `Prompt` buried under a `Drawer` (`drawer-show-list!` opens first,
+/// landing below; it isn't a mode layer, so `prompt-show!`'s `push_mode_layer`
+/// never truncates it; `prompt-show!` then lands above it) must stay open and
+/// unfired when `drawer-close!` closes the drawer beneath it. The prompt is
 /// unrelated to the drawer, not depending on it, the same as an `Insert`
 /// session or a code-action `Menu` above a drawer (see
-/// `lsp_drawer.rs`'s `close_drawer_closes_a_drawer_buried_under_insert_
-/// leaving_insert_intact`/`close_drawer_leaves_a_menu_open_when_one_sits_
-/// above_it`). `close-drawer!` now excises the drawer in place instead of
+/// `lsp_drawer.rs`'s `drawer_close_closes_a_drawer_buried_under_insert_
+/// leaving_insert_intact`/`drawer_close_leaves_a_menu_open_when_one_sits_
+/// above_it`). `drawer-close!` now excises the drawer in place instead of
 /// truncating everything above it.
 ///
 /// Truncating at the drawer's own ref would sweep the prompt and fire its
 /// callback with `#f`.
 #[test]
-fn close_drawer_leaves_a_buried_prompt_open_and_unfired() {
+fn drawer_close_leaves_a_buried_prompt_open_and_unfired() {
     use crate::editor::host_impl::EditorHostImpl;
     use hume_scripting::host::UiWrites;
 
@@ -122,7 +122,7 @@ fn close_drawer_leaves_a_buried_prompt_open_and_unfired() {
     let token = open_drawer_via_host(&mut ed, &["a"]);
     let pane = focused_pane(&ed);
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
-    host.prompt(
+    host.prompt_show(
         hume_scripting::host::FocusedHandle::for_test(pane),
         "Name: ".to_string(),
         String::new(),
@@ -133,7 +133,7 @@ fn close_drawer_leaves_a_buried_prompt_open_and_unfired() {
     assert!(ed.state.minibuf().is_some(), "sanity: prompt open above it");
 
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
-    host.close_drawer(token).unwrap();
+    host.drawer_close(token).unwrap();
 
     assert!(ed.state.input.drawer().is_none());
     assert!(
@@ -168,7 +168,7 @@ fn minibuf_does_not_resolve_a_prompt_buried_under_a_picker() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (prompt! pane "Name: " (lambda (s) (if #f #f)))))"#,
+             (prompt-show! pane "Name: " (lambda (s) (if #f #f)))))"#,
     );
     type_cmd(&mut ed, ":go");
     assert!(ed.state.minibuf().is_some(), "sanity: prompt owns the row");
@@ -193,7 +193,7 @@ fn prompt_mode_round_trips_and_fires_on_mode_change() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (prompt! pane "x: " (lambda (s) (if #f #f)))))
+             (prompt-show! pane "x: " (lambda (s) (if #f #f)))))
            (register-hook! 'on-mode-change (lambda (old new) (call! "move-right" (focused-pane))))"#,
     );
 
@@ -203,7 +203,7 @@ fn prompt_mode_round_trips_and_fires_on_mode_change() {
     assert_eq!(
         ed.state.mode(),
         hume_engine::types::EditorMode::Command,
-        "prompt! must reuse Command mode, not a new EditorMode"
+        "prompt-show! must reuse Command mode, not a new EditorMode"
     );
     let after_enter = state(&ed);
     assert_ne!(
@@ -234,7 +234,7 @@ fn prompt_from_insert_ends_the_insert_session_cleanly() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "arm" "" (lambda (pane)
-             (after! 0 (lambda () (prompt! pane "x: " (lambda (s) (if #f #f)))))))"#,
+             (after! 0 (lambda () (prompt-show! pane "x: " (lambda (s) (if #f #f)))))))"#,
     );
     type_cmd(&mut ed, ":arm");
 
@@ -247,11 +247,11 @@ fn prompt_from_insert_ends_the_insert_session_cleanly() {
     );
     assert_eq!(ed.doc().text().to_string(), "Xabc\n");
 
-    ed.settle(); // drains the due timer, which calls prompt! mid-insert
+    ed.settle(); // drains the due timer, which calls prompt-show! mid-insert
     assert_eq!(
         ed.state.mode(),
         hume_engine::types::EditorMode::Command,
-        "prompt! must have taken over the mode layer"
+        "prompt-show! must have taken over the mode layer"
     );
     assert!(
         ed.state.open_session().is_none(),
@@ -277,7 +277,7 @@ fn prompt_from_search_restores_pre_search_selection_and_clears_the_pattern() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "arm" "" (lambda (pane)
-             (after! 0 (lambda () (prompt! pane "x: " (lambda (s) (if #f #f)))))))"#,
+             (after! 0 (lambda () (prompt-show! pane "x: " (lambda (s) (if #f #f)))))))"#,
     );
     type_cmd(&mut ed, ":arm");
 
@@ -292,11 +292,11 @@ fn prompt_from_search_restores_pre_search_selection_and_clears_the_pattern() {
         "sanity: live search has already moved the selection"
     );
 
-    ed.settle(); // drains the due timer, which calls prompt! mid-search
+    ed.settle(); // drains the due timer, which calls prompt-show! mid-search
     assert_eq!(
         ed.state.mode(),
         hume_engine::types::EditorMode::Command,
-        "prompt! must have taken over the mode layer"
+        "prompt-show! must have taken over the mode layer"
     );
     assert_eq!(
         state(&ed),
@@ -329,7 +329,7 @@ fn exit_insert_outside_insert_does_not_cancel_an_unrelated_prompt() {
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
              (after! 0 (lambda () (call! "exit-insert" (focused-pane))))
-             (prompt! pane "Name: " (lambda (s) (log! 'info (text-of s))))))"#,
+             (prompt-show! pane "Name: " (lambda (s) (log! 'info (text-of s))))))"#,
     );
     type_cmd(&mut ed, ":go");
     assert!(ed.state.minibuf().is_some(), "sanity: prompt is open");

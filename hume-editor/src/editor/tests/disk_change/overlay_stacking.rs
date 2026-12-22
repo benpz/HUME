@@ -72,7 +72,7 @@ fn stale_confirm_retirement_does_not_take_a_prompt_above_it_with_it() {
 
     let pane = focused_pane(&ed);
     let mut host = EditorHostImpl::new(&mut ed.state, &mut ed.view);
-    host.prompt(
+    host.prompt_show(
         hume_scripting::host::FocusedHandle::for_test(pane),
         "Name: ".to_string(),
         String::new(),
@@ -146,7 +146,7 @@ fn confirm_still_opens_over_an_open_scrollable_popup() {
 }
 
 /// The flip side of the test above: a picker opening while a confirm is
-/// already up lands above it, same as over a menu. `picker!` is
+/// already up lands above it, same as over a menu. `picker-show!` is
 /// key-triggered, so dispatch order already proves the stack is where the
 /// key path left it. The confirm survives beneath, swallowed by the
 /// picker's own full-modal input policy, and resumes driving input the
@@ -244,7 +244,7 @@ fn picker_above_a_retired_confirm_survives_untouched() {
 /// `EditorState::confirm()` (the statusline's seam) must answer `None`
 /// once a `Prompt` lands above an open confirm: `push_mode_layer` only
 /// truncates the outgoing *mode* layer, never an overlay sitting on
-/// `Base`, so a script-initiated `prompt!` (a timer here, standing in for a
+/// `Base`, so a script-initiated `prompt-show!` (a timer here, standing in for a
 /// hook or async callback) buries the confirm without closing it. The
 /// confirm is still on the stack. `InputStack::confirm()`, the query
 /// `buffer::disk`/`buffer::lifecycle` use, must still find it, but it no
@@ -263,7 +263,7 @@ fn statusline_seam_hides_a_confirm_buried_under_a_prompt() {
         &mut ed,
         script_tmp.path(),
         r#"(define-typed-command! "arm" "" (lambda (pane)
-             (after! 0 (lambda () (prompt! pane "x: " (lambda (s) (if #f #f)))))))"#,
+             (after! 0 (lambda () (prompt-show! pane "x: " (lambda (s) (if #f #f)))))))"#,
     );
     type_cmd(&mut ed, ":arm");
 

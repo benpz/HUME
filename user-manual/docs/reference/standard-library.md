@@ -113,7 +113,7 @@ Use it when `str` is that buffer's own content, typically one of its lines. Call
 
 | Call | Effect |
 |------|--------|
-| `stdlib/picker-keymap` | `(call! "stdlib/picker-keymap" handler)`{.sig} A keymap for `picker!`/`live-picker!` that calls `handler` with the chosen item and where to show it. Its keys are listed under [Picker keymap](#picker-keymap) |
+| `stdlib/picker-keymap` | `(call! "stdlib/picker-keymap" handler)`{.sig} A keymap for `picker-show!`/`picker-show-live!` that calls `handler` with the chosen item and where to show it. Its keys are listed under [Picker keymap](#picker-keymap) |
 
 The keymap's keys:
 

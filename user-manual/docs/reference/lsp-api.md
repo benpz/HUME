@@ -88,7 +88,7 @@ Any plugin can call `lsp-request!`, not only `core:lsp`'s commands, to reach a s
               (cond
                 (err (log! 'error "expand macro:" (hashmap-ref err 'message)))
                 ((eq? res 'null) (log! 'info "Not inside a macro"))
-                (else (show-popup! pane (json-ref res "expansion"))))))))))
+                (else (popup-show! pane (json-ref res "expansion"))))))))))
 ```
 
 The pattern has four steps:
@@ -96,7 +96,7 @@ The pattern has four steps:
 1. Check with `lsp-route` that a server can take the request. This lets you tell the user why nothing happened, such as "no LSP server attached to this buffer" or "rust-analyzer still starting".
 2. Send a request built from `lsp-position-params` or `lsp-primary-range-params`.
 3. Transform the server's response.
-4. Hand the result to a UI or store function (`show-popup!`, `show-menu!`, `show-drawer-list!`, `apply-text-edits!`, `apply-workspace-edit!`, …).
+4. Hand the result to a UI or store function (`popup-show!`, `menu-show!`, `drawer-show-list!`, `apply-text-edits!`, `apply-workspace-edit!`, …).
 
 [Results and errors](#results-and-errors) describes `err` and `res`, and [Request params](#request-params) what `params` may hold.
 

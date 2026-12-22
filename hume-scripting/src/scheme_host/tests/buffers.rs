@@ -82,7 +82,7 @@ fn a_buffer_parameter_takes_a_pane_value_and_a_pane_parameter_refuses_a_buffer_v
     for call in [
         "(pane-cursor-line (car (buffers)))",
         "(pane-live? (car (buffers)))",
-        r#"(show-popup! (car (buffers)) "text")"#,
+        r#"(popup-show! (car (buffers)) "text")"#,
     ] {
         let text = refusal_on(&mut host, &mut editor, call);
         assert!(

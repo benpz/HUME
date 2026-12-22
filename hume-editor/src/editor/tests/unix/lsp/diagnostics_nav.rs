@@ -264,7 +264,7 @@ fn enter_jumps_into_the_drawer_s_buffer_even_after_switching_away() {
 // The drawer freezes its rows at open time; the plugin rebuilds them on
 // every `on-diagnostics-changed` for its buffer (see
 // `runtime/plugins/core/lsp/lib/diagnostics.scm`). These tests drive the whole
-// path: scripted publish → store → hook → `update-drawer-list!`.
+// path: scripted publish → store → hook → `drawer-update-list!`.
 
 const DIAG_C: DiagFixture = ((2, 0), (2, 2), 1, "problem C");
 
@@ -414,7 +414,7 @@ fn drawer_refreshes_rows_when_the_severity_floor_changes() {
 
 /// A refresh that shrinks the row list must also pull a stale, deep `scroll`
 /// back into range. `lsp/refresh-diagnostics-drawer!` goes through
-/// `update-drawer-list!` -> `EditorState::set_drawer_items`, which clamps
+/// `drawer-update-list!` -> `EditorState::set_drawer_items`, which clamps
 /// `selected` but leaves `scroll` alone; `EditorState::
 /// clamp_drawer_scroll_to_terminal`, run every frame from `prepare_frame`,
 /// is what pulls it back into range, so this drives one frame after the
@@ -517,7 +517,7 @@ fn drawer_closes_when_the_severity_floor_hides_everything() {
 }
 
 /// A foreign replace must kill tracking: another owner's
-/// `show-drawer-list!` fires `#f` to our callback with our own (still
+/// `drawer-show-list!` fires `#f` to our callback with our own (still
 /// current) token, so the next publish for our buffer must leave the
 /// foreign rows alone instead of refreshing them.
 #[test]
@@ -541,7 +541,7 @@ fn foreign_replace_kills_refresh_tracking() {
         &mut ed,
         &mut scripting,
         r#"(define-typed-command! "foreign" "" (lambda (pane)
-             (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "foreign")) (lambda (row tok) (if #f #f)))))"#,
+             (drawer-show-list! pane (map (lambda (row) (cons row row)) (list "foreign")) (lambda (row tok) (if #f #f)))))"#,
         &tmp,
     );
     ed.scripting = Some(scripting);

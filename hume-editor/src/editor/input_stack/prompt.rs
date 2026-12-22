@@ -1,4 +1,4 @@
-//! The `Prompt` layer: a Scheme `(prompt! …)` session's own minibuffer mode.
+//! The `Prompt` layer: a Scheme `(prompt-show! …)` session's own minibuffer mode.
 //! Distinct from `Command` despite sharing the `:` look: no history, no
 //! completion, no directory-descend special case. Exactly one
 //! `(callback text-or-#f)` call fires, on Confirm or on any cancel path.
@@ -21,7 +21,7 @@ pub(in crate::editor) struct PromptLayer {
     input: WaitingInput,
 }
 
-/// `prompt!`'s funnel: opens a prompt labelled `label` over `prefill`,
+/// `prompt-show!`'s funnel: opens a prompt labelled `label` over `prefill`,
 /// whose `callback` gets the text confirmed, or `#f`.
 ///
 /// During `.` the prompt never opens: the recorded [`Answer::Prompt`]
@@ -51,7 +51,7 @@ pub(in crate::editor) fn open_prompt(
     }
     // Not "a Command-mode minibuffer is open": a `:` line on top is
     // replaced by this prompt. Only a `Prompt` layer already on top means a
-    // prior `prompt!` call has taken over the session.
+    // prior `prompt-show!` call has taken over the session.
     if state.input.is::<PromptLayer>(state.input.mode_layer()) {
         return Err("a minibuffer session is already open".to_string());
     }
@@ -102,7 +102,7 @@ impl Layer for PromptLayer {
         minibuf::paste_line
     }
     fn mode(&self) -> Option<EditorMode> {
-        // The engine has no `Prompt` variant, and today's `(prompt! …)`
+        // The engine has no `Prompt` variant, and today's `(prompt-show! …)`
         // session already runs as `Command` for every consumer outside this
         // crate.
         Some(EditorMode::Command)
@@ -130,7 +130,7 @@ pub(in crate::editor) fn prompt_input(ed: &mut Editor, r: LayerRef, ev: InputEve
     }
 }
 
-/// Routes a `Prompt` layer's key for a Scheme `(prompt! …)` session
+/// Routes a `Prompt` layer's key for a Scheme `(prompt-show! …)` session
 /// rather than a `:` command line: no history, no completion, no
 /// directory-descend special case. Exactly one `(callback text-or-#f)`
 /// call fires, on Confirm or on any of the cancel paths.

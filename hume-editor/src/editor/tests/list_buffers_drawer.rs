@@ -306,7 +306,7 @@ fn replacing_a_script_drawer_tells_its_owner() {
 (define (on-select i token)
   (set! selections (string-append selections (if i (number->string i) "#f") ";")))
 (define-typed-command! "go" "" (lambda (pane)
-  (show-drawer-list! pane (map (lambda (row) (cons row row)) '("a" "b")) on-select)))
+  (drawer-show-list! pane (map (lambda (row) (cons row row)) '("a" "b")) on-select)))
 (define-typed-command! "selections" "" (lambda (pane) (log! 'info selections)))"##,
     );
     type_cmd(&mut ed, ":go");

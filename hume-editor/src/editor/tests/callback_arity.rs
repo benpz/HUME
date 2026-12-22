@@ -41,47 +41,47 @@ fn a_callback_of_the_wrong_arity_raises_where_it_is_handed_over() {
             "expected a procedure that accepts 0 arguments",
         ),
         (
-            r#"(prompt! pane "label" (lambda () 1))"#,
+            r#"(prompt-show! pane "label" (lambda () 1))"#,
             "expected a procedure that accepts 1 argument",
         ),
         (
-            r#"(show-menu! pane (list (cons "a" 1)) (lambda () 1))"#,
+            r#"(menu-show! pane (list (cons "a" 1)) (lambda () 1))"#,
             "expected a procedure that accepts 2 arguments",
         ),
         (
-            r#"(show-drawer-list! pane (list (cons "a" 1)) (lambda (x) 1))"#,
+            r#"(drawer-show-list! pane (list (cons "a" 1)) (lambda (x) 1))"#,
             "expected a procedure that accepts 2 arguments",
         ),
         (
-            r#"(show-drawer-list! pane (list 1) (lambda (x t) 1) #:render (lambda (s) 1))"#,
+            r#"(drawer-show-list! pane (list 1) (lambda (x t) 1) #:render (lambda (s) 1))"#,
             "#:render: expected a procedure that accepts 2 arguments",
         ),
         (
-            r#"(update-drawer-list! #f (list (cons "a" 1)) (lambda (x) 1) #:selected 0)"#,
+            r#"(drawer-update-list! #f (list (cons "a" 1)) (lambda (x) 1) #:selected 0)"#,
             "expected a procedure that accepts 2 arguments",
         ),
         (
-            r#"(picker! pane (list (cons "a" 1)) (hashmap (make-default-comparator) "enter" (lambda (item) 1)))"#,
+            r#"(picker-show! pane (list (cons "a" 1)) (hashmap (make-default-comparator) "enter" (lambda (item) 1)))"#,
             "keymap: expected a procedure that accepts 2 arguments",
         ),
         (
-            r#"(picker! pane (list (cons "a" 1)) (hashmap (make-default-comparator)) #:on-close (lambda (x) 1))"#,
+            r#"(picker-show! pane (list (cons "a" 1)) (hashmap (make-default-comparator)) #:on-close (lambda (x) 1))"#,
             "#:on-close: expected a procedure that accepts 0 arguments",
         ),
         (
-            r#"(picker! pane (list (cons "a" 1)) (hashmap (make-default-comparator)) #:render (lambda (rows budget) 1))"#,
+            r#"(picker-show! pane (list (cons "a" 1)) (hashmap (make-default-comparator)) #:render (lambda (rows budget) 1))"#,
             "#:render: expected a procedure that accepts 3 arguments",
         ),
         (
-            r#"(live-picker! pane (hashmap (make-default-comparator)) #:source (lambda (t q) 1) #:render (lambda (rows budget) 1))"#,
+            r#"(picker-show-live! pane (hashmap (make-default-comparator)) #:source (lambda (t q) 1) #:render (lambda (rows budget) 1))"#,
             "#:render: expected a procedure that accepts 3 arguments",
         ),
         (
-            r#"(live-picker! pane (hashmap (make-default-comparator) "enter" (lambda (item) 1)) #:source (lambda (t q) 1))"#,
+            r#"(picker-show-live! pane (hashmap (make-default-comparator) "enter" (lambda (item) 1)) #:source (lambda (t q) 1))"#,
             "keymap: expected a procedure that accepts 2 arguments",
         ),
         (
-            "(live-picker! pane (hashmap (make-default-comparator)) #:source (lambda (q) 1))",
+            "(picker-show-live! pane (hashmap (make-default-comparator)) #:source (lambda (q) 1))",
             "#:source must be a procedure of two arguments",
         ),
         (

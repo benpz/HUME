@@ -934,7 +934,7 @@ fn a_render_proc_can_convert_lsp_positions() {
         tmp.path(),
         r#"(define-typed-command! "probe" "" (lambda (pane)
              (lsp-request! pane "test/echo" (hashmap (make-default-comparator)) (lambda (err res)
-               (show-drawer-list! pane (list 0) (lambda (key token) (if #f #f))
+               (drawer-show-list! pane (list 0) (lambda (key token) (if #f #f))
                  #:render (lambda (rows budget)
                             (map (lambda (k)
                                    (number->string (lsp-position->char-offset pane res)))

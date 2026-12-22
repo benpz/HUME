@@ -1,4 +1,4 @@
-// Lazy drawer rows: `show-drawer-list!`/`update-drawer-list!` with
+// Lazy drawer rows: `drawer-show-list!`/`drawer-update-list!` with
 // `#:render`. The drawer holds opaque keys and asks the render proc for the
 // rows of the visible window it has not shown at the band's current width,
 // once per row, before the frame is drawn.
@@ -50,8 +50,8 @@ fn open(ed: &mut Editor, tmp: &Path, keys: &str, render_proc: &str) {
         &format!(
             r#"{PRELUDE}
 (define-typed-command! "go" "" (lambda (pane)
-  (set! drawer (show-drawer-list! pane {keys} on-select #:render {render_proc}))))
-(define (swap keys) (update-drawer-list! drawer keys on-select #:selected 0 #:render render))
+  (set! drawer (drawer-show-list! pane {keys} on-select #:render {render_proc}))))
+(define (swap keys) (drawer-update-list! drawer keys on-select #:selected 0 #:render render))
 (define-typed-command! "swap-big" "" (lambda (pane) (swap (iota (- 130 100) 100))))
 (define-typed-command! "swap-small" "" (lambda (pane) (swap (iota (- 204 200) 200))))"#
         ),
@@ -260,7 +260,7 @@ fn shown_long_row(text: &str, render: Option<&str>, extra: &str) -> String {
         tmp.path(),
         &format!(
             r#"(define-typed-command! "go" "" (lambda (pane)
-                 (show-drawer-list! pane {items} (lambda (row tok) (if #f #f)) {render} {extra})))"#
+                 (drawer-show-list! pane {items} (lambda (row tok) (if #f #f)) {render} {extra})))"#
         ),
     );
     type_cmd(&mut ed, ":go");
@@ -309,7 +309,7 @@ fn eager_string_rows_need_no_render_proc() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
-             (show-drawer-list! pane (list (cons "a" 'a) (cons "b" 'b)) (lambda (row tok) (if #f #f)))))"#,
+             (drawer-show-list! pane (list (cons "a" 'a) (cons "b" 'b)) (lambda (row tok) (if #f #f)))))"#,
     );
     type_cmd(&mut ed, ":go");
     frame(&mut ed, WIDTH, HEIGHT);
@@ -570,7 +570,7 @@ fn a_render_proc_can_diff_a_buffer() {
 }
 
 /// Opens a drawer with `#:truncate 'head`, replaces its row through
-/// `update-drawer-list!` with no `#:truncate`, and shows the new row on a
+/// `drawer-update-list!` with no `#:truncate`, and shows the new row on a
 /// terminal 12 cells wide: 10 for the row. With `render`, the rows are keys
 /// it makes rows of; without, they are given up front.
 fn updated_long_row(render: Option<&str>) -> String {
@@ -595,10 +595,10 @@ fn updated_long_row(render: Option<&str>) -> String {
         &format!(
             r#"(define drawer #f)
 (define-typed-command! "go" "" (lambda (pane)
-  (set! drawer (show-drawer-list! pane {first} (lambda (row tok) (if #f #f)) {render}
+  (set! drawer (drawer-show-list! pane {first} (lambda (row tok) (if #f #f)) {render}
                                   #:truncate 'head))))
 (define-typed-command! "swap" "" (lambda (pane)
-  (update-drawer-list! drawer {second} (lambda (row tok) (if #f #f)) #:selected 0 {render})))"#
+  (drawer-update-list! drawer {second} (lambda (row tok) (if #f #f)) #:selected 0 {render})))"#
         ),
     );
     type_cmd(&mut ed, ":go");
@@ -610,14 +610,14 @@ fn updated_long_row(render: Option<&str>) -> String {
 }
 
 #[test]
-fn update_drawer_list_keeps_the_opening_truncate() {
+fn drawer_update_list_keeps_the_opening_truncate() {
     insta::assert_snapshot!(updated_long_row(None), @"…876543210");
     let render = r#"(lambda (rows budget) (map (lambda (k) "fedcba9876543210") rows))"#;
     insta::assert_snapshot!(updated_long_row(Some(render)), @"…876543210");
 }
 
 #[test]
-fn update_drawer_list_switches_between_given_and_rendered_rows() {
+fn drawer_update_list_switches_between_given_and_rendered_rows() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[x]>abc\n");
     open(&mut ed, tmp.path(), "(iota 2)", "render");
@@ -625,9 +625,9 @@ fn update_drawer_list_switches_between_given_and_rendered_rows() {
         &mut ed,
         tmp.path(),
         r#"(define-typed-command! "to-given" "" (lambda (pane)
-  (update-drawer-list! drawer (list (cons "given a" 0) (cons "given b" 1)) on-select #:selected 0)))
+  (drawer-update-list! drawer (list (cons "given a" 0) (cons "given b" 1)) on-select #:selected 0)))
 (define-typed-command! "to-rendered" "" (lambda (pane)
-  (update-drawer-list! drawer (iota (- 12 10) 10) on-select #:selected 0 #:render render)))"#,
+  (drawer-update-list! drawer (iota (- 12 10) 10) on-select #:selected 0 #:render render)))"#,
     );
     frame(&mut ed, WIDTH, HEIGHT);
     assert_eq!(view_rows(&ed), vec![row(0), row(1)]);

@@ -243,7 +243,7 @@ const DEFINITIONS: &[Definition] = &[
         &[named_as("expect-generation", "gen", FALSE)],
     ),
     definition(
-        "prompt!",
+        "prompt-show!",
         &["pane", "label", "on-confirm"],
         &[named("prefill", EMPTY_STRING)],
     ),
@@ -281,7 +281,7 @@ const DEFINITIONS: &[Definition] = &[
         &[named("cwd", FALSE), named("env", EMPTY_LIST)],
     ),
     definition(
-        "show-popup!",
+        "popup-show!",
         &["pane", "text"],
         &[
             named("anchor", value("'cursor", "cursor")),
@@ -290,7 +290,7 @@ const DEFINITIONS: &[Definition] = &[
         ],
     ),
     definition(
-        "show-drawer-list!",
+        "drawer-show-list!",
         &["pane", "items", "on-select"],
         &[
             named("selected", ZERO),
@@ -299,12 +299,12 @@ const DEFINITIONS: &[Definition] = &[
         ],
     ),
     definition(
-        "update-drawer-list!",
+        "drawer-update-list!",
         &["token", "items", "on-select", "selected"],
         &[named("render", FALSE)],
     ),
     definition(
-        "picker!",
+        "picker-show!",
         &["pane", "items", "keymap"],
         &[
             named("prompt", EMPTY_STRING),
@@ -339,7 +339,7 @@ const DEFINITIONS: &[Definition] = &[
         ],
     ),
     definition(
-        "live-picker!",
+        "picker-show-live!",
         &["pane", "keymap"],
         &[
             required("source"),

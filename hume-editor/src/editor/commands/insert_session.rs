@@ -271,7 +271,7 @@ pub(super) fn begin_insert_session(
 /// `(call! "exit-insert" pane)` can reach here from any mode (a hook, a timer, an
 /// async LSP callback), not only from a key path that already proved
 /// `Insert` is current. Truncating `state.input.mode_layer()` unconditionally
-/// would cancel whatever mode layer happened to be current. A `prompt!`
+/// would cancel whatever mode layer happened to be current. A `prompt-show!`
 /// session reached this way would lose its callback silently, since teardown
 /// never fires one.
 pub(in crate::editor) fn end_insert_session(state: &mut EditorState, view: &EngineView) {

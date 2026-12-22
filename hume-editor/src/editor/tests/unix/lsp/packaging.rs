@@ -137,8 +137,8 @@ fn first_command_dispatch_activates_the_declared_plugin_and_runs_it() {
     ed.drain_lsp();
     ed.settle();
 
-    // `show-popup!` only populates the popup view once a frame resolves its
-    // anchor (`lsp_popup.rs`'s `show_popup_populates_the_view_after_a_frame`).
+    // `popup-show!` only populates the popup view once a frame resolves its
+    // anchor (`lsp_popup.rs`'s `popup_show_populates_the_view_after_a_frame`).
     let mut ctx = RenderContext::new();
     ed.resize_terminal(80, 25);
     ed.settle();

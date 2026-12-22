@@ -1,4 +1,4 @@
-//! Cursor-anchored popup widget (`show-popup!`): a floating text panel used
+//! Cursor-anchored popup widget (`popup-show!`): a floating text panel used
 //! by hover, signature help, and (as a menu) the selection menu, completion
 //! menu and minibuffer `:` completion.
 //!
@@ -50,7 +50,7 @@ use super::menu_box::{BoxRows, FRAME_CELLS, MenuBoxStyles, draw_menu_box, inner_
 const MAX_POPUP_WIDTH: u16 = 120;
 
 /// Popup text, wrapped on demand and memoized by width: a pure function of
-/// `(source, width)`. Source is fixed at construction (a `show-popup!`
+/// `(source, width)`. Source is fixed at construction (a `popup-show!`
 /// builds a fresh `PopupContent`; text/highlights never change during a
 /// popup's lifetime), so `width` is the only invalidation key the cache
 /// needs; a `:theme` switch does not need to invalidate it either: a
@@ -338,7 +338,7 @@ impl PopupState {
 }
 
 /// Overlay that paints a `PopupState` snapshot in `ui.popup`: a hover-style
-/// popup (`show-popup!`) or the completion documentation box.
+/// popup (`popup-show!`) or the completion documentation box.
 pub(crate) struct PopupOverlay {
     pub(crate) data: SharedSlot<Option<PopupState>>,
 }

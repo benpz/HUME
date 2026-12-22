@@ -3,7 +3,7 @@
 
 named_enum! {
     /// Where a popup asks to render: same widget, same model, two
-    /// placements, or the one its text fits. `show-popup!`'s `#:anchor`
+    /// placements, or the one its text fits. `popup-show!`'s `#:anchor`
     /// symbol, decoded once at the builtin boundary; `hume-editor` resolves
     /// it to a placement every frame.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]

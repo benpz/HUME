@@ -12,7 +12,7 @@ named_enum! {
         /// `extend = true`.
         Extend => "extend",
         Insert => "insert",
-        /// The command mode prompt: the `:` line and `prompt!` prompts.
+        /// The command mode prompt: the `:` line and `prompt-show!` prompts.
         Command => "command",
     }
 }

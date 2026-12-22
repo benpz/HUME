@@ -1,4 +1,4 @@
-//! The selection-menu layer: `(show-menu! items on-select)`'s raw state.
+//! The selection-menu layer: `(menu-show! items on-select)`'s raw state.
 
 use termina::event::KeyCode;
 
@@ -18,7 +18,7 @@ use super::paste::ignore_paste;
 use super::placement::{NoBox, focused_cursor, popup_placement};
 use super::stack::{InputEvent, Layer, LayerHandler, LayerRef, PasteHandler, RemovalScope};
 
-/// `(show-menu! items on-select)`'s raw content, held on `EditorState`
+/// `(menu-show! items on-select)`'s raw content, held on `EditorState`
 /// until the next frame's `Editor::sync_menu_view` resolves it into a
 /// positioned `hume_ui::menu::MenuState` with `selected` set. `callback`
 /// fires at most once, with the chosen row's payload or `#f`, then the
@@ -35,7 +35,7 @@ pub(in crate::editor) struct MenuLayer {
     payloads: NonEmpty<hume_scripting::Rooted>,
     pub(in crate::editor) selected: usize,
     pub(in crate::editor) callback: hume_scripting::Callback,
-    /// Identifies which `show-menu!` call opened this menu; see
+    /// Identifies which `menu-show!` call opened this menu; see
     /// [`Self::token`]'s doc.
     token: HostToken,
     /// The check this menu passed as it opened, holding where its choice
@@ -43,7 +43,7 @@ pub(in crate::editor) struct MenuLayer {
     input: WaitingInput,
 }
 
-/// `show-menu!`'s funnel: opens a menu over `items`, `(display, payload)`
+/// `menu-show!`'s funnel: opens a menu over `items`, `(display, payload)`
 /// rows, whose `callback` gets the chosen row's payload, or `#f`, and
 /// returns its token. Each display's scopes are interned in `view`'s
 /// registry. `Ok(None)` when the request is stale (see
@@ -86,7 +86,7 @@ pub(in crate::editor) fn open_menu(
     // A `Menu` on top is the self-replace exception: a second
     // `lsp-code-action` response while the first menu is still open
     // replaces it rather than being read as stale.
-    if state.async_opener_stale::<BaseLayer, MenuLayer>("show-menu!") {
+    if state.async_opener_stale::<BaseLayer, MenuLayer>("menu-show!") {
         return Ok(None);
     }
     // Built before anything changes, so a refused row leaves the open menu
@@ -111,7 +111,7 @@ pub(in crate::editor) fn open_menu(
 /// The call of a menu's callback with the chosen row's payload, or `#f`,
 /// and the menu's `token`, so an owner can tell which of its menus closed.
 /// `token` is `None`, `#f` to the callback, for a choice `.` hands back with
-/// no menu opened, as `show-menu!` itself answered `#f`.
+/// no menu opened, as `menu-show!` itself answered `#f`.
 fn menu_call(
     callback: hume_scripting::Callback,
     payload: Option<&hume_scripting::Rooted>,
@@ -184,7 +184,7 @@ impl MenuLayer {
         &self.rows
     }
 
-    /// `show-menu!`'s return value, checked by `close-menu!` so a caller
+    /// `menu-show!`'s return value, checked by `menu-close!` so a caller
     /// only ever closes the menu it opened. Mirrors `DrawerLayer::token`.
     pub(in crate::editor) fn token(&self) -> HostToken {
         self.token
@@ -215,7 +215,7 @@ impl Layer for MenuLayer {
     // the stack having moved), and `push_layer` evicts it on the way in,
     // keeping `PopupLayer`'s "never buried" invariant true.
     /// Queues the callback with `#f`: `Esc`, a stray key, a fresh mouse
-    /// gesture, `close-menu!`, a `show-menu!` replacing this menu, a frame
+    /// gesture, `menu-close!`, a `menu-show!` replacing this menu, a frame
     /// that cannot draw it and a removal that sweeps it from above another
     /// layer all end here. `Enter` takes the layer by value
     /// (`EditorState::take_layer`) and fires the choice itself.
@@ -302,7 +302,7 @@ impl super::stack::InputStack {
 /// closes the menu (with a `#f` callback) *and* falls through to normal
 /// dispatch this same call.
 ///
-/// No mode gate of its own: `show-menu!` only pushes with the mode
+/// No mode gate of its own: `menu-show!` only pushes with the mode
 /// layer at `Base` (its own async-staleness check, `host_impl/ui.rs`),
 /// and `push_mode_layer` always pushes a new mode layer *above* whatever
 /// overlay sits on `Base`, so a `Menu` layer is dispatch's top only

@@ -239,7 +239,7 @@ const ENTRIES: &[(&str, &[Argument])] = &[
     ("pane-selections-linewise?", &[PANE]),
     ("pane-selections-charwise?", &[PANE]),
     (
-        "prompt!",
+        "prompt-show!",
         &[
             PANE,
             ("\"label\"", Some("101")),
@@ -249,7 +249,7 @@ const ENTRIES: &[(&str, &[Argument])] = &[
     ),
     ("symbol-under-cursor", &[PANE]),
     (
-        "show-popup!",
+        "popup-show!",
         &[
             PANE,
             ("\"text\"", Some("101")),
@@ -259,7 +259,7 @@ const ENTRIES: &[(&str, &[Argument])] = &[
         ],
     ),
     (
-        "show-menu!",
+        "menu-show!",
         &[
             PANE,
             ("(list (cons \"a\" 'a))", Some("101")),
@@ -267,7 +267,7 @@ const ENTRIES: &[(&str, &[Argument])] = &[
         ],
     ),
     (
-        "show-drawer-list!",
+        "drawer-show-list!",
         &[
             PANE,
             ("(list (cons \"a\" 'a))", Some("101")),
@@ -278,7 +278,7 @@ const ENTRIES: &[(&str, &[Argument])] = &[
         ],
     ),
     (
-        "picker!",
+        "picker-show!",
         &[
             PANE,
             ("(list)", Some("101")),
@@ -292,7 +292,7 @@ const ENTRIES: &[(&str, &[Argument])] = &[
         ],
     ),
     (
-        "live-picker!",
+        "picker-show-live!",
         &[
             PANE,
             ("(table \"esc\" (lambda (i t) i))", Some("101")),
@@ -429,11 +429,11 @@ const BLAMED_FIRST: &[(&str, &[usize])] = &[
     ("set-line-backgrounds!", &[1, 0, 2]),
     ("set-statusline-text!", &[1, 0, 2]),
     ("goto-revision!", &[1, 0]),
-    ("prompt!", &[2, 0, 1, 3]),
-    ("show-menu!", &[2, 0, 1]),
-    ("show-drawer-list!", &[2, 0, 5, 1, 3, 4]),
-    ("picker!", &[0, 1, 2, 4, 3, 5, 6, 7, 8]),
-    ("live-picker!", &[2, 5, 0, 1, 3, 4, 6, 7, 8]),
+    ("prompt-show!", &[2, 0, 1, 3]),
+    ("menu-show!", &[2, 0, 1]),
+    ("drawer-show-list!", &[2, 0, 5, 1, 3, 4]),
+    ("picker-show!", &[0, 1, 2, 4, 3, 5, 6, 7, 8]),
+    ("picker-show-live!", &[2, 5, 0, 1, 3, 4, 6, 7, 8]),
     ("buffer-revision-diff", &[1, 0]),
     ("syntax-captures", &[1, 2, 0, 3]),
     ("fold-start?", &[1, 0]),

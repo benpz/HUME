@@ -1,5 +1,5 @@
 // Text formatters applied to popups: what a formatter's
-// conceals, highlights and line backgrounds draw in a `show-popup! #:lang`
+// conceals, highlights and line backgrounds draw in a `popup-show! #:lang`
 // popup, and when the editor calls one.
 
 use super::*;
@@ -82,7 +82,7 @@ fn define(ed: &mut Editor, tmp: &std::path::Path, text: &str, body: &str) {
         tmp,
         &format!(
             r#"(register-text-formatter! "markdown" (lambda (text parsed) {body}))
-               (define-typed-command! "go" "" (lambda (pane) (show-popup! pane {} #:lang "markdown")))"#,
+               (define-typed-command! "go" "" (lambda (pane) (popup-show! pane {} #:lang "markdown")))"#,
             scheme_str(text)
         ),
     );
@@ -284,7 +284,7 @@ fn a_popup_without_a_formatter_stays_highlighted_source() {
     run(
         &mut ed,
         tmp.path(),
-        r##"(define-typed-command! "go" "" (lambda (pane) (show-popup! pane "# H" #:lang "markdown")))"##,
+        r##"(define-typed-command! "go" "" (lambda (pane) (popup-show! pane "# H" #:lang "markdown")))"##,
     );
     let rows = shown_rows(&mut ed);
     assert_eq!(texts(&rows), ["# H"]);
@@ -309,7 +309,7 @@ fn each_language_calls_its_own_formatter() {
              (hashmap (make-default-comparator) 'conceals (list (hashmap (make-default-comparator) 'start-char 0 'end-char 1 'text "M")))))
            (register-text-formatter! "rust" (lambda (text parsed)
              (hashmap (make-default-comparator) 'conceals (list (hashmap (make-default-comparator) 'start-char 0 'end-char 1 'text "R")))))
-           (define-typed-command! "go" "" (lambda (pane) (show-popup! pane "ab" #:lang "rust")))"#,
+           (define-typed-command! "go" "" (lambda (pane) (popup-show! pane "ab" #:lang "rust")))"#,
     );
     assert_eq!(texts(&shown_rows(&mut ed)), ["Rb"]);
 }
@@ -325,7 +325,7 @@ fn a_plain_popup_calls_no_formatter() {
            (register-text-formatter! "markdown" (lambda (text parsed)
              (set! calls (+ calls 1))
              (hashmap (make-default-comparator))))
-           (define-typed-command! "go" "" (lambda (pane) (show-popup! pane "ab")))
+           (define-typed-command! "go" "" (lambda (pane) (popup-show! pane "ab")))
            (define-typed-command! "calls" "" (lambda (pane) (log! 'info (number->string calls))))"#,
     );
     type_cmd(&mut ed, ":go");
@@ -354,7 +354,7 @@ fn a_popup_activates_the_lazy_plugin_that_declares_its_formatter() {
         &mut ed,
         host,
         r#"(declare-plugin! "user/fmt" #:text-formatters '("markdown"))
-           (define-typed-command! "go" "" (lambda (pane) (show-popup! pane "ab" #:lang "markdown")))"#,
+           (define-typed-command! "go" "" (lambda (pane) (popup-show! pane "ab" #:lang "markdown")))"#,
         tmp.path(),
     );
     assert_eq!(
@@ -440,7 +440,7 @@ fn a_theme_change_keeps_the_format_without_calling_the_formatter_again() {
            (register-text-formatter! "markdown" (lambda (text parsed)
              (set! calls (+ calls 1))
              (hashmap (make-default-comparator) 'conceals (list (hashmap (make-default-comparator) 'start-char 0 'end-char 1)))))
-           (define-typed-command! "go" "" (lambda (pane) (show-popup! pane "ab" #:lang "markdown")))
+           (define-typed-command! "go" "" (lambda (pane) (popup-show! pane "ab" #:lang "markdown")))
            (define-typed-command! "calls" "" (lambda (pane) (log! 'info (number->string calls))))"#,
     );
     assert_eq!(texts(&shown_rows(&mut ed)), ["b"]);
