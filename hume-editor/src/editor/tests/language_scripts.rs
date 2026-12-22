@@ -5,6 +5,7 @@ use super::*;
 use pretty_assertions::assert_eq;
 
 use crate::cli::ConfigSource;
+use hume_editing::tab_style::TabStyle;
 
 /// The languages of every session here: `css` and `make` by extension, `one`
 /// and `two` by the interpreter a file's first line names.
@@ -605,4 +606,99 @@ fn scripts_run_before_the_events_of_the_plugins_the_buffer_enters_and_leaves() {
         ["make script", "b greets", "a close", "b set make", "b open"]
     );
     assert_no_error(&ed);
+}
+
+// ── The scripts HUME ships ───────────────────────────────────────────────────
+
+/// Every script `runtime/languages/` holds: its language, then the one
+/// buffer option it sets and the value.
+const SHIPPED: &[(&str, &str, &str)] = &[
+    ("make", "indent-style", "hard"),
+    ("go", "indent-style", "hard"),
+    ("gomod", "indent-style", "hard"),
+    ("gowork", "indent-style", "hard"),
+    ("yaml", "indent-style", "soft"),
+    ("docker-compose", "indent-style", "soft"),
+    ("github-action", "indent-style", "soft"),
+    ("gitlab-ci", "indent-style", "soft"),
+    ("woodpecker-ci", "indent-style", "soft"),
+    ("helm", "indent-style", "soft"),
+    ("elm", "indent-style", "soft"),
+    ("nim", "indent-style", "soft"),
+    ("fsharp", "indent-style", "soft"),
+    ("css", "word-chars", "-"),
+    ("scss", "word-chars", "-"),
+    ("less", "word-chars", "-"),
+    ("scheme", "word-chars", "-!$%&*+/<=>?"),
+    ("racket", "word-chars", "-!$%&*+/<=>?"),
+    ("common-lisp", "word-chars", "-!$%&*+/<=>?"),
+    ("elisp", "word-chars", "-!$%&*+/<=>?"),
+    ("clojure", "word-chars", "-!$%&*+/<=>?"),
+    ("fennel", "word-chars", "-!$%&*+/<=>?"),
+    ("hy", "word-chars", "-!$%&*+/<=>?"),
+    ("janet", "word-chars", "-!$%&*+/<=>?"),
+    ("yuck", "word-chars", "-!$%&*+/<=>?"),
+];
+
+/// The session of `files` with HUME's own runtime directory and no config.
+fn start_shipped(site: &Site, files: &[&str]) -> Editor {
+    let files: Vec<PathBuf> = files
+        .iter()
+        .map(|name| site.path("files").join(name))
+        .collect();
+    let mut ed = start_headless(&files, &test_cwd(), repo_runtime_dirs(), ConfigSource::Skip);
+    ed.settle();
+    ed
+}
+
+#[test]
+fn each_shipped_script_sets_its_option_and_no_indent_width() {
+    let site = Site::new(&[("files/plain", "x\n")]);
+    let mut shipped: Vec<String> = std::fs::read_dir(repo_runtime_dir().join("languages"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .filter_map(|name| name.strip_suffix(".scm").map(str::to_owned))
+        .collect();
+    shipped.sort();
+    let mut expected: Vec<String> = SHIPPED.iter().map(|(name, ..)| name.to_string()).collect();
+    expected.sort();
+    assert_eq!(shipped, expected);
+
+    for &(language, option, value) in SHIPPED {
+        let mut ed = start_shipped(&site, &["plain"]);
+        let buffer = site.buffer(&ed, "plain");
+        let id = ed.state.config.languages.defined_id(language);
+        assert!(id.is_some(), "languages.scm defines no {language}");
+        ed.set_buffer_language(buffer, id).expect_open();
+        ed.settle();
+        assert_no_error(&ed);
+        let overrides = &ed.state.buffers.get(buffer).overrides;
+        let indent_style = overrides.indent_style.map(|style| match style {
+            TabStyle::Hard => "hard",
+            TabStyle::Soft => "soft",
+        });
+        let set: Vec<(&str, &str)> = [
+            ("indent-style", indent_style),
+            ("word-chars", overrides.word_chars.as_deref()),
+        ]
+        .into_iter()
+        .filter_map(|(name, value)| Some((name, value?)))
+        .collect();
+        assert_eq!(set, [(option, value)], "{language}");
+        assert_eq!(overrides.indent_width, None, "{language}");
+    }
+}
+
+/// `-` is a word character in CSS, yet a space before it makes it a sign.
+#[test]
+fn ctrl_a_reads_the_minus_sign_of_a_css_value() {
+    let site = Site::new(&[("files/a.css", "margin: -4px\n")]);
+    let mut ed = start_shipped(&site, &["a.css"]);
+    assert_eq!(
+        word_chars(&ed, site.buffer(&ed, "a.css")),
+        Some("-"),
+        "setup"
+    );
+    ed.feed_key(key_ctrl('a'));
+    assert_eq!(ed.doc().text().to_string(), "margin: -3px\n");
 }

@@ -473,7 +473,7 @@ macro_rules! buffer_accessor {
 ///   `resync:`. Declare `pane: Variant` (after `parser:`) for a key a pane can
 ///   also override: it adds `Scope::Pane` and names its [`PaneSetting`]. Only
 ///   this section takes it, so a pane-scoped key also takes buffer scope,
-///   where a per-language `on-language-set` hook can reach it.
+///   where a language script can reach it.
 /// - `extra_global { … }`: `EditorSettings`-only fields, no `:set` key.
 ///   `field: Type = default;`
 /// - `extra_buffer { … }`: fields on both structs, no `:set` key.
@@ -918,9 +918,9 @@ define_settings! {
             parser: Typed;
     }
     buffer {
-        // A buffer-overridable setting like any other (e.g. from an
-        // `on-language-set` hook, for a per-filetype default), plus a third,
-        // narrower rung: `pane:` below adds `Scope::Pane`, and
+        // A buffer-overridable setting like any other (e.g. from a language
+        // script, for a per-language default), plus a third, narrower rung:
+        // `pane:` below adds `Scope::Pane`, and
         // `:set pane wrap-mode=…` (see `typed_settings::typed_set`) writes
         // straight to the live `Pane`'s override, a separate path from
         // `write_global`/`write_buffer`, since wrap is also a view property
@@ -985,12 +985,12 @@ define_settings! {
         // server `textEdit`); the classifier itself is
         // `hume_editing::word::WordChars`. Does NOT affect `W`/`B`/`MM`:
         // they already merge punctuation into `Word` before comparing, so
-        // widening `Word` further is a no-op for them. No global default per
-        // language ships; set this per-language from an `on-language-set`
-        // hook (see `configuration.md`). Whitespace (any `char::is_whitespace`
-        // char, not just the five `classify_char` calls blank) is rejected
-        // at write time, since promoting one to `Word` would leave a word run
-        // with no terminator (see `WordChars::validate`).
+        // widening `Word` further is a no-op for them. `runtime/languages/`
+        // ships values for the CSS and Lisp families. Whitespace (any
+        // `char::is_whitespace` char, not just the five `classify_char` calls
+        // blank) is rejected at write time, since promoting one to `Word`
+        // would leave a word run with no terminator (see
+        // `WordChars::validate`).
         "word-chars" => word_chars: String = String::new(),
             parser: WordChars;
         "gutter-signs" => gutter_signs: SignColumnConfig = SignColumnConfig::default(),
