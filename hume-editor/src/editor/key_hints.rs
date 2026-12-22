@@ -7,7 +7,6 @@ use hume_engine::pipeline::ScreenLayout;
 use hume_ui::key_hints::{KeyHintRow, resolve_key_hints};
 
 use super::Editor;
-use super::dispatch::unknown_command_text;
 use super::keymap::{WalkResult, key_order};
 use super::registry::MappableCommand;
 
@@ -63,9 +62,10 @@ impl Editor {
     }
 
     /// Lay out [`Self::key_hints`] in the key-hint box, or clear it. Each
-    /// row shows its command's [summary](MappableCommand::summary), the plugin of one not loaded yet, or
-    /// that the name is no command; a further group shows `+…`. The title
-    /// is the keys pressed so far, as typed.
+    /// row shows its command's [summary](MappableCommand::summary), the
+    /// plugin of one not loaded yet, or why a key can't run the name; a
+    /// further group shows `+…`. The title is the keys pressed so far, as
+    /// typed.
     pub(in crate::editor) fn sync_key_hints_view(&self, screen: &ScreenLayout) {
         let hints = self.key_hints();
         let view = (!hints.is_empty()).then(|| {
@@ -75,8 +75,8 @@ impl Editor {
                 .map(|hint| KeyHintRow {
                     doc: match &hint.target {
                         HintTarget::Command(name) => registry
-                            .get_mappable(name)
-                            .map_or_else(|| unknown_command_text(name), MappableCommand::summary),
+                            .mappable(name)
+                            .map_or_else(|message| message, MappableCommand::summary),
                         HintTarget::Group => "+…".to_owned(),
                     },
                     key: hint.name,

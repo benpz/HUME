@@ -245,3 +245,16 @@ fn the_box_shows_the_first_line_of_a_commands_doc() {
     let row = rows.iter().find(|row| row.starts_with('q')).unwrap();
     insta::assert_snapshot!(row, @"q  Do foo.");
 }
+
+/// A key bound to a typed command's name or alias says how to run it.
+#[test]
+fn the_box_explains_a_key_bound_to_a_typed_command() {
+    let mut ed = open_headless(None);
+    bind_global(&mut ed, BindMode::Normal, &[key('M'), key('q')], "w");
+    ed.feed_key(key('M'));
+    frame(&mut ed, 80, 24);
+    let guard = ed.state.views.key_hints.read();
+    let rows = &guard.as_ref().expect("the box shows").rows;
+    let row = rows.iter().find(|row| row.starts_with('q')).unwrap();
+    insta::assert_snapshot!(row, @"q  'write' is a typed command: run it as `:write`; k…");
+}
