@@ -83,8 +83,15 @@ fn unbind_sequence_single_key_hides_it() {
 }
 
 #[test]
-fn unbind_sequence_multi_key_keeps_the_prefix() {
+fn unbind_sequence_keeps_a_prefix_of_other_bindings() {
     let mut trie = KeyTrie::default();
+    trie.bind_sequence(
+        &[key!('g'), key!('d')],
+        KeymapCommand {
+            name: "goto-definition".into(),
+            force_extend: false,
+        },
+    );
     trie.bind_sequence(
         &[key!('g'), key!('g')],
         KeymapCommand {
@@ -326,6 +333,47 @@ fn a_higher_bare_key_hides_a_lower_subtree() {
     bind_from(&mut km, &[key!('g')], "plugin", ConfigOrigin::Plugin);
     assert_eq!(resolved(&km, &[key!('g')]).as_deref(), Some("plugin"));
     assert_eq!(resolved(&km, &[key!('g'), key!('d')]), None);
+}
+
+#[test]
+fn unbinding_a_sequence_leaves_a_lower_binding_of_its_prefix() {
+    let mut km = Keymap::empty();
+    bind_from(&mut km, &[key!('g')], "plugin", ConfigOrigin::Plugin);
+    km.unbind(
+        BindMode::Normal,
+        &[key!('g'), key!('g')],
+        ConfigOrigin::User,
+    );
+    assert_eq!(resolved(&km, &[key!('g')]).as_deref(), Some("plugin"));
+}
+
+#[test]
+fn unbinding_the_last_sequence_under_an_unbound_prefix_keeps_it_unbound() {
+    let mut km = Keymap::empty();
+    bind_from(&mut km, &[key!('g')], "plugin", ConfigOrigin::Plugin);
+    km.unbind(BindMode::Normal, &[key!('g')], ConfigOrigin::User);
+    bind_from(&mut km, &[key!('g'), key!('d')], "user", ConfigOrigin::User);
+    km.unbind(
+        BindMode::Normal,
+        &[key!('g'), key!('d')],
+        ConfigOrigin::User,
+    );
+    assert!(matches!(
+        km.normal.walk(&[key!('g')]),
+        Some(WalkResult::NoMatch)
+    ));
+}
+
+#[test]
+fn unbinding_a_sequence_leaves_the_same_origins_binding_of_its_prefix() {
+    let mut km = Keymap::empty();
+    bind_from(&mut km, &[key!('g')], "user", ConfigOrigin::User);
+    km.unbind(
+        BindMode::Normal,
+        &[key!('g'), key!('g')],
+        ConfigOrigin::User,
+    );
+    assert_eq!(resolved(&km, &[key!('g')]).as_deref(), Some("user"));
 }
 
 // ── collect_command_names ─────────────────────────────────────────────────

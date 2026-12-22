@@ -90,6 +90,7 @@
 - When `s` drops the primary selection, the next selection becomes the primary, rather than the first in the buffer.
 - An unbound `Ctrl` key drops the count typed before it on every terminal, not only those with the kitty keyboard protocol.
 - Replacing the text of a syntax-highlighted read-only view with a shorter one no longer crashes the editor.
+- Unbinding a sequence such as `g g` leaves a binding of `g` alone working, rather than turning it off too.
 
 ## [0.24.0] - 2026-12-12
 

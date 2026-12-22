@@ -317,6 +317,24 @@ fn unbinding_a_prefix_hides_all_but_the_keymaps_own_sequences() {
 }
 
 #[test]
+fn unbinding_a_sequence_leaves_the_global_binding_of_its_prefix() {
+    let [buf, _] = hume_core::fresh_ids();
+    let global = global_with(BindMode::Normal, &[key!('g')], "global-g");
+    for unbound_in in [BindMode::Normal, BindMode::Extend] {
+        let mut local = LocalKeymaps::default();
+        unbind(&mut local, "k", unbound_in, &[key!('g'), key!('g')]);
+        local.attach(buf, "k").expect("k exists");
+        for mode in [BindMode::Normal, BindMode::Extend] {
+            assert_eq!(
+                resolved(&local, &global, buf, mode, &[key!('g')]),
+                "global-g",
+                "unbound in {unbound_in:?}, pressed in {mode:?}"
+            );
+        }
+    }
+}
+
+#[test]
 fn a_bare_key_hides_global_sequences_under_a_later_keymaps_prefix() {
     let [buf, _] = hume_core::fresh_ids();
     let global = global_with(BindMode::Normal, &[key!('g'), key!('g')], "global-gg");

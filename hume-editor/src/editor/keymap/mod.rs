@@ -177,9 +177,12 @@ impl KeyTrie {
 
     /// Unbind a key sequence in this trie, creating interior nodes as needed,
     /// so a lower layer's binding of it does not apply. Unbinding a
-    /// prefix unbinds everything under it.
+    /// prefix unbinds everything under it. A sequence this trie already
+    /// hides is left as it is, which keeps a shorter binding that hides it.
     pub(in crate::editor::keymap) fn unbind_sequence(&mut self, keys: &[KeyEvent]) {
-        self.set_sequence(keys, KeyTrieNode::Unbound);
+        if !matches!(self.walk(keys), Some(WalkResult::NoMatch)) {
+            self.set_sequence(keys, KeyTrieNode::Unbound);
+        }
     }
 
     /// Put `node` at `keys`, turning a leaf or unbinding on the way into an
@@ -213,7 +216,8 @@ impl KeyTrie {
 
     /// Walk a key sequence through the trie, returning the result after all
     /// keys. `None` when the trie knows nothing of the sequence, so a lower
-    /// layer may.
+    /// layer may. A prefix with only unbindings under it is not known as a
+    /// prefix: those hide the longer sequences, not the prefix itself.
     fn walk(&self, keys: &[KeyEvent]) -> Option<WalkResult> {
         let (last, prefix) = keys
             .split_last()
@@ -236,11 +240,22 @@ impl KeyTrie {
         }
         match current.map.get(&CanonicalKey::from(*last)) {
             Some(KeyTrieNode::Leaf(cmd)) => Some(WalkResult::Leaf(cmd.clone())),
-            Some(KeyTrieNode::Node(_)) => Some(WalkResult::Interior),
+            Some(KeyTrieNode::Node(sub)) if sub.has_binding() => Some(WalkResult::Interior),
+            Some(KeyTrieNode::Node(sub)) => {
+                (hiding || sub.hides_lower).then_some(WalkResult::NoMatch)
+            }
             Some(KeyTrieNode::Unbound) => Some(WalkResult::NoMatch),
-            None if hiding => Some(WalkResult::NoMatch),
-            None => None,
+            None => hiding.then_some(WalkResult::NoMatch),
         }
+    }
+
+    /// Whether any sequence under this trie runs a command.
+    fn has_binding(&self) -> bool {
+        self.map.values().any(|node| match node {
+            KeyTrieNode::Leaf(_) => true,
+            KeyTrieNode::Node(sub) => sub.has_binding(),
+            KeyTrieNode::Unbound => false,
+        })
     }
 
     /// Add the key of every entry under `prefix` in this trie to `out`: its
