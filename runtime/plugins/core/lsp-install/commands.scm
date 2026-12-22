@@ -97,6 +97,7 @@
 (define-typed-command! "lsp-catalog"
   "Show the LSP server catalog: languages, seeded version, and install status."
   (lambda (pane)
+    (define languages (lsp-install/languages-by-server))
     (call! "stdlib/show-report!" pane "lsp-catalog"
       (list
         (call! "stdlib/report-section" "LSP servers"
@@ -108,7 +109,7 @@
                                      (if (equal? (lsp-install/primary lang) name)
                                          lang
                                          (string-append lang " (secondary)")))
-                                   (lsp-install/server-languages name)))
+                                   (hashmap-ref/default languages name '())))
                      (status
                        (cond
                          (receipt

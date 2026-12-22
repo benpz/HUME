@@ -237,6 +237,12 @@ fn lsp_catalog_shows_the_servers_in_a_read_only_buffer() {
             .any(|l| l.starts_with("rust-analyzer [") && l.contains("]: installed v2026-07-06")),
         "{text}"
     );
+    assert!(
+        items
+            .iter()
+            .any(|l| l.starts_with("bash-language-server [bash, pkgbuild (secondary)]: ")),
+        "a server lists its languages by name, marking those it is not first for: {text}"
+    );
 }
 
 // ── :lsp-status / :lsp-stop / :lsp-restart ─────────────────────────────────────

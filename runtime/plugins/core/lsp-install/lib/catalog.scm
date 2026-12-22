@@ -54,7 +54,14 @@
   (let ((entries (lsp-install/language-list lang)))
     (and entries (car (car entries)))))
 
-;; Every language a server is listed for, in name order.
-(define (lsp-install/server-languages name)
-  (filter (lambda (lang) (member name (map car (lsp-install/language-list lang))))
-          (lsp-install/language-names)))
+;; Each listed server's languages, in name order.
+(define (lsp-install/languages-by-server)
+  (fold (lambda (row table)
+          (fold (lambda (entry table)
+                  (hashmap-update/default table (car entry)
+                    (lambda (langs) (cons (car row) langs))
+                    '()))
+                table
+                (lsp-install/ref (cdr row) 'servers)))
+        (hash)
+        (reverse lsp-install/language-rows)))

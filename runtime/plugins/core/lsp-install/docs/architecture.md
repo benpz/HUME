@@ -9,7 +9,7 @@ and the registration scan reads.
 
 | File | Owns |
 |---|---|
-| `lib/catalog.scm` | Reads `language-servers.scm` at load, and a server's `registrations/` or `requirements/` file when asked, from this plugin's `data/` directory with `(plugin-dir)`; field lookup; each language's ordered server list, its first (primary) server, and a server's languages |
+| `lib/catalog.scm` | Reads `language-servers.scm` at load, and a server's `registrations/` or `requirements/` file when asked, from this plugin's `data/` directory with `(plugin-dir)`; field lookup; each language's ordered server list, its first (primary) server, and the languages of every server |
 | `lib/source-catalog.scm` | Reads a server's `sources/` file, which only the install pipeline needs |
 | `lib/receipts.scm` | The install folders in `<data>/servers/<name>/`: which one is current, building and committing a new one, and reading a receipt |
 | `lib/register.scm` | The scan that turns installed servers into registrations, and the default server list of every catalog language |
