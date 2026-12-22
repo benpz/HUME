@@ -1,1 +1,1 @@
-%s<lt>!.*|<lt>.*?><ret>dJr|,c^(<end>).*$<esc>
+%s  <lt>i<ret>wr|<c-w>y%p<c-;>c^(<end>).*$<esc>
