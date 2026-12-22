@@ -3,9 +3,10 @@
 //! [`EditorSettings`] holds a concrete value for every setting.
 //! [`BufferOverrides`] lives on each `Buffer` with an `Option<T>` per
 //! overridable setting (`None` inherits the global), resolved at call time by
-//! its accessors; no merged copy is kept. Each also records which
-//! `ConfigOrigin` wrote each value it holds, and a write ranks against that
-//! record ([`SettingOrigins`]).
+//! its accessors; no merged copy is kept. Each also records who wrote each
+//! value it holds, and a write ranks against that record
+//! ([`SettingOrigins`]): a global value by `ConfigOrigin`, a buffer's by
+//! `Behalf`, which puts a value set by hand above every origin's.
 //!
 //! ## Adding a setting
 //!
@@ -31,7 +32,9 @@ use std::fmt;
 use std::hash::Hash;
 use std::num::NonZeroUsize;
 
-use hume_core::{BufferIntrinsicOption, Claim, ConfigOrigin, DiagSeverity, OptionInput};
+use hume_core::{
+    Behalf, BufferIntrinsicOption, Claim, ConfigOrigin, DiagSeverity, OptionInput, Rank,
+};
 use hume_editing::tab_style::TabStyle;
 use hume_editing::text::LineEnding;
 use hume_engine::builtins::line_number::LineNumberStyle;
@@ -89,34 +92,33 @@ pub(in crate::editor) trait SettingText: Sized {
     fn to_text(&self) -> String;
 }
 
-/// The origin of the write behind each value a settings store holds, by
+/// The rank of the write behind each value a settings store holds, by
 /// key. A key with none holds its compiled-in default (global) or no
-/// override (buffer). Within one scope a write from an origin below the
-/// recorded one is shadowed, and one from the same or a higher origin
-/// replaces it.
+/// override (buffer). Within one scope a write ranked below the recorded
+/// one is shadowed, and one of the same or a higher rank replaces it.
 #[derive(Clone, Debug)]
-pub(in crate::editor::settings) struct SettingOrigins<K>(FxHashMap<K, Claim>);
+pub(in crate::editor::settings) struct SettingOrigins<K, O = ConfigOrigin>(FxHashMap<K, Claim<O>>);
 
-impl<K> Default for SettingOrigins<K> {
+impl<K, O> Default for SettingOrigins<K, O> {
     fn default() -> Self {
         Self(FxHashMap::default())
     }
 }
 
-impl<K: Copy + Eq + Hash> SettingOrigins<K> {
+impl<K: Copy + Eq + Hash, O: Rank> SettingOrigins<K, O> {
     /// Whether `by` may write `key`; recorded as its writer when it may.
-    fn claim(&mut self, key: K, by: ConfigOrigin) -> bool {
+    fn claim(&mut self, key: K, by: O) -> bool {
         self.0.entry(key).or_default().claim(by).is_applied()
     }
 
     /// `key`'s slot as it stands, for [`Self::restore`].
-    pub(in crate::editor::settings) fn slot(&self, key: K) -> Claim {
+    pub(in crate::editor::settings) fn slot(&self, key: K) -> Claim<O> {
         self.0.get(&key).copied().unwrap_or_default()
     }
 
     /// Put back what [`Self::slot`] read for `key` before a write that is
     /// being undone.
-    pub(in crate::editor::settings) fn restore(&mut self, key: K, slot: Claim) {
+    pub(in crate::editor::settings) fn restore(&mut self, key: K, slot: Claim<O>) {
         self.0.insert(key, slot);
     }
 }
@@ -562,7 +564,7 @@ macro_rules! define_settings {
             $( pub $bname: Option<$btype>, )*
             $( pub $ebname: Option<$ebtype>, )*
             $( pub $sfield: Option<$stype>, )*
-            origins: SettingOrigins<BufferKey>,
+            origins: SettingOrigins<BufferKey, Behalf>,
         }
 
         impl BufferOverrides {
@@ -704,7 +706,7 @@ macro_rules! define_settings {
         /// doc for the mechanism global-only keys use).
         ///
         /// Returns `Err(message)` on an invalid value, and `Ok(false)`,
-        /// writing nothing, when a higher origin wrote the override
+        /// writing nothing, when a higher behalf wrote the override
         /// ([`SettingOrigins`]).
         ///
         /// [`ops::apply_buffer_target`] is the only production caller.
@@ -714,7 +716,7 @@ macro_rules! define_settings {
             key: BufferKey,
             value: &OptionInput,
             overrides: &mut BufferOverrides,
-            by: ConfigOrigin,
+            by: Behalf,
         ) -> Result<bool, String> {
             match key {
                 $( BufferKey::$bname => {

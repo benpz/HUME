@@ -82,7 +82,7 @@ Each of these options has a global default and a per-buffer override, which wins
 - `line-ending` is read from the file when it opens (new buffers use `lf`) and can only be set per buffer. Reloading the file from disk takes its line ending again.
 - `read-only` starts off for every file and scratch buffer and can only be set per buffer. `:ro` toggles it. See [Read-only buffers](../files-and-buffers.md#read-only-buffers).
 
-A buffer option you set, with `:set buffer`, in a language script or from a hook in your `init.scm`, beats a value a plugin sets for the same buffer, whichever comes first. `language`, `line-ending` and `read-only` rank the same way.
+For one buffer, a value you set by hand, with `:set buffer` or a command you run, beats one a language script or a hook in your `init.scm` sets, and that beats a value a plugin sets, whichever comes first. `language`, `line-ending` and `read-only` rank the same way. [Which value wins](../configuration.md#which-value-wins) has the whole order.
 
 | Option | Type | Default | Effect |
 |--------|------|---------|-------------|

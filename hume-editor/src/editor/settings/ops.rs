@@ -25,7 +25,7 @@
 #[cfg(any(test, feature = "test-util"))]
 use hume_core::OptionValue;
 use hume_core::{
-    BufferId, BufferIntrinsicOption, BufferOptionWrite, ConfigOrigin, LanguageOptionText,
+    Behalf, BufferId, BufferIntrinsicOption, BufferOptionWrite, ConfigOrigin, LanguageOptionText,
     OptionInput,
 };
 use hume_editing::text::LineEnding;
@@ -170,8 +170,8 @@ pub(in crate::editor) fn apply_pending_theme(state: &mut EditorState, view: &mut
     theme::show_unshown_scope_styles(state, view);
 }
 
-/// Write `target` on `bid` from `by`: the one write path for `:set buffer`
-/// and `set-buffer-option!`. A write a higher origin's value shadows changes
+/// Write `target` on `bid` for `by`: the one write path for `:set buffer`
+/// and `set-buffer-option!`. A write a higher behalf's value shadows changes
 /// nothing and is reported at Trace. No buffer-scoped override has a
 /// derived-state effect (see [`super::write_buffer`]'s doc), so unlike
 /// [`apply_global`] there is nothing to resync. `line-ending` and
@@ -185,7 +185,7 @@ pub(in crate::editor) fn apply_buffer_target(
     bid: BufferId,
     target: BufferTarget,
     value: &OptionInput,
-    by: ConfigOrigin,
+    by: Behalf,
 ) -> Result<BufferOptionWrite, String> {
     let buf = state.buffers.get_mut(bid);
     let (key, applied) = match target {

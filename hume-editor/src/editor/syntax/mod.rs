@@ -13,7 +13,7 @@ pub(in crate::editor) use loads::GrammarLoads;
 pub(in crate::editor) use parse::{SyntaxUse, ensure_syntax_current};
 
 use hume_core::{
-    BufferId, BufferIntrinsicOption, ConfigOrigin, LanguageFields, Severity, WriteOutcome,
+    Behalf, BufferId, BufferIntrinsicOption, ConfigOrigin, LanguageFields, Severity, WriteOutcome,
 };
 use hume_treesitter::registry::{DetectPaths, LanguageId, detect_language};
 
@@ -60,7 +60,7 @@ impl Editor {
         self.set_buffer_language_impl(bid, new_lang)
     }
 
-    /// A user or script `language` option value from `by`: `None` clears the
+    /// A user or script `language` option value written for `by`: `None` clears the
     /// language, and a name no `define-language!` registered is reported but
     /// still applied (a grammar or plugin may register it later). The one
     /// parser `:set buffer language=` and `(set-buffer-option! buffer
@@ -69,7 +69,7 @@ impl Editor {
         &mut self,
         bid: BufferId,
         name: Option<&str>,
-        by: ConfigOrigin,
+        by: Behalf,
     ) -> BufferFate {
         if !self.claim_language(bid, by) {
             return BufferFate::Open;
@@ -88,7 +88,7 @@ impl Editor {
 
     /// Set the language identity for buffer `bid` from a user or script
     /// assertion (`:set buffer language=`, `set-buffer-option!`'s `"language"`)
-    /// rather than detection, unless a higher origin asserted the current
+    /// rather than detection, unless a higher behalf asserted the current
     /// one. Stamps `language_by` so `:reload-config`'s reset can restore the
     /// assertion across the reload instead of letting its post-reload
     /// re-detect sweep pick something else (see `clear_languages_all`).
@@ -96,7 +96,7 @@ impl Editor {
         &mut self,
         bid: BufferId,
         new_lang: Option<LanguageId>,
-        by: ConfigOrigin,
+        by: Behalf,
     ) -> BufferFate {
         if self.claim_language(bid, by) {
             self.set_buffer_language_impl(bid, new_lang)
@@ -105,10 +105,10 @@ impl Editor {
         }
     }
 
-    /// Records `by` as the origin of `bid`'s language unless a higher origin
+    /// Records `by` as the behalf of `bid`'s language unless a higher one
     /// asserted it, which is traced. Stamped before the write, so it records
     /// how the current value arrived whether or not the write changes it.
-    fn claim_language(&mut self, bid: BufferId, by: ConfigOrigin) -> bool {
+    fn claim_language(&mut self, bid: BufferId, by: Behalf) -> bool {
         let claimed = self
             .state
             .buffers

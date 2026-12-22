@@ -57,12 +57,12 @@ pub enum PaneSplit {
     SideBySide,
 }
 
-/// A buffer's language as the editor stores it, and the origin of the write
+/// A buffer's language as the editor stores it, and the behalf of the write
 /// that asserted it (empty when detection chose it or there is none).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StoredLanguage {
     pub name: Option<String>,
-    pub by: hume_core::Claim,
+    pub by: hume_core::Claim<hume_core::Behalf>,
 }
 
 /// The reads of open buffers and panes: what is open, what each buffer is

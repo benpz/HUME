@@ -1,5 +1,5 @@
 use hume_core::StatuslineSections;
-use hume_core::{ConfigOrigin, OptionInput, OptionType, OptionValue, ScopeStyleInput};
+use hume_core::{Behalf, ConfigOrigin, OptionInput, OptionType, OptionValue, ScopeStyleInput};
 
 use super::editor::editor_host;
 use super::*;
@@ -242,7 +242,7 @@ fn set_buffer_option_and_get_buffer_option_reach_the_host_with_the_panes_buffer(
             key: "indent-width".to_owned(),
             value: OptionInput::Value(OptionValue::Int(8)),
             buffer,
-            origin: ConfigOrigin::User,
+            origin: Behalf::Own(ConfigOrigin::User),
         }]
     );
 }
@@ -276,7 +276,7 @@ fn a_language_written_to_a_buffer_is_queued_and_read_back_in_the_same_run() {
     };
     assert_eq!(
         (*written, language.as_deref(), *origin),
-        (buffer, Some("rust"), ConfigOrigin::User)
+        (buffer, Some("rust"), Behalf::Own(ConfigOrigin::User))
     );
 }
 
@@ -395,9 +395,8 @@ fn option_and_scope_style_writes_of_a_plugin_body_carry_the_plugins_origin() {
         .calls
         .iter()
         .map(|call| match call {
-            Call::SetGlobalOption { origin, .. }
-            | Call::SetBufferOption { origin, .. }
-            | Call::SetScopeStyles { origin, .. } => *origin,
+            Call::SetGlobalOption { origin, .. } | Call::SetScopeStyles { origin, .. } => *origin,
+            Call::SetBufferOption { origin, .. } => origin.origin(),
             other => panic!("{other:?} is no write of the three"),
         })
         .collect();

@@ -89,8 +89,8 @@ fn a_call_is_credited_to_the_provenance_of_its_callback() {
         0,
         "(lambda () (+ (* 10 (owner-code)) (behalf-code)))",
     );
-    // A plugin's code, run because the user asked: owner 3, behalf 2.
-    assert_eq!(call_for_fixnum(&mut host, &callback, vec![]), 32);
+    // A plugin's code, run because the user asked: owner 3, behalf 4.
+    assert_eq!(call_for_fixnum(&mut host, &callback, vec![]), 34);
 
     let inner = captured_as(
         &mut host,

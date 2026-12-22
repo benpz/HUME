@@ -100,7 +100,9 @@ pub use lsp::{
     LspFeatureSet, LspServerConfig, ServerName,
 };
 pub use non_empty::NonEmpty;
-pub use origin::{ByOrigin, Claim, ConfigOrigin, Ranked, WriteOutcome, Written, shadowed_message};
+pub use origin::{
+    Behalf, ByOrigin, Claim, ConfigOrigin, Rank, Ranked, WriteOutcome, Written, shadowed_message,
+};
 pub use os_wait::OsWait;
 pub use picker::TruncateEnd;
 pub use popup::PopupLayout;

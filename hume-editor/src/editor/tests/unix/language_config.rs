@@ -111,8 +111,12 @@ fn tsx(ed: &Editor) -> LanguageId {
 /// bundled data and activates `#:languages` plugins.
 fn open_as_tsx(ed: &mut Editor) {
     let bid = ed.focused_buffer_id();
-    ed.set_buffer_language_by_name(bid, Some("tsx"), hume_core::ConfigOrigin::User)
-        .expect_open();
+    ed.set_buffer_language_by_name(
+        bid,
+        Some("tsx"),
+        hume_core::Behalf::Own(hume_core::ConfigOrigin::User),
+    )
+    .expect_open();
 }
 
 fn roots(ed: &Editor) -> Vec<String> {
@@ -855,7 +859,7 @@ fn a_reload_keeps_the_origin_of_an_asserted_language() {
             .get(ed.focused_buffer_id())
             .language_by
             .by(),
-        Some(hume_core::ConfigOrigin::User)
+        Some(hume_core::Behalf::Hand)
     );
 }
 

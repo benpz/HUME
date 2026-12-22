@@ -267,13 +267,13 @@ pub(crate) enum Owner {
 }
 
 /// Who a piece of script code is credited to: `owner`, its author, and
-/// `behalf`, whoever it runs for, which a registration it makes ranks as.
+/// `behalf`, whoever it runs for, which what it writes ranks as.
 /// They differ for a command the user runs by hand, which runs on the
 /// user's behalf whoever wrote it, and for what that command schedules.
 #[derive(Debug, Clone)]
 pub(crate) struct Provenance {
     pub(crate) owner: Rc<Owner>,
-    pub(crate) behalf: hume_core::ConfigOrigin,
+    pub(crate) behalf: hume_core::Behalf,
 }
 
 impl Provenance {
@@ -287,7 +287,7 @@ impl Provenance {
         };
         Self {
             owner: Rc::new(owner),
-            behalf,
+            behalf: hume_core::Behalf::Own(behalf),
         }
     }
 
@@ -296,7 +296,7 @@ impl Provenance {
     pub(crate) fn invoked_by_user(owner: Rc<Owner>) -> Self {
         Self {
             owner,
-            behalf: hume_core::ConfigOrigin::User,
+            behalf: hume_core::Behalf::Hand,
         }
     }
 }

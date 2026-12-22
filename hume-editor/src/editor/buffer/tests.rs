@@ -543,7 +543,7 @@ fn undo_past_saved_revision_is_dirty() {
 fn changing_line_ending_marks_buffer_changed_without_a_revision() {
     let mut d = doc("-[h]>ello\n");
     d.buf_mut()
-        .set_line_ending(LineEnding::CrLf, ConfigOrigin::User)
+        .set_line_ending(LineEnding::CrLf, Behalf::Own(ConfigOrigin::User))
         .expect("writable buffer");
     assert!(d.buf().line_ending_changed());
     assert!(!d.revision_dirty());
@@ -555,10 +555,10 @@ fn changing_line_ending_marks_buffer_changed_without_a_revision() {
 fn restoring_the_saved_line_ending_reads_unchanged() {
     let mut d = doc("-[h]>ello\n");
     d.buf_mut()
-        .set_line_ending(LineEnding::CrLf, ConfigOrigin::User)
+        .set_line_ending(LineEnding::CrLf, Behalf::Own(ConfigOrigin::User))
         .expect("writable buffer");
     d.buf_mut()
-        .set_line_ending(LineEnding::Lf, ConfigOrigin::User)
+        .set_line_ending(LineEnding::Lf, Behalf::Own(ConfigOrigin::User))
         .expect("writable buffer");
     assert!(!d.buf().line_ending_changed());
 }
@@ -568,7 +568,7 @@ fn undo_leaves_the_line_ending_alone() {
     let mut d = doc("-[h]>ello\n");
     d.apply_edit(|s| insert_char(s, 'x'));
     d.buf_mut()
-        .set_line_ending(LineEnding::CrLf, ConfigOrigin::User)
+        .set_line_ending(LineEnding::CrLf, Behalf::Own(ConfigOrigin::User))
         .expect("writable buffer");
     d.undo();
     assert_eq!(d.text().line_ending(), LineEnding::CrLf);
@@ -579,12 +579,12 @@ fn undo_leaves_the_line_ending_alone() {
 fn mark_saved_records_the_line_ending() {
     let mut d = doc("-[h]>ello\n");
     d.buf_mut()
-        .set_line_ending(LineEnding::CrLf, ConfigOrigin::User)
+        .set_line_ending(LineEnding::CrLf, Behalf::Own(ConfigOrigin::User))
         .expect("writable buffer");
     d.mark_saved();
     assert!(!d.buf().line_ending_changed());
     d.buf_mut()
-        .set_line_ending(LineEnding::Lf, ConfigOrigin::User)
+        .set_line_ending(LineEnding::Lf, Behalf::Own(ConfigOrigin::User))
         .expect("writable buffer");
     assert!(d.buf().line_ending_changed());
 }
@@ -593,7 +593,7 @@ fn mark_saved_records_the_line_ending() {
 fn identical_content_reload_adopts_the_disk_line_ending() {
     let mut d = doc("-[h]>ello\n");
     d.buf_mut()
-        .set_line_ending(LineEnding::CrLf, ConfigOrigin::User)
+        .set_line_ending(LineEnding::CrLf, Behalf::Own(ConfigOrigin::User))
         .expect("writable buffer");
     let sels = d.sels().clone();
     let (mut stores, pane, id) = DetachedStores::with_pane(d.buf_mut(), sels);
@@ -613,12 +613,12 @@ fn a_line_ending_ranks_by_its_writers_origin() {
     let mut d = doc("-[h]>ello\n");
     assert_eq!(
         d.buf_mut()
-            .set_line_ending(LineEnding::CrLf, ConfigOrigin::User),
+            .set_line_ending(LineEnding::CrLf, Behalf::Own(ConfigOrigin::User)),
         Ok(true)
     );
     assert_eq!(
         d.buf_mut()
-            .set_line_ending(LineEnding::Lf, ConfigOrigin::Plugin),
+            .set_line_ending(LineEnding::Lf, Behalf::Own(ConfigOrigin::Plugin)),
         Ok(false)
     );
     assert_eq!(d.text().line_ending(), LineEnding::CrLf);
@@ -628,7 +628,7 @@ fn a_line_ending_ranks_by_its_writers_origin() {
 fn replacing_the_text_lets_any_origin_set_the_line_ending_again() {
     let mut d = doc("-[h]>ello\n");
     d.buf_mut()
-        .set_line_ending(LineEnding::CrLf, ConfigOrigin::User)
+        .set_line_ending(LineEnding::CrLf, Behalf::Own(ConfigOrigin::User))
         .expect("writable buffer");
     let sels = d.sels().clone();
     let (mut stores, pane, id) = DetachedStores::with_pane(d.buf_mut(), sels);
@@ -637,7 +637,7 @@ fn replacing_the_text_lets_any_origin_set_the_line_ending_again() {
 
     assert_eq!(
         d.buf_mut()
-            .set_line_ending(LineEnding::CrLf, ConfigOrigin::Plugin),
+            .set_line_ending(LineEnding::CrLf, Behalf::Own(ConfigOrigin::Plugin)),
         Ok(true)
     );
 }
@@ -649,7 +649,7 @@ fn a_read_only_buffer_refuses_a_line_ending_change() {
     let mut d = DocHelper::on(NewBuffer::View { text, label }, sels);
     assert!(
         d.buf_mut()
-            .set_line_ending(LineEnding::CrLf, ConfigOrigin::User)
+            .set_line_ending(LineEnding::CrLf, Behalf::Own(ConfigOrigin::User))
             .is_err()
     );
     assert_eq!(d.text().line_ending(), LineEnding::Lf);
@@ -1149,7 +1149,7 @@ fn a_held_buffer_refuses_the_lock() {
     let _hold = d.buf_mut().hold_text();
     let err = d
         .buf_mut()
-        .set_read_only(true, ConfigOrigin::User)
+        .set_read_only(true, Behalf::Own(ConfigOrigin::User))
         .expect_err("the lock waits for the hold");
     insta::assert_snapshot!(err, @"*scratch* is busy: a pipe is running");
     assert!(!d.buf().is_read_only());
@@ -1161,7 +1161,7 @@ fn a_held_buffer_refuses_a_line_ending_change() {
     let _hold = d.buf_mut().hold_text();
     assert_eq!(
         d.buf_mut()
-            .set_line_ending(LineEnding::CrLf, ConfigOrigin::User),
+            .set_line_ending(LineEnding::CrLf, Behalf::Own(ConfigOrigin::User)),
         Err(format!(
             "{} is busy: a pipe is running",
             d.buf().display_name()

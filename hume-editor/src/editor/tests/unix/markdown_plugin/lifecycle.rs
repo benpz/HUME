@@ -34,8 +34,12 @@ fn toggle_in_a_buffer_outside_the_plugins_languages_is_refused() {
         "the toggle names the buffer it refuses"
     );
     let markdown = p.ed.state.config.languages.intern("markdown");
-    p.ed.set_buffer_language_explicit(bid, Some(markdown), ConfigOrigin::User)
-        .expect_open();
+    p.ed.set_buffer_language_explicit(
+        bid,
+        Some(markdown),
+        hume_core::Behalf::Own(ConfigOrigin::User),
+    )
+    .expect_open();
     p.render_logging();
     assert!(!p.is_blank(bid), "the preview starts enabled");
 }

@@ -34,6 +34,7 @@
 
 ### Plugins & scripting
 - New language scripts: HUME runs `languages/<language>.scm`, beside your `init.scm`, for each buffer of that language. See [Language scripts](user-manual/docs/configuration.md#language-scripts).
+- A buffer option you set by hand, with `:set buffer` or a command you run, is kept when a language script or a hook of your `init.scm` sets it later. See [Which value wins](user-manual/docs/configuration.md#which-value-wins).
 - `define-typed-command!` takes `#:usage`, shown in the command's help at the `:` prompt.
 - `show-read-only-buffer!` is replaced by `read-only-buffer!` and the new `split-pane!`. Write `(switch-to-buffer! pane (read-only-buffer! name text))` instead.
 - New `open-tab!` opens a tab on a buffer.

@@ -273,11 +273,11 @@ pub enum Effect {
     LspServerOp(PendingLspServerOp),
     /// `(set-buffer-option! buffer "language" name)`: `None` clears the
     /// language. The editor resolves the name when the effect applies, and
-    /// drops it when a higher origin asserted the buffer's language.
+    /// drops it when a higher behalf asserted the buffer's language.
     SetBufferLanguage {
         buffer: BufferId,
         language: Option<String>,
-        origin: ConfigOrigin,
+        origin: hume_core::Behalf,
     },
     /// A language name for which `(register-grammar! …)` just attached a
     /// grammar in command mode; the executor sweeps open buffers of that

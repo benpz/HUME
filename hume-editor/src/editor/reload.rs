@@ -30,8 +30,8 @@ pub(super) struct ExplicitLanguage {
     /// `None` when the assertion cleared the language; that must survive the
     /// reload too, not be repopulated by re-detection.
     pub(super) name: Option<String>,
-    /// The origin that asserted it, which still ranks the next write.
-    pub(super) by: hume_core::ConfigOrigin,
+    /// The behalf that asserted it, which still ranks the next write.
+    pub(super) by: hume_core::Behalf,
 }
 
 impl ReloadSnapshot {

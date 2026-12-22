@@ -194,12 +194,14 @@ fn sleep_waiting(
 }
 
 /// `(behalf-code)`: 1 for the run of bundled code, 2 for the user's, 3 for a
-/// plugin's.
+/// plugin's, 4 for a command the user ran by hand.
 fn behalf_code(ctx: &mut ScriptCtx<'_>, _: &mut Heap, _: &[Value]) -> Result<Value, Error> {
+    use hume_core::{Behalf, ConfigOrigin};
     Ok(Value::Fixnum(match ctx.provenance().behalf {
-        hume_core::ConfigOrigin::Bundled => 1,
-        hume_core::ConfigOrigin::User => 2,
-        hume_core::ConfigOrigin::Plugin => 3,
+        Behalf::Own(ConfigOrigin::Bundled) => 1,
+        Behalf::Own(ConfigOrigin::User) => 2,
+        Behalf::Own(ConfigOrigin::Plugin) => 3,
+        Behalf::Hand => 4,
     }))
 }
 

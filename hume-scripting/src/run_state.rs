@@ -217,16 +217,21 @@ impl<'a> RunState<'a> {
         }
     }
 
-    /// How a registration the running code makes ranks: a plugin body's as
-    /// its plugin's, whoever made it run, since a body sets its plugin up;
-    /// otherwise as made on the session's behalf. A `call!`ed command runs
-    /// on its caller's.
-    pub(crate) fn registration_origin(&self) -> hume_core::ConfigOrigin {
+    /// Whom the running code runs for: a plugin body for its plugin,
+    /// whoever made it run, since a body sets its plugin up; otherwise
+    /// whoever the session runs for. A `call!`ed command runs for its
+    /// caller's.
+    pub(crate) fn behalf(&self) -> hume_core::Behalf {
         if self.host.attribution().in_body() {
-            hume_core::ConfigOrigin::Plugin
+            hume_core::Behalf::Own(hume_core::ConfigOrigin::Plugin)
         } else {
             self.base.behalf
         }
+    }
+
+    /// How a registration the running code makes ranks.
+    pub(crate) fn registration_origin(&self) -> hume_core::ConfigOrigin {
+        self.behalf().origin()
     }
 
     /// Whose code is running: the innermost plugin body or `call!`ed
@@ -250,7 +255,7 @@ impl<'a> RunState<'a> {
     pub(crate) fn provenance(&self) -> Provenance {
         Provenance {
             owner: Rc::clone(self.owner()),
-            behalf: self.registration_origin(),
+            behalf: self.behalf(),
         }
     }
 

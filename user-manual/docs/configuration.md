@@ -101,13 +101,25 @@ The value has the type `get-option` returns for that option, and any other type 
 - a string for a named value, such as `"soft"` or `"word:80"`
 - a list of strings for a word-list option such as `shell`: `'("sh" "-c")`
 
-::: details When you and a plugin set the same option
-- A value you set, in your `init.scm`, a hook it registers, a language script or with `:set`, beats the plugin's, whichever comes first. A plugin's later `set-option!` is ignored and noted at trace level, which `:messages` shows when `messages-min-severity` is `trace`.
-- Per-buffer overrides rank the same way among themselves.
-- A buffer override beats the global value, whoever set either.
-:::
-
 To set an option for one language only, write a [language script](#language-scripts).
+
+### Which value wins
+
+When an option is set in more than one place, the value furthest down this list is the one in force:
+
+1. HUME's built-in default
+2. a plugin's `set-option!`
+3. your own global value: `set-option!` in `init.scm`, in a hook it registers or in a language script, `:set global`, or a command you run
+4. a language script HUME ships
+5. a plugin's `set-buffer-option!`
+6. your `set-buffer-option!` in a language script or in a hook `init.scm` registers
+7. a buffer value you set by hand: `:set buffer`, or a command you run
+8. `:set pane`, which only `wrap-mode` takes
+
+- Lines 4 to 7 are values of one buffer, and any of them beats a global value, whoever set either.
+- A line beats the ones above it whichever value comes first. A value that loses is ignored and noted at trace level, which `:messages` shows when `messages-min-severity` is `trace`.
+- Within one line, the later value wins.
+- A command you run is one run from a key or the `:` prompt, whoever wrote it, a plugin included.
 
 ## Language scripts
 
@@ -150,6 +162,7 @@ The keymap stays attached when the buffer changes to another language. To detach
 - A script can do what a hook body can. Hooks, commands and global key bindings belong in `init.scm`.
 - `(include "file.scm")` takes a path from the script's own folder, so languages can share a file.
 - What you set here ranks as if you set it in `init.scm`, so it beats a plugin's value. A plugin's value beats that of a script HUME ships.
+- A value you set by hand, with `:set buffer` or a command you run, beats the script's and stays when the script runs again. See [Which value wins](#which-value-wins).
 - Options a script set stay when the buffer changes to another language.
 - `:messages` reports a script that fails, with its file name. Options it set before the error stay, except `language`. The key bindings it made and the keymaps it attached are dropped.
 - With `--config <FILE>`, HUME looks for `languages` beside that file. With `--no-config`, it runs no script of yours.

@@ -1,5 +1,5 @@
 use hume_core::{
-    BufferId, BufferIntrinsicOption, ConfigOrigin, OnUnsaved, OptionInput, OptionValue, Severity,
+    Behalf, BufferId, BufferIntrinsicOption, OnUnsaved, OptionInput, OptionValue, Severity,
 };
 use hume_platform::io::FileMeta;
 use hume_platform::path::AbsolutePath;
@@ -210,7 +210,7 @@ pub(in crate::editor) fn typed_toggle_read_only(
         bid,
         BufferTarget::Intrinsic(BufferIntrinsicOption::ReadOnly),
         &OptionInput::Value(OptionValue::Bool(locked)),
-        ConfigOrigin::User,
+        Behalf::Hand,
     )
     .map_err(CommandError::new)?;
     report_toggle(ed, "Read-only", locked);

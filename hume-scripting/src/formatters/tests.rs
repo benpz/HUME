@@ -29,7 +29,7 @@ fn formatter(label: i64, origin: ConfigOrigin) -> Callback {
         Rooted::for_test(ScriptValue::Int(label)),
         Provenance::own(owner),
     );
-    assert_eq!(callback.provenance().behalf, origin);
+    assert_eq!(callback.provenance().behalf, hume_core::Behalf::Own(origin));
     callback
 }
 

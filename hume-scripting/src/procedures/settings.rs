@@ -75,7 +75,7 @@ pub(crate) fn set_buffer_option(
     key: &str,
     value: OptionInput,
 ) -> Result<(), String> {
-    let origin = run.registration_origin();
+    let origin = run.behalf();
     let written = run
         .host
         .live_write()?

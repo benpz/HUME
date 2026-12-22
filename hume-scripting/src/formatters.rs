@@ -38,7 +38,7 @@ impl TextFormatters {
         proc: Callback,
         activation: Option<Rc<EntryId>>,
     ) -> WriteOutcome {
-        let by = proc.provenance().behalf;
+        let by = proc.provenance().behalf.origin();
         self.by_language
             .entry(language.to_owned())
             .or_default()

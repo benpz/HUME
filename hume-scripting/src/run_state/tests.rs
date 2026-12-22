@@ -62,6 +62,32 @@ fn registration_origin_follows_the_body_or_the_sessions_behalf() {
     assert_eq!(run.registration_origin(), ConfigOrigin::Plugin);
 }
 
+/// A buffer option write ranks as made by hand only in a command the user
+/// ran, and not in a plugin body that command made run.
+#[test]
+fn a_run_is_by_hand_only_for_a_command_the_user_ran_outside_a_plugin_body() {
+    use crate::attribution::{Owner, PluginId, Provenance};
+    use hume_core::{Behalf, ConfigOrigin};
+
+    let plugin = EntryId::main(PluginId::parse("core:test-plugin").unwrap());
+    let plugin_owner = || Rc::new(Owner::Plugin(plugin.clone()));
+    let mut h = RunHarness::new();
+
+    assert_eq!(h.init_run().behalf(), Behalf::Own(ConfigOrigin::User));
+    assert_eq!(
+        h.run_as(Provenance::own(Owner::Plugin(plugin.clone())))
+            .behalf(),
+        Behalf::Own(ConfigOrigin::Plugin)
+    );
+
+    let mut run = h.run_as(Provenance::invoked_by_user(plugin_owner()));
+    assert_eq!(run.behalf(), Behalf::Hand);
+    assert_eq!(run.provenance().behalf, Behalf::Hand);
+
+    run.begin_body(plugin.clone());
+    assert_eq!(run.behalf(), Behalf::Own(ConfigOrigin::Plugin));
+}
+
 // ── log helper ────────────────────────────────────────────────────────────
 
 /// A run's `log` appends to the messages its host holds.

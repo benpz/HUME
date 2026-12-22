@@ -58,6 +58,10 @@ command the user runs by hand acts for the user, whoever wrote it, so a key
 binding it makes ranks as the user's. Code inside a plugin body always acts
 for the plugin.
 
+A buffer's own options draw one more line. Among the user's writes, one made
+by hand outranks one a file made on its own: a value typed at the prompt
+holds against the hook or the per-language script that runs later.
+
 ## `(command-plugin name)`
 
 `command-plugin` answers who owns a command:

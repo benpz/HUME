@@ -844,7 +844,7 @@ fn host_set_buffer_option_invalid_bid_errors() {
         "indent-width",
         hume_core::OptionInput::Text("8".to_string()),
         BufferId::default(),
-        hume_core::ConfigOrigin::User,
+        hume_core::Behalf::Own(hume_core::ConfigOrigin::User),
     );
     assert!(result.is_err(), "a stale bid must be rejected, not panic");
     let msg = result.unwrap_err();

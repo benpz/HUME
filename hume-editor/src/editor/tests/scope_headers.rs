@@ -1132,7 +1132,7 @@ fn decorated_rust_context_editor(source: &str) -> (Editor, tempfile::TempPath) {
     attach_fixture_grammar_with(&mut ed, "rust", "tree_sitter_rust", &files);
     super::language::attach_host(&mut ed, "");
     let lang = ed.state.config.languages.intern("rust");
-    ed.set_buffer_language_explicit(bid, Some(lang), ConfigOrigin::User)
+    ed.set_buffer_language_explicit(bid, Some(lang), hume_core::Behalf::Own(ConfigOrigin::User))
         .expect_open();
     ed.state.settings.indent_guides = false;
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);

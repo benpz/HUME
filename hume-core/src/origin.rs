@@ -8,6 +8,9 @@
 //! against the held origin. [`ConfigOrigin`] has no ordering, so no store compares origins
 //! itself. [`ByOrigin`] keeps one value per origin for a store whose lower
 //! layers stay visible when a higher one is cleared.
+//!
+//! A buffer's own options rank by [`Behalf`] instead, which puts what the
+//! user does by hand above every origin.
 
 use std::fmt;
 
@@ -59,6 +62,62 @@ impl ConfigOrigin {
     }
 }
 
+/// Whom a piece of code runs for, lowest first: its author, when it runs on
+/// its own, or the user, when the user ran it by hand. A buffer's own
+/// options rank by it, so a value set by hand outranks one a file, a hook or
+/// a language script set, whichever arrives first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Behalf {
+    /// Code that runs on its own: a file as it loads, a hook handler, a
+    /// language script. It ranks as its origin.
+    Own(ConfigOrigin),
+    /// A command run from a key or the `:` prompt, a replay of one, and what
+    /// that command set up to run later.
+    Hand,
+}
+
+impl Behalf {
+    /// The origin a registration made on this behalf ranks as: the user's
+    /// for a command the user ran, whoever wrote it.
+    pub const fn origin(self) -> ConfigOrigin {
+        match self {
+            Self::Own(origin) => origin,
+            Self::Hand => ConfigOrigin::User,
+        }
+    }
+}
+
+mod level {
+    /// The level of a [`Rank`](super::Rank). The module is private, so
+    /// `Ranked::rank` is the one reader of a level.
+    pub trait Level: Copy {
+        fn level(self) -> u8;
+    }
+}
+use level::Level;
+
+/// What a [`Ranked`] slot ranks writes by: [`ConfigOrigin`], or [`Behalf`]
+/// for a buffer's own options.
+pub trait Rank: Level {}
+
+impl Rank for ConfigOrigin {}
+impl Rank for Behalf {}
+
+impl Level for ConfigOrigin {
+    fn level(self) -> u8 {
+        ConfigOrigin::level(self)
+    }
+}
+
+impl Level for Behalf {
+    fn level(self) -> u8 {
+        match self {
+            Self::Own(origin) => origin.level(),
+            Self::Hand => ConfigOrigin::User.level() + 1,
+        }
+    }
+}
+
 // `LOWEST_FIRST` is the declaration order, ending at `User`.
 const _: () = {
     let mut level = 0;
@@ -75,12 +134,12 @@ const _: () = {
 /// A write to an empty slot always applies, so
 /// `map.entry(key).or_default().write(..)` never leaves an empty entry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Ranked<T> {
-    held: Option<(T, ConfigOrigin)>,
+pub struct Ranked<T, O = ConfigOrigin> {
+    held: Option<(T, O)>,
 }
 
 /// The origin of a value the store keeps elsewhere.
-pub type Claim = Ranked<()>;
+pub type Claim<O = ConfigOrigin> = Ranked<(), O>;
 
 /// What a write or a clear did, and the value it took out of the slot.
 #[must_use]
@@ -92,9 +151,9 @@ pub struct Written<T> {
     pub displaced: Option<T>,
 }
 
-impl<T> Ranked<T> {
+impl<T, O: Rank> Ranked<T, O> {
     /// What a write from `by` would do to this slot.
-    pub fn rank(&self, by: ConfigOrigin) -> WriteOutcome {
+    pub fn rank(&self, by: O) -> WriteOutcome {
         match &self.held {
             Some((_, held)) if held.level() > by.level() => WriteOutcome::Shadowed,
             _ => WriteOutcome::Applied,
@@ -102,7 +161,7 @@ impl<T> Ranked<T> {
     }
 
     /// Stores `value` from `by` unless the slot's origin outranks the write.
-    pub fn write(&mut self, value: T, by: ConfigOrigin) -> Written<T> {
+    pub fn write(&mut self, value: T, by: O) -> Written<T> {
         let outcome = self.rank(by);
         let displaced = match outcome {
             WriteOutcome::Applied => self.held.replace((value, by)).map(|(old, _)| old),
@@ -112,7 +171,7 @@ impl<T> Ranked<T> {
     }
 
     /// Empties the slot unless its origin outranks `by`.
-    pub fn clear(&mut self, by: ConfigOrigin) -> Written<T> {
+    pub fn clear(&mut self, by: O) -> Written<T> {
         let outcome = self.rank(by);
         let displaced = match outcome {
             WriteOutcome::Applied => self.take(),
@@ -126,12 +185,12 @@ impl<T> Ranked<T> {
     }
 
     /// The origin of the write that set the held value.
-    pub fn by(&self) -> Option<ConfigOrigin> {
+    pub fn by(&self) -> Option<O> {
         self.held.as_ref().map(|&(_, by)| by)
     }
 
     /// The held value and the origin of the write that set it.
-    pub fn held(&self) -> Option<(&T, ConfigOrigin)> {
+    pub fn held(&self) -> Option<(&T, O)> {
         self.held.as_ref().map(|(value, by)| (value, *by))
     }
 
@@ -141,21 +200,21 @@ impl<T> Ranked<T> {
     }
 
     /// This slot's origin, without its value.
-    pub fn as_claim(&self) -> Claim {
+    pub fn as_claim(&self) -> Claim<O> {
         Ranked {
             held: self.by().map(|by| ((), by)),
         }
     }
 }
 
-impl Claim {
+impl<O: Rank> Claim<O> {
     /// Records `by` as the slot's origin when a write from it applies.
-    pub fn claim(&mut self, by: ConfigOrigin) -> WriteOutcome {
+    pub fn claim(&mut self, by: O) -> WriteOutcome {
         self.write((), by).outcome
     }
 }
 
-impl<T> Default for Ranked<T> {
+impl<T, O> Default for Ranked<T, O> {
     fn default() -> Self {
         Self { held: None }
     }

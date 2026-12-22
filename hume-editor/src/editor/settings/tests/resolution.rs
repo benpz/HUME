@@ -199,7 +199,13 @@ fn only_the_shell_setting_takes_a_list() {
     assert!(err.starts_with("invalid value for 'word-chars'"), "{err}");
     let mut ov = BufferOverrides::default();
     assert!(
-        write_buffer_named("indent-width", &words(&["4"]), &mut ov, ConfigOrigin::User).is_err()
+        write_buffer_named(
+            "indent-width",
+            &words(&["4"]),
+            &mut ov,
+            Behalf::Own(ConfigOrigin::User)
+        )
+        .is_err()
     );
 }
 
@@ -361,12 +367,14 @@ fn global_origins_are_per_key() {
 }
 
 #[test]
-fn a_buffer_override_ranks_by_its_writers_origin() {
+fn a_buffer_override_ranks_by_its_writers_behalf() {
     let mut ov = BufferOverrides::default();
     let mut write = |value: &str, by| write_buffer_named("indent-width", &text(value), &mut ov, by);
-    assert_eq!(write("2", ConfigOrigin::User), Ok(true));
-    assert_eq!(write("8", ConfigOrigin::Plugin), Ok(false));
-    assert_eq!(ov.indent_width, Some(2));
+    assert_eq!(write("2", Behalf::Own(ConfigOrigin::User)), Ok(true));
+    assert_eq!(write("8", Behalf::Own(ConfigOrigin::Plugin)), Ok(false));
+    assert_eq!(write("6", Behalf::Hand), Ok(true));
+    assert_eq!(write("9", Behalf::Own(ConfigOrigin::User)), Ok(false));
+    assert_eq!(ov.indent_width, Some(6));
 }
 
 #[test]
@@ -378,7 +386,12 @@ fn default_settings_and_overrides_hold_no_origin() {
         Ok(true)
     );
     assert_eq!(
-        write_buffer_named("indent-width", &text("2"), &mut ov, ConfigOrigin::Bundled),
+        write_buffer_named(
+            "indent-width",
+            &text("2"),
+            &mut ov,
+            Behalf::Own(ConfigOrigin::Bundled)
+        ),
         Ok(true)
     );
 }

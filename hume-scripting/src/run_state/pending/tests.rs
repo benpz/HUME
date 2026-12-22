@@ -1,4 +1,4 @@
-use hume_core::{FeatureFilter, ListTier, LspServerConfig, fresh_ids};
+use hume_core::{Behalf, FeatureFilter, ListTier, LspServerConfig, fresh_ids};
 
 use super::*;
 use crate::types::PendingLspServerReg;
@@ -63,7 +63,7 @@ fn claim_of(origin: Option<ConfigOrigin>) -> Claim {
     claim
 }
 
-fn set_language(buffer: BufferId, language: &str, origin: ConfigOrigin) -> Effect {
+fn set_language(buffer: BufferId, language: &str, origin: Behalf) -> Effect {
     Effect::SetBufferLanguage {
         buffer,
         language: Some(language.to_owned()),
@@ -75,11 +75,29 @@ fn set_language(buffer: BufferId, language: &str, origin: ConfigOrigin) -> Effec
 fn a_buffers_language_follows_the_writes_to_it_that_apply() {
     let [buffer, other] = fresh_ids::<BufferId, 2>();
     let queue = queued(vec![
-        set_language(buffer, "rust", ConfigOrigin::User),
-        set_language(other, "go", ConfigOrigin::User),
-        set_language(buffer, "toml", ConfigOrigin::Plugin),
+        set_language(buffer, "rust", Behalf::Own(ConfigOrigin::User)),
+        set_language(other, "go", Behalf::Own(ConfigOrigin::User)),
+        set_language(buffer, "toml", Behalf::Own(ConfigOrigin::Plugin)),
     ]);
     let language = Pending::new(&queue).buffer_language(buffer, StoredLanguage::default());
+    assert_eq!(language.as_deref(), Some("rust"));
+}
+
+#[test]
+fn a_language_set_by_hand_holds_against_the_users_own_queued_write() {
+    let [buffer] = fresh_ids::<BufferId, 1>();
+    let mut by = hume_core::Claim::default();
+    let _ = by.claim(Behalf::Hand);
+    let stored = StoredLanguage {
+        name: Some("rust".to_owned()),
+        by,
+    };
+    let queue = queued(vec![set_language(
+        buffer,
+        "toml",
+        Behalf::Own(ConfigOrigin::User),
+    )]);
+    let language = Pending::new(&queue).buffer_language(buffer, stored);
     assert_eq!(language.as_deref(), Some("rust"));
 }
 

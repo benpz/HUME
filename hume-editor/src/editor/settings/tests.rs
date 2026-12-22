@@ -39,7 +39,7 @@ fn write_buffer_named(
     key: &str,
     value: &OptionInput,
     overrides: &mut BufferOverrides,
-    by: ConfigOrigin,
+    by: Behalf,
 ) -> Result<bool, String> {
     let Some(BufferTarget::Override(key)) = SettingKey::named(key).and_then(SettingKey::buffer)
     else {
@@ -56,7 +56,7 @@ fn global(key: &str, value: &str) -> Result<EditorSettings, String> {
 
 fn buffer(key: &str, value: &str) -> Result<BufferOverrides, String> {
     let mut ov = BufferOverrides::default();
-    write_buffer_named(key, &text(value), &mut ov, ConfigOrigin::User)?;
+    write_buffer_named(key, &text(value), &mut ov, Behalf::Own(ConfigOrigin::User))?;
     Ok(ov)
 }
 

@@ -1,14 +1,15 @@
-//! Every store that ranks a write by its `ConfigOrigin`, driven through the
-//! editor's own apply paths. The expected winner comes from the rule alone:
-//! the higher origin is in force whichever write came first, and a tie goes
-//! to the later write.
+//! Every store that ranks a write, driven through the editor's own apply
+//! paths: by its `ConfigOrigin`, or by its `Behalf` for a buffer's own
+//! options. The expected winner comes from the rule alone: the higher rank
+//! is in force whichever write came first, and a tie goes to the later
+//! write.
 
 use super::*;
 
 use super::language_config::boot;
 use hume_core::{
-    BindMode, ConfigOrigin, FeatureFilter, LanguageFields, ListEntry, ListTier, LspServerConfig,
-    OptionInput, OptionValue, ScopeStyleInput, ServerName,
+    Behalf, BindMode, ConfigOrigin, FeatureFilter, LanguageFields, ListEntry, ListTier,
+    LspServerConfig, OptionInput, OptionValue, ScopeStyleInput, ServerName,
 };
 use hume_editing::text::LineEnding;
 use hume_scripting::host::KeymapTarget;
@@ -36,12 +37,26 @@ fn winner(first: ConfigOrigin, second: ConfigOrigin) -> u8 {
     if level(first) > level(second) { 1 } else { 2 }
 }
 
-/// One ranked store: a write of label `1` or `2` from an origin, and a read
-/// of the label in force.
-struct Store {
+const BEHALVES: [Behalf; 4] = [
+    Behalf::Own(ConfigOrigin::Bundled),
+    Behalf::Own(ConfigOrigin::Plugin),
+    Behalf::Own(ConfigOrigin::User),
+    Behalf::Hand,
+];
+
+fn behalf_level(behalf: Behalf) -> u8 {
+    match behalf {
+        Behalf::Own(origin) => level(origin),
+        Behalf::Hand => 3,
+    }
+}
+
+/// One ranked store: a write of label `1` or `2` ranked as an `R`, and a
+/// read of the label in force.
+struct Store<R = ConfigOrigin> {
     name: &'static str,
     prepare: fn(&mut Editor),
-    write: fn(&mut Editor, ConfigOrigin, u8),
+    write: fn(&mut Editor, R, u8),
     read: fn(&Editor) -> Option<u8>,
 }
 
@@ -82,7 +97,7 @@ fn read_global_option(ed: &Editor) -> Option<u8> {
     indent_width_label(settings::read_global(key, &ed.state.settings).value())
 }
 
-fn write_buffer_option(ed: &mut Editor, by: ConfigOrigin, label: u8) {
+fn write_buffer_option(ed: &mut Editor, by: Behalf, label: u8) {
     let value = OptionInput::Text(INDENT_WIDTHS[label as usize - 1].to_string());
     let bid = ed.focused_buffer_id();
     let target = BufferTarget::Override(BufferKey::indent_width);
@@ -100,7 +115,7 @@ fn read_buffer_option(ed: &Editor) -> Option<u8> {
 
 const LINE_ENDINGS: [&str; 2] = ["crlf", "lf"];
 
-fn write_line_ending(ed: &mut Editor, by: ConfigOrigin, label: u8) {
+fn write_line_ending(ed: &mut Editor, by: Behalf, label: u8) {
     let bid = ed.focused_buffer_id();
     let value = OptionInput::Text(LINE_ENDINGS[label as usize - 1].to_string());
     let target = BufferTarget::Intrinsic(hume_core::BufferIntrinsicOption::LineEnding);
@@ -116,7 +131,7 @@ fn read_line_ending(ed: &Editor) -> Option<u8> {
 
 const READ_ONLY: [&str; 2] = ["true", "false"];
 
-fn write_read_only(ed: &mut Editor, by: ConfigOrigin, label: u8) {
+fn write_read_only(ed: &mut Editor, by: Behalf, label: u8) {
     let bid = ed.focused_buffer_id();
     let value = OptionInput::Text(READ_ONLY[label as usize - 1].to_string());
     let target = BufferTarget::Intrinsic(hume_core::BufferIntrinsicOption::ReadOnly);
@@ -129,7 +144,7 @@ fn read_read_only(ed: &Editor) -> Option<u8> {
 
 const LANGUAGES: [&str; 2] = ["la", "lb"];
 
-fn write_buffer_language(ed: &mut Editor, by: ConfigOrigin, label: u8) {
+fn write_buffer_language(ed: &mut Editor, by: Behalf, label: u8) {
     let bid = ed.focused_buffer_id();
     ed.set_buffer_language_by_name(bid, Some(LANGUAGES[label as usize - 1]), by)
         .expect_open();
@@ -336,30 +351,6 @@ const STORES: &[Store] = &[
         read: read_global_option,
     },
     Store {
-        name: "buffer option",
-        prepare: nothing,
-        write: write_buffer_option,
-        read: read_buffer_option,
-    },
-    Store {
-        name: "line ending",
-        prepare: nothing,
-        write: write_line_ending,
-        read: read_line_ending,
-    },
-    Store {
-        name: "read-only lock",
-        prepare: nothing,
-        write: write_read_only,
-        read: read_read_only,
-    },
-    Store {
-        name: "buffer language",
-        prepare: with_host,
-        write: write_buffer_language,
-        read: read_buffer_language,
-    },
-    Store {
         name: "key binding",
         prepare: nothing,
         write: write_binding,
@@ -403,6 +394,34 @@ const STORES: &[Store] = &[
     },
 ];
 
+/// The stores of a buffer's own options, which rank by `Behalf`.
+const BUFFER_STORES: &[Store<Behalf>] = &[
+    Store {
+        name: "buffer option",
+        prepare: nothing,
+        write: write_buffer_option,
+        read: read_buffer_option,
+    },
+    Store {
+        name: "line ending",
+        prepare: nothing,
+        write: write_line_ending,
+        read: read_line_ending,
+    },
+    Store {
+        name: "read-only lock",
+        prepare: nothing,
+        write: write_read_only,
+        read: read_read_only,
+    },
+    Store {
+        name: "buffer language",
+        prepare: with_host,
+        write: write_buffer_language,
+        read: read_buffer_language,
+    },
+];
+
 fn traced_as_shadowed(ed: &Editor) -> bool {
     ed.state
         .message_log
@@ -410,51 +429,74 @@ fn traced_as_shadowed(ed: &Editor) -> bool {
         .any(|e| e.severity == Severity::Trace && e.text.contains("a higher origin"))
 }
 
-#[test]
-fn every_ranked_store_keeps_the_higher_origin_whichever_write_came_first() {
-    for store in STORES {
-        for first in ORIGINS {
-            for second in ORIGINS {
+/// Runs `check` on every store of `stores` after a write of label 1 ranked
+/// `first` and one of label 2 ranked `second`, for every pair of `ranks`.
+/// `check` gets the store, the editor, whether the second write ranks below
+/// the first, and the name of the case.
+fn for_every_pair_of_writes<R: Copy + std::fmt::Debug>(
+    stores: &[Store<R>],
+    ranks: &[R],
+    level: fn(R) -> u8,
+    check: impl Fn(&Store<R>, &Editor, bool, &str),
+) {
+    for store in stores {
+        for &first in ranks {
+            for &second in ranks {
                 let mut ed = editor_from("-[a]>b\n");
                 (store.prepare)(&mut ed);
 
                 (store.write)(&mut ed, first, 1);
                 (store.write)(&mut ed, second, 2);
 
-                let expected = winner(first, second);
-                assert_eq!(
-                    (store.read)(&ed),
-                    Some(expected),
-                    "{}: {first:?} then {second:?}",
-                    store.name
-                );
+                let case = format!("{}: {first:?} then {second:?}", store.name);
+                check(store, &ed, level(second) < level(first), &case);
             }
         }
     }
 }
 
+/// The first write stays in force only when the second ranks below it.
+fn assert_the_higher_rank_wins<R: Copy + std::fmt::Debug>(
+    stores: &[Store<R>],
+    ranks: &[R],
+    level: fn(R) -> u8,
+) {
+    for_every_pair_of_writes(stores, ranks, level, |store, ed, second_is_lower, case| {
+        let expected = if second_is_lower { 1 } else { 2 };
+        assert_eq!((store.read)(ed), Some(expected), "{case}");
+    });
+}
+
+fn assert_a_shadowed_write_is_traced<R: Copy + std::fmt::Debug>(
+    stores: &[Store<R>],
+    ranks: &[R],
+    level: fn(R) -> u8,
+) {
+    for_every_pair_of_writes(stores, ranks, level, |_, ed, second_is_lower, case| {
+        if second_is_lower {
+            assert!(traced_as_shadowed(ed), "{case} left no trace");
+        }
+    });
+}
+
+#[test]
+fn every_ranked_store_keeps_the_higher_origin_whichever_write_came_first() {
+    assert_the_higher_rank_wins(STORES, &ORIGINS, level);
+}
+
+#[test]
+fn a_buffers_own_options_keep_the_higher_behalf_whichever_write_came_first() {
+    assert_the_higher_rank_wins(BUFFER_STORES, &BEHALVES, behalf_level);
+}
+
 #[test]
 fn a_write_a_higher_origin_shadows_is_traced() {
-    for store in STORES {
-        for first in ORIGINS {
-            for second in ORIGINS
-                .into_iter()
-                .filter(|second| level(*second) < level(first))
-            {
-                let mut ed = editor_from("-[a]>b\n");
-                (store.prepare)(&mut ed);
+    assert_a_shadowed_write_is_traced(STORES, &ORIGINS, level);
+}
 
-                (store.write)(&mut ed, first, 1);
-                (store.write)(&mut ed, second, 2);
-
-                assert!(
-                    traced_as_shadowed(&ed),
-                    "{}: {second:?} after {first:?} left no trace",
-                    store.name
-                );
-            }
-        }
-    }
+#[test]
+fn a_buffer_write_a_higher_behalf_shadows_is_traced() {
+    assert_a_shadowed_write_is_traced(BUFFER_STORES, &BEHALVES, behalf_level);
 }
 
 // ── Reads a script makes before its own writes apply ─────────────────────
@@ -477,11 +519,11 @@ fn a_users_equal_language_write_records_its_origin() {
              (lambda (pane) (set-buffer-option! pane "language" "la")))"#,
     );
     let bid = ed.focused_buffer_id();
-    ed.set_buffer_language_by_name(bid, Some("la"), ConfigOrigin::Plugin)
+    ed.set_buffer_language_by_name(bid, Some("la"), Behalf::Own(ConfigOrigin::Plugin))
         .expect_open();
 
     call(&mut ed, "assert-la");
-    ed.set_buffer_language_by_name(bid, Some("lb"), ConfigOrigin::Plugin)
+    ed.set_buffer_language_by_name(bid, Some("lb"), Behalf::Own(ConfigOrigin::Plugin))
         .expect_open();
 
     assert_eq!(language_name(&ed).as_deref(), Some("la"));
@@ -500,7 +542,7 @@ fn a_hooks_language_read_back_ignores_a_write_the_editor_will_shadow() {
     let (mut ed, _fixture) = boot("", &[], r#"(load-plugin! "user/tp")"#, PROBING_HOOK);
     let bid = ed.focused_buffer_id();
 
-    ed.set_buffer_language_by_name(bid, Some("la"), ConfigOrigin::User)
+    ed.set_buffer_language_by_name(bid, Some("la"), Behalf::Own(ConfigOrigin::User))
         .expect_open();
     ed.settle();
 
@@ -535,7 +577,7 @@ fn a_registration_read_back_agrees_with_the_registry_for_every_origin_pair() {
             write_registration(&mut ed, held_by, 1);
             let bid = ed.focused_buffer_id();
 
-            ed.set_buffer_language_by_name(bid, Some("la"), ConfigOrigin::User)
+            ed.set_buffer_language_by_name(bid, Some("la"), Behalf::Own(ConfigOrigin::User))
                 .expect_open();
             ed.settle();
 
@@ -581,7 +623,7 @@ fn a_server_list_read_back_agrees_with_the_registry_for_every_origin_pair() {
             write_server_list(&mut ed, held_by, 1);
             let bid = ed.focused_buffer_id();
 
-            ed.set_buffer_language_by_name(bid, Some("la"), ConfigOrigin::User)
+            ed.set_buffer_language_by_name(bid, Some("la"), Behalf::Own(ConfigOrigin::User))
                 .expect_open();
             ed.settle();
 

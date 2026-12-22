@@ -416,6 +416,114 @@ fn what_the_user_sets_after_the_script_overrides_it() {
     assert_eq!(indent_width(&ed, css), Some(6), "the typed value");
 }
 
+/// `init.scm` with a handler that sets a css buffer's `indent-width` to 5,
+/// after the css script set it to 7.
+fn site_whose_css_buffers_get_width_5() -> Site {
+    Site::new(&[
+        (
+            "config/init.scm",
+            r#"(register-hook! 'on-language-set (lambda (buffer lang)
+                 (when (equal? lang "css") (set-buffer-option! buffer "indent-width" 5))))"#,
+        ),
+        ("config/languages/css.scm", &sets_width(7)),
+    ])
+}
+
+/// Takes the focused buffer out of css and back, which runs the css script
+/// and the `on-language-set` handlers again.
+fn retake_css(ed: &mut Editor) {
+    command(ed, ":set buffer language=make");
+    command(ed, ":set buffer language=css");
+}
+
+#[test]
+fn a_value_typed_at_the_prompt_survives_the_script_and_the_hook_that_run_after_it() {
+    let site = site_whose_css_buffers_get_width_5();
+    let mut ed = site.start(&["a.css"]);
+    let css = site.buffer(&ed, "a.css");
+    retake_css(&mut ed);
+    assert_eq!(
+        indent_width(&ed, css),
+        Some(5),
+        "setup: the handler runs again"
+    );
+
+    command(&mut ed, ":set buffer indent-width=6");
+    retake_css(&mut ed);
+
+    assert_eq!(indent_width(&ed, css), Some(6));
+    assert_no_error(&ed);
+}
+
+/// A command run from a key ranks with `:set buffer`, whoever wrote it, so
+/// each replaces the other's value.
+#[test]
+fn a_command_run_by_hand_and_a_typed_value_replace_each_other() {
+    let command_source = r#"(define-command! "width-4" ""
+        (lambda (pane) (set-buffer-option! (pane-buffer pane) "indent-width" 4)))"#;
+    let from_init = [("config/init.scm", command_source)];
+    let from_a_plugin = [
+        ("config/init.scm", r#"(load-plugin! "user/tp")"#),
+        ("data/plugins/user/tp/plugin.scm", command_source),
+    ];
+    for files in [&from_init[..], &from_a_plugin[..]] {
+        let site = Site::new(files);
+        let mut ed = site.start(&["a.css"]);
+        let css = site.buffer(&ed, "a.css");
+
+        command(&mut ed, ":set buffer indent-width=6");
+        call(&mut ed, "width-4");
+        ed.settle();
+        assert_eq!(indent_width(&ed, css), Some(4), "the command, run last");
+
+        command(&mut ed, ":set buffer indent-width=6");
+        assert_eq!(indent_width(&ed, css), Some(6), "the typed value, set last");
+        assert_no_error(&ed);
+    }
+}
+
+/// What a command run by hand sets up to run later ranks as the command
+/// does: its callback replaces a typed value.
+#[test]
+fn the_callback_of_a_command_run_by_hand_replaces_a_typed_value() {
+    let site = Site::new(&[(
+        "config/init.scm",
+        r#"(define-command! "width-of-next-key" ""
+             (lambda (pane)
+               (on-next-char! (lambda (ch)
+                 (set-buffer-option! (pane-buffer pane) "indent-width" 4)))))"#,
+    )]);
+    let mut ed = site.start(&["a.css"]);
+    let css = site.buffer(&ed, "a.css");
+
+    command(&mut ed, ":set buffer indent-width=6");
+    call(&mut ed, "width-of-next-key");
+    ed.feed_key(key('x'));
+    ed.settle();
+
+    assert_eq!(indent_width(&ed, css), Some(4));
+    assert_no_error(&ed);
+}
+
+/// In global scope the user's writes are one rank: a handler of `init.scm`
+/// that runs after a typed `:set global` replaces its value.
+#[test]
+fn a_hook_that_runs_after_a_typed_global_value_replaces_it() {
+    let site = Site::new(&[(
+        "config/init.scm",
+        r#"(register-hook! 'on-language-set (lambda (buffer lang)
+             (when (equal? lang "css") (set-option! "indent-width" 5))))"#,
+    )]);
+    let mut ed = site.start(&["a.css"]);
+
+    command(&mut ed, ":set global indent-width=6");
+    assert_eq!(ed.state.settings.indent_width, 6, "setup");
+    retake_css(&mut ed);
+
+    assert_eq!(ed.state.settings.indent_width, 5);
+    assert_no_error(&ed);
+}
+
 // ── What a script can do ─────────────────────────────────────────────────────
 
 #[test]

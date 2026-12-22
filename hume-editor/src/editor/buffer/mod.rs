@@ -8,7 +8,7 @@ use crate::editor::clock::Clock;
 use crate::editor::edit_session::EditGroup;
 use crate::editor::position_stores::PositionStores;
 use crate::editor::settings::BufferOverrides;
-use hume_core::{BufferId, BufferTarget, Claim, ConfigOrigin, PaneId, Ranked};
+use hume_core::{Behalf, BufferId, BufferTarget, Claim, PaneId, Ranked};
 use hume_editing::change_log::ChangeLog;
 use hume_editing::changeset::{ChangeSet, changeset_from_line_diff};
 use hume_editing::edit::{Edited, TextChange};
@@ -139,11 +139,11 @@ impl Applied {
 /// What a buffer's text belongs to.
 enum Origin {
     /// Text the user owns: a file's or a scratch buffer's. `lock` holds
-    /// whether it is read-only, from the origin of the write that set it;
+    /// whether it is read-only, with the behalf of the write that set it;
     /// empty, it is writable.
     Real {
         backing: Backing,
-        lock: Ranked<bool>,
+        lock: Ranked<bool, Behalf>,
     },
     /// A read-only view of text the editor or a plugin built, such as
     /// `[messages]`, named by its label in the statusline and `:ls`.
@@ -272,17 +272,17 @@ pub(crate) struct Buffer {
     /// Detected or explicitly set language identity (e.g. `rust`, `json`).
     /// `None` for unrecognised filetypes and scratch buffers.
     pub(crate) language: Option<LanguageId>,
-    /// The origin of the `:set buffer language=` or `set-buffer-option!`
+    /// The behalf of the `:set buffer language=` or `set-buffer-option!`
     /// `"language"` write that set `language`, empty when detection did. A
-    /// later write from a lower origin leaves it, and detection never
+    /// later write for a lower behalf leaves it, and detection never
     /// replaces it. `:reload-config`'s reset reads this (before clearing it)
-    /// to restore the assertion, with its origin, across the reload instead
+    /// to restore the assertion, with its behalf, across the reload instead
     /// of letting re-detection pick something else. See `clear_languages_all`.
-    pub(in crate::editor) language_by: Claim,
-    /// The origin of the `line-ending` write that set the text's line
+    pub(in crate::editor) language_by: Claim<Behalf>,
+    /// The behalf of the `line-ending` write that set the text's line
     /// ending, empty when the text it came with decided it. A line-ending
-    /// write from one origin replaces the earlier one.
-    line_ending_by: Claim,
+    /// write for the same behalf replaces the earlier one.
+    line_ending_by: Claim<Behalf>,
     /// The text generation most recently announced as an `on-text-changed`
     /// event. `Buffer` cannot reach the event queue (it holds no
     /// `EditorState`), so the hook is raised by diffing this against the
@@ -461,14 +461,14 @@ impl Buffer {
         }
     }
 
-    /// Lock or unlock the buffer from `by`. `Ok(false)`, changing nothing,
-    /// when a higher origin set the lock. A view takes the lock it already
+    /// Lock or unlock the buffer for `by`. `Ok(false)`, changing nothing,
+    /// when a higher behalf set the lock. A view takes the lock it already
     /// has and refuses an unlock. Locking a held buffer is refused, since
     /// the held work must land on its text.
     pub(in crate::editor) fn set_read_only(
         &mut self,
         locked: bool,
-        by: ConfigOrigin,
+        by: Behalf,
     ) -> Result<bool, String> {
         if locked && self.is_busy() {
             return Err(TextRefusal::Busy.message(self));
@@ -735,14 +735,14 @@ impl Buffer {
         }
     }
 
-    /// Set the line ending a save writes, from `by`. Not an edit: no
+    /// Set the line ending a save writes, for `by`. Not an edit: no
     /// revision is recorded, so undo does not revert it. Refused while the
     /// text may not change ([`Self::check_text_change`]), and `Ok(false)`,
-    /// changing nothing, when a higher origin set it.
+    /// changing nothing, when a higher behalf set it.
     pub(in crate::editor) fn set_line_ending(
         &mut self,
         line_ending: LineEnding,
-        by: ConfigOrigin,
+        by: Behalf,
     ) -> Result<bool, String> {
         self.check_text_change()?;
         if !self.line_ending_by.claim(by).is_applied() {

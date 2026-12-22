@@ -311,7 +311,7 @@ impl BufferOptionWrites for MockHost {
         _key: &str,
         _value: OptionInput,
         _bid: BufferId,
-        _origin: hume_core::ConfigOrigin,
+        _origin: hume_core::Behalf,
     ) -> Result<BufferOptionWrite, String> {
         // MockHost models no buffers, so no per-buffer value to write to.
         Err("MockHost: set_buffer_option not available".into())

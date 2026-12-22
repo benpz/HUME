@@ -11,7 +11,7 @@ A value the user sets in `init.scm` or with `:set` wins over one your plugin's b
 
 Outside the body, your code sets values on behalf of whoever made it run:
 
-- A command the user runs from a key or the `:` prompt sets them as the user, even when your plugin defined the command.
+- A command the user runs from a key or the `:` prompt sets them as the user, even when your plugin defined the command. A buffer option it sets ranks with `:set buffer`, above what the user's own scripts set for that buffer.
 - A hook handler or callback sets them as whoever registered it: as the plugin when your plugin's body did, as the user when a command the user ran did.
 
 So `set-option!` in a typed command of yours changes an option as `:set` would, while the same call in a hook your plugin's body registered gives way to a value the user set.

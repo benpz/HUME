@@ -161,6 +161,8 @@ Settings, key bindings, languages and their settings, grammars and text formatte
 - Code acts for the user in `init.scm`, in the user's language scripts, at `:set`, and in any command run from a key or the `:` prompt, including one a plugin defined, along with the hooks, timers and callbacks that code sets up.
 - A plugin's body acts for the plugin, as do the hooks, timers and callbacks the body sets up.
 
+A buffer's own options, those `set-buffer-option!` writes, rank one step finer. What the user does by hand, at `:set buffer` or in a command run from a key or the `:` prompt, with the timers and callbacks that command sets up, beats what `init.scm`, its hooks and the user's language scripts set. [Which value wins](../configuration.md#which-value-wins) lists the order.
+
 ### Script time budget
 
 A script that runs past `script-init-budget-ms`/`script-command-budget-ms` (see [Global options](settings.md#global-options)) stops where it is, and none of its error handlers run.

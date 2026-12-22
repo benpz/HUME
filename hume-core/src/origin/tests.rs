@@ -157,3 +157,42 @@ fn a_shadowed_write_is_described_by_its_operation_and_what_stays() {
         "register-thing!: a higher origin's 'x' thing applies"
     );
 }
+
+const BEHALVES: [Behalf; 4] = [
+    Behalf::Own(ConfigOrigin::Bundled),
+    Behalf::Own(ConfigOrigin::Plugin),
+    Behalf::Own(ConfigOrigin::User),
+    Behalf::Hand,
+];
+
+fn behalf_level(behalf: Behalf) -> u8 {
+    match behalf {
+        Behalf::Own(origin) => level(origin),
+        Behalf::Hand => 3,
+    }
+}
+
+#[test]
+fn a_slot_ranked_by_behalf_puts_what_is_done_by_hand_above_every_origin() {
+    for held in BEHALVES {
+        for by in BEHALVES {
+            let slot: Ranked<&str, Behalf> = Ranked {
+                held: Some(("old", held)),
+            };
+            let want = if behalf_level(held) > behalf_level(by) {
+                WriteOutcome::Shadowed
+            } else {
+                WriteOutcome::Applied
+            };
+            assert_eq!(slot.rank(by), want, "{held:?} {by:?}");
+        }
+    }
+}
+
+#[test]
+fn a_registration_made_by_hand_ranks_as_the_users() {
+    for origin in ORIGINS {
+        assert_eq!(Behalf::Own(origin).origin(), origin);
+    }
+    assert_eq!(Behalf::Hand.origin(), ConfigOrigin::User);
+}

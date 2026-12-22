@@ -899,7 +899,7 @@ impl BufferOptionWrites for HurriedHost {
         key: &str,
         value: hume_core::OptionInput,
         bid: BufferId,
-        origin: hume_core::ConfigOrigin,
+        origin: hume_core::Behalf,
     ) -> Result<hume_core::BufferOptionWrite, String> {
         self.null.set_buffer_option(key, value, bid, origin)
     }

@@ -1,6 +1,6 @@
 //! `:set` and `:get`: the typed commands that name a setting by scope and key.
 
-use hume_core::{BufferOptionWrite, OptionInput, Severity};
+use hume_core::{Behalf, BufferOptionWrite, OptionInput, Severity};
 
 use super::super::Editor;
 use super::FocusedPane;
@@ -62,12 +62,12 @@ pub(in crate::editor) fn typed_set(
     };
     let bid = fp.bid(&ed.view);
     // Only the user runs a typed command: no script reaches `:set`.
-    let by = hume_core::ConfigOrigin::User;
+    let by = Behalf::Hand;
     let input = OptionInput::Text(value.to_string());
 
     match resolve_setting(SettingCommand::Set, scope, key)? {
         SettingTarget::Global(key) => {
-            settings_ops::apply_global(&mut ed.state, &mut ed.view, key, &input, by)
+            settings_ops::apply_global(&mut ed.state, &mut ed.view, key, &input, by.origin())
         }
         SettingTarget::Buffer(target) => {
             settings_ops::apply_buffer_target(&mut ed.state, bid, target, &input, by).map(
