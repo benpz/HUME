@@ -1260,9 +1260,7 @@ impl SchemeHost {
         args: Vec<ScriptValue>,
         host: &mut dyn EditorHost,
     ) -> Result<Vec<Effect>, EvalError> {
-        let proc = host
-            .commands()
-            .defined_command(name)
+        let proc = crate::testing::defined_command(host.commands(), name)
             .unwrap_or_else(|| panic!("host has no script command named '{name}'"));
         self.call_script_cmd(proc, args, host)
     }

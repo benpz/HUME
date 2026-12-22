@@ -1235,9 +1235,6 @@ impl CommandReads for RecordingHost {
     fn command_holder(&self, name: &str) -> Option<crate::host::CommandHolder> {
         self.commands.command_holder(name)
     }
-    fn defined_command(&self, name: &str) -> Option<crate::command_procs::CommandProc> {
-        self.commands.defined_command(name)
-    }
 }
 
 impl CommandWrites for RecordingHost {

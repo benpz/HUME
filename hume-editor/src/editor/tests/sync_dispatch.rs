@@ -5,6 +5,7 @@ use hume_scripting::host::NativeCall;
 use crate::editor::host_impl::EditorHostImpl;
 use crate::testing::MockHost;
 use hume_scripting::host::{CommandDispatch, CommandReads, CursorHost};
+use hume_scripting::testing::defined_command;
 
 // ── Unit tests: run_command_sync ──────────────────────────────────────────────
 
@@ -1316,7 +1317,7 @@ fn procs_recorded_after_define_command() {
     for name in ["ping", "pong"] {
         assert!(
             matches!(
-                mock.defined_command(name),
+                defined_command(&mock, name),
                 Some(hume_scripting::CommandProc::Mappable(_))
             ),
             "{name} must be stored as a mappable proc"
@@ -1330,7 +1331,7 @@ fn procs_recorded_after_define_command() {
         );
     }
     assert!(
-        mock.defined_command("move-right").is_none(),
+        defined_command(&mock, "move-right").is_none(),
         "a native command has no script proc"
     );
 }

@@ -311,9 +311,6 @@ impl CommandReads for NullHost {
     fn call_target(&self, name: &str) -> Result<CallTarget, String> {
         Err(format!("unknown command '{name}'"))
     }
-    fn defined_command(&self, _name: &str) -> Option<CommandProc> {
-        None
-    }
     fn command_holder(&self, _name: &str) -> Option<CommandHolder> {
         None
     }
@@ -646,9 +643,6 @@ impl CommandReads for CommandStoreHost {
             Some(_) => Err(format!("'{name}' is a typed command")),
             None => Err(format!("unknown command '{name}'")),
         }
-    }
-    fn defined_command(&self, name: &str) -> Option<CommandProc> {
-        self.defined.get(fold(name).as_ref()).cloned()
     }
     fn command_holder(&self, name: &str) -> Option<CommandHolder> {
         let key = fold(name);

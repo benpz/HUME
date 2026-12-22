@@ -17,10 +17,6 @@ impl<'a> CommandReads for EditorHostImpl<'a> {
         self.state.config.registry.holder(name)
     }
 
-    fn defined_command(&self, name: &str) -> Option<hume_scripting::CommandProc> {
-        self.state.config.registry.script_proc(name)
-    }
-
     fn call_target(&self, name: &str) -> Result<CallTarget, String> {
         let registry = &self.state.config.registry;
         if let Some(function) = registry.get_function(name) {

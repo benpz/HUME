@@ -403,17 +403,6 @@ impl CommandReads for MockHost {
         if self.native_names.contains(name) {
             return Some(CommandHolder::Native);
         }
-        if let Some(proc) = self.defined_command(name) {
-            return Some(CommandHolder::Defined(proc));
-        }
-        self.lazy_cmds
-            .get(fold(name).as_ref())
-            .map(|(entry, kind)| CommandHolder::Lazy {
-                entry: entry.clone(),
-                kind: *kind,
-            })
-    }
-    fn defined_command(&self, name: &str) -> Option<hume_scripting::CommandProc> {
         let mappable = self
             .registered_cmds
             .iter()
@@ -426,11 +415,20 @@ impl CommandReads for MockHost {
             .registered_functions
             .iter()
             .find(|d| same_name(&d.name, name));
-        mappable
+        let defined = mappable
             .map(|d| hume_scripting::CommandProc::Mappable(d.body.proc.clone()))
             .or_else(|| typed.map(|d| hume_scripting::CommandProc::Typed(d.body.proc.clone())))
             .or_else(|| {
                 function.map(|d| hume_scripting::CommandProc::Function(d.body.proc.clone()))
+            });
+        if let Some(proc) = defined {
+            return Some(CommandHolder::Defined(proc));
+        }
+        self.lazy_cmds
+            .get(fold(name).as_ref())
+            .map(|(entry, kind)| CommandHolder::Lazy {
+                entry: entry.clone(),
+                kind: *kind,
             })
     }
 }

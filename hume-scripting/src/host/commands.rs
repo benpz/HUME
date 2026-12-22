@@ -234,13 +234,9 @@ pub trait CommandReads {
     /// command. Never runs it.
     fn call_target(&self, name: &str) -> Result<CallTarget, String>;
 
-    /// What holds `name` (in any case), or `None` for a free name.
+    /// What `name` (in any case) names, by an alias too, or `None` for a free
+    /// name.
     fn command_holder(&self, name: &str) -> Option<CommandHolder>;
-
-    /// The proc of the script command (mappable or typed) or script function
-    /// `name` (in any case) names, by an alias too, or `None` for a native
-    /// command, a `Lazy` stub, or an unknown name.
-    fn defined_command(&self, name: &str) -> Option<CommandProc>;
 }
 
 /// The registration of script commands and lazy stubs, and its rollback.

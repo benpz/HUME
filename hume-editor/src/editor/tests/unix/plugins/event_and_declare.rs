@@ -768,7 +768,10 @@ fn native_command_survives_failed_shadowing_plugin() {
         "native move-left must survive the failed plugin rollback"
     );
     assert!(
-        ed.state.config.registry.script_proc("move-left").is_none(),
+        matches!(
+            ed.state.config.registry.holder("move-left"),
+            Some(hume_scripting::host::CommandHolder::Native)
+        ),
         "the rejected shadow proc must not be retained"
     );
 }

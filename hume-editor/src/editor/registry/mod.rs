@@ -381,13 +381,6 @@ impl CommandRegistry {
         })
     }
 
-    /// The proc of the script command (mappable or typed) or script function
-    /// `name` (in any case) names, by an alias too. `None` for a native
-    /// command, a `Lazy` stub, or an unknown name.
-    pub(in crate::editor) fn script_proc(&self, name: &str) -> Option<hume_scripting::CommandProc> {
-        script_proc_of(self.resolve(name)?)
-    }
-
     /// Remove every script command (mappable or typed) and script function
     /// defined while `activation`'s body ran. Native commands and `Lazy`
     /// stubs are never matched.

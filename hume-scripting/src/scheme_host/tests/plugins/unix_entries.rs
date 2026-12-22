@@ -5,7 +5,7 @@ use super::unix::{host_with_plugin, secondary};
 use super::*;
 use crate::attribution::{EntryId, PluginId};
 use crate::command_procs::CommandProc;
-use crate::host::{CommandReads, EditorHost};
+use crate::host::EditorHost;
 use crate::lazy::PluginState;
 use crate::testing::null_host::{CommandStoreHost, NullHost};
 use tempfile::TempDir;
@@ -109,10 +109,10 @@ fn failed_secondary_entry_keeps_the_main_entrys_footprint() {
         Some(PluginState::Failed)
     ));
     assert!(matches!(
-        store.defined_command("main-cmd"),
+        defined_command(&store, "main-cmd"),
         Some(CommandProc::Mappable(_))
     ));
-    assert!(store.defined_command("extra-cmd").is_none());
+    assert!(defined_command(&store, "extra-cmd").is_none());
     assert!(host.has_hook_handlers("on-buffer-save", None, crate::Audience::Everyone));
     assert!(!host.has_hook_handlers("on-buffer-open", None, crate::Audience::Everyone));
 }

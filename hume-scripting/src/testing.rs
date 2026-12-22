@@ -23,6 +23,18 @@ pub fn lazy_stub_owner<C: crate::host::CommandReads + ?Sized>(
     }
 }
 
+/// The proc of the script command or function the name `name` holds, or `None`
+/// for a native command, a lazy stub or a free name.
+pub fn defined_command<C: crate::host::CommandReads + ?Sized>(
+    commands: &C,
+    name: &str,
+) -> Option<crate::CommandProc> {
+    match commands.command_holder(name)? {
+        crate::host::CommandHolder::Defined(proc) => Some(proc),
+        crate::host::CommandHolder::Native | crate::host::CommandHolder::Lazy { .. } => None,
+    }
+}
+
 /// `path` as a Scheme string literal, its backslashes and quotes escaped,
 /// so a Windows path like `C:\Users\…` survives embedding.
 ///

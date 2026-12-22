@@ -44,7 +44,7 @@ fn declared_to_loaded_registers_command() {
 
     assert!(
         matches!(
-            store.defined_command("test-cmd"),
+            defined_command(&store, "test-cmd"),
             Some(CommandProc::Mappable(_))
         ),
         "command must be defined after activation"
@@ -389,7 +389,7 @@ fn partial_define_before_failure_is_rolled_back() {
     );
     // The partial define must be rolled back: no callable orphan left behind.
     assert!(
-        store.defined_command("partial-cmd").is_none(),
+        defined_command(&store, "partial-cmd").is_none(),
         "partial define-command! must be unregistered on failure"
     );
 }
@@ -595,7 +595,7 @@ fn nested_activation_commit_survives_enclosing_plugin_failure() {
     );
     assert!(
         matches!(
-            editor_host.defined_command("c-cmd"),
+            defined_command(&editor_host, "c-cmd"),
             Some(CommandProc::Mappable(_))
         ),
         "C's command must remain registered: C is Loaded, not rolled back"
@@ -823,11 +823,11 @@ fn registrations_a_called_command_makes_in_a_failing_body_are_rolled_back() {
         "the hook a-setup registered inside B's body must leave with B"
     );
     assert!(
-        editor_host.commands().defined_command("a-made").is_none(),
+        defined_command(editor_host.commands(), "a-made").is_none(),
         "the command a-setup defined inside B's body must leave with B"
     );
     assert!(
-        editor_host.commands().defined_command("a-setup").is_some(),
+        defined_command(editor_host.commands(), "a-setup").is_some(),
         "A's own command stays: A is Loaded"
     );
 }
@@ -885,7 +885,7 @@ fn a_called_command_may_define_the_running_bodys_activation_command() {
     );
     assert!(
         matches!(
-            editor_host.commands().defined_command("b-act"),
+            defined_command(editor_host.commands(), "b-act"),
             Some(CommandProc::Mappable(_))
         ),
         "b-act must be defined"
@@ -948,7 +948,7 @@ fn lazy_plugin_can_define_its_own_activation_command() {
     );
     assert!(
         matches!(
-            editor_host.defined_command("self-act-cmd"),
+            defined_command(&editor_host, "self-act-cmd"),
             Some(CommandProc::Mappable(_))
         ),
         "self-act-cmd must be defined after activation"
