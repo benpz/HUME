@@ -248,7 +248,7 @@ impl EditorState {
         let bid = view.panes[pid].buffer_id();
         let doc = self.buffers.get(bid);
         let context = ContextSettings {
-            enabled: doc.overrides.context_enabled(&self.settings),
+            enabled: doc.overrides.context_headers(&self.settings),
             outer_level: doc.overrides.context_outer_level(&self.settings),
         };
         // A buffer without conceals lays out as its raw text, so a moving

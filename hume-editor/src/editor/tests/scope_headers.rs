@@ -576,8 +576,8 @@ fn two_panes_on_one_buffer_show_their_own_headers() {
 }
 
 #[test]
-fn context_enabled_off_on_one_buffer_only() {
-    let (mut ed, first, second, _) = two_markdown_panes("buffer context-enabled=false");
+fn context_headers_off_on_one_buffer_only() {
+    let (mut ed, first, second, _) = two_markdown_panes("buffer context-headers=false");
 
     ed.render_to_buf(VIEW);
     assert_eq!(drawn_lines(&mut ed, first, 1), [1]);
@@ -1060,10 +1060,10 @@ fn on_viewport_change_fires_when_only_the_header_rows_change() {
 }
 
 #[test]
-fn context_enabled_off_keeps_the_margin() {
+fn context_headers_off_keeps_the_margin() {
     let source = two_fn_impl();
     let mut with_grammar = rust_context_editor(&source);
-    run_set(&mut with_grammar, "buffer context-enabled=false").expect("the setting applies");
+    run_set(&mut with_grammar, "buffer context-headers=false").expect("the setting applies");
     let mut without = editor_from(&cursor_on_first_cluster(&source));
     for ed in [&mut with_grammar, &mut without] {
         ed.state.settings.scroll_margin = 1;
@@ -1272,7 +1272,7 @@ fn drag_onto_a_header_row_extends_to_its_line() {
 fn press_on_row_zero_with_headers_off_selects_the_top_line() {
     let source = two_fn_impl();
     let mut ed = rust_context_editor(&source);
-    run_set(&mut ed, "buffer context-enabled=false").expect("the setting applies");
+    run_set(&mut ed, "buffer context-headers=false").expect("the setting applies");
     let pid = ed.view.focused_pane();
     let buf = wheel_down(&mut ed, pid, 10);
     assert_eq!(drawn_lines(&mut ed, pid, 1), [10]);

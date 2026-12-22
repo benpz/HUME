@@ -20,6 +20,7 @@
 
 ### Panes & interface
 - Renamed commands: `goto-next-tab`, `goto-prev-tab` → `tab-goto-next`, `tab-goto-prev`; `goto-next-buffer`, `goto-prev-buffer`, `goto-alternate-buffer` → `buffer-goto-next`, `buffer-goto-prev`, `buffer-goto-alternate`; `toggle-fold`, `open-fold`, `close-fold`, `open-all-folds`, `close-all-folds` → `fold-toggle`, `fold-open`, `fold-close`, `fold-open-all`, `fold-close-all`. Rename them in your key bindings.
+- The `context-enabled` option is renamed `context-headers`.
 - New `:tabmove` command moves the current tab to a position, or some places left or right.
 - New `Ctrl-p z` zooms the focused pane to fill its tab, and back. The default statusline shows when a tab is zoomed.
 - After a key such as `g` or `m`, a box lists the keys that can follow. The new `key-hints` option turns it off.

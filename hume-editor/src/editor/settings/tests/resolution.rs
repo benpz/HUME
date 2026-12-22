@@ -29,7 +29,7 @@ fn editor_settings_default_values() {
     assert!(s.statusline_mode_colors);
     assert_eq!(s.tabline, TablineVisibility::Dynamic);
     assert_eq!(s.gutter_signs, SignColumnConfig::default());
-    assert!(s.context_enabled);
+    assert!(s.context_headers);
     assert!(!s.context_outer_level);
 }
 
@@ -49,7 +49,7 @@ fn buffer_overrides_default_is_all_none() {
     assert!(ov.whitespace_tab.is_none());
     assert!(ov.whitespace_newline.is_none());
     assert!(ov.gutter_signs.is_none());
-    assert!(ov.context_enabled.is_none());
+    assert!(ov.context_headers.is_none());
     assert!(ov.context_outer_level.is_none());
 }
 

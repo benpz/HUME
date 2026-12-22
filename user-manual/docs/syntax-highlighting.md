@@ -65,7 +65,7 @@ While the top of a pane is inside a function, class, or Markdown section whose f
 - Clicking a header row puts the cursor on its line, at the column you clicked. With `mouse-select` on, dragging over one extends the selection to that line the same way.
 - The headers come from the grammar's `context.scm` query. A grammar without one falls back to its function and class text objects. A buffer with no grammar shows none.
 - In Markdown, only `#` headings start a section. A heading underlined with `===` or `---` gets no header row, so write it as `#` or `##` to keep it in view.
-- `:set buffer context-enabled=false` turns the headers off. `context-outer-level` (off by default) keeps the outermost scope's line when a line is inside more scopes than there are rows. Otherwise the innermost ones stay. See [Buffer options](reference/settings.md#buffer-options).
+- `:set buffer context-headers=false` turns the headers off. `context-outer-level` (off by default) keeps the outermost scope's line when a line is inside more scopes than there are rows. Otherwise the innermost ones stay. See [Buffer options](reference/settings.md#buffer-options).
 
 ## Folding
 

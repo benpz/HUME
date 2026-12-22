@@ -965,7 +965,7 @@ define_settings! {
         "reflow-width" => reflow_width: NonZeroUsize = const { NonZeroUsize::new(80).expect("80 is not zero") },
             parser: UsizeNonzero;
         // Scope header rows over a pane's top rows (`hume_engine::scope_headers`).
-        "context-enabled" => context_enabled: bool = true,
+        "context-headers" => context_headers: bool = true,
             parser: Bool;
         // With more scopes than header rows, keep the outermost one.
         "context-outer-level" => context_outer_level: bool = false,

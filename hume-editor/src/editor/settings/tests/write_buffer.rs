@@ -89,10 +89,10 @@ fn set_buffer_indent_guides() {
 }
 
 #[test]
-fn set_buffer_context_enabled() {
+fn set_buffer_context_headers() {
     let global = default_settings();
-    let ov = buffer("context-enabled", "false").unwrap();
-    assert!(!ov.context_enabled(&global));
+    let ov = buffer("context-headers", "false").unwrap();
+    assert!(!ov.context_headers(&global));
 }
 
 #[test]
