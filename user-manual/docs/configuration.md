@@ -224,7 +224,7 @@ Each plural form batches its singular one, taking one or more `(key cmd)` pairs 
 
 ### Keys for one buffer
 
-Add `#:keymap` and a name to put a binding in a keymap of its own instead of the global bindings. The first binding into a name creates that keymap.
+Add `#:keymap` and a name to put a binding in a keymap of its own instead of the global bindings. The first binding or unbinding in a name creates that keymap.
 
 A keymap does nothing until you attach it to a buffer with `attach-keymap!`. `detach-keymap!` turns it off again. This makes `Ctrl-j` and `Ctrl-k` jump between paragraphs in Markdown buffers only:
 
@@ -244,15 +244,26 @@ The hook detaches the keymap when a buffer's language changes away from Markdown
 
 `bind-key!`, `bind-key-extend!` and `unbind-key!` take `#:keymap` after their other arguments, as in `(unbind-key! 'normal "ctrl-k" #:keymap "markdown-keys")`. The plural forms take it right after the mode.
 
+Unbinding a key in a keymap turns the key off in the buffers the keymap is attached to, its global binding included. With this and the hook above, `Ctrl-e` does nothing in Markdown buffers and works as usual everywhere else:
+
+```scheme
+(unbind-key! 'normal "ctrl-e" #:keymap "markdown-keys")
+```
+
+- Unbinding the start of a sequence turns off every sequence under it, except those the same keymap binds.
+- A key unbound in `'normal` is off in Extend mode too, unless an `'extend` binding in the same keymap, or in one attached later, takes it. Unbinding in `'extend` turns off only `'extend` bindings: the key then runs its `'normal` one, extending.
+- A key unbound in `'insert` does what it does with no binding at all: `Tab` indents, a letter types itself.
+- On terminals with the kitty keyboard protocol, unbinding `Ctrl` with a motion key, such as `Ctrl-j`, leaves its one-shot extend: it extends the selection as `j` moves.
+
 How HUME looks up keys in a buffer:
 
 - Its attached keymaps come first, most recently attached first, then the global bindings. Attaching a keymap that is already attached keeps its place.
-- The first keymap that has the keys, as a binding or as the start of a longer one, decides. Binding `g` in a keymap hides the global `g g`, while `G H` in a keymap and the global `G G` both work.
+- The first keymap that has the keys, as a binding, as the start of a longer one or as unbound, decides. Binding `g` in a keymap hides the global `g g`, while `G H` in a keymap and the global `G G` both work.
 - In Extend mode, each keymap's `'extend` bindings are tried before its `'normal` ones, and both before the next keymap.
 
 Other rules:
 
-- Bind into a name before you attach it. Attaching or detaching a name nothing has been bound into does nothing and logs a warning in `:messages`.
+- Bind or unbind a key in a name before you attach it. Attaching or detaching a name with no keys bound or unbound in it does nothing and logs a warning in `:messages`.
 - Global bindings belong in `init.scm` or a plugin body, but `#:keymap` bindings and attaching work from commands and hooks too.
 - Keymap names are shared by every plugin, so a plugin's keymap names start with the plugin's own, like `"my-plugin/keys"`.
 - `:reload-config` clears every keymap along with the other bindings. A hook like the one above attaches its keymap again when it runs.

@@ -131,10 +131,10 @@ fn bind_in_normal_mode() {
     );
     assert!(matches!(
         km.normal.walk(&[key!('z')]),
-        WalkResult::Leaf(ref c) if &*c.name == "my-cmd"
+        Some(WalkResult::Leaf(ref c)) if &*c.name == "my-cmd"
     ));
     // Insert mode unchanged.
-    assert!(matches!(km.insert.walk(&[key!('z')]), WalkResult::NoMatch));
+    assert!(km.insert.walk(&[key!('z')]).is_none());
 }
 
 #[test]
@@ -149,11 +149,11 @@ fn bind_in_command_mode() {
     );
     assert!(matches!(
         km.command.walk(&[key!('z')]),
-        WalkResult::Leaf(ref c) if &*c.name == "my-cmd"
+        Some(WalkResult::Leaf(ref c)) if &*c.name == "my-cmd"
     ));
     assert!(!matches!(
         km.normal.walk(&[key!('z')]),
-        WalkResult::Leaf(ref c) if &*c.name == "my-cmd"
+        Some(WalkResult::Leaf(ref c)) if &*c.name == "my-cmd"
     ));
 }
 
@@ -168,7 +168,10 @@ fn unbind_in_normal_mode() {
         ConfigOrigin::User,
     );
     km.unbind(BindMode::Normal, &[key!('z')], ConfigOrigin::User);
-    assert!(matches!(km.normal.walk(&[key!('z')]), WalkResult::NoMatch));
+    assert!(matches!(
+        km.normal.walk(&[key!('z')]),
+        Some(WalkResult::NoMatch)
+    ));
 }
 
 // ── Origin layers ─────────────────────────────────────────────────────────
@@ -279,7 +282,10 @@ fn bindings_under_one_prefix_from_two_origins_both_resolve() {
         ConfigOrigin::Bundled,
     );
     bind_from(&mut km, &[key!('g'), key!('x')], "user", ConfigOrigin::User);
-    assert!(matches!(km.normal.walk(&[key!('g')]), WalkResult::Interior));
+    assert!(matches!(
+        km.normal.walk(&[key!('g')]),
+        Some(WalkResult::Interior)
+    ));
     assert_eq!(
         resolved(&km, &[key!('g'), key!('d')]).as_deref(),
         Some("bundled")
@@ -453,7 +459,7 @@ fn bind_shift_lowercase_and_uppercase_are_the_same_binding() {
     );
     assert!(matches!(
         km.normal.walk(&[key!('A')]),
-        WalkResult::Leaf(ref c) if &*c.name == "my-cmd"
+        Some(WalkResult::Leaf(ref c)) if &*c.name == "my-cmd"
     ));
 }
 

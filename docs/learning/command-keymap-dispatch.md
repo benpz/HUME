@@ -148,7 +148,7 @@ Each trie holds one layer of bindings per origin: HUME's own defaults, then
 plugins, then the user's `init.scm`. The highest layer that knows a sequence
 decides it, and a layer can also unbind a sequence, hiding what the layers
 below it bind. On top of the global keymap, a buffer can have named keymaps
-attached to it, which are looked up first.
+attached to it, which are looked up first and can unbind a global key too.
 
 The extend trie ships empty. Any key not found there falls through to the
 normal trie with extend mode active. A binding in the extend trie gives that

@@ -87,7 +87,7 @@ pub(in crate::editor) struct KeymapCommand {
 }
 
 /// The outcome of walking a key sequence through a keymap's layers, or
-/// through one layer's [`KeyTrie`]: a layer answers `None` when it knows
+/// through one layer's [`KeyTrie`]: either answers `None` when it knows
 /// nothing of the sequence, and [`WalkResult::NoMatch`] when it hides it.
 /// A trie's leaf is its [`KeymapCommand`]; a sequence resolved in a buffer
 /// ([`Resolved`]) ends at a [`Binding`].
@@ -96,9 +96,9 @@ pub(super) enum WalkResult<Target = KeymapCommand> {
     Leaf(Target),
     /// At an interior trie node: more keys are needed.
     Interior,
-    /// The sequence has no match. From one layer: it unbound the sequence or
-    /// a prefix of it, or bound a shorter one as a leaf, so no lower layer's
-    /// binding applies.
+    /// The sequence has no match. From one layer or keymap: it unbound the
+    /// sequence or a prefix of it, or bound a shorter one as a leaf, so no
+    /// binding looked up after it applies.
     NoMatch,
 }
 
@@ -152,7 +152,7 @@ enum KeyTrieNode {
     /// Interior node: more keys needed.
     Node(KeyTrie),
     /// `unbind-key!` from this layer: the sequence and everything under it
-    /// is unbound here and below.
+    /// is unbound here, in lower layers and in keymaps looked up later.
     Unbound,
 }
 
@@ -287,11 +287,10 @@ impl Bindings {
         self.0.get_mut(by)
     }
 
-    fn walk(&self, keys: &[KeyEvent]) -> WalkResult {
-        self.0
-            .iter()
-            .find_map(|(_, layer)| layer.walk(keys))
-            .unwrap_or(WalkResult::NoMatch)
+    /// What the highest layer that knows `keys` makes of them, or `None` when
+    /// no layer does, so a keymap looked up after this one may.
+    fn walk(&self, keys: &[KeyEvent]) -> Option<WalkResult> {
+        self.0.iter().find_map(|(_, layer)| layer.walk(keys))
     }
 
     /// Whether a layer above `by` knows `keys`, so a write to `by`'s layer
@@ -355,22 +354,8 @@ impl Keymap {
         }
     }
 
-    /// What `keys` resolve to in this keymap alone, or `None` when they match
-    /// nothing here. See [`LocalKeymaps::resolve`] for what each mode walks.
-    fn resolve(&self, mode: BindMode, keys: &[KeyEvent]) -> Option<Resolved> {
-        self.lookup_order(mode)
-            .find_map(|(bindings, extend_override)| match bindings.walk(keys) {
-                WalkResult::Leaf(command) => Some(WalkResult::Leaf(Binding {
-                    command,
-                    extend_override,
-                })),
-                WalkResult::Interior => Some(WalkResult::Interior),
-                WalkResult::NoMatch => None,
-            })
-    }
-
     /// Add to `out` the keys that follow `prefix` in this keymap: the ones
-    /// [`Keymap::resolve`] would walk in `mode`.
+    /// [`LocalKeymaps::resolve`] would walk in `mode`.
     fn child_keys(&self, mode: BindMode, prefix: &[KeyEvent], out: &mut FxHashSet<CanonicalKey>) {
         for (bindings, _) in self.lookup_order(mode) {
             bindings.child_keys(prefix, out);
@@ -418,8 +403,8 @@ impl Keymap {
     }
 
     /// Unbind a key sequence in the given mode, in `by`'s layer: no lower
-    /// origin's binding of it applies. Returns whether a higher origin's
-    /// layer decides the sequence anyway.
+    /// origin's binding of it applies, nor one in a keymap looked up later.
+    /// Returns whether a higher origin's layer decides the sequence anyway.
     pub(in crate::editor) fn unbind(
         &mut self,
         mode: BindMode,
@@ -460,7 +445,7 @@ impl Keymap {
         keys: &[KeyEvent],
     ) -> Option<(String, bool)> {
         match self.bindings(mode).walk(keys) {
-            WalkResult::Leaf(cmd) => Some((cmd.name.to_string(), cmd.force_extend)),
+            Some(WalkResult::Leaf(cmd)) => Some((cmd.name.to_string(), cmd.force_extend)),
             _ => None,
         }
     }

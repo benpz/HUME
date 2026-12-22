@@ -186,19 +186,19 @@ fn default_keymap_omits_kitty_only_binds() {
     // trie. They are installed by apply_kitty_defaults only when the kitty
     // probe succeeds.
     assert!(
-        matches!(km.normal.walk(&[key!(Ctrl + ';')]), WalkResult::NoMatch),
+        km.normal.walk(&[key!(Ctrl + ';')]).is_none(),
         "Ctrl-; must be unbound in default keymap (legacy mode)"
     );
     assert!(
-        matches!(km.normal.walk(&[key!(Ctrl + ',')]), WalkResult::NoMatch),
+        km.normal.walk(&[key!(Ctrl + ',')]).is_none(),
         "Ctrl-, must be unbound in default keymap (legacy mode)"
     );
     // The plain-key counterparts remain bound regardless of kitty mode.
     assert!(
-        matches!(km.normal.walk(&[key!(';')]), WalkResult::Leaf(ref c) if &*c.name == "collapse-and-exit-extend")
+        matches!(km.normal.walk(&[key!(';')]), Some(WalkResult::Leaf(ref c)) if &*c.name == "collapse-and-exit-extend")
     );
     assert!(
-        matches!(km.normal.walk(&[key!(',')]), WalkResult::Leaf(ref c) if &*c.name == "keep-primary-selection")
+        matches!(km.normal.walk(&[key!(',')]), Some(WalkResult::Leaf(ref c)) if &*c.name == "keep-primary-selection")
     );
 }
 
@@ -287,19 +287,19 @@ fn view_trie_is_directional_and_frees_vims_initials() {
 fn apply_kitty_defaults_binds_kitty_only_keys() {
     let mut km = Keymap::default();
     km.apply_kitty_defaults();
-    let WalkResult::Leaf(c) = km.normal.walk(&[key!(Ctrl + ';')]) else {
+    let Some(WalkResult::Leaf(c)) = km.normal.walk(&[key!(Ctrl + ';')]) else {
         panic!("Ctrl-; should bind to collapse-to-anchor-and-exit-extend");
     };
     assert_eq!(&*c.name, "collapse-to-anchor-and-exit-extend");
-    let WalkResult::Leaf(c) = km.normal.walk(&[key!(Ctrl + ',')]) else {
+    let Some(WalkResult::Leaf(c)) = km.normal.walk(&[key!(Ctrl + ',')]) else {
         panic!("Ctrl-, should bind to remove-primary-selection");
     };
     assert_eq!(&*c.name, "remove-primary-selection");
-    let WalkResult::Leaf(c) = km.normal.walk(&[key!(Tab)]) else {
+    let Some(WalkResult::Leaf(c)) = km.normal.walk(&[key!(Tab)]) else {
         panic!("Tab should bind to pane-focus-next under kitty defaults");
     };
     assert_eq!(&*c.name, "pane-focus-next");
-    let WalkResult::Leaf(c) = km.normal.walk(&[key!(BackTab)]) else {
+    let Some(WalkResult::Leaf(c)) = km.normal.walk(&[key!(BackTab)]) else {
         panic!("Shift-Tab should bind to pane-focus-prev under kitty defaults");
     };
     assert_eq!(&*c.name, "pane-focus-prev");

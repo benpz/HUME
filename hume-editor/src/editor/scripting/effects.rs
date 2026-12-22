@@ -124,7 +124,7 @@ impl Editor {
                             .state
                             .config
                             .local_keymaps
-                            .unbind(&name, mode, &keys, origin),
+                            .unbind(name, mode, &keys, origin),
                     };
                     if hidden {
                         self.state.report_shadowed(
@@ -159,8 +159,8 @@ impl Editor {
         self.detect_pending_languages();
     }
 
-    /// Attach or detach the keymap `name` in `buffer`. A name nothing is bound
-    /// into warns, since the call then does nothing.
+    /// Attach or detach the keymap `name` in `buffer`. A name nothing has
+    /// bound or unbound a key in warns, since the call then does nothing.
     fn change_attachment(
         &mut self,
         builtin: &str,

@@ -25,6 +25,10 @@ fn bind(
     );
 }
 
+fn unbind(local: &mut LocalKeymaps, name: &str, mode: BindMode, keys: &[KeyEvent]) {
+    local.unbind(name.into(), mode, keys, ConfigOrigin::User);
+}
+
 /// `LocalKeymaps` with one binding in the keymap "k", attached to `buffer`.
 fn attached_with(
     buffer: BufferId,
@@ -205,11 +209,16 @@ fn detaching_a_keymap_that_is_not_attached_is_fine() {
 }
 
 #[test]
-fn unbinding_never_creates_a_keymap() {
+fn a_keymap_of_only_unbindings_can_be_attached() {
     let [buf, _] = hume_core::fresh_ids();
+    let global = global_with(BindMode::Normal, &[key!('z')], "global-z");
     let mut local = LocalKeymaps::default();
-    local.unbind("k", BindMode::Normal, &[key!('z')], ConfigOrigin::User);
-    assert_eq!(local.attach(buf, "k"), Err(UnknownKeymap));
+    unbind(&mut local, "k", BindMode::Normal, &[key!('z')]);
+    assert_eq!(local.attach(buf, "k"), Ok(()));
+    assert_eq!(
+        resolved(&local, &global, buf, BindMode::Normal, &[key!('z')]),
+        "<none>"
+    );
 }
 
 #[test]
@@ -232,14 +241,162 @@ fn a_plugins_bind_into_a_named_keymap_stays_below_the_users() {
 }
 
 #[test]
-fn unbinding_in_a_named_keymap_lets_the_global_binding_apply() {
-    let [buf, _] = hume_core::fresh_ids();
+fn unbinding_hides_the_global_binding_where_the_keymap_is_attached() {
+    let [buf, other] = hume_core::fresh_ids();
     let global = global_with(BindMode::Normal, &[key!('z')], "global-z");
     let mut local = attached_with(buf, BindMode::Normal, &[key!('z')], "local-z");
-    local.unbind("k", BindMode::Normal, &[key!('z')], ConfigOrigin::User);
+    unbind(&mut local, "k", BindMode::Normal, &[key!('z')]);
+    let z = |local: &LocalKeymaps, buffer| {
+        resolved(local, &global, buffer, BindMode::Normal, &[key!('z')])
+    };
+    assert_eq!(z(&local, buf), "<none>");
+    assert_eq!(z(&local, other), "global-z");
+    local.detach(buf, "k").expect("k exists");
+    assert_eq!(z(&local, buf), "global-z");
+}
+
+#[test]
+fn unbinding_hides_keymaps_attached_earlier_but_not_later() {
+    let [buf, _] = hume_core::fresh_ids();
+    let global = Keymap::empty();
+    let mut local = attached_with(buf, BindMode::Normal, &[key!('z')], "earlier-z");
+    unbind(&mut local, "off", BindMode::Normal, &[key!('z')]);
+    bind(
+        &mut local,
+        "later",
+        BindMode::Normal,
+        &[key!('z')],
+        "later-z",
+    );
+    local.attach(buf, "off").expect("off exists");
     assert_eq!(
         resolved(&local, &global, buf, BindMode::Normal, &[key!('z')]),
-        "global-z"
+        "<none>"
+    );
+    local.attach(buf, "later").expect("later exists");
+    assert_eq!(
+        resolved(&local, &global, buf, BindMode::Normal, &[key!('z')]),
+        "later-z"
+    );
+}
+
+#[test]
+fn unbinding_a_prefix_hides_all_but_the_keymaps_own_sequences() {
+    let [buf, _] = hume_core::fresh_ids();
+    let global = global_with(BindMode::Normal, &[key!('g'), key!('g')], "global-gg");
+    let mut local = LocalKeymaps::default();
+    unbind(&mut local, "k", BindMode::Normal, &[key!('g')]);
+    bind(
+        &mut local,
+        "k",
+        BindMode::Normal,
+        &[key!('g'), key!('d')],
+        "local-gd",
+    );
+    local.attach(buf, "k").expect("k exists");
+    assert_eq!(
+        resolved(
+            &local,
+            &global,
+            buf,
+            BindMode::Normal,
+            &[key!('g'), key!('g')]
+        ),
+        "<none>"
+    );
+    assert_eq!(
+        resolved(
+            &local,
+            &global,
+            buf,
+            BindMode::Normal,
+            &[key!('g'), key!('d')]
+        ),
+        "local-gd"
+    );
+}
+
+#[test]
+fn a_bare_key_hides_global_sequences_under_a_later_keymaps_prefix() {
+    let [buf, _] = hume_core::fresh_ids();
+    let global = global_with(BindMode::Normal, &[key!('g'), key!('g')], "global-gg");
+    let mut local = attached_with(buf, BindMode::Normal, &[key!('g')], "earlier-g");
+    bind(
+        &mut local,
+        "later",
+        BindMode::Normal,
+        &[key!('g'), key!('d')],
+        "later-gd",
+    );
+    local.attach(buf, "later").expect("later exists");
+    assert_eq!(
+        resolved(
+            &local,
+            &global,
+            buf,
+            BindMode::Normal,
+            &[key!('g'), key!('g')]
+        ),
+        "<none>"
+    );
+}
+
+/// A global keymap where `o` runs `global-o`, and `global-extend-o` in Extend
+/// mode.
+fn global_with_extend_override() -> Keymap {
+    let mut global = global_with(BindMode::Normal, &[key!('o')], "global-o");
+    global.bind(
+        BindMode::Extend,
+        &[key!('o')],
+        "global-extend-o".into(),
+        false,
+        ConfigOrigin::User,
+    );
+    global
+}
+
+#[test]
+fn unbinding_an_extend_override_leaves_the_global_normal_binding() {
+    let [buf, _] = hume_core::fresh_ids();
+    let global = global_with_extend_override();
+    let mut local = LocalKeymaps::default();
+    unbind(&mut local, "k", BindMode::Extend, &[key!('o')]);
+    local.attach(buf, "k").expect("k exists");
+    let found = local.resolve(&global, buf, BindMode::Extend, &[key!('o')]);
+    assert!(
+        matches!(found, WalkResult::Leaf(ref b) if &*b.command.name == "global-o" && !b.extend_override)
+    );
+}
+
+#[test]
+fn unbinding_a_normal_key_turns_it_off_in_extend_mode_too() {
+    let [buf, _] = hume_core::fresh_ids();
+    let global = global_with_extend_override();
+    let mut local = LocalKeymaps::default();
+    unbind(&mut local, "k", BindMode::Normal, &[key!('o')]);
+    local.attach(buf, "k").expect("k exists");
+    for mode in [BindMode::Normal, BindMode::Extend] {
+        assert_eq!(
+            resolved(&local, &global, buf, mode, &[key!('o')]),
+            "<none>",
+            "{mode:?}"
+        );
+    }
+}
+
+#[test]
+fn an_extend_override_survives_unbinding_the_normal_key_beside_it() {
+    let [buf, _] = hume_core::fresh_ids();
+    let global = global_with_extend_override();
+    let mut local = attached_with(buf, BindMode::Extend, &[key!('o')], "local-extend-o");
+    unbind(&mut local, "k", BindMode::Normal, &[key!('o')]);
+    assert_eq!(
+        resolved(&local, &global, buf, BindMode::Extend, &[key!('o')]),
+        "local-extend-o"
+    );
+    assert_eq!(
+        resolved(&local, &global, buf, BindMode::Normal, &[key!('o')]),
+        "<none>"
     );
 }
 

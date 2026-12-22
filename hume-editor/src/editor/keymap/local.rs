@@ -18,7 +18,7 @@ pub(in crate::editor) struct LocalKeymaps {
     attached: FxHashMap<BufferId, Vec<Box<str>>>,
 }
 
-/// An attach or detach named a keymap nothing has bound into.
+/// An attach or detach named a keymap nothing has bound or unbound a key in.
 #[derive(Debug, PartialEq, Eq)]
 pub(in crate::editor) struct UnknownKeymap;
 
@@ -55,20 +55,21 @@ impl LocalKeymaps {
             .bind(mode, keys, command, force_extend, by)
     }
 
-    /// Unbind `keys` in the keymap `name` from `by`, which never creates the
-    /// keymap. An unbinding hides the keymap's lower-origin bindings, and
-    /// the keymaps below it, the global one included, still apply. Returns
-    /// whether a higher origin decides the sequence there anyway.
+    /// Unbind `keys` in the keymap `name` from `by`, creating the keymap if
+    /// needed. Where the keymap is attached, the unbinding also hides the
+    /// bindings of the keymaps looked up after it, the global one included.
+    /// Returns whether a higher origin decides the sequence there anyway.
     pub(in crate::editor) fn unbind(
         &mut self,
-        name: &str,
+        name: String,
         mode: BindMode,
         keys: &[KeyEvent],
         by: ConfigOrigin,
     ) -> bool {
         self.maps
-            .get_mut(name)
-            .is_some_and(|keymap| keymap.unbind(mode, keys, by))
+            .entry(name.into_boxed_str())
+            .or_insert_with(Keymap::empty)
+            .unbind(mode, keys, by)
     }
 
     /// Attach the keymap `name` to `buffer` as its newest keymap. Attaching
@@ -120,9 +121,11 @@ impl LocalKeymaps {
     }
 
     /// Resolve `keys` in `buffer`: its attached keymaps, newest first, then
-    /// `global`. The first keymap the keys match in, as a binding or as the
-    /// start of one, decides. `BindMode::Extend` looks keys up as Extend mode
-    /// does: each keymap's extend overrides, then its normal bindings.
+    /// `global`. The first keymap that knows the keys, as a binding, as the
+    /// start of one or as unbound, decides. `BindMode::Extend` looks keys up
+    /// as Extend mode does: each keymap's extend overrides, then its normal
+    /// bindings. Keys unbound among the overrides skip the overrides of later
+    /// keymaps, and still run a normal binding.
     pub(in crate::editor) fn resolve(
         &self,
         global: &Keymap,
@@ -134,9 +137,28 @@ impl LocalKeymaps {
         RESOLVED.with_borrow_mut(|resolved| {
             resolved.push((mode, keys.iter().copied().map(CanonicalKey::from).collect()));
         });
-        self.lookup_order(global, buffer)
-            .find_map(|keymap| keymap.resolve(mode, keys))
-            .unwrap_or(WalkResult::NoMatch)
+        let mut overrides_hidden = false;
+        for (bindings, extend_override) in self
+            .lookup_order(global, buffer)
+            .flat_map(|keymap| keymap.lookup_order(mode))
+        {
+            if extend_override && overrides_hidden {
+                continue;
+            }
+            match bindings.walk(keys) {
+                Some(WalkResult::Leaf(command)) => {
+                    return WalkResult::Leaf(Binding {
+                        command,
+                        extend_override,
+                    });
+                }
+                Some(WalkResult::Interior) => return WalkResult::Interior,
+                Some(WalkResult::NoMatch) if extend_override => overrides_hidden = true,
+                Some(WalkResult::NoMatch) => return WalkResult::NoMatch,
+                None => {}
+            }
+        }
+        WalkResult::NoMatch
     }
 
     /// The keys that follow `keys` in `buffer` in any keymap [`Self::resolve`]

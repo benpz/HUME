@@ -65,7 +65,8 @@ pub(crate) fn bind_key(
 
 /// Unbinds `key_str` in `mode`, in the keymap `keymap` names or, for
 /// `None`, the global one, for the calling code's origin and every lower
-/// one: a binding a higher origin made stays.
+/// one: a binding a higher origin made stays. In a named keymap it also hides
+/// the key's global binding in the buffers the keymap is attached to.
 pub(crate) fn unbind_key(
     run: &mut RunState<'_>,
     mode: BindMode,

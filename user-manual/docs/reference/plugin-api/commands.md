@@ -89,11 +89,11 @@ The commands keys run come first, ordered by their first key; then each editor c
 
 | Call | Effect |
 |------|--------|
-| `bind-key!` | `(bind-key! mode key cmd [#:keymap name])`{.sig} Bind `key` to editor command `cmd` in `'normal`, `'insert`, `'extend`, or `'command` mode; an `'insert` or `'command` binding is a single key. With `#:keymap`, the binding goes in keymap `name`, created by its first binding |
+| `bind-key!` | `(bind-key! mode key cmd [#:keymap name])`{.sig} Bind `key` to editor command `cmd` in `'normal`, `'insert`, `'extend`, or `'command` mode; an `'insert` or `'command` binding is a single key. With `#:keymap`, the binding goes in keymap `name`, created by the first key bound or unbound in it |
 | `bind-key-extend!` | `(bind-key-extend! mode key cmd [#:keymap name])`{.sig} Same, but the binding always extends the selection; `'normal` only |
-| `unbind-key!` | `(unbind-key! mode key [#:keymap name])`{.sig} Unbind `key` for the calling code and everything ranked below it: a plugin's unbind removes HUME's binding but leaves the user's, and the user's keeps any plugin from binding it again |
+| `unbind-key!` | `(unbind-key! mode key [#:keymap name])`{.sig} Unbind `key` for the calling code and everything ranked below it: a plugin's unbind removes HUME's binding but leaves the user's, and the user's keeps any plugin from binding it again. With `#:keymap`, it also turns off the key's global binding in the buffers keymap `name` is attached to |
 | `bind-keys!`<br>`bind-keys-extend!`<br>`unbind-keys!` | `(bind-keys! mode [#:keymap name] (key cmd) ...)`{.sig} `(bind-keys-extend! mode [#:keymap name] (key cmd) ...)`{.sig} `(unbind-keys! mode [#:keymap name] key ...)`{.sig} Batched forms of the three above |
-| `attach-keymap!` | `(attach-keymap! buffer name)`{.sig} Turn on keymap `name` in `buffer`, ahead of the keymaps attached before it (an already attached one keeps its place). A name with nothing bound into it logs a warning and does nothing |
-| `detach-keymap!` | `(detach-keymap! buffer name)`{.sig} Turn off keymap `name` in `buffer`; a name with nothing bound into it logs a warning |
+| `attach-keymap!` | `(attach-keymap! buffer name)`{.sig} Turn on keymap `name` in `buffer`, ahead of the keymaps attached before it (an already attached one keeps its place). A name with no key bound or unbound in it logs a warning and does nothing |
+| `detach-keymap!` | `(detach-keymap! buffer name)`{.sig} Turn off keymap `name` in `buffer`; a name with no key bound or unbound in it logs a warning |
 
 See [Key bindings](../../configuration.md#key-bindings) for the key-string grammar and full examples, and [Keys for one buffer](../../configuration.md#keys-for-one-buffer) for keymaps.

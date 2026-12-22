@@ -311,7 +311,8 @@ pub enum Effect {
         origin: ConfigOrigin,
     },
     /// `(unbind-key! …)`: unbinds a sequence in the keymap `keymap` names,
-    /// for `origin` and every lower origin. Queued so a same-eval
+    /// for `origin` and every lower origin, and in every keymap looked up
+    /// after it. Queued so a same-eval
     /// bind-then-unbind on one key applies in emission order.
     UnbindKey {
         mode: BindMode,

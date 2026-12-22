@@ -92,6 +92,24 @@ fn an_unbound_key_is_not_listed() {
 }
 
 #[test]
+fn a_locally_unbound_key_is_not_listed() {
+    let mut ed = editor_from("-[a]>bc\n");
+    let bid = ed.focused_buffer_id();
+    let local = &mut ed.state.config.local_keymaps;
+    local.unbind(
+        "test".into(),
+        BindMode::Normal,
+        &[key('m'), key('u')],
+        ConfigOrigin::User,
+    );
+    local.attach(bid, "test").expect("unbound into above");
+    ed.feed_key(key('m'));
+    let listed = listed(&ed);
+    assert!(!listed.iter().any(|(key, _)| key == "u"), "{listed:?}");
+    assert!(listed.iter().any(|(key, _)| key == "U"), "{listed:?}");
+}
+
+#[test]
 fn a_key_bound_to_an_unknown_name_is_listed_by_that_name() {
     let mut ed = editor_from("-[a]>bc\n");
     bind_global(

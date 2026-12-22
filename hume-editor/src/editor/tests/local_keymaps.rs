@@ -150,18 +150,39 @@ fn a_named_bind_leaves_the_global_keymap_alone() {
 }
 
 #[test]
-fn a_named_unbind_removes_the_binding_from_that_keymap() {
+fn a_named_unbind_turns_the_global_key_off_in_the_attached_buffer() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("a-[b]>c\n");
     run(
         &mut ed,
         tmp.path(),
-        r#"(bind-key! 'normal "l" "move-left" #:keymap "test-keys")
-           (unbind-key! 'normal "l" #:keymap "test-keys")"#,
+        r#"(unbind-key! 'normal "l" #:keymap "test-keys")
+           (register-hook! 'on-language-set
+             (lambda (pane lang) (attach-keymap! pane "test-keys")))"#,
+    );
+    set_language(&mut ed, "markdown");
+    assert_eq!(warning_texts(&ed), Vec::<String>::new());
+    assert_eq!(after_l(&mut ed), "a-[b]>c\n");
+
+    open_other_buffer(&mut ed, "xyz\n");
+    ed.feed_key(key('l'));
+    assert_eq!(state(&ed), "x-[y]>z\n");
+}
+
+#[test]
+fn a_named_insert_unbind_gives_the_key_its_default_behaviour() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ed = editor_from("-[a]>bc\n");
+    run(
+        &mut ed,
+        tmp.path(),
+        r#"(bind-key! 'insert "x" "move-right")
+           (unbind-key! 'insert "x" #:keymap "test-keys")"#,
     );
     attach_here(&mut ed, "test-keys");
-    ed.feed_key(key('l'));
-    assert_eq!(state(&ed), "ab-[c]>\n");
+    ed.feed_key(key('i'));
+    ed.feed_key(key('x'));
+    assert_eq!(ed.doc().text().to_string(), "xabc\n");
 }
 
 #[test]
