@@ -36,7 +36,7 @@ pub enum ConfigOrigin {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WriteOutcome {
     Applied,
-    /// The slot holds a value from a higher origin.
+    /// The slot holds a higher-ranked value.
     Shadowed,
 }
 
@@ -49,17 +49,13 @@ impl WriteOutcome {
 /// What a store reports for a [`WriteOutcome::Shadowed`] write: `op` is the
 /// call that made it, `subject` the held value that stays in force.
 pub fn shadowed_message(op: &str, subject: impl fmt::Display) -> String {
-    format!("{op}: a higher origin's {subject} applies")
+    format!("{op}: a higher-ranked {subject} applies")
 }
 
 impl ConfigOrigin {
-    /// Every origin, lowest first: the declaration order, which
-    /// [`Self::level`] numbers.
+    /// Every origin, lowest first: the declaration order, which gives each
+    /// its level.
     const LOWEST_FIRST: [Self; 3] = [Self::Bundled, Self::Plugin, Self::User];
-
-    const fn level(self) -> u8 {
-        self as u8
-    }
 }
 
 /// Whom a piece of code runs for, lowest first: its author, when it runs on
@@ -88,8 +84,8 @@ impl Behalf {
 }
 
 mod level {
-    /// The level of a [`Rank`](super::Rank). The module is private, so
-    /// `Ranked::rank` is the one reader of a level.
+    /// The level of a [`Rank`](super::Rank). The module is private, so no
+    /// other crate gives a type a level.
     pub trait Level: Copy {
         fn level(self) -> u8;
     }
@@ -105,7 +101,7 @@ impl Rank for Behalf {}
 
 impl Level for ConfigOrigin {
     fn level(self) -> u8 {
-        ConfigOrigin::level(self)
+        self as u8
     }
 }
 

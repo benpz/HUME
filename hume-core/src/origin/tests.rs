@@ -154,7 +154,7 @@ fn by_origin_above_is_every_higher_origin_highest_first() {
 fn a_shadowed_write_is_described_by_its_operation_and_what_stays() {
     assert_eq!(
         shadowed_message("register-thing!", format_args!("'{}' thing", "x")),
-        "register-thing!: a higher origin's 'x' thing applies"
+        "register-thing!: a higher-ranked 'x' thing applies"
     );
 }
 

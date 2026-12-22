@@ -72,10 +72,10 @@ impl<'q> Pending<'q> {
             if let Effect::SetBufferLanguage {
                 buffer: written_to,
                 language,
-                origin,
+                behalf,
             } = effect
                 && *written_to == buffer
-                && stored.by.claim(*origin).is_applied()
+                && stored.by.claim(*behalf).is_applied()
             {
                 stored.name.clone_from(language);
             }

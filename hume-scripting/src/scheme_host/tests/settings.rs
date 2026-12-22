@@ -242,7 +242,7 @@ fn set_buffer_option_and_get_buffer_option_reach_the_host_with_the_panes_buffer(
             key: "indent-width".to_owned(),
             value: OptionInput::Value(OptionValue::Int(8)),
             buffer,
-            origin: Behalf::Own(ConfigOrigin::User),
+            behalf: Behalf::Own(ConfigOrigin::User),
         }]
     );
 }
@@ -268,14 +268,14 @@ fn a_language_written_to_a_buffer_is_queued_and_read_back_in_the_same_run() {
         Effect::SetBufferLanguage {
             buffer: written,
             language,
-            origin,
+            behalf,
         },
     ] = ran.effects.as_slice()
     else {
         panic!("one language effect: {:?}", ran.effects);
     };
     assert_eq!(
-        (*written, language.as_deref(), *origin),
+        (*written, language.as_deref(), *behalf),
         (buffer, Some("rust"), Behalf::Own(ConfigOrigin::User))
     );
 }
@@ -396,7 +396,7 @@ fn option_and_scope_style_writes_of_a_plugin_body_carry_the_plugins_origin() {
         .iter()
         .map(|call| match call {
             Call::SetGlobalOption { origin, .. } | Call::SetScopeStyles { origin, .. } => *origin,
-            Call::SetBufferOption { origin, .. } => origin.origin(),
+            Call::SetBufferOption { behalf, .. } => behalf.origin(),
             other => panic!("{other:?} is no write of the three"),
         })
         .collect();

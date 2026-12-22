@@ -271,7 +271,7 @@ impl BufferOptionWrites for NullHost {
         _key: &str,
         _value: OptionInput,
         _bid: BufferId,
-        _origin: hume_core::Behalf,
+        _behalf: hume_core::Behalf,
     ) -> Result<BufferOptionWrite, String> {
         Err("NullHost: set_buffer_option not available".into())
     }

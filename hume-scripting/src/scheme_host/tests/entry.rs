@@ -899,9 +899,9 @@ impl BufferOptionWrites for HurriedHost {
         key: &str,
         value: hume_core::OptionInput,
         bid: BufferId,
-        origin: hume_core::Behalf,
+        behalf: hume_core::Behalf,
     ) -> Result<hume_core::BufferOptionWrite, String> {
-        self.null.set_buffer_option(key, value, bid, origin)
+        self.null.set_buffer_option(key, value, bid, behalf)
     }
 }
 
@@ -1098,7 +1098,7 @@ fn a_text_formatter_a_higher_origin_registered_stays_and_the_lower_write_is_trac
         messages(&mut host),
         [(
             Severity::Trace,
-            "register-text-formatter!: a higher origin's 'test' formatter applies".to_owned()
+            "register-text-formatter!: a higher-ranked 'test' formatter applies".to_owned()
         )]
     );
     let text = hume_editing::text::BufferText::from("ab\n");

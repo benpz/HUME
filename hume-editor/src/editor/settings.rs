@@ -97,7 +97,7 @@ pub(in crate::editor) trait SettingText: Sized {
 /// override (buffer). Within one scope a write ranked below the recorded
 /// one is shadowed, and one of the same or a higher rank replaces it.
 #[derive(Clone, Debug)]
-pub(in crate::editor::settings) struct SettingOrigins<K, O = ConfigOrigin>(FxHashMap<K, Claim<O>>);
+pub(in crate::editor::settings) struct SettingOrigins<K, O>(FxHashMap<K, Claim<O>>);
 
 impl<K, O> Default for SettingOrigins<K, O> {
     fn default() -> Self {
@@ -527,7 +527,7 @@ macro_rules! define_settings {
             $( pub $egname: $egtype, )*
             $( pub $ebname: $ebtype, )*
             $( $pname: $ptype, )*
-            origins: SettingOrigins<TableKey>,
+            origins: SettingOrigins<TableKey, ConfigOrigin>,
         }
 
         impl EditorSettings {

@@ -577,7 +577,7 @@ impl EditorState {
         self.report(e.severity(), e.message());
     }
 
-    /// Trace a write from `op` that a higher origin's `subject` left without
+    /// Trace a write from `op` that a higher-ranked `subject` left without
     /// effect.
     pub(in crate::editor) fn report_shadowed(&mut self, op: &str, subject: impl std::fmt::Display) {
         self.report(Severity::Trace, hume_core::shadowed_message(op, subject));

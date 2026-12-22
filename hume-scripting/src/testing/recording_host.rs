@@ -71,7 +71,7 @@ pub(crate) enum Call {
         key: String,
         value: OptionInput,
         buffer: BufferId,
-        origin: hume_core::Behalf,
+        behalf: hume_core::Behalf,
     },
     SetScopeStyles {
         styles: Vec<ScopeStyleInput>,
@@ -870,7 +870,7 @@ impl BufferOptionWrites for RecordingHost {
         key: &str,
         value: OptionInput,
         bid: BufferId,
-        origin: hume_core::Behalf,
+        behalf: hume_core::Behalf,
     ) -> Result<BufferOptionWrite, String> {
         let write = match (key, &value) {
             ("language", OptionInput::Value(OptionValue::Str(name))) => {
@@ -882,7 +882,7 @@ impl BufferOptionWrites for RecordingHost {
             key: key.to_owned(),
             value,
             buffer: bid,
-            origin,
+            behalf,
         });
         Ok(write)
     }

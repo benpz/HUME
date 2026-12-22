@@ -53,7 +53,7 @@ fn behalf_level(behalf: Behalf) -> u8 {
 
 /// One ranked store: a write of label `1` or `2` ranked as an `R`, and a
 /// read of the label in force.
-struct Store<R = ConfigOrigin> {
+struct Store<R> {
     name: &'static str,
     prepare: fn(&mut Editor),
     write: fn(&mut Editor, R, u8),
@@ -343,7 +343,7 @@ fn read_scope_style(ed: &Editor) -> Option<u8> {
     )
 }
 
-const STORES: &[Store] = &[
+const STORES: &[Store<ConfigOrigin>] = &[
     Store {
         name: "global option",
         prepare: nothing,
@@ -426,7 +426,7 @@ fn traced_as_shadowed(ed: &Editor) -> bool {
     ed.state
         .message_log
         .entries()
-        .any(|e| e.severity == Severity::Trace && e.text.contains("a higher origin"))
+        .any(|e| e.severity == Severity::Trace && e.text.contains("a higher-ranked"))
 }
 
 /// Runs `check` on every store of `stores` after a write of label 1 ranked
@@ -792,10 +792,10 @@ fn the_higher_origins_text_formatter_formats_whichever_registered_first() {
 
             let shadowed: Vec<String> = log_at(&ed, Severity::Trace)
                 .into_iter()
-                .filter(|text| text.contains("a higher origin"))
+                .filter(|text| text.contains("a higher-ranked"))
                 .collect();
             let traced: &[&str] = if level(second) < level(first) {
-                &["register-text-formatter!: a higher origin's 'markdown' formatter applies"]
+                &["register-text-formatter!: a higher-ranked 'markdown' formatter applies"]
             } else {
                 &[]
             };

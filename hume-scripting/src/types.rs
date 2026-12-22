@@ -277,7 +277,7 @@ pub enum Effect {
     SetBufferLanguage {
         buffer: BufferId,
         language: Option<String>,
-        origin: hume_core::Behalf,
+        behalf: hume_core::Behalf,
     },
     /// A language name for which `(register-grammar! …)` just attached a
     /// grammar in command mode; the executor sweeps open buffers of that

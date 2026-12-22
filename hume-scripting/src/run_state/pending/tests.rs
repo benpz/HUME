@@ -1,4 +1,4 @@
-use hume_core::{Behalf, FeatureFilter, ListTier, LspServerConfig, fresh_ids};
+use hume_core::{Behalf, FeatureFilter, ListTier, LspServerConfig, Rank, fresh_ids};
 
 use super::*;
 use crate::types::PendingLspServerReg;
@@ -55,19 +55,19 @@ fn list(language: &str, tier: ListTier, servers: &[&str]) -> Effect {
     })
 }
 
-fn claim_of(origin: Option<ConfigOrigin>) -> Claim {
+fn claim_of<R: Rank>(by: Option<R>) -> Claim<R> {
     let mut claim = Claim::default();
-    if let Some(origin) = origin {
-        let _ = claim.claim(origin);
+    if let Some(by) = by {
+        let _ = claim.claim(by);
     }
     claim
 }
 
-fn set_language(buffer: BufferId, language: &str, origin: Behalf) -> Effect {
+fn set_language(buffer: BufferId, language: &str, behalf: Behalf) -> Effect {
     Effect::SetBufferLanguage {
         buffer,
         language: Some(language.to_owned()),
-        origin,
+        behalf,
     }
 }
 
@@ -86,11 +86,9 @@ fn a_buffers_language_follows_the_writes_to_it_that_apply() {
 #[test]
 fn a_language_set_by_hand_holds_against_the_users_own_queued_write() {
     let [buffer] = fresh_ids::<BufferId, 1>();
-    let mut by = hume_core::Claim::default();
-    let _ = by.claim(Behalf::Hand);
     let stored = StoredLanguage {
         name: Some("rust".to_owned()),
-        by,
+        by: claim_of(Some(Behalf::Hand)),
     };
     let queue = queued(vec![set_language(
         buffer,

@@ -75,17 +75,17 @@ pub(crate) fn set_buffer_option(
     key: &str,
     value: OptionInput,
 ) -> Result<(), String> {
-    let origin = run.behalf();
+    let behalf = run.behalf();
     let written = run
         .host
         .live_write()?
         .settings()
-        .set_buffer_option(key, value, buffer, origin)?;
+        .set_buffer_option(key, value, buffer, behalf)?;
     if let BufferOptionWrite::Language(language) = written {
         run.push_effect(Effect::SetBufferLanguage {
             buffer,
             language,
-            origin,
+            behalf,
         })?;
     }
     Ok(())

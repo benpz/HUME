@@ -585,10 +585,9 @@ fn register_json_as_tsx() -> String {
     )
 }
 
-const SHADOWED_TSX_GRAMMAR: &str = "register-grammar!: a higher origin's 'tsx' grammar applies";
+const SHADOWED_TSX_GRAMMAR: &str = "register-grammar!: a higher-ranked 'tsx' grammar applies";
 
-const SHADOWED_TSX_DEFINITION: &str =
-    "define-language!: a higher origin's 'tsx' definition applies";
+const SHADOWED_TSX_DEFINITION: &str = "define-language!: a higher-ranked 'tsx' definition applies";
 
 const REGISTER_BOGUS_TSX: &str = r#"(register-grammar! "tsx" "/nonexistent/tsx.so" "tree_sitter_tsx" "/nonexistent/highlights.scm")"#;
 

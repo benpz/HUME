@@ -64,10 +64,10 @@ impl<'a> BufferOptionWrites for EditorHostImpl<'a> {
         key: &str,
         value: OptionInput,
         bid: BufferId,
-        origin: hume_core::Behalf,
+        behalf: hume_core::Behalf,
     ) -> Result<BufferOptionWrite, String> {
         let target = buffer_target(key, OptionAccess::Write)?;
         self.live_buffer(bid)?;
-        ops::apply_buffer_target(self.state, bid, target, &value, origin)
+        ops::apply_buffer_target(self.state, bid, target, &value, behalf)
     }
 }

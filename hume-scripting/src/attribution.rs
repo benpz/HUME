@@ -280,14 +280,14 @@ impl Provenance {
     /// `owner`'s own code, run on its own behalf: a file it wrote, or
     /// something it set up to run without anyone asking.
     pub(crate) fn own(owner: Owner) -> Self {
-        let behalf = match owner {
+        let origin = match owner {
             Owner::Core => hume_core::ConfigOrigin::Bundled,
             Owner::User => hume_core::ConfigOrigin::User,
             Owner::Plugin(_) => hume_core::ConfigOrigin::Plugin,
         };
         Self {
             owner: Rc::new(owner),
-            behalf: hume_core::Behalf::Own(behalf),
+            behalf: hume_core::Behalf::Own(origin),
         }
     }
 

@@ -48,7 +48,7 @@ impl Editor {
                 Effect::SetBufferLanguage {
                     buffer,
                     language,
-                    origin,
+                    behalf,
                 } => {
                     // `buffer` may have closed between the script call that
                     // queued this effect and this drain (e.g. `(set-buffer-
@@ -59,7 +59,7 @@ impl Editor {
                     // than let it panic.
                     if !self.effect_buffer_gone("set-buffer-option!", buffer) {
                         let _ =
-                            self.set_buffer_language_by_name(buffer, language.as_deref(), origin);
+                            self.set_buffer_language_by_name(buffer, language.as_deref(), behalf);
                     }
                 }
                 Effect::GrammarSweep(name) => {

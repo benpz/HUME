@@ -62,14 +62,14 @@ pub trait BufferOptionWrites {
     /// for the builtin to queue. `Err` for a stale buffer, a bad value, or a
     /// read-only buffer's line ending. The builtin resolves its `buffer` to
     /// the `bid` of a live buffer.
-    /// It ranks as `origin` against the buffer's own value: a write made
+    /// It ranks as `behalf` against the buffer's own value: a write made
     /// by hand outranks one any code made on its own.
     fn set_buffer_option(
         &mut self,
         key: &str,
         value: OptionInput,
         bid: BufferId,
-        origin: hume_core::Behalf,
+        behalf: hume_core::Behalf,
     ) -> Result<BufferOptionWrite, String>;
 }
 

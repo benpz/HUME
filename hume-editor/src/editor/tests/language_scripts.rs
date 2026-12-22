@@ -416,19 +416,6 @@ fn what_the_user_sets_after_the_script_overrides_it() {
     assert_eq!(indent_width(&ed, css), Some(6), "the typed value");
 }
 
-/// `init.scm` with a handler that sets a css buffer's `indent-width` to 5,
-/// after the css script set it to 7.
-fn site_whose_css_buffers_get_width_5() -> Site {
-    Site::new(&[
-        (
-            "config/init.scm",
-            r#"(register-hook! 'on-language-set (lambda (buffer lang)
-                 (when (equal? lang "css") (set-buffer-option! buffer "indent-width" 5))))"#,
-        ),
-        ("config/languages/css.scm", &sets_width(7)),
-    ])
-}
-
 /// Takes the focused buffer out of css and back, which runs the css script
 /// and the `on-language-set` handlers again.
 fn retake_css(ed: &mut Editor) {
@@ -438,7 +425,14 @@ fn retake_css(ed: &mut Editor) {
 
 #[test]
 fn a_value_typed_at_the_prompt_survives_the_script_and_the_hook_that_run_after_it() {
-    let site = site_whose_css_buffers_get_width_5();
+    let site = Site::new(&[
+        (
+            "config/init.scm",
+            r#"(register-hook! 'on-language-set (lambda (buffer lang)
+                 (when (equal? lang "css") (set-buffer-option! buffer "indent-width" 5))))"#,
+        ),
+        ("config/languages/css.scm", &sets_width(7)),
+    ]);
     let mut ed = site.start(&["a.css"]);
     let css = site.buffer(&ed, "a.css");
     retake_css(&mut ed);
