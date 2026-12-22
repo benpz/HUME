@@ -378,7 +378,7 @@ fn typed_cmd(name: &str, aliases: &'static [&'static str], body: TypedBody) -> T
     TypedCommand {
         name: Cow::Owned(name.to_string()),
         doc: Cow::Borrowed(""),
-        aliases,
+        aliases: aliases.iter().copied().map(Cow::Borrowed).collect(),
         body,
     }
 }
@@ -397,7 +397,7 @@ fn runtime_register_typed_and_lookup() {
     reg.register_typed(TypedCommand {
         name: Cow::Owned("script-typed-cmd".to_string()),
         doc: Cow::Borrowed("A dummy script typed command for testing."),
-        aliases: &["stc"],
+        aliases: vec!["stc".into()],
         body: TypedBody::Native {
             native: NativeTyped::Bare(dummy_typed),
             jump: None,

@@ -40,7 +40,7 @@ pub(super) fn command_candidates(registry: &CommandRegistry, typed: &str) -> Vec
     matches
         .into_iter()
         .map(|(_, tc)| {
-            let label = match tc.aliases {
+            let label = match tc.aliases.as_slice() {
                 [] => tc.name.to_string(),
                 aliases => format!("{} ({})", tc.name, aliases.join(", ")),
             };

@@ -155,15 +155,11 @@ fn check_not_declared(run: &RunState<'_>, entry: &EntryId, name: &str) -> Result
     })
 }
 
-/// `Err` for a name already taken ([`check_lazy_claim`]), and for a name the
-/// declaration lists twice. Typed names fold their case, so every list is
-/// compared folded.
+/// `Err` for a name the declaration lists twice, and for one already taken
+/// ([`check_lazy_claim`]).
 fn check_names_free(run: &mut RunState<'_>, names: &DeclaredNames) -> Result<(), String> {
-    let mut seen = std::collections::HashSet::new();
+    crate::command_name::check_listed_once(names.iter().map(|(name, _)| name))?;
     for (name, kind) in names.iter() {
-        if !seen.insert(crate::command_name::fold(name)) {
-            return Err(format!("'{name}' is listed twice"));
-        }
         let holder = run.host.read().commands().command_holder(name);
         check_lazy_claim(name, holder, kind)?;
     }

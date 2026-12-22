@@ -1,6 +1,3 @@
-use hume_scripting::command_name::fold;
-use rustc_hash::FxHashSet;
-
 use crate::editor::registry::{CommandRegistry, MappableCommand, TypedCommand};
 
 mod builder;
@@ -160,16 +157,11 @@ impl CommandRegistry {
     }
 
     /// # Panics
-    /// Panics if the name or an alias is already registered, or if one of
-    /// them repeats another.
+    /// Panics if the name or an alias is already registered, repeats
+    /// another, or is no valid typed command name.
     fn register_builtin_typed(&mut self, cmd: TypedCommand) {
-        let mut own = FxHashSet::default();
-        for name in std::iter::once(cmd.name.as_ref()).chain(cmd.aliases.iter().copied()) {
+        for name in cmd.names() {
             self.assert_unclaimed(name);
-            assert!(
-                own.insert(fold(name)),
-                "built-in command name {name:?} is listed twice in one command"
-            );
         }
         self.register_typed(cmd)
             .expect("a built-in typed command's name and aliases are valid");
@@ -182,7 +174,7 @@ impl CommandRegistry {
     /// Panics if `name` is already a command's name or a typed alias.
     fn assert_unclaimed(&self, name: &str) {
         assert!(
-            !self.contains(name) && self.get_typed(name).is_none(),
+            self.resolve(name).is_none(),
             "built-in command name {name:?} is already registered"
         );
     }

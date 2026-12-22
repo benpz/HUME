@@ -10,7 +10,7 @@ fn typed(name: &'static str, aliases: &'static [&'static str]) -> TypedCommand {
     TypedCommand {
         name: Cow::Borrowed(name),
         doc: Cow::Borrowed(""),
-        aliases,
+        aliases: aliases.iter().copied().map(Cow::Borrowed).collect(),
         body: TypedBody::Native {
             native: NativeTyped::Force(typed_quit),
             jump: None,
@@ -48,13 +48,13 @@ fn a_typed_built_in_named_like_a_key_command_panics() {
 }
 
 #[test]
-#[should_panic(expected = "\"quit-again\" is listed twice")]
+#[should_panic(expected = "'quit-again' is listed twice")]
 fn a_typed_built_in_alias_repeating_its_name_panics() {
     CommandRegistry::with_defaults().register_builtin_typed(typed("quit-again", &["quit-again"]));
 }
 
 #[test]
-#[should_panic(expected = "\"QA2\" is listed twice")]
+#[should_panic(expected = "'QA2' is listed twice")]
 fn a_typed_built_in_alias_listed_twice_panics() {
     CommandRegistry::with_defaults().register_builtin_typed(typed("quit-again", &["qa2", "QA2"]));
 }

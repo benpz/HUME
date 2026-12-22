@@ -98,7 +98,7 @@ impl<'a> CommandWrites for EditorHostImpl<'a> {
             .register_typed(TypedCommand {
                 name: def.name.into(),
                 doc: def.doc.into(),
-                aliases: &[],
+                aliases: Vec::new(),
                 body: TypedBody::Script(def.body),
             })
             .map_err(|reason| reason.to_string())
@@ -151,7 +151,7 @@ impl<'a> CommandWrites for EditorHostImpl<'a> {
                     // No doc for a not-yet-loaded stub, mirroring
                     // `MappableCommand::Lazy`, which carries no doc field at all.
                     doc: std::borrow::Cow::Borrowed(""),
-                    aliases: &[],
+                    aliases: Vec::new(),
                     body: TypedBody::Lazy(plugin.clone()),
                 })?,
                 CommandKind::Function => registry.register_function(ScriptFunction::Lazy {

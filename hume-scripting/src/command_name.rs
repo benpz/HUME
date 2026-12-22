@@ -103,6 +103,18 @@ fn is_folded(name: &str) -> bool {
     !name.bytes().any(|b| b.is_ascii_uppercase())
 }
 
+/// `Ok` when no two of `names` are the same name in any case; otherwise the
+/// refusal, naming the repeated one.
+pub fn check_listed_once<'a>(names: impl IntoIterator<Item = &'a str>) -> Result<(), String> {
+    let mut seen = FxHashSet::default();
+    for name in names {
+        if !seen.insert(fold(name)) {
+            return Err(format!("'{name}' is listed twice"));
+        }
+    }
+    Ok(())
+}
+
 /// A set of command names that answers membership in any case.
 #[derive(Debug, Default, Clone)]
 pub struct CommandNameSet(FxHashSet<String>);

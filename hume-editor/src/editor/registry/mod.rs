@@ -48,7 +48,7 @@ pub(in crate::editor) use command::{
 };
 pub(in crate::editor) use defaults::structural::STRUCTURAL_OBJECTS;
 
-use hume_scripting::command_name::fold;
+use hume_scripting::command_name::{check_listed_once, check_typed, fold};
 use hume_scripting::host::CommandKind;
 
 /// Registry of all commands: the single namespace for mappable commands,
@@ -61,27 +61,33 @@ use hume_scripting::host::CommandKind;
 ///   [`Self::get_mappable`].
 /// - **Typed commands** are invoked from the `:` command line. The dispatcher
 ///   (`run_command_line` in `input_stack/command.rs`) resolves them via
-///   [`Self::get_typed`]. Aliases are supported via [`Self::alias_map`].
+///   [`Self::get_typed`], which accepts their aliases.
 /// - **Script functions** are called by a script's `call!`, which resolves
 ///   them via [`Self::get_function`].
 ///
 /// The kinds are strictly separate: `:` resolves only typed commands
 /// ([`Self::get_typed`]), a key binding resolves only mappable commands
 /// ([`Self::get_mappable`]), and neither resolves a script function. The
-/// single `commands` map still prevents name collisions between them.
+/// single `entries` map still prevents name collisions between them.
 ///
 /// Names ignore case: every entry is keyed by its name folded
 /// ([`hume_scripting::command_name::fold`]), and every lookup folds the name
 /// it is given, through [`Self::entry`] or [`Self::get_typed`].
 pub(in crate::editor) struct CommandRegistry {
-    /// All commands keyed by folded canonical name.
-    commands: FxHashMap<Cow<'static, str>, Command>,
-    /// Maps folded typed-command alias → folded canonical name, for O(1)
-    /// alias lookup.
-    alias_map: FxHashMap<Cow<'static, str>, Cow<'static, str>>,
+    /// What each folded name holds. An alias's target is always a typed
+    /// command in this map: [`Self::release`] and [`Self::retain`] drop a
+    /// command's aliases with it.
+    entries: FxHashMap<Cow<'static, str>, Entry>,
 }
 
-/// An entry stored in [`CommandRegistry`].
+/// What a name of [`CommandRegistry`] holds.
+enum Entry {
+    Command(Command),
+    /// An alias of the typed command registered under this folded name.
+    Alias(Cow<'static, str>),
+}
+
+/// A command stored in [`CommandRegistry`].
 ///
 /// Mappable commands, typed commands and script functions share the same
 /// namespace but have different signatures and dispatch paths.
@@ -95,8 +101,7 @@ impl CommandRegistry {
     /// Build a registry pre-populated with every default command.
     pub(in crate::editor) fn with_defaults() -> Self {
         let mut reg = Self {
-            commands: FxHashMap::default(),
-            alias_map: FxHashMap::default(),
+            entries: FxHashMap::default(),
         };
         reg.register_defaults();
         reg
@@ -120,31 +125,72 @@ impl CommandRegistry {
         command: Command,
     ) -> Result<(), String> {
         kind.check_name(name)?;
-        self.commands.insert(Cow::Owned(name.to_owned()), command);
+        self.release(name);
+        self.entries
+            .insert(Cow::Owned(name.to_owned()), Entry::Command(command));
         Ok(())
+    }
+
+    /// Free the folded name `key`, and with it the aliases of the command it
+    /// holds, except one that another command has taken since.
+    fn release(&mut self, key: &str) {
+        let Some(Entry::Command(Command::Typed(cmd))) = self.entries.remove(key) else {
+            return;
+        };
+        for alias in &cmd.aliases {
+            let alias = fold(alias);
+            if matches!(self.entries.get(alias.as_ref()), Some(Entry::Alias(target)) if target == key)
+            {
+                self.entries.remove(alias.as_ref());
+            }
+        }
+    }
+
+    /// Keep only the commands `keep` accepts, and the aliases of those.
+    fn retain(&mut self, keep: impl Fn(&Command) -> bool) {
+        let removed: Vec<_> = self
+            .entries
+            .iter()
+            .filter_map(|(key, entry)| match entry {
+                Entry::Command(cmd) if !keep(cmd) => Some(key.clone()),
+                Entry::Command(_) | Entry::Alias(_) => None,
+            })
+            .collect();
+        for key in removed {
+            self.release(&key);
+        }
+    }
+
+    /// Every command, once each, in no particular order.
+    fn commands(&self) -> impl Iterator<Item = &Command> {
+        self.entries.values().filter_map(|entry| match entry {
+            Entry::Command(cmd) => Some(cmd),
+            Entry::Alias(_) => None,
+        })
     }
 
     /// Remove the command registered under `name`, standing in for a plugin
     /// reload that drops a script command.
     #[cfg(test)]
     pub(in crate::editor) fn unregister(&mut self, name: &str) {
-        self.commands.remove(fold(name).as_ref());
+        self.release(fold(name).as_ref());
     }
 
-    /// The entry registered under `name`, in any case.
+    /// The command registered under `name`, in any case. `None` for an alias.
     fn entry(&self, name: &str) -> Option<&Command> {
-        self.commands.get(fold(name).as_ref())
+        match self.entries.get(fold(name).as_ref())? {
+            Entry::Command(cmd) => Some(cmd),
+            Entry::Alias(_) => None,
+        }
     }
 
     /// The command `name` (in any case) names, or the typed command it is an
     /// alias of.
     fn resolve(&self, name: &str) -> Option<&Command> {
-        let key = fold(name);
-        let canonical = self
-            .alias_map
-            .get(key.as_ref())
-            .map_or(key.as_ref(), |c| c.as_ref());
-        self.commands.get(canonical)
+        match self.entries.get(fold(name).as_ref())? {
+            Entry::Command(cmd) => Some(cmd),
+            Entry::Alias(target) => self.entry(target),
+        }
     }
 
     /// Returns `true` if `name` is registered as an entry of any kind.
@@ -217,23 +263,24 @@ impl CommandRegistry {
 
     /// Register a typed command.
     ///
-    /// Inserts the canonical name into `commands` and each alias into
-    /// `alias_map`, both folded; the command keeps its own spelling. Refuses
+    /// The command is found by its name and its aliases, in any case, and
+    /// keeps its own spelling. It replaces whatever those names held. Refuses
     /// the command, registering nothing, when its name or an alias is one the
     /// `:` line can't read back whole
-    /// ([`hume_scripting::command_name::check_typed`]).
+    /// ([`hume_scripting::command_name::check_typed`]) or repeats another.
     pub(in crate::editor) fn register_typed(&mut self, cmd: TypedCommand) -> Result<(), String> {
-        std::iter::once(cmd.name.as_ref())
-            .chain(cmd.aliases.iter().copied())
-            .try_for_each(hume_scripting::command_name::check_typed)?;
-        let canonical = match fold(&cmd.name) {
-            Cow::Owned(folded) => Cow::Owned(folded),
-            Cow::Borrowed(_) => cmd.name.clone(),
-        };
-        for &alias in cmd.aliases {
-            self.alias_map.insert(fold(alias), canonical.clone());
+        cmd.names().try_for_each(check_typed)?;
+        check_listed_once(cmd.names())?;
+        for name in cmd.names() {
+            self.release(fold(name).as_ref());
         }
-        self.commands.insert(canonical, Command::Typed(cmd));
+        let canonical = folded_key(&cmd.name);
+        for alias in &cmd.aliases {
+            self.entries
+                .insert(folded_key(alias), Entry::Alias(canonical.clone()));
+        }
+        self.entries
+            .insert(canonical, Entry::Command(Command::Typed(cmd)));
         Ok(())
     }
 
@@ -281,7 +328,7 @@ impl CommandRegistry {
     /// Every registered typed command, once each (aliases are not entries),
     /// in no particular order.
     pub(in crate::editor) fn typed_commands(&self) -> impl Iterator<Item = &TypedCommand> {
-        self.commands.values().filter_map(|v| match v {
+        self.commands().filter_map(|v| match v {
             Command::Typed(cmd) => Some(cmd),
             _ => None,
         })
@@ -290,7 +337,7 @@ impl CommandRegistry {
     /// Every mappable command, built in, defined by a script or a lazy
     /// stub, in no particular order.
     pub(in crate::editor) fn mappable_commands(&self) -> impl Iterator<Item = &MappableCommand> {
-        self.commands.values().filter_map(|v| match v {
+        self.commands().filter_map(|v| match v {
             Command::Mappable(cmd) => Some(cmd),
             Command::Typed(_) | Command::Function(_) => None,
         })
@@ -299,7 +346,7 @@ impl CommandRegistry {
     /// Total number of registered entries of every kind, not counting aliases.
     #[cfg(test)]
     pub(in crate::editor) fn len(&self) -> usize {
-        self.commands.len()
+        self.commands().count()
     }
 
     /// Every current `Lazy` stub as `(name, owning plugin, kind)`.
@@ -312,8 +359,7 @@ impl CommandRegistry {
     pub(in crate::editor) fn lazy_stubs(
         &self,
     ) -> Vec<(String, hume_scripting::attribution::EntryId, CommandKind)> {
-        self.commands
-            .values()
+        self.commands()
             .filter_map(|cmd| {
                 lazy_stub_of(cmd)
                     .map(|(plugin, kind)| (name_of(cmd).to_string(), plugin.clone(), kind))
@@ -356,9 +402,7 @@ impl CommandRegistry {
         &mut self,
         activation: &hume_scripting::attribution::EntryId,
     ) {
-        self.commands.retain(|_, cmd| {
-            !script_proc_of(cmd).is_some_and(|proc| proc.registered_in(activation))
-        });
+        self.retain(|cmd| !script_proc_of(cmd).is_some_and(|proc| proc.registered_in(activation)));
     }
 
     /// Remove every remaining `Lazy` stub owned by `plugin`, of any kind.
@@ -369,15 +413,19 @@ impl CommandRegistry {
         &mut self,
         plugin: &hume_scripting::attribution::EntryId,
     ) {
-        self.commands
-            .retain(|_, cmd| lazy_stub_of(cmd).is_none_or(|(owner, _)| owner != plugin));
+        self.retain(|cmd| lazy_stub_of(cmd).is_none_or(|(owner, _)| owner != plugin));
     }
 }
 
-/// The plugin owning `cmd` and its kind, when `cmd` is a `Lazy` stub. A
-/// free function (not a `&self` method) so it can be called from inside
-/// `self.commands`'s own iterator/`retain` closures without a borrow
-/// conflict.
+/// `name` folded, as a key of [`CommandRegistry::entries`].
+fn folded_key(name: &Cow<'static, str>) -> Cow<'static, str> {
+    match fold(name) {
+        Cow::Owned(folded) => Cow::Owned(folded),
+        Cow::Borrowed(_) => name.clone(),
+    }
+}
+
+/// The plugin owning `cmd` and its kind, when `cmd` is a `Lazy` stub.
 fn lazy_stub_of(cmd: &Command) -> Option<(&hume_scripting::attribution::EntryId, CommandKind)> {
     match cmd {
         Command::Mappable(MappableCommand::Lazy { plugin, .. }) => {
@@ -395,8 +443,7 @@ fn lazy_stub_of(cmd: &Command) -> Option<(&hume_scripting::attribution::EntryId,
 }
 
 /// The proc of `cmd` if it is a script command (mappable or typed) or a
-/// script function. A free function for the same reason as
-/// [`lazy_stub_of`].
+/// script function.
 fn script_proc_of(cmd: &Command) -> Option<hume_scripting::CommandProc> {
     match cmd {
         Command::Mappable(MappableCommand::ScriptBacked(cmd)) => {
@@ -427,13 +474,15 @@ impl CommandRegistry {
     /// Iterate over all registered canonical command names (not aliases),
     /// folded.
     pub(in crate::editor) fn names(&self) -> impl Iterator<Item = &str> {
-        self.commands.keys().map(|k| k.as_ref())
+        self.entries.iter().filter_map(|(key, entry)| match entry {
+            Entry::Command(_) => Some(key.as_ref()),
+            Entry::Alias(_) => None,
+        })
     }
 
     /// Collect the canonical names of every `ScriptBacked` command. Test-only.
     pub(in crate::editor::registry) fn script_backed_names(&self) -> Vec<String> {
-        self.commands
-            .values()
+        self.commands()
             .filter_map(|cmd| match cmd {
                 Command::Mappable(MappableCommand::ScriptBacked(cmd)) => {
                     Some(cmd.name.as_ref().to_string())

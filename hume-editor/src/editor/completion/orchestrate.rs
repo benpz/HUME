@@ -14,6 +14,8 @@
 //! (`rank`) stays here in Rust and only a source flagged `isIncomplete` is
 //! called again as the user types.
 
+use std::borrow::Cow;
+
 use hume_core::{AnswerEnd, HostToken, PaneId, Severity};
 use hume_engine::pipeline::EngineView;
 use hume_rope::offset::CharOffset;
@@ -368,7 +370,7 @@ impl EditorState {
                         |takes| takes.usage_line(&tc.name),
                     ),
                     doc: tc.shown_doc().into_owned(),
-                    aliases: tc.aliases,
+                    aliases: tc.aliases.clone(),
                 })
             }
         }
@@ -720,7 +722,7 @@ pub(in crate::editor) enum CommandLineHelp {
     Command {
         usage: String,
         doc: String,
-        aliases: &'static [&'static str],
+        aliases: Vec<Cow<'static, str>>,
     },
 }
 

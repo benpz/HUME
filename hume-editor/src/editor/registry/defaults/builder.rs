@@ -217,7 +217,7 @@ impl TypedCmdBuilder {
         r.register_builtin_typed(TypedCommand {
             name: Cow::Borrowed(self.name),
             doc: Cow::Borrowed(self.doc),
-            aliases: self.aliases,
+            aliases: self.aliases.iter().copied().map(Cow::Borrowed).collect(),
             body: TypedBody::Native {
                 native: self.native,
                 jump: self.jump,

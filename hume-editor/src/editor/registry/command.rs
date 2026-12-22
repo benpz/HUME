@@ -645,13 +645,19 @@ pub(in crate::editor) struct TypedCommand {
     /// One line, shown beside the name in the `:` menu and under the usage
     /// in the command's help. Empty for a lazy stub.
     pub doc: Cow<'static, str>,
-    /// Short aliases, e.g. `&["w"]`, each indexed for lookup. A
-    /// script-registered typed command has none.
-    pub aliases: &'static [&'static str],
+    /// Other names the `:` line runs the command by, e.g. `w`.
+    pub aliases: Vec<Cow<'static, str>>,
     pub body: TypedBody,
 }
 
 impl TypedCommand {
+    /// The command's name, then its aliases.
+    pub(in crate::editor) fn names(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(&self.name)
+            .chain(&self.aliases)
+            .map(AsRef::as_ref)
+    }
+
     /// What the command takes on the `:` line; `None` for a lazy stub, whose
     /// procedure is not known until its plugin loads.
     pub(in crate::editor) fn takes(&self) -> Option<Takes<'_>> {

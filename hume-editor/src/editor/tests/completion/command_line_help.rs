@@ -2,6 +2,8 @@
 //! the commands a partly typed name could be, then the help of the command
 //! once its name is followed by a space.
 
+use std::borrow::Cow;
+
 use super::*;
 use crate::editor::completion::CommandLineHelp;
 use hume_grid::Rect;
@@ -38,7 +40,7 @@ fn command_help(ed: &Editor) -> Option<(String, String, Vec<String>)> {
         } => Some((
             usage,
             doc,
-            aliases.iter().map(|alias| (*alias).to_owned()).collect(),
+            aliases.into_iter().map(Cow::into_owned).collect(),
         )),
         CommandLineHelp::Menu { .. } => None,
     }
