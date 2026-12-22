@@ -238,7 +238,7 @@ pub trait CommandReads {
     fn command_holder(&self, name: &str) -> Option<CommandHolder>;
 
     /// The proc of the script command (mappable or typed) or script function
-    /// registered under `name` (in any case), or `None` for a native
+    /// `name` (in any case) names, by an alias too, or `None` for a native
     /// command, a `Lazy` stub, or an unknown name.
     fn defined_command(&self, name: &str) -> Option<CommandProc>;
 }

@@ -72,7 +72,7 @@ use hume_scripting::host::CommandKind;
 ///
 /// Names ignore case: every entry is keyed by its name folded
 /// ([`hume_scripting::command_name::fold`]), and every lookup folds the name
-/// it is given, through [`Self::entry`] or [`Self::get_typed`].
+/// it is given, through [`Self::resolve`] or [`Self::contains`].
 pub(in crate::editor) struct CommandRegistry {
     /// What each folded name holds. An alias's target is always a typed
     /// command in this map: [`Self::release`] and [`Self::retain`] drop a
@@ -176,20 +176,12 @@ impl CommandRegistry {
         self.release(fold(name).as_ref());
     }
 
-    /// The command registered under `name`, in any case. `None` for an alias.
-    fn entry(&self, name: &str) -> Option<&Command> {
-        match self.entries.get(fold(name).as_ref())? {
-            Entry::Command(cmd) => Some(cmd),
-            Entry::Alias(_) => None,
-        }
-    }
-
     /// The command `name` (in any case) names, or the typed command it is an
     /// alias of.
     fn resolve(&self, name: &str) -> Option<&Command> {
         match self.entries.get(fold(name).as_ref())? {
             Entry::Command(cmd) => Some(cmd),
-            Entry::Alias(target) => self.entry(target),
+            Entry::Alias(target) => self.resolve(target),
         }
     }
 
@@ -204,14 +196,14 @@ impl CommandRegistry {
 
     /// If `name` is registered as the *other* kind, a user-facing clause
     /// explaining which and how it's actually reachable; `None` if `name`
-    /// is unregistered entirely.
+    /// is unregistered entirely. The clause for an alias names its command.
     ///
     /// Shared by every "unknown command" site that can otherwise only say
     /// a name doesn't exist when it actually exists as the wrong kind. One
     /// wording, so the sites can't drift into subtly different advice for
     /// the same mistake.
     pub(in crate::editor) fn other_kind_hint(&self, name: &str) -> Option<String> {
-        let entry = self.entry(name)?;
+        let entry = self.resolve(name)?;
         let name = name_of(entry);
         Some(match entry {
             Command::Mappable(_) => format!(
@@ -301,7 +293,7 @@ impl CommandRegistry {
     /// Returns `None` if the name is unknown or resolves to a typed command
     /// or a script function.
     pub(in crate::editor) fn get_mappable(&self, name: &str) -> Option<&MappableCommand> {
-        match self.entry(name)? {
+        match self.resolve(name)? {
             Command::Mappable(cmd) => Some(cmd),
             Command::Typed(_) | Command::Function(_) => None,
         }
@@ -309,7 +301,7 @@ impl CommandRegistry {
 
     /// Look up a script function by name, in any case.
     pub(in crate::editor) fn get_function(&self, name: &str) -> Option<&ScriptFunction> {
-        match self.entry(name)? {
+        match self.resolve(name)? {
             Command::Function(function) => Some(function),
             Command::Mappable(_) | Command::Typed(_) => None,
         }
@@ -369,9 +361,8 @@ impl CommandRegistry {
             .collect()
     }
 
-    /// What holds `name` (in any case): a native command (a native typed
-    /// command's alias included), a script command or function, or a lazy
-    /// stub.
+    /// What `name` (in any case) names, by an alias too: a native command, a
+    /// script command or function, or a lazy stub.
     pub(in crate::editor) fn holder(
         &self,
         name: &str,
@@ -391,10 +382,10 @@ impl CommandRegistry {
     }
 
     /// The proc of the script command (mappable or typed) or script function
-    /// registered under `name` (in any case). `None` for a native command, a
-    /// `Lazy` stub, or an unknown name.
+    /// `name` (in any case) names, by an alias too. `None` for a native
+    /// command, a `Lazy` stub, or an unknown name.
     pub(in crate::editor) fn script_proc(&self, name: &str) -> Option<hume_scripting::CommandProc> {
-        script_proc_of(self.entry(name)?)
+        script_proc_of(self.resolve(name)?)
     }
 
     /// Remove every script command (mappable or typed) and script function

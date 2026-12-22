@@ -63,6 +63,28 @@ fn keymap_lint_warns_with_kind_hint_for_typed_only_command() {
     );
 }
 
+/// A typed command's alias gets the hint its name gets, from the keymap lint
+/// and from `call!`.
+#[test]
+fn keymap_lint_and_call_give_a_typed_commands_alias_the_kind_hint() {
+    let hint = "'write' is a typed command: run it as `:write`; keys and call! can't reach it";
+
+    let (mut ed, _dirs) = setup_editor_with_init_scripting(
+        r#"(bind-key! 'normal "Q" "w")
+           (define-command! "calls-alias" "" (lambda () (call! "w")))"#,
+        None,
+    );
+
+    assert_eq!(warning_log(&ed), [hint]);
+
+    ed.execute_keymap_command("calls-alias", Count::typed(1), false);
+    let errors = error_log(&ed);
+    assert!(
+        matches!(errors.as_slice(), [e] if e.contains(hint)),
+        "got: {errors:?}"
+    );
+}
+
 /// Native default keymaps must never bind a key to a command that isn't a Rust
 /// built-in. Ctrl-Space's `completion-trigger` (`keymap/defaults.rs`) is
 /// one (`registry/defaults/editor_cmds.rs`), so an editor that never loads
