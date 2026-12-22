@@ -51,6 +51,7 @@ The standard procedures, the SRFIs' and your own `define`s are plain Scheme proc
 ### Names and signatures
 
 - A function whose call changes something (editor state, a registration, a process, a file) ends in `!`. Reads, and functions that only build a value like `debounce`, don't.
+- A call that acts on a picker, a popup, a menu, the drawer or the completion menu starts with that word, so each one's calls sort together: `picker-push!`, `popup-close!`, `menu-show!`, `drawer-update-list!`, `completion-accept!`.
 - A call on a buffer or a pane takes it first; one on a whole language takes the language first, then what it names there: `(set-signs! buffer source signs)`, `(set-hook-triggers! language source chars)`.
 - In a signature, `[#:kw value]` is an optional keyword argument, and its entry, or the section the entry links to, gives the default. A keyword that takes `#t` or `#f` defaults to `#f`. A keyword shown without brackets is required. Optional values are keywords, never a positional `#f` placeholder. The exception is `define-language!`, whose extensions, globs, and shebangs are positional lists you can drop from the end. The brackets belong to the notation: in code, `[` and `]` read as parentheses.
 - A keyword shown with a literal value, such as `[#:in-scope #t]`, takes that value or its default, which leaving the keyword out gives.
