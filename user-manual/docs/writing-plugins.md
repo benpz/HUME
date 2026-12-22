@@ -63,7 +63,7 @@ Pass on the value you were given rather than asking for the focused pane: a hook
 
 ## Topics
 
-- [Commands](writing-plugins/commands.md): defining commands, running other commands, registers and dot-repeat
+- [Commands](writing-plugins/commands.md): the three kinds of command and how to define them, running other commands, registers and dot-repeat
 - [Selections & Text](writing-plugins/text.md): reading selections and buffer text, editing it, comparing texts
 - [Asking the User](writing-plugins/input.md): reading a character or a line, and custom pickers
 - [Hooks](writing-plugins/hooks.md): reacting to editor events

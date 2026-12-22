@@ -13,8 +13,6 @@ All answers are ranked together in one menu, each against its own source's token
 
 [Completion sources](../../writing-plugins/completion.md#completion-sources) has the full walkthrough (a static source, richer items, trigger characters, an asynchronous typed-command argument source) and every option `register-completion-source!` takes. [Hooks](../../writing-plugins/hooks.md) has the `on-trigger-char` and `on-completion-accept` lambda signatures. The per-server variants of the two trigger calls are under [Attachment triggers](../lsp-api.md#attachment-triggers).
 
-`#:complete` on `define-typed-command!` also accepts a built-in source such as `"path"`.
-
 | Call | Effect |
 |------|--------|
 | `register-completion-source!` | `(register-completion-source! name proc #:target target [#:match kind] [#:priority n] [#:resolve bool] [#:token-chars chars] [#:cancel proc])`{.sig} Register `proc` as completion source `name`, a string. `#:target` is `'buffer` for Insert mode, or `'minibuf` for the `:` and `\|` prompts. HUME calls `proc` with a request id, and `proc` answers with `completion-emit!`. See [Completion sources](#completion-sources) |
@@ -24,6 +22,19 @@ All answers are ranked together in one menu, each against its own source's token
 | `completion-top` | `(completion-top n)`{.sig} The top `n` ranked items of the open menu, each a hashmap of `'label`, `'kind`, `'detail` and `'source`, the name of the source that offered it. `'kind` and `'detail` are `#f` for an item with none |
 | `completion-accept!` | `(completion-accept! idx)`{.sig} Accept item `idx` in `completion-top`'s ranked order, firing the `on-completion-accept` hook. Raises when no Insert-mode completion menu is open |
 | `completion-dismiss!` | `(completion-dismiss!)`{.sig} Close the open menu; a no-op if none is open |
+
+## Built-in sources
+
+`#:complete` on `define-typed-command!` takes a `'minibuf` source you registered, or one of these:
+
+| Source | Completes |
+|--------|-----------|
+| `"path"` | files and directories, as for `:edit` |
+| `"path-dirs-only"` | directories, as for `:cd` |
+| `"buffer-name"` | open buffers, inserting the full path, as for `:buffer` |
+| `"theme"` | installed themes, as for `:theme` |
+| `"command"` | typed command names |
+| `"set"`<br>`"get"` | the arguments of `:set` and `:get` |
 
 ## Completion sources
 

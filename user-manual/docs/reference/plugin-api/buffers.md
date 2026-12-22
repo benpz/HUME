@@ -4,7 +4,7 @@ Every call here follows the Plugin API's [Conventions](../plugin-api.md#conventi
 
 Buffer values, pane values, and what a `buffer` and a `pane` parameter take are explained under [Buffer and pane values](../plugin-api.md#buffer-and-pane-values).
 
-A command body receives the pane it was invoked through as its leading parameter (see [Defining commands](../../writing-plugins/commands.md#defining-commands)). To pick a specific pane of a buffer shown in several, list them with `(buffer-panes buffer)`.
+A command body receives the pane it was invoked through as its leading parameter (see [Commands](../../writing-plugins/commands.md)). To pick a specific pane of a buffer shown in several, list them with `(buffer-panes buffer)`.
 
 A debounced or async continuation can fire after focus has moved, so capture the pane it acts on up front. When `pane` was captured before the request went out, check `(equal? pane (focused-pane))` before acting on a response.
 

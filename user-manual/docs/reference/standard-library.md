@@ -1,6 +1,6 @@
 # Standard Library
 
-`core:stdlib` gives plugin authors small helpers that many plugins need: selections, directories, downloads and archives, git, system apps, command arguments, reports, word splitting, config validation, a picker keymap, buffers shown in a new tab or split, and batches of language server requests. Each one is a [script function](../writing-plugins/commands.md#sharing-functions) reached through `call!`, never a plain Scheme procedure. A script function may take an optional argument by position, where an editor function takes a keyword: each signature shows which.
+`core:stdlib` gives plugin authors small helpers that many plugins need: selections, directories, downloads and archives, git, system apps, command arguments, reports, word splitting, config validation, a picker keymap, buffers shown in a new tab or split, and batches of language server requests. Each one is a [script function](../writing-plugins/commands.md#script-functions) reached through `call!`, never a plain Scheme procedure. A script function may take an optional argument by position, where an editor function takes a keyword: each signature shows which.
 
 For lists, strings and files, use the procedures every script already has: [SRFI 1](https://srfi.schemers.org/srfi-1/srfi-1.html)'s `find` and `concatenate`, [SRFI 152](https://srfi.schemers.org/srfi-152/srfi-152.html)'s string procedures, and the [filesystem calls](plugin-api/files-and-processes.md#filesystem-directories) `write-file!`, `remove-dir!`, `remove-file!`, `dir-entries` and `path-absolute?`.
 

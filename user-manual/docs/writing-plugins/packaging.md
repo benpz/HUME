@@ -16,7 +16,7 @@ A plugin that ships a `manifest.scm` next to its main file is lazy. The manifest
 |---------|---------|
 | `#:commands` | A key or a `call!` runs one of the listed editor commands |
 | `#:typed-commands` | One of the listed typed commands is run at the `:` prompt, or its argument is completed with `Tab` |
-| `#:functions` | A `call!` runs one of the listed [script functions](commands.md#sharing-functions) |
+| `#:functions` | A `call!` runs one of the listed [script functions](commands.md#script-functions) |
 | `#:events` | One of the listed hooks fires (see [How plugins are loaded](../plugins.md#how-plugins-are-loaded)) |
 | `#:languages` | A buffer's language is set to one of the listed languages |
 | `#:text-formatters` | A popup shows text of one of the listed languages, which the plugin [formats](../reference/plugin-api/ui.md#formatting-popup-text) |

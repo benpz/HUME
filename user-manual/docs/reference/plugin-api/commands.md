@@ -16,7 +16,7 @@ Every call here follows the Plugin API's [Conventions](../plugin-api.md#conventi
 | `name-exists?` | `(name-exists? name)`{.sig} `#t` if your code can use `name`, `#f` otherwise. See [Checking a name](#checking-a-name) |
 | `key-commands` | `(key-commands buffer)`{.sig} The editor commands a key can run in `buffer`, in the current mode, as a list of hashmaps of `'name`, `'keys` and `'doc`. See [Listing commands](#listing-commands) |
 
-[Defining commands](../../writing-plugins/commands.md#defining-commands), [Sharing functions](../../writing-plugins/commands.md#sharing-functions), [Calling other commands](../../writing-plugins/commands.md#calling-other-commands), and [Reading characters](../../writing-plugins/input.md#reading-characters) show `define-command!`, `define-typed-command!`, `define-function!`, `call!`, and `on-next-char!` with examples.
+[Editor commands](../../writing-plugins/commands.md#editor-commands), [Typed commands](../../writing-plugins/commands.md#typed-commands), [Script functions](../../writing-plugins/commands.md#script-functions), [Calling other commands](../../writing-plugins/commands.md#calling-other-commands), and [Reading characters](../../writing-plugins/input.md#reading-characters) show `define-command!`, `define-typed-command!`, `define-function!`, `call!`, and `on-next-char!` with examples.
 
 ### Command definitions
 
@@ -33,7 +33,7 @@ The keywords:
 - `#:repeatable #t` (`define-command!` only): `.` repeats the command. It can't be combined with `#:inline-output`. See [Dot-repeat](../../writing-plugins/commands.md#dot-repeat).
 - `#:inline-output #t`: the command writes to the terminal. The first time it prints, the editor's screen gives way to its output, and HUME waits for a key press before returning to the editor. `run-inline-output!` works only inside such a command.
 - `#:aliases names` (`define-typed-command!` only): a list of other names that run the command from the `:` prompt.
-- `#:complete source`: the name of the completion source for the command's argument: a `'minibuf` source from `register-completion-source!`, or a built-in one such as `"path"`.
+- `#:complete source`: the name of the completion source for the command's argument: a `'minibuf` source from `register-completion-source!`, or a [built-in one](completion.md#built-in-sources).
 - `#:usage text`: how the argument is written, shown after the command's name on the `:` prompt.
 
 `#:complete` and `#:usage` raise for a `proc` that takes no `arg`. An editor command or script function name must be lowercase. `define-command!` and `define-typed-command!` raise for a name already taken, an alias included, and `define-typed-command!` for a name it lists twice.
