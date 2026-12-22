@@ -421,7 +421,7 @@ impl CommandReads for MockHost {
         let typed = self
             .registered_typed_cmds
             .iter()
-            .find(|d| same_name(&d.name, name));
+            .find(|d| d.names.iter().any(|own| same_name(own, name)));
         let function = self
             .registered_functions
             .iter()
@@ -447,9 +447,10 @@ impl CommandWrites for MockHost {
         &mut self,
         def: hume_scripting::ScriptTypedCmdDef,
     ) -> Result<(), String> {
-        hume_scripting::CommandProc::Typed(def.body.proc.clone())
-            .check_define(&def.name, self.command_holder(&def.name))?;
-        self.lazy_cmds.remove(fold(&def.name).as_ref());
+        def.check_define(|name| self.command_holder(name))?;
+        for name in def.names.iter() {
+            self.lazy_cmds.remove(fold(name).as_ref());
+        }
         self.registered_typed_cmds.push(def);
         Ok(())
     }

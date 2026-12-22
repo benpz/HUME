@@ -389,3 +389,86 @@ fn a_native_alias_cannot_be_defined() {
         "got: {err}"
     );
 }
+
+/// A script's typed command runs by each of its aliases, in any case, with
+/// its argument and `!`.
+#[test]
+fn a_script_commands_alias_runs_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ed = editor_from("-[a]>bc\n");
+    run(
+        &mut ed,
+        tmp.path(),
+        r#"(define-typed-command! "greet" "" (lambda (pane arg force)
+             (log! 'info (string-append arg (if force "!" ""))))
+             #:aliases '("Gr" "g"))"#,
+    );
+
+    for (line, said) in [
+        (":greet a", "a"),
+        (":gr b", "b"),
+        (":G c", "c"),
+        (":g! d", "d!"),
+    ] {
+        type_cmd(&mut ed, line);
+        assert_eq!(ed.state.status_msg.text(), Some(said), "{line}");
+    }
+}
+
+/// An alias must be free and a valid typed command name, and a command
+/// lists each of its names once. A refused command registers none of them.
+#[test]
+fn a_script_command_with_an_unusable_alias_is_refused() {
+    for (aliases, message) in [
+        (
+            r#""fresh" "write""#,
+            "'write' conflicts with a built-in command",
+        ),
+        (r#""fresh" "W""#, "'W' conflicts with a built-in command"),
+        (r#""fresh" "move-right""#, "'move-right' conflicts with"),
+        (r#""fresh" "mine""#, "'mine' is already defined by"),
+        (r#""fresh" "m""#, "'m' is already defined by"),
+        (r#""fresh" "b7""#, "'b7' is not a valid typed command name"),
+        (r#""fresh" "Fresh""#, "'Fresh' is listed twice"),
+        (r#""fresh" "GREET""#, "'GREET' is listed twice"),
+    ] {
+        let mut ed = editor_from("-[a]>bc\n");
+        let err = eval_err(
+            &mut ed,
+            &format!(
+                r#"(define-typed-command! "mine" "" (lambda () #t) #:aliases '("m"))
+                   (define-typed-command! "greet" "" (lambda () #t) #:aliases '({aliases}))"#
+            ),
+        );
+        assert!(err.contains(message), "{aliases}: {err}");
+        for name in ["greet", "fresh"] {
+            assert!(
+                ed.state.config.registry.get_typed(name).is_none(),
+                "{aliases}: '{name}' must not be registered"
+            );
+        }
+    }
+}
+
+/// An alias is as taken as a name, for every kind of definition.
+#[test]
+fn a_script_commands_alias_cannot_be_defined() {
+    for definer in [
+        "define-command!",
+        "define-function!",
+        "define-typed-command!",
+    ] {
+        let mut ed = editor_from("-[a]>bc\n");
+        let err = eval_err(
+            &mut ed,
+            &format!(
+                r#"(define-typed-command! "greet" "" (lambda () #t) #:aliases '("g"))
+                   ({definer} "g" "" (lambda () #t))"#
+            ),
+        );
+        assert!(
+            err.contains("command 'g' is already defined by"),
+            "{definer}: {err}"
+        );
+    }
+}

@@ -37,6 +37,7 @@
 - A buffer option you set by hand, with `:set buffer` or a command you run, is kept when a language script or a hook of your `init.scm` sets it later. See [Which value wins](user-manual/docs/configuration.md#which-value-wins).
 - `unbind-key!` with `#:keymap` turns the key off in the buffers the keymap is attached to, its global binding included. To get the global binding back there, detach the keymap or bind the same command in it. See [Keys for one buffer](user-manual/docs/configuration.md#keys-for-one-buffer).
 - `define-typed-command!` takes `#:usage`, shown in the command's help at the `:` prompt.
+- `define-typed-command!` takes `#:aliases`, other names for the command. See [Aliases](user-manual/docs/writing-plugins/commands.md#aliases).
 - `show-read-only-buffer!` is replaced by `read-only-buffer!` and the new `split-pane!`. Write `(switch-to-buffer! pane (read-only-buffer! name text))` instead.
 - New `open-tab!` opens a tab on a buffer.
 - A `stdlib/picker-keymap` handler takes a second argument: call it in place of `switch-to-buffer!`. `stdlib/with-tab`, `stdlib/with-vsplit` and `stdlib/with-split` take a buffer instead of a handler.

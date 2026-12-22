@@ -329,7 +329,7 @@ impl CommandWrites for NullHost {
     fn register_typed_command(&mut self, def: ScriptTypedCmdDef) -> Result<(), String> {
         Err(format!(
             "NullHost: '{}' rejected, no command registry",
-            def.name
+            def.names.name
         ))
     }
     fn register_function(&mut self, def: ScriptFnDef) -> Result<(), String> {
@@ -674,7 +674,10 @@ impl CommandWrites for CommandStoreHost {
         Ok(())
     }
     fn register_typed_command(&mut self, def: ScriptTypedCmdDef) -> Result<(), String> {
-        self.register_defined(&def.name, CommandProc::Typed(def.body.proc.clone()))?;
+        def.check_define(|name| self.command_holder(name))?;
+        for name in def.names.iter() {
+            self.register_defined(name, CommandProc::Typed(def.body.proc.clone()))?;
+        }
         self.registered_typed.push(def);
         Ok(())
     }

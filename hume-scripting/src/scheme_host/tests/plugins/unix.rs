@@ -174,6 +174,50 @@ fn declare_plugin_typed_collision_raises_and_claims_nothing() {
     assert!(!host.declared_plugins().iter().any(|d| d == "user/tp"));
 }
 
+/// `#:typed-commands` mixes plain names with a name followed by its aliases,
+/// and claims each of them.
+#[test]
+fn declare_plugin_claims_a_typed_commands_aliases() {
+    use crate::host::EditorHost;
+    use crate::testing::null_host::CommandStoreHost;
+
+    let (_dir, mut host) = host_with_plugin("tp", &[("plugin.scm", "")]);
+    let mut editor_host = CommandStoreHost::default();
+    host.eval_source(
+        r#"(declare-plugin! "user/tp" #:typed-commands '("plain" ("greet" "g" "gr") ("alone")))"#,
+        &mut editor_host,
+    )
+    .expect("every name is free");
+    for name in ["plain", "greet", "g", "gr", "alone"] {
+        assert_eq!(
+            lazy_stub_owner(editor_host.commands(), name),
+            Some(main_entry("user/tp")),
+            "{name}"
+        );
+    }
+}
+
+/// A taken alias refuses the whole declaration.
+#[test]
+fn declare_plugin_raises_for_a_taken_alias_and_claims_nothing() {
+    use crate::host::EditorHost;
+    use crate::testing::null_host::CommandStoreHost;
+
+    let (_dir, mut host) = host_with_plugin("tp", &[("plugin.scm", "")]);
+    let mut editor_host = CommandStoreHost::with_natives(&["w"]);
+    let err = host
+        .eval_source(
+            r#"(declare-plugin! "user/tp" #:typed-commands '(("fresh" "w")))"#,
+            &mut editor_host,
+        )
+        .expect_err("a taken alias must raise");
+    assert!(
+        err.contains("'w' conflicts with a built-in command"),
+        "got: {err}"
+    );
+    assert_eq!(lazy_stub_owner(editor_host.commands(), "fresh"), None);
+}
+
 /// One declaration claims each name once, across both lists.
 #[test]
 fn declare_plugin_raises_for_a_name_listed_twice() {
@@ -183,6 +227,9 @@ fn declare_plugin_raises_for_a_name_listed_twice() {
         r#"#:commands '("dup-a" "dup-a")"#,
         r#"#:commands '("dup-a") #:typed-commands '("dup-a")"#,
         r#"#:typed-commands '("Dup-A" "dup-a")"#,
+        r#"#:typed-commands '(("dup-a" "DUP-A"))"#,
+        r#"#:typed-commands '(("one" "dup-a") ("two" "dup-a"))"#,
+        r#"#:typed-commands '("dup-a" ("one" "dup-a"))"#,
     ] {
         let (_dir, mut host) = host_with_plugin("tp", &[("plugin.scm", "")]);
         let err = host

@@ -18,7 +18,8 @@ use hume_scheme::{Error, Heap, Opaque, Value};
 
 use super::{ScriptCtx, keep, libraries};
 use crate::host::{
-    EventShape, FocusedHandle, PickerBinding, RowDisplay, RowSpanScopes, SelectionInfo, ShownHandle,
+    EventShape, FocusedHandle, PickerBinding, RowDisplay, RowSpanScopes, SelectionInfo,
+    ShownHandle, TypedNames,
 };
 use crate::ids::{ScriptBuffer, ScriptPane};
 use crate::json::{DOC_SPAN_NOT_JSON, JsonHandle, Seg};
@@ -353,6 +354,18 @@ pub(super) fn string_or_strings(
         _ if heap.list(value).is_ok() => strings(heap, value, parameter),
         _ => Err(refuse(parameter, "a string or a list of strings", value)),
     }
+}
+
+/// The name `value` is, or the name and aliases the list `value` holds.
+pub(super) fn typed_names(heap: &Heap, value: Value, parameter: &str) -> Result<TypedNames, Error> {
+    let mut names = string_or_strings(heap, value, parameter)?.into_iter();
+    let name = names
+        .next()
+        .ok_or_else(|| refuse(parameter, "a name, then its aliases", value))?;
+    Ok(TypedNames {
+        name,
+        aliases: names.collect(),
+    })
 }
 
 /// What a non-empty `#:prefix` says of the first Tab, or `#t` for the

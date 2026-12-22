@@ -74,7 +74,7 @@ Each entry has up to six optional lists:
 | Keyword | Meaning |
 |---------|---------|
 | `#:commands` | Command names the plugin will register |
-| `#:typed-commands` | Command-line (`:`) command names the plugin will register |
+| `#:typed-commands` | Command-line (`:`) command names the plugin will register, each alone or in a list with its aliases |
 | `#:functions` | Script function names the plugin will register |
 | `#:events` | Lifecycle hooks that should trigger loading, as quoted symbols |
 | `#:languages` | Buffer languages that should trigger loading, and the only ones the plugin then works in |

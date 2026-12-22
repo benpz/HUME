@@ -417,6 +417,42 @@ fn runtime_register_typed_and_lookup() {
     assert!(reg.get_mappable("script-typed-cmd").is_none());
 }
 
+/// Replacing a command drops the aliases only the old one had, and keeps an
+/// alias another command has taken.
+#[test]
+fn replacing_a_typed_command_frees_its_aliases() {
+    let cmd = |name, aliases| typed_cmd(name, aliases, TypedBody::Lazy(test_plugin()));
+    let mut reg = CommandRegistry::with_defaults();
+    reg.register_typed(cmd("greet", &["g", "gr", "hi"]))
+        .expect("valid names");
+    reg.register_typed(cmd("other", &["hi"]))
+        .expect("valid names");
+    reg.register_typed(cmd("greet", &["GR"]))
+        .expect("valid names");
+
+    let named = |name| reg.get_typed(name).map(|cmd| cmd.name.as_ref());
+    assert_eq!(named("g"), None);
+    assert_eq!(named("gr"), Some("greet"));
+    assert_eq!(named("hi"), Some("other"));
+}
+
+/// Removing a plugin's stubs frees their aliases and no other command's.
+#[test]
+fn removing_a_typed_stub_frees_its_aliases() {
+    let mut reg = CommandRegistry::with_defaults();
+    reg.register_typed(typed_cmd("greet", &["g"], TypedBody::Lazy(test_plugin())))
+        .expect("valid names");
+
+    reg.unregister_lazy_stubs_of(&test_plugin());
+
+    assert!(!reg.contains("greet"));
+    assert!(!reg.contains("g"));
+    assert_eq!(
+        reg.get_typed("w").map(|cmd| cmd.name.as_ref()),
+        Some("write")
+    );
+}
+
 /// A typed command whose name or alias the `:` line can't read back whole
 /// is refused and leaves the registry unchanged.
 #[test]

@@ -195,11 +195,11 @@ impl CommandRegistry {
 
     /// Returns `true` if `name` is registered as an entry of any kind.
     ///
-    /// Unlike [`Self::get_mappable`], this also matches typed commands and
-    /// script functions. Use it when checking whether a name is already
+    /// Unlike [`Self::get_mappable`], this also matches typed commands, their
+    /// aliases and script functions. Use it when checking whether a name is already
     /// claimed by anything in the registry.
     pub(in crate::editor) fn contains(&self, name: &str) -> bool {
-        self.entry(name).is_some()
+        self.entries.contains_key(fold(name).as_ref())
     }
 
     /// If `name` is registered as the *other* kind, a user-facing clause
@@ -274,10 +274,12 @@ impl CommandRegistry {
         for name in cmd.names() {
             self.release(fold(name).as_ref());
         }
-        let canonical = folded_key(&cmd.name);
+        let canonical = Cow::<'static, str>::Owned(fold(&cmd.name).into_owned());
         for alias in &cmd.aliases {
-            self.entries
-                .insert(folded_key(alias), Entry::Alias(canonical.clone()));
+            self.entries.insert(
+                Cow::Owned(fold(alias).into_owned()),
+                Entry::Alias(canonical.clone()),
+            );
         }
         self.entries
             .insert(canonical, Entry::Command(Command::Typed(cmd)));
@@ -414,14 +416,6 @@ impl CommandRegistry {
         plugin: &hume_scripting::attribution::EntryId,
     ) {
         self.retain(|cmd| lazy_stub_of(cmd).is_none_or(|(owner, _)| owner != plugin));
-    }
-}
-
-/// `name` folded, as a key of [`CommandRegistry::entries`].
-fn folded_key(name: &Cow<'static, str>) -> Cow<'static, str> {
-    match fold(name) {
-        Cow::Owned(folded) => Cow::Owned(folded),
-        Cow::Borrowed(_) => name.clone(),
     }
 }
 

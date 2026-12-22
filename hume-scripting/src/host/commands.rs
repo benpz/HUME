@@ -70,24 +70,49 @@ impl CommandKind {
     }
 }
 
+/// The names a typed command is declared or defined with.
+#[derive(Debug)]
+pub struct TypedNames {
+    pub name: String,
+    /// The other names the `:` line runs the command by.
+    pub aliases: Vec<String>,
+}
+
+impl TypedNames {
+    /// The command's name, then its aliases.
+    pub fn iter(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(&self.name)
+            .chain(&self.aliases)
+            .map(String::as_str)
+    }
+}
+
 /// The names one `declare-plugin!` entry claims, by kind: each name's first
 /// use activates the entry.
 #[derive(Debug, Default)]
 pub struct DeclaredNames {
     pub commands: Vec<String>,
-    pub typed_commands: Vec<String>,
+    pub typed_commands: Vec<TypedNames>,
     pub functions: Vec<String>,
 }
 
 impl DeclaredNames {
-    /// Every name with its kind.
+    /// Every name with its kind, a typed command's aliases included.
     pub fn iter(&self) -> impl Iterator<Item = (&str, CommandKind)> {
-        fn of(names: &[String], kind: CommandKind) -> impl Iterator<Item = (&str, CommandKind)> {
-            names.iter().map(move |name| (name.as_str(), kind))
-        }
-        of(&self.commands, CommandKind::Mappable)
-            .chain(of(&self.typed_commands, CommandKind::Typed))
-            .chain(of(&self.functions, CommandKind::Function))
+        let commands = self
+            .commands
+            .iter()
+            .map(|name| (name.as_str(), CommandKind::Mappable));
+        let typed = self
+            .typed_commands
+            .iter()
+            .flat_map(TypedNames::iter)
+            .map(|name| (name, CommandKind::Typed));
+        let functions = self
+            .functions
+            .iter()
+            .map(|name| (name.as_str(), CommandKind::Function));
+        commands.chain(typed).chain(functions)
     }
 
     pub fn is_empty(&self) -> bool {
@@ -96,11 +121,12 @@ impl DeclaredNames {
 }
 
 /// What holds a command name, as [`CommandReads::command_holder`] reports it.
+/// A typed command also holds its aliases.
 #[derive(Debug, Clone)]
 pub enum CommandHolder {
-    /// A native command, or a native typed command's alias.
+    /// A native command.
     Native,
-    /// A script command.
+    /// A script command or function.
     Defined(CommandProc),
     /// A lazy entry's activation stub.
     Lazy { entry: EntryId, kind: CommandKind },

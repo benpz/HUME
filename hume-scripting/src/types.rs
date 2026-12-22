@@ -7,8 +7,8 @@ use std::rc::Rc;
 
 use hume_rope::spanned::SpannedText;
 
-use crate::command_procs::{CallableProc, TypedProc};
-use crate::host::MarkedLines;
+use crate::command_procs::{CallableProc, CommandProc, TypedProc};
+use crate::host::{CommandHolder, MarkedLines, TypedNames};
 
 mod lsp;
 pub use lsp::{
@@ -121,10 +121,25 @@ pub struct ScriptFnBody {
 /// [`crate::host::CommandWrites::register_typed_command`].
 #[derive(Debug)]
 pub struct ScriptTypedCmdDef {
-    pub name: String,
+    pub names: TypedNames,
     pub doc: String,
     /// What the editor stores on the registry entry and dispatches from.
     pub body: ScriptTypedCmdBody,
+}
+
+impl ScriptTypedCmdDef {
+    /// Whether the command may be defined under each of its names, which
+    /// `holder` looks up: [`CommandProc::check_define`] for all of them, so a
+    /// host checks before it registers any.
+    pub fn check_define(
+        &self,
+        holder: impl Fn(&str) -> Option<CommandHolder>,
+    ) -> Result<(), String> {
+        let proc = CommandProc::Typed(self.body.proc.clone());
+        self.names
+            .iter()
+            .try_for_each(|name| proc.check_define(name, holder(name)))
+    }
 }
 
 /// The part of a `define-typed-command!` definition that only a script typed

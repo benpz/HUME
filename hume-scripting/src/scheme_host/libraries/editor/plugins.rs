@@ -6,7 +6,7 @@
 use hume_scheme::{Arity, Error, Heap, NamedParameter, Reader, Value};
 
 use crate::attribution::PluginId;
-use crate::host::DeclaredNames;
+use crate::host::{DeclaredNames, TypedNames};
 use crate::procedures::plugins::{self, LoadStep, declare_arg_label};
 use crate::scheme_host::HostNative;
 use crate::scheme_host::libraries::{Arguments, Keyed, or_false};
@@ -99,6 +99,23 @@ fn declared_list(
     })
 }
 
+/// The typed commands `#:typed-commands` lists, each a name or a list of a
+/// name and its aliases.
+fn declared_typed(
+    ctx: &ScriptCtx<'_>,
+    heap: &Heap,
+    slot: Option<Value>,
+) -> Result<Vec<TypedNames>, Error> {
+    let Some(list) = slot else {
+        return Ok(Vec::new());
+    };
+    let label = declare_arg_label(ctx, "#:typed-commands");
+    decode::list(heap, list, &label)?
+        .into_iter()
+        .map(|item| decode::typed_names(heap, item, &label))
+        .collect()
+}
+
 /// `(declare-plugin! name #:entry #f #:commands '() #:typed-commands '()
 /// #:functions '() #:events '() #:languages '() #:text-formatters '()
 /// #:config)`: see [`plugins::declare_plugin`].
@@ -129,7 +146,7 @@ fn declare_plugin(
     let entry = decode::optional_string(heap, or_false(entry), "#:entry")?;
     let names = DeclaredNames {
         commands: declared_list(ctx, heap, commands, "#:commands")?,
-        typed_commands: declared_list(ctx, heap, typed_commands, "#:typed-commands")?,
+        typed_commands: declared_typed(ctx, heap, typed_commands)?,
         functions: declared_list(ctx, heap, functions, "#:functions")?,
     };
     let events_label = declare_arg_label(ctx, "#:events");

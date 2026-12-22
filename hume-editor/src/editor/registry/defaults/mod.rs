@@ -174,7 +174,7 @@ impl CommandRegistry {
     /// Panics if `name` is already a command's name or a typed alias.
     fn assert_unclaimed(&self, name: &str) {
         assert!(
-            self.resolve(name).is_none(),
+            !self.contains(name),
             "built-in command name {name:?} is already registered"
         );
     }

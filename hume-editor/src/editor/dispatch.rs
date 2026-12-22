@@ -6,8 +6,10 @@
 //! path, which additionally needs `self.scripting` and the
 //! timer bridge: fields only reachable through `&mut Editor`.
 
+use std::borrow::Cow;
+
 use super::error::CommandError;
-use super::registry::{Dispatchable, MappableCommand, ScriptCommand, TypedBody};
+use super::registry::{Dispatchable, MappableCommand, ScriptCommand, TypedBody, TypedCommand};
 use super::{Editor, commands, replay};
 use hume_core::{Count, PaneRef, Severity};
 use hume_scripting::ScriptValue;
@@ -169,23 +171,22 @@ impl Editor {
         }
     }
 
-    /// Activate a typed `Lazy` stub's `plugin` and return the script body of
-    /// the typed command that replaced it. Fails as [`Self::resolve_lazy`]
-    /// does.
+    /// Activate a typed `Lazy` stub's `plugin` and return the name and script
+    /// body of the typed command that `name` then runs: the plugin may define
+    /// an alias it declared as a command of its own. Fails as
+    /// [`Self::resolve_lazy`] does.
     pub(super) fn resolve_lazy_typed(
         &mut self,
         plugin: &hume_scripting::attribution::EntryId,
         name: &str,
-    ) -> Result<hume_scripting::ScriptTypedCmdBody, CommandError> {
+    ) -> Result<(Cow<'static, str>, hume_scripting::ScriptTypedCmdBody), CommandError> {
         self.activate_lazy(plugin, name)?;
-        match self
-            .state
-            .config
-            .registry
-            .get_typed(name)
-            .map(|tc| &tc.body)
-        {
-            Some(super::registry::TypedBody::Script(body)) => Ok(body.clone()),
+        match self.state.config.registry.get_typed(name) {
+            Some(TypedCommand {
+                name,
+                body: TypedBody::Script(body),
+                ..
+            }) => Ok((name.clone(), body.clone())),
             _ => Err(command_lost(name)),
         }
     }
@@ -262,14 +263,14 @@ impl Editor {
     /// `:` line).
     pub(in crate::editor) fn activate_command_line_target(&mut self) {
         let state = &self.state;
-        let Some((plugin, name)) = state
-            .minibuf_target_command()
-            .and_then(|cmd| state.config.registry.get_typed(cmd))
-            .and_then(|tc| match &tc.body {
-                TypedBody::Lazy(plugin) => Some((plugin.clone(), tc.name.to_string())),
+        let Some((plugin, name)) = state.minibuf_target_command().and_then(|cmd| {
+            match &state.config.registry.get_typed(cmd)?.body {
+                // The name as typed: the plugin may define an alias it
+                // declared without defining the command it declared it for.
+                TypedBody::Lazy(plugin) => Some((plugin.clone(), cmd.to_string())),
                 TypedBody::Native { .. } | TypedBody::Script(_) => None,
-            })
-        else {
+            }
+        }) else {
             return;
         };
         if let Err(e) = self.activate_lazy(&plugin, &name) {

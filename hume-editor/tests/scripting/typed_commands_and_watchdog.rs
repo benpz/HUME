@@ -16,7 +16,9 @@ fn define_typed_command_registers_into_typed_table() {
     .expect("define-typed-command! must succeed");
 
     assert!(
-        mock.registered_typed_cmds.iter().any(|d| d.name == "greet"),
+        mock.registered_typed_cmds
+            .iter()
+            .any(|d| d.names.name == "greet"),
         "greet must land in registered_typed_cmds, not registered_cmds"
     );
     assert!(
@@ -46,7 +48,7 @@ fn define_typed_command_refuses_a_repeatable_keyword() {
     assert!(
         mock.registered_typed_cmds
             .iter()
-            .all(|d| d.name != "bad-cmd")
+            .all(|d| d.names.name != "bad-cmd")
     );
 }
 
@@ -70,12 +72,12 @@ fn define_typed_command_inline_output_sets_flag() {
     let inline = mock
         .registered_typed_cmds
         .iter()
-        .find(|d| d.name == "inline-typed")
+        .find(|d| d.names.name == "inline-typed")
         .expect("inline-typed not found");
     let plain = mock
         .registered_typed_cmds
         .iter()
-        .find(|d| d.name == "plain-typed")
+        .find(|d| d.names.name == "plain-typed")
         .expect("plain-typed not found");
     assert!(
         inline.body.inline_output,

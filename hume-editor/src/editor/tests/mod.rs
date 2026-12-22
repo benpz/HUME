@@ -15,6 +15,7 @@ use crate::editor::buffer::ReplaceSource;
 use crate::editor::buffer::store::BufferStore;
 use crate::editor::buffer::{NewBuffer, ViewLabel};
 use crate::editor::commands::FocusedPane;
+use crate::editor::completion::CommandLineHelp;
 use crate::editor::minibuf::history::HistoryKind;
 use crate::editor::pane_state::PaneView;
 use crate::editor::search::SearchPattern;
@@ -660,6 +661,20 @@ fn rows_text(rows: Vec<(String, Option<String>)>) -> String {
         .map(|(label, trailing)| format!("{label} | {}", trailing.unwrap_or_default()))
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// The rows of the menu the `:` line shows as it is typed, as [`row_pairs`],
+/// or `None` when it shows no menu.
+fn command_menu_rows(ed: &Editor) -> Option<Vec<(String, Option<String>)>> {
+    match ed.state.command_line_help()? {
+        CommandLineHelp::Menu { rows, .. } => Some(row_pairs(rows)),
+        CommandLineHelp::Command { .. } => None,
+    }
+}
+
+/// [`command_menu_rows`] as [`rows_text`].
+fn command_menu_text(ed: &Editor) -> String {
+    rows_text(command_menu_rows(ed).expect("the line shows the command menu"))
 }
 
 /// The last status-line message, `""` when none is set.

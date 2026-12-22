@@ -21,7 +21,11 @@ fn declare_plugin_names_the_keyword_of_a_list_it_cannot_read() {
         ),
         (
             r#"(declare-plugin! "user/tp" #:typed-commands '(1))"#,
-            "#:typed-commands: expected a string 1",
+            "#:typed-commands: expected a string or a list of strings 1",
+        ),
+        (
+            r#"(declare-plugin! "user/tp" #:typed-commands '(()))"#,
+            "#:typed-commands: expected a name, then its aliases ()",
         ),
         (
             r#"(declare-plugin! "user/tp" #:commands '("c") #:events '(not-a-real-hook))"#,
@@ -130,6 +134,12 @@ fn declare_plugin_malformed_command_name_errors() {
             "must not contain",
         ),
         ("#:typed-commands", r#""b1""#, "b1", "typed command name"),
+        (
+            "#:typed-commands",
+            r#"("fine" "b1")"#,
+            "b1",
+            "typed command name",
+        ),
         ("#:commands", r#""Probe""#, "Probe", "lowercase"),
     ] {
         let mut host = activation_host(&Dirs::none());
@@ -314,7 +324,10 @@ fn define_typed_command_rejects_name_claimed_by_lazy_plugin() {
         .register_lazy_commands(
             &id,
             &crate::host::DeclaredNames {
-                typed_commands: vec!["my-lazy-cmd".into()],
+                typed_commands: vec![crate::host::TypedNames {
+                    name: "my-lazy-cmd".into(),
+                    aliases: Vec::new(),
+                }],
                 ..Default::default()
             },
         )

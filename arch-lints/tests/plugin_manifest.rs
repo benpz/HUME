@@ -17,7 +17,8 @@
 //! in the manifest, is the exact same set (both directions) as the first
 //! arguments of the matching calls found across that plugin's own `*.scm`
 //! files: a command's, typed command's or script function's name, or the
-//! language of a `register-text-formatter!`. A declaration with `#:entry`
+//! language of a `register-text-formatter!`. The aliases `#:typed-commands` pairs
+//! with a name must be the `#:aliases` of its definition too. A declaration with `#:entry`
 //! additionally owns only the names defined in that entry file or the files
 //! it `include`s, directly or transitively: a stub claimed by one entry and
 //! defined by another would activate the wrong file, and so would a module
@@ -65,15 +66,16 @@ const KINDS: [ClauseKind; 4] = [COMMANDS, TYPED_COMMANDS, FUNCTIONS, TEXT_FORMAT
 /// One set of names per entry of `KINDS`, in its order.
 type NamesByKind = Vec<std::collections::BTreeSet<String>>;
 
-/// The string literals inside `manifest.scm`'s `clause '(...)` list, scoped
-/// to that one clause so `#:languages`/the plugin name's own quoted strings
+/// The items of `manifest.scm`'s `clause '(...)` list, each the strings it
+/// holds: a plain string alone, or a typed command's name then its aliases.
+/// The search is scoped to that one clause so `#:languages`/the plugin name's own quoted strings
 /// elsewhere in the file are never mistaken for its names. No clause of
 /// `KINDS` contains another as a substring (`"#:typed-commands"` does not
 /// contain `"#:commands"`), so searching for each literal independently can't
 /// cross-match another's clause. Empty (not a violation by itself) if the
 /// manifest declares no such clause at all. `src` must be comment-free (see
 /// `code_only`): a `;`-comment may mention a clause in prose.
-fn manifest_clause_names(src: &str, clause: &str) -> Vec<String> {
+fn manifest_clause_items(src: &str, clause: &str) -> Vec<Vec<String>> {
     let Some(after) = src.find(clause) else {
         return Vec::new();
     };
@@ -84,7 +86,86 @@ fn manifest_clause_names(src: &str, clause: &str) -> Vec<String> {
     let Some(form) = balanced_form(after, open) else {
         return Vec::new();
     };
-    quoted_strings(form)
+    let mut items = Vec::new();
+    let mut rest = &form[1..];
+    while let Some(at) = rest.find(['"', '(']) {
+        rest = &rest[at..];
+        let item = if rest.starts_with('(') {
+            balanced_form(rest, 0)
+        } else {
+            rest[1..].find('"').map(|close| &rest[..close + 2])
+        };
+        let Some(item) = item else {
+            break;
+        };
+        items.push(quoted_strings(item));
+        rest = &rest[item.len()..];
+    }
+    items
+}
+
+/// The names `manifest.scm`'s `clause` lists, a typed command's aliases left
+/// out: see [`manifest_clause_items`].
+fn manifest_clause_names(src: &str, clause: &str) -> Vec<String> {
+    manifest_clause_items(src, clause)
+        .into_iter()
+        .filter_map(|item| item.into_iter().next())
+        .collect()
+}
+
+/// Typed command names, each with its aliases.
+type AliasesByName = std::collections::BTreeMap<String, std::collections::BTreeSet<String>>;
+
+/// The aliases `#:typed-commands` pairs with each name, over the manifest's
+/// `declare-plugin!` `forms`.
+fn declared_aliases(forms: &[String]) -> AliasesByName {
+    forms
+        .iter()
+        .flat_map(|form| manifest_clause_items(form, TYPED_COMMANDS.clause))
+        .filter_map(|item| {
+            let mut names = item.into_iter();
+            Some((names.next()?, names.collect()))
+        })
+        .collect()
+}
+
+/// The `#:aliases` of each `define-typed-command!` in the comment-free
+/// `sources`. A definition ends where the next form at the start of a line
+/// begins.
+fn defined_aliases(sources: &[String]) -> AliasesByName {
+    sources
+        .iter()
+        .flat_map(|src| definitions(src, TYPED_COMMANDS.definer))
+        .filter_map(|from| {
+            let form = from.find("\n(").map_or(from, |end| &from[..end]);
+            let name = quoted_strings(form).into_iter().next()?;
+            let aliases = form
+                .find("#:aliases")
+                .and_then(|at| {
+                    let list = &form[at..];
+                    balanced_form(list, list.find('(')?)
+                })
+                .map(quoted_strings)
+                .unwrap_or_default();
+            Some((name, aliases.into_iter().collect()))
+        })
+        .collect()
+}
+
+/// The typed commands both sides name with different aliases. A name only one
+/// side has is [`clause_drift`]'s to report.
+fn alias_drift(declared: &AliasesByName, defined: &AliasesByName) -> Vec<Drift> {
+    declared
+        .iter()
+        .filter_map(|(name, listed)| {
+            let defined = defined.get(name)?;
+            (listed != defined).then(|| Drift::Aliases {
+                name: name.clone(),
+                listed: listed.clone(),
+                defined: defined.clone(),
+            })
+        })
+        .collect()
 }
 
 /// The balanced parenthesised form of `src` that opens at byte `open`, `None`
@@ -144,19 +225,33 @@ fn scm_files(dir: &std::path::Path) -> Vec<String> {
     files
 }
 
-/// Every name in a `(definer "name" ...)` call of comment-free `src`. The
+/// The rest of comment-free `src` from each `(definer ...)` call on. The
 /// match is anchored on the opening paren (`(define-typed-command!`, not the
 /// bare word) so a call that mentions the definer only as a quoted string
 /// argument is never mistaken for a defining call.
-fn defined_names(src: &str, definer: &str) -> Vec<String> {
-    let needle = format!("({definer}");
-    src.match_indices(&needle)
-        .filter_map(|(idx, _)| {
-            quoted_strings(&src[idx + needle.len()..])
-                .into_iter()
-                .next()
-        })
+fn definitions<'a>(src: &'a str, definer: &str) -> Vec<&'a str> {
+    src.match_indices(&format!("({definer}"))
+        .map(|(at, _)| &src[at..])
         .collect()
+}
+
+/// Every name in a `(definer "name" ...)` call of comment-free `src`.
+fn defined_names(src: &str, definer: &str) -> Vec<String> {
+    definitions(src, definer)
+        .into_iter()
+        .filter_map(|from| quoted_strings(from).into_iter().next())
+        .collect()
+}
+
+/// Every drift between a manifest's `declare-plugin!` `forms` and the
+/// comment-free `sources` of its plugin.
+fn plugin_drift(forms: &[String], sources: &[String]) -> Vec<Drift> {
+    let mut drift = clause_drift(&declared_by_kind(forms), &defined_by_kind(sources));
+    drift.extend(alias_drift(
+        &declared_aliases(forms),
+        &defined_aliases(sources),
+    ));
+    drift
 }
 
 /// What each kind's clause lists, unioned over `forms`, the manifest's
@@ -205,6 +300,13 @@ enum Drift {
         name: String,
         kind: &'static ClauseKind,
     },
+    /// A typed command `manifest.scm` pairs with the aliases `listed`,
+    /// defined with the aliases `defined`.
+    Aliases {
+        name: String,
+        listed: std::collections::BTreeSet<String>,
+        defined: std::collections::BTreeSet<String>,
+    },
 }
 
 impl std::fmt::Display for Drift {
@@ -229,6 +331,15 @@ impl std::fmt::Display for Drift {
                 f,
                 "\"{name}\" is defined via {} but missing from manifest.scm's {}",
                 kind.definer, kind.clause
+            ),
+            Drift::Aliases {
+                name,
+                listed,
+                defined,
+            } => write!(
+                f,
+                "\"{name}\" has the aliases {listed:?} in manifest.scm but {defined:?} in its \
+                 definition"
             ),
         }
     }
@@ -391,7 +502,6 @@ fn plugin_manifest_clauses_match_what_the_plugin_defines() {
         let files = scm_files(&dir);
 
         let sources: Vec<String> = files.iter().map(|file| read_scm(&dir, file)).collect();
-        let declared = declared_by_kind(&forms);
         let defined = defined_by_kind(&sources);
 
         let closures: Vec<(String, Vec<String>)> = forms
@@ -435,7 +545,7 @@ fn plugin_manifest_clauses_match_what_the_plugin_defines() {
         }
 
         violations.extend(
-            clause_drift(&declared, &defined)
+            plugin_drift(&forms, &sources)
                 .iter()
                 .map(|drift| format!("  {plugin_name}: {drift}")),
         );
@@ -493,10 +603,52 @@ fn other_entries_defining_finds_a_name_shared_through_another_closure() {
 
 /// The drift between a manifest and the one source file of its plugin.
 fn drift_of(manifest: &str, source: &str) -> Vec<Drift> {
-    clause_drift(
-        &declared_by_kind(&declare_forms(manifest)),
-        &defined_by_kind(&[source.to_string()]),
-    )
+    plugin_drift(&declare_forms(manifest), &[source.to_string()])
+}
+
+/// The [`Drift::Aliases`] of `name`.
+fn aliases_drift(name: &str, listed: &[&str], defined: &[&str]) -> Drift {
+    let set = |names: &[&str]| names.iter().map(|n| n.to_string()).collect();
+    Drift::Aliases {
+        name: name.to_string(),
+        listed: set(listed),
+        defined: set(defined),
+    }
+}
+
+#[test]
+fn an_alias_on_one_side_only_is_drift() {
+    let plain = "(declare-plugin! \"p\" #:typed-commands '(\"run\" \"walk\"))";
+    let paired = "(declare-plugin! \"p\" #:typed-commands '((\"run\" \"r\") \"walk\"))";
+    let without = "(define-typed-command! \"run\" \"Run.\" (lambda () 1))\n\
+                   (define-typed-command! \"walk\" \"Walk.\" (lambda () 1))";
+    let with = "(define-typed-command! \"run\" \"Run.\" (lambda () 1)\n  #:aliases '(\"r\"))\n\
+                (define-typed-command! \"walk\" \"Walk.\" (lambda () 1))";
+
+    assert_eq!(
+        drift_of(plain, with),
+        vec![aliases_drift("run", &[], &["r"])]
+    );
+    assert_eq!(
+        drift_of(paired, without),
+        vec![aliases_drift("run", &["r"], &[])]
+    );
+    assert_eq!(drift_of(paired, with), vec![]);
+}
+
+#[test]
+fn an_alias_paired_with_another_command_is_drift_on_both() {
+    assert_eq!(
+        drift_of(
+            "(declare-plugin! \"p\" #:typed-commands '((\"run\" \"r\") \"walk\"))",
+            "(define-typed-command! \"run\" \"Run.\" (lambda () 1))\n\
+             (define-typed-command! \"walk\" \"Walk.\" (lambda () 1) #:aliases '(\"r\"))",
+        ),
+        vec![
+            aliases_drift("run", &["r"], &[]),
+            aliases_drift("walk", &[], &["r"]),
+        ]
+    );
 }
 
 #[test]

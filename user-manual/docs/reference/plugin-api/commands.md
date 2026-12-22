@@ -8,7 +8,7 @@ Every call here follows the Plugin API's [Conventions](../plugin-api.md#conventi
 |------|--------|
 | `define-command!` | `(define-command! name doc proc [#:repeatable bool] [#:inline-output bool])`{.sig} Register `name` as an editor command that runs `proc`. `#:repeatable #t` lets `.` repeat it, and `#:inline-output #t` lets it write to the terminal. See [Command definitions](#command-definitions) |
 | `define-function!` | `(define-function! name doc proc [#:inline-output bool])`{.sig} Register `name` as a script function, which `call!` runs with the arguments it is given. `#:inline-output` works as `define-command!`'s. See [Command definitions](#command-definitions) |
-| `define-typed-command!` | `(define-typed-command! name doc proc [#:inline-output bool] [#:complete source] [#:usage text])`{.sig} Register `name` as a typed command, reachable as `:name`, that runs `proc`. `#:complete` names a completion source for its argument, and `#:usage` says how its argument is written. See [Command definitions](#command-definitions) |
+| `define-typed-command!` | `(define-typed-command! name doc proc [#:aliases names] [#:inline-output bool] [#:complete source] [#:usage text])`{.sig} Register `name` as a typed command, reachable as `:name`, that runs `proc`. `#:aliases` lists its other names, `#:complete` names a completion source for its argument, and `#:usage` says how its argument is written. See [Command definitions](#command-definitions) |
 | `call!` | `(call! name arg ... [#:count n] [#:extend bool])`{.sig} Run an editor command (built-in or Scheme-defined) or a script function, activating its plugin on demand, and return its result. See [Calling a command](#calling-a-command) |
 | `run-command-as-key!` | `(run-command-as-key! pane name)`{.sig} Run editor command `name` on `pane` as pressing a key bound to it would, once your code has returned. See [Running a command as a key](#running-a-command-as-a-key). `pane` must be the focused pane |
 | `on-next-char!` | `(on-next-char! callback)`{.sig} Call `callback` with the next key typed as a character, or with `#f` when that key isn't one |
@@ -32,10 +32,11 @@ The keywords:
 
 - `#:repeatable #t` (`define-command!` only): `.` repeats the command. It can't be combined with `#:inline-output`. See [Dot-repeat](../../writing-plugins/commands.md#dot-repeat).
 - `#:inline-output #t`: the command writes to the terminal. The first time it prints, the editor's screen gives way to its output, and HUME waits for a key press before returning to the editor. `run-inline-output!` works only inside such a command.
+- `#:aliases names` (`define-typed-command!` only): a list of other names that run the command from the `:` prompt.
 - `#:complete source`: the name of the completion source for the command's argument: a `'minibuf` source from `register-completion-source!`, or a built-in one such as `"path"`.
 - `#:usage text`: how the argument is written, shown after the command's name on the `:` prompt.
 
-`#:complete` and `#:usage` raise for a `proc` that takes no `arg`. An editor command or script function name must be lowercase. `define-command!` and `define-typed-command!` raise for a name already taken.
+`#:complete` and `#:usage` raise for a `proc` that takes no `arg`. An editor command or script function name must be lowercase. `define-command!` and `define-typed-command!` raise for a name already taken, an alias included, and `define-typed-command!` for a name it lists twice.
 
 ### Calling a command
 

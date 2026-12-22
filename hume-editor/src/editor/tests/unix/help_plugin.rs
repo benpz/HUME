@@ -308,6 +308,15 @@ fn h_is_short_for_help() {
 }
 
 #[test]
+fn help_and_its_alias_are_one_row_of_the_command_menu() {
+    let mut h = help_editor("-[a]>bc\n", 200, 61, true);
+
+    keys(&mut h.ed, ":h");
+
+    insta::assert_snapshot!(command_menu_text(&h.ed), @"help (h) | (core:help, not loaded)");
+}
+
+#[test]
 fn a_name_twice_in_one_row_is_one_place() {
     let mut h = help_editor("-[a]>bc\n", 200, 61, true);
 

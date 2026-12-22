@@ -43,7 +43,7 @@ pub(crate) use commands::check_name_free;
 pub use commands::{
     CallTarget, CommandDispatch, CommandHolder, CommandHost, CommandKind, CommandReads,
     CommandWrites, DeclaredNames, DispatchGroup, KeyCommand, KeyCommandReads, NativeCall,
-    check_lazy_claim,
+    TypedNames, check_lazy_claim,
 };
 pub use completion::{
     CompletionHost, CompletionReads, CompletionSourceTarget, CompletionWrites, EmittedWord,

@@ -46,6 +46,19 @@ The doc is one line: the `:` prompt shows it beside the command's name as you ty
 
 `:greet` prints `Hello, world`, `:greet Ada` prints `Hello, Ada` and `:greet! Ada` prints `HELLO, ADA`. The prompt shows its usage as `:greet[!] [<name>]`: `[!]` because the lambda takes `force`, then the `#:usage` text. With `(lambda (pane arg) ...)` it would read `:greet [<name>]`. `#:usage` on a lambda without `arg` raises, and so does `#:complete`, which names a [completion source](completion.md#completion-sources) for the argument.
 
+### Aliases
+
+`#:aliases` gives a typed command other names, usually shorter ones, as `:w` is for `:write`:
+
+```scheme
+(define-typed-command! "word-count"
+  "Show how many words the buffer has."
+  (lambda (pane) ...)
+  #:aliases '("wc"))
+```
+
+`:wc` now runs `:word-count`. The `:` prompt shows both names in one row. A plugin that loads lazily also lists the alias in its [manifest](packaging.md#aliases-in-the-manifest), so that it works before the plugin has loaded.
+
 ### Names
 
 Command names follow these rules:
@@ -54,6 +67,7 @@ Command names follow these rules:
 - Names ignore case: `:Hello`, `:HELLO` and `:hello` run the same command. `define-command!`, `define-typed-command!` and `declare-plugin!` raise for a name already taken, and two names that differ only in case collide.
 - An editor command name must be lowercase: `define-command!` and `#:commands` raise for any other. A typed command name may use any case, and `:` Tab completion fills in the spelling it was defined with.
 - A typed command name starts with a letter, `-` or `_` and continues with letters, digits, `-` or `_`. `b` followed only by digits is taken, since `:b2` switches to buffer 2. `define-typed-command!` and `#:typed-commands` raise for any other name.
+- An alias follows the same rules as a typed command name, and is taken once defined.
 
 ### Terminal output
 

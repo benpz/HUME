@@ -10,7 +10,7 @@ use crate::Rooted;
 use crate::ScriptValue;
 use crate::attribution::{EntryId, Owner};
 use crate::command_procs::{CallableProc, TypedProc};
-use crate::host::{CallTarget, CommandHolder, CommandReads, FocusedHandle, NativeCall};
+use crate::host::{CallTarget, CommandHolder, CommandReads, FocusedHandle, NativeCall, TypedNames};
 use crate::procedures::plugins::{self, Failures};
 use crate::run_state::RunState;
 use crate::types::{
@@ -170,6 +170,8 @@ pub(crate) fn define_function(
 
 /// The keyword options of `define-typed-command!`.
 pub(crate) struct TypedOptions {
+    /// The command's other names.
+    pub(crate) aliases: Vec<String>,
     pub(crate) inline_output: bool,
     /// The completion source of the command's argument.
     pub(crate) completer: Option<String>,
@@ -179,9 +181,10 @@ pub(crate) struct TypedOptions {
 
 /// Registers `proc` as the typed command `name`, invocable from the `:`
 /// command line: [`define_command`]'s counterpart. It takes no `repeatable`:
-/// dot-repeat is meaningless for a `:` command. The editor refuses a name
-/// the `:` line can't read back whole ([`crate::command_name::check_typed`])
-/// rather than one that is not lowercase, and a usage on a procedure that
+/// dot-repeat is meaningless for a `:` command. The editor refuses a name or
+/// alias the `:` line can't read back whole
+/// ([`crate::command_name::check_typed`]) rather than one that is not
+/// lowercase, one listed twice, and a usage on a procedure that
 /// takes no argument.
 pub(crate) fn define_typed_command(
     run: &mut RunState<'_>,
@@ -190,6 +193,7 @@ pub(crate) fn define_typed_command(
     proc: Rooted,
     params: LeadingParams,
     TypedOptions {
+        aliases,
         inline_output,
         completer,
         usage,
@@ -200,7 +204,7 @@ pub(crate) fn define_typed_command(
         .write()?
         .commands()
         .register_typed_command(ScriptTypedCmdDef {
-            name,
+            names: TypedNames { name, aliases },
             doc,
             body: ScriptTypedCmdBody {
                 params,

@@ -32,6 +32,18 @@ Two notes on `#:events`:
 
 Keep `manifest.scm` to the `declare-plugin!` calls.
 
+### Aliases in the manifest
+
+In `#:typed-commands`, write a command that has [aliases](commands.md#aliases) as a list: its name, then its aliases. Commands without aliases stay plain strings:
+
+```scheme
+; manifest.scm
+(declare-plugin! "username/repo-name"
+  #:typed-commands '(("word-count" "wc") "word-frequency"))
+```
+
+List the aliases the command's `#:aliases` gives it. One the plugin doesn't define stops working once the plugin has loaded.
+
 ### Limiting a plugin to some languages
 
 `#:languages` also decides where the plugin works once loaded:

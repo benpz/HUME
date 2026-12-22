@@ -122,7 +122,6 @@ fn a_lazy_typed_commands_completer_works_under_a_differently_cased_name() {
 /// shows the doc and usage the plugin defines.
 #[test]
 fn typing_past_a_lazy_typed_commands_name_loads_its_plugin_for_its_help() {
-    use crate::editor::completion::CommandLineHelp;
     let (mut ed, _dir) = setup_lazy_editor(
         r#"(declare-plugin! "user/tp" #:typed-commands '("barx"))"#,
         r#"(define-typed-command! "barx" "Do the bar thing." (lambda (pane arg) #t) #:usage "<x>")"#,
@@ -157,24 +156,14 @@ fn typing_past_a_lazy_typed_commands_name_loads_its_plugin_for_its_help() {
 /// plugin alone: which file defines it is no concern of the `:` line.
 #[test]
 fn a_lazy_typed_commands_row_names_its_plugin_without_its_entry_file() {
-    use crate::editor::completion::CommandLineHelp;
     let runtime_dir = repo_runtime_dir();
     let (mut ed, _dirs) = setup_editor_with_init_scripting(
         r#"(load-plugin! "core:stdlib")
            (load-plugin! "core:lsp-install")"#,
         Some(&runtime_dir),
     );
-    ed.handle_key(key(':'));
-    for ch in "lsp-insta".chars() {
-        ed.handle_key(key(ch));
-    }
-    match ed.state.command_line_help() {
-        Some(CommandLineHelp::Menu { rows, .. }) => insta::assert_snapshot!(
-            rows_text(row_pairs(rows)),
-            @"lsp-install | (core:lsp-install, not loaded)"
-        ),
-        _ => panic!("`:lsp-insta` must show the command menu"),
-    }
+    keys(&mut ed, ":lsp-insta");
+    insta::assert_snapshot!(command_menu_text(&ed), @"lsp-install | (core:lsp-install, not loaded)");
 }
 
 /// A lazy typed command's doc is not known until its plugin loads, so its
@@ -207,6 +196,138 @@ fn a_lazy_typed_commands_row_names_its_plugin() {
         ),
         "completing a name must not load its plugin"
     );
+}
+
+/// The alias a lazy plugin declares loads it and runs the command, with the
+/// argument and `!` it was typed with.
+#[test]
+fn a_lazy_typed_commands_alias_loads_its_plugin_and_runs_it() {
+    let (mut ed, _dir) = setup_lazy_editor(
+        r#"(declare-plugin! "user/tp" #:typed-commands '(("barx" "bx")))"#,
+        r#"(define-typed-command! "barx" "doc" (lambda (pane arg force)
+             (log! 'info (string-append arg (if force "!" "")))) #:aliases '("bx"))"#,
+    );
+
+    type_cmd(&mut ed, ":BX! hi");
+
+    assert_eq!(ed.state.status_msg.text(), Some("hi!"));
+}
+
+/// The menu shows a command and its aliases in one row, before and after its
+/// plugin loads.
+#[test]
+fn a_lazy_typed_commands_row_shows_its_aliases() {
+    let (mut ed, _dir) = setup_lazy_editor(
+        r#"(declare-plugin! "user/tp" #:typed-commands '(("barx" "zx")))"#,
+        r#"(define-typed-command! "barx" "doc" (lambda () #t) #:aliases '("zx"))"#,
+    );
+
+    keys(&mut ed, ":zx");
+    insta::assert_snapshot!(command_menu_text(&ed), @"barx (zx) | (user/tp, not loaded)");
+    ed.feed_key(key_enter());
+
+    keys(&mut ed, ":zx");
+    insta::assert_snapshot!(command_menu_text(&ed), @"barx (zx) | doc");
+}
+
+/// The plugin's definition decides its aliases: one that only the
+/// declaration lists loads the plugin and is unknown, and one only the
+/// definition lists works from then on.
+#[test]
+fn an_alias_the_plugin_does_not_define_is_unknown() {
+    let (mut ed, _dir) = setup_lazy_editor(
+        r#"(declare-plugin! "user/tp" #:typed-commands '(("barx" "bx")))"#,
+        r#"(define-typed-command! "barx" "doc" (lambda () (log! 'info "ran")) #:aliases '("other"))"#,
+    );
+
+    type_cmd(&mut ed, ":bx");
+    assert_eq!(ed.state.status_msg.text(), Some("unknown command: bx"));
+
+    type_cmd(&mut ed, ":other");
+    assert_eq!(ed.state.status_msg.text(), Some("ran"));
+}
+
+/// A plugin may define as a command of its own what it declared as another's
+/// alias.
+#[test]
+fn a_declared_alias_may_be_defined_as_a_command() {
+    let (mut ed, _dir) = setup_lazy_editor(
+        r#"(declare-plugin! "user/tp" #:typed-commands '(("barx" "bx")))"#,
+        r#"(define-typed-command! "bx" "doc" (lambda () (log! 'info "bx ran")))
+           (define-typed-command! "barx" "doc" (lambda () (log! 'info "barx ran")))"#,
+    );
+
+    type_cmd(&mut ed, ":barx");
+    assert_eq!(ed.state.status_msg.text(), Some("barx ran"));
+    type_cmd(&mut ed, ":bx");
+    assert_eq!(ed.state.status_msg.text(), Some("bx ran"));
+}
+
+/// A declared alias the plugin defines as a command of its own is refused
+/// under its own name on the line that loads the plugin.
+#[test]
+fn a_declared_alias_defined_as_a_command_is_refused_by_its_own_name() {
+    let (mut ed, _dir) = setup_lazy_editor(
+        r#"(declare-plugin! "user/tp" #:typed-commands '(("barx" "bx")))"#,
+        r#"(define-typed-command! "bx" "doc" (lambda () #t))"#,
+    );
+
+    type_cmd(&mut ed, ":bx!");
+
+    assert_eq!(ed.state.status_msg.text(), Some("`:bx` takes no `!`"));
+}
+
+/// The space after a declared alias loads the plugin, and an alias the plugin
+/// defines as its only command is a known one.
+#[test]
+fn a_space_after_an_alias_defined_as_the_only_command_reports_nothing() {
+    let (mut ed, _dir) = setup_lazy_editor(
+        r#"(declare-plugin! "user/tp" #:typed-commands '(("barx" "bx")))"#,
+        r#"(define-typed-command! "bx" "doc" (lambda () (log! 'info "bx ran")))"#,
+    );
+
+    press(&mut ed, ":bx ");
+    assert!(matches!(
+        ed.state.config.registry.get_typed("bx").map(|tc| &tc.body),
+        Some(TypedBody::Script(_))
+    ));
+    assert_eq!(ed.state.status_msg.text(), None);
+
+    ed.feed_event(key_enter());
+    assert_eq!(ed.state.status_msg.text(), Some("bx ran"));
+}
+
+/// The space after a declared alias the plugin does not define reports the
+/// alias as unknown.
+#[test]
+fn a_space_after_an_alias_the_plugin_does_not_define_reports_it() {
+    let (mut ed, _dir) = setup_lazy_editor(
+        r#"(declare-plugin! "user/tp" #:typed-commands '(("barx" "bx")))"#,
+        r#"(define-typed-command! "barx" "doc" (lambda () #t))"#,
+    );
+
+    press(&mut ed, ":bx ");
+    assert_eq!(ed.state.status_msg.text(), Some("unknown command: bx"));
+}
+
+/// A plugin whose body fails frees the aliases it declared and those it
+/// defined.
+#[test]
+fn a_plugin_that_fails_to_load_frees_its_aliases() {
+    let (mut ed, _dir) = setup_lazy_editor(
+        r#"(declare-plugin! "user/tp" #:typed-commands '(("barx" "bx") ("bary" "by")))"#,
+        r#"(define-typed-command! "barx" "doc" (lambda () #t) #:aliases '("bx" "bz"))
+           (error "broken")"#,
+    );
+
+    type_cmd(&mut ed, ":bx");
+
+    for name in ["barx", "bx", "bz", "bary", "by"] {
+        assert!(
+            ed.state.config.registry.holder(name).is_none(),
+            "'{name}' must be free"
+        );
+    }
 }
 
 /// `call!` resolves a name among the mappable commands only, so a typed-only

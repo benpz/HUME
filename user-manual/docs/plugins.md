@@ -117,6 +117,8 @@ A directory with neither `manifest.scm` nor `plugin.scm` is an error. A missing 
   (load-plugin! "cvlmtg/grep.hume")
   ; typing :grep the first time loads cvlmtg/grep.hume, then runs grep
   ```
+
+  To use a command's alias before the plugin loads, list it after the name: `'(("grep" "gr"))`.
 - **`#:functions`**: script-function names the plugin provides (defined with `define-function!`). They work like `#:commands` for `call!`, but no key runs them:
 
   ```scheme

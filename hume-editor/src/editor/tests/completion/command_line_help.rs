@@ -2,27 +2,9 @@
 //! the commands a partly typed name could be, then the help of the command
 //! once its name is followed by a space.
 
-use std::borrow::Cow;
-
 use super::*;
-use crate::editor::completion::CommandLineHelp;
 use hume_grid::Rect;
 use pretty_assertions::assert_eq;
-
-/// The live menu's rows, label then doc, or `None` when the line shows no
-/// menu.
-fn menu_rows(ed: &Editor) -> Option<Vec<(String, Option<String>)>> {
-    match ed.state.command_line_help()? {
-        CommandLineHelp::Menu { rows, .. } => Some(row_pairs(rows)),
-        CommandLineHelp::Command { .. } => None,
-    }
-}
-
-/// The live menu's rows as text, one row per line: the label, then the doc
-/// after ` | `.
-fn menu_text(ed: &Editor) -> String {
-    rows_text(menu_rows(ed).expect("the line shows the command menu"))
-}
 
 /// The usage line of the command help the line shows.
 fn usage(ed: &Editor) -> String {
@@ -40,7 +22,7 @@ fn command_help(ed: &Editor) -> Option<(String, String, Vec<String>)> {
         } => Some((
             usage,
             doc,
-            aliases.into_iter().map(Cow::into_owned).collect(),
+            aliases.iter().map(ToString::to_string).collect(),
         )),
         CommandLineHelp::Menu { .. } => None,
     }
@@ -54,7 +36,7 @@ fn command_help(ed: &Editor) -> Option<(String, String, Vec<String>)> {
 fn typing_a_command_name_lists_the_commands_it_could_be() {
     let mut ed = editor_from("-[h]>ello\n");
     command_line(&mut ed, "w");
-    insta::assert_snapshot!(menu_text(&ed), @r"
+    insta::assert_snapshot!(command_menu_text(&ed), @r"
     write (w) | Write changes to disk.
     write-all (wa) | Write all modified buffers to disk.
     write-quit (wq) | Write changes and quit.
@@ -71,7 +53,7 @@ fn typing_a_command_name_lists_the_commands_it_could_be() {
 fn a_name_typed_whole_keeps_its_row() {
     let mut ed = editor_from("-[h]>ello\n");
     command_line(&mut ed, "write");
-    insta::assert_snapshot!(menu_text(&ed), @r"
+    insta::assert_snapshot!(command_menu_text(&ed), @r"
     write (w) | Write changes to disk.
     write-all (wa) | Write all modified buffers to disk.
     write-quit (wq) | Write changes and quit.
@@ -82,14 +64,14 @@ fn a_name_typed_whole_keeps_its_row() {
 fn a_bare_colon_shows_no_menu() {
     let mut ed = editor_from("-[h]>ello\n");
     command_line(&mut ed, "");
-    assert_eq!(menu_rows(&ed), None);
+    assert_eq!(command_menu_rows(&ed), None);
 }
 
 #[test]
 fn a_name_no_command_starts_shows_no_menu() {
     let mut ed = editor_from("-[h]>ello\n");
     command_line(&mut ed, "zzz");
-    assert_eq!(menu_rows(&ed), None);
+    assert_eq!(command_menu_rows(&ed), None);
 }
 
 /// `:42` jumps to a line: it names no command.
@@ -97,7 +79,7 @@ fn a_name_no_command_starts_shows_no_menu() {
 fn a_line_number_shows_no_menu() {
     let mut ed = editor_from("-[h]>ello\n");
     command_line(&mut ed, "42");
-    assert_eq!(menu_rows(&ed), None);
+    assert_eq!(command_menu_rows(&ed), None);
 }
 
 /// The `|` line reads a shell command, not a typed command's name.
@@ -107,7 +89,7 @@ fn the_shell_line_shows_no_menu() {
     ed.handle_key(key('|'));
     ed.handle_key(key('w'));
     assert!(ed.state.minibuf().is_some(), "the `|` line is open");
-    assert_eq!(menu_rows(&ed), None);
+    assert_eq!(command_menu_rows(&ed), None);
 }
 
 /// A key that closes a Tab session leaves the live menu, read from the line
@@ -120,7 +102,7 @@ fn typing_after_tab_shows_the_live_menu_of_the_new_name() {
     assert_eq!(minibuf_input(&ed), "write");
     ed.handle_key(key('-'));
     assert!(ed.state.input.minibuf_completion().is_none());
-    insta::assert_snapshot!(menu_text(&ed), @r"
+    insta::assert_snapshot!(command_menu_text(&ed), @r"
     write-all (wa) | Write all modified buffers to disk.
     write-quit (wq) | Write changes and quit.
     ");
@@ -138,7 +120,7 @@ fn typing_past_a_command_name_shows_its_help() {
     insta::assert_snapshot!(usage, @":write[!] [<path>]");
     assert_eq!(doc, "Write changes to disk.");
     assert_eq!(aliases, ["w"]);
-    assert_eq!(menu_rows(&ed), None);
+    assert_eq!(command_menu_rows(&ed), None);
 }
 
 /// An alias shows the help of the command it names, the `!` and the

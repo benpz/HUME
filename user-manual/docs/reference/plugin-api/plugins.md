@@ -19,7 +19,7 @@ Every call here follows the Plugin API's [Conventions](../plugin-api.md#conventi
 `name` is a plugin's id, such as `"core:lsp"` or `"user/repo"`, or the `./file.scm` path of a local file. Each keyword of `declare-plugin!` but `#:entry` is a trigger, and the first use of any of them loads the plugin:
 
 - `#:commands`: a list of the names of the editor commands the plugin defines.
-- `#:typed-commands`: a list of the names of its typed commands.
+- `#:typed-commands`: a list of the names of its typed commands. One with aliases is a list of its name and its aliases: `'(("word-count" "wc") "word-frequency")`.
 - `#:functions`: a list of the names of its script functions.
 - `#:events`: a list of hook names, as symbols, such as `'(on-buffer-open)`.
 - `#:languages`: a list of language names. Setting a buffer's language to one of them loads the plugin. It also limits the buffers that file's hooks, `'buffer` completion sources, `(buffers)` and `(panes)` reach to those languages. `"*"` limits nothing.
@@ -31,7 +31,7 @@ Every call here follows the Plugin API's [Conventions](../plugin-api.md#conventi
 - a declaration with no trigger at all (no commands, typed commands, functions, events, languages or text formatters);
 - `#:entry` on a local `./file.scm`, or `#:config` (configuration comes only from `load-plugin!`);
 - an entry declared twice, or a declaration after the plugin's `load-plugin!`;
-- a command or function name already taken, or listed twice;
+- a command name, alias or function name already taken, or listed twice;
 - an event about a buffer in `#:events` together with a `#:languages` list that does not include `"*"`;
 - an installed plugin that has no file for the entry;
 - in a `manifest.scm`, a declaration of any plugin but the manifest's own.

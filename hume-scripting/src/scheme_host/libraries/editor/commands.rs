@@ -23,6 +23,8 @@ const COMPLETE: NamedParameter = keyword("complete");
 
 const USAGE: NamedParameter = keyword("usage");
 
+const ALIASES: NamedParameter = keyword("aliases");
+
 const DEFINE_COMMAND: Keyed<3, 2> = Keyed {
     named: &[REPEATABLE, INLINE_OUTPUT],
     function: config!(define_command),
@@ -33,8 +35,8 @@ const DEFINE_FUNCTION: Keyed<3, 1> = Keyed {
     function: config!(define_function),
 };
 
-const DEFINE_TYPED_COMMAND: Keyed<3, 3> = Keyed {
-    named: &[INLINE_OUTPUT, COMPLETE, USAGE],
+const DEFINE_TYPED_COMMAND: Keyed<3, 4> = Keyed {
+    named: &[ALIASES, INLINE_OUTPUT, COMPLETE, USAGE],
     function: config!(define_typed_command),
 };
 
@@ -114,18 +116,18 @@ fn define_function(
     Ok(Value::Unspecified)
 }
 
-/// `(define-typed-command! name doc proc #:inline-output #f #:complete #f
-/// #:usage #f)`: see [`commands::define_typed_command`]. `#:complete` is the
-/// name of the completion source of the command's argument, `#:usage` the
-/// argument's notation.
+/// `(define-typed-command! name doc proc #:aliases '() #:inline-output #f
+/// #:complete #f #:usage #f)`: see [`commands::define_typed_command`].
+/// `#:aliases` lists the command's other names, `#:complete` is the name of
+/// the completion source of its argument, `#:usage` the argument's notation.
 fn define_typed_command(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     Arguments {
         required: [name, doc, proc],
-        named: [inline_output, complete, usage],
+        named: [aliases, inline_output, complete, usage],
         ..
-    }: Arguments<3, 0, 3>,
+    }: Arguments<3, 0, 4>,
 ) -> Result<Value, Error> {
     let name = command_name(heap, name)?;
     let doc = decode::string(heap, doc, "doc")?.into_owned();
@@ -136,10 +138,14 @@ fn define_typed_command(
         "a typed command is given at most 3: pane, arg, force",
     )?;
     let inline_output = decode::boolean(or_false(inline_output), "#:inline-output")?;
+    let aliases = aliases.map_or(Ok(Vec::new()), |aliases| {
+        decode::strings(heap, aliases, "#:aliases")
+    })?;
     let completer = decode::optional_string(heap, or_false(complete), "#:complete")?;
     let usage = decode::optional_string(heap, or_false(usage), "#:usage")?;
     let proc = keep(heap, proc);
     let options = commands::TypedOptions {
+        aliases,
         inline_output,
         completer,
         usage,

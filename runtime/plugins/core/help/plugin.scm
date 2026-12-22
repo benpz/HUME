@@ -130,12 +130,7 @@
 (define-typed-command! "help"
   "Show the manual's entry for a name or a key, or pick one."
   help/run
-  #:complete "help:names" #:usage "[<name or key>]")
-
-(define-typed-command! "h"
-  "Show the manual's entry for a name or a key, or pick one."
-  help/run
-  #:complete "help:names" #:usage "[<name or key>]")
+  #:aliases '("h") #:complete "help:names" #:usage "[<name or key>]")
 
 (register-completion-source! "help:names"
   (lambda (id input cursor) (completion-emit! id (help/names)))

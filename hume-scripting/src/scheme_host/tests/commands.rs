@@ -52,7 +52,7 @@ fn typed_shapes(store: &CommandStoreHost) -> Vec<(&str, usize)> {
     store
         .registered_typed
         .iter()
-        .map(|def| (def.name.as_str(), def.body.params.count()))
+        .map(|def| (def.names.name.as_str(), def.body.params.count()))
         .collect()
 }
 
@@ -242,7 +242,7 @@ fn a_typed_command_takes_inline_output_and_the_name_of_its_completer() {
         .iter()
         .map(|def| {
             (
-                def.name.as_str(),
+                def.names.name.as_str(),
                 def.doc.as_str(),
                 def.body.inline_output,
                 def.body.completer.as_deref(),
@@ -274,7 +274,7 @@ fn a_typed_command_takes_the_usage_of_its_argument() {
     let defined: Vec<(&str, Option<&str>)> = store
         .registered_typed
         .iter()
-        .map(|def| (def.name.as_str(), def.body.usage.as_deref()))
+        .map(|def| (def.names.name.as_str(), def.body.usage.as_deref()))
         .collect();
     assert_eq!(
         defined,
@@ -284,6 +284,29 @@ fn a_typed_command_takes_the_usage_of_its_argument() {
             ("no-usage", None)
         ]
     );
+}
+
+#[test]
+fn a_typed_command_takes_its_aliases() {
+    let mut host = editor_host();
+    let mut store = CommandStoreHost::default();
+    define(
+        &mut host,
+        &mut store,
+        r#"(define-typed-command! "plain" "d" (lambda () 1))
+           (define-typed-command! "greet" "d" (lambda () 1) #:aliases '("g" "gr"))"#,
+    );
+    let defined: Vec<(&str, Vec<&str>)> = store
+        .registered_typed
+        .iter()
+        .map(|def| {
+            (
+                def.names.name.as_str(),
+                def.names.aliases.iter().map(String::as_str).collect(),
+            )
+        })
+        .collect();
+    assert_eq!(defined, [("plain", vec![]), ("greet", vec!["g", "gr"])]);
 }
 
 #[test]
@@ -305,6 +328,14 @@ fn a_keyword_value_of_the_wrong_kind_is_refused() {
             r#"(define-typed-command! "t" "d" (lambda () 1) #:complete 1)"#
         ),
         "#:complete: expected a string 1"
+    );
+    assert_eq!(
+        refused(
+            &mut host,
+            &mut store,
+            r#"(define-typed-command! "t" "d" (lambda () 1) #:aliases "a")"#
+        ),
+        "#:aliases: expected a proper list \"a\""
     );
 }
 

@@ -347,7 +347,7 @@ impl EditorState {
     /// ([`super::simple::command_candidates`]); past the name of a command,
     /// that command's help. Read from the live line on every frame, so it
     /// never outlives the text it describes.
-    pub(in crate::editor) fn command_line_help(&self) -> Option<CommandLineHelp> {
+    pub(in crate::editor) fn command_line_help(&self) -> Option<CommandLineHelp<'_>> {
         let part = self.open_command_line_part()?;
         match part {
             CommandLinePart::Name(_) => {
@@ -370,7 +370,7 @@ impl EditorState {
                         |takes| takes.usage_line(&tc.name),
                     ),
                     doc: tc.shown_doc().into_owned(),
-                    aliases: tc.aliases.clone(),
+                    aliases: &tc.aliases,
                 })
             }
         }
@@ -710,7 +710,7 @@ fn invoke_minibuf_source(
 }
 
 /// What the `:` line shows as it is typed, before any Tab.
-pub(in crate::editor) enum CommandLineHelp {
+pub(in crate::editor) enum CommandLineHelp<'a> {
     /// The commands the name typed so far could be, and the byte offset of
     /// the name, which the menu sits under.
     Menu {
@@ -722,7 +722,7 @@ pub(in crate::editor) enum CommandLineHelp {
     Command {
         usage: String,
         doc: String,
-        aliases: Vec<Cow<'static, str>>,
+        aliases: &'a [Cow<'static, str>],
     },
 }
 

@@ -8,8 +8,8 @@ use crate::editor::registry::{
 use super::EditorHostImpl;
 use hume_scripting::CommandProc;
 use hume_scripting::host::{
-    CallTarget, CommandDispatch, CommandHolder, CommandKind, CommandReads, CommandWrites,
-    DeclaredNames, DispatchGroup, KeyCommand, KeyCommandReads, check_lazy_claim,
+    CallTarget, CommandDispatch, CommandHolder, CommandReads, CommandWrites, DeclaredNames,
+    DispatchGroup, KeyCommand, KeyCommandReads, check_lazy_claim,
 };
 
 impl<'a> CommandReads for EditorHostImpl<'a> {
@@ -65,8 +65,7 @@ impl<'a> CommandWrites for EditorHostImpl<'a> {
         &mut self,
         def: hume_scripting::ScriptTypedCmdDef,
     ) -> Result<(), String> {
-        CommandProc::Typed(def.body.proc.clone())
-            .check_define(&def.name, self.state.config.registry.holder(&def.name))?;
+        def.check_define(|name| self.state.config.registry.holder(name))?;
         if def
             .body
             .usage
@@ -75,7 +74,7 @@ impl<'a> CommandWrites for EditorHostImpl<'a> {
         {
             return Err(format!(
                 "`#:usage` of '{}' is blank: give the argument's notation, or #f",
-                def.name
+                def.names.name
             ));
         }
         let arg_keyword = [
@@ -89,16 +88,16 @@ impl<'a> CommandWrites for EditorHostImpl<'a> {
         {
             return Err(format!(
                 "`{keyword}` is for an argument, but the procedure of '{}' takes none",
-                def.name
+                def.names.name
             ));
         }
         self.state
             .config
             .registry
             .register_typed(TypedCommand {
-                name: def.name.into(),
+                name: def.names.name.into(),
                 doc: def.doc.into(),
-                aliases: Vec::new(),
+                aliases: def.names.aliases.into_iter().map(Into::into).collect(),
                 body: TypedBody::Script(def.body),
             })
             .map_err(|reason| reason.to_string())
@@ -140,25 +139,27 @@ impl<'a> CommandWrites for EditorHostImpl<'a> {
             kind.check_name(name)?;
             check_lazy_claim(name, registry.holder(name), kind)?;
         }
-        for (name, kind) in names.iter() {
-            match kind {
-                CommandKind::Mappable => registry.register(MappableCommand::Lazy {
-                    name: name.into(),
-                    plugin: plugin.clone(),
-                })?,
-                CommandKind::Typed => registry.register_typed(TypedCommand {
-                    name: name.to_owned().into(),
-                    // No doc for a not-yet-loaded stub, mirroring
-                    // `MappableCommand::Lazy`, which carries no doc field at all.
-                    doc: std::borrow::Cow::Borrowed(""),
-                    aliases: Vec::new(),
-                    body: TypedBody::Lazy(plugin.clone()),
-                })?,
-                CommandKind::Function => registry.register_function(ScriptFunction::Lazy {
-                    name: name.into(),
-                    plugin: plugin.clone(),
-                })?,
-            }
+        for name in &names.commands {
+            registry.register(MappableCommand::Lazy {
+                name: name.clone().into(),
+                plugin: plugin.clone(),
+            })?;
+        }
+        for typed in &names.typed_commands {
+            registry.register_typed(TypedCommand {
+                name: typed.name.clone().into(),
+                // No doc for a not-yet-loaded stub, mirroring
+                // `MappableCommand::Lazy`, which carries no doc field at all.
+                doc: std::borrow::Cow::Borrowed(""),
+                aliases: typed.aliases.iter().cloned().map(Into::into).collect(),
+                body: TypedBody::Lazy(plugin.clone()),
+            })?;
+        }
+        for name in &names.functions {
+            registry.register_function(ScriptFunction::Lazy {
+                name: name.clone().into(),
+                plugin: plugin.clone(),
+            })?;
         }
         Ok(())
     }

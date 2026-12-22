@@ -236,10 +236,10 @@ fn run_command_line(ed: &mut Editor, input: &str) -> Result<(), CommandError> {
     let Some(tc) = ed.state.config.registry.get_typed(cmd) else {
         return Err(ed.unknown_command(cmd, unknown_command_text(cmd)));
     };
-    let name = tc.name.clone();
 
-    let body = match &tc.body {
+    let (name, body) = match &tc.body {
         TypedBody::Native { native, jump } => {
+            let name = tc.name.clone();
             let (native, jump) = (*native, *jump);
             let input = native
                 .takes()
@@ -251,11 +251,13 @@ fn run_command_line(ed: &mut Editor, input: &str) -> Result<(), CommandError> {
                 None => run(ed),
             };
         }
-        TypedBody::Script(body) => body.clone(),
-        // Activated before the refusal, which reads the lambda's arity.
+        TypedBody::Script(body) => (tc.name.clone(), body.clone()),
+        // Activated before the refusal, which reads the lambda's arity, and
+        // looked up again as typed: the plugin may define other aliases than
+        // it declared.
         TypedBody::Lazy(plugin) => {
             let plugin = plugin.clone();
-            ed.resolve_lazy_typed(&plugin, &name)?
+            ed.resolve_lazy_typed(&plugin, cmd)?
         }
     };
     let input = Takes::of_script(&body).accept(&name, arg, force, |a| expand_command_arg(ed, a))?;
