@@ -61,7 +61,8 @@ What it returns:
 - a command that takes a character or a pattern asks for it;
 - a command that runs only from a key, such as `pipe`, runs;
 - it extends the selection in Extend mode, and `.` repeats it;
-- it runs with no count or register.
+- it runs with no count or register;
+- what it sets ranks as set by hand, even when a hook calls `run-command-as-key!`. See [Which value wins](../../configuration.md#which-value-wins).
 
 It raises for a name that is no editor command. When `pane` has closed or lost focus by the time your code returns, the command does not run and an error says why.
 
