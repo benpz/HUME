@@ -128,3 +128,7 @@ harness = false
 [[bench]]
 name = "command_palette"
 harness = false
+
+[[bench]]
+name = "language_scripts"
+harness = false
