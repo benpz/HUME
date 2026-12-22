@@ -33,14 +33,14 @@ const SET_CONCEALS: Keyed<3, 1> = Keyed {
     function: set_conceals,
 };
 
-const DIAGNOSTICS_FOR_BUFFER: Keyed<1, 2> = Keyed {
+const BUFFER_DIAGNOSTICS: Keyed<1, 2> = Keyed {
     named: &[keyword("severity"), keyword("range")],
-    function: diagnostics_for_buffer,
+    function: buffer_diagnostics,
 };
 
-const DIAGNOSTIC_COUNTS: Keyed<1, 1> = Keyed {
+const BUFFER_DIAGNOSTIC_COUNTS: Keyed<1, 1> = Keyed {
     named: &[keyword("severity")],
-    function: diagnostic_counts,
+    function: buffer_diagnostic_counts,
 };
 
 pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[
@@ -74,8 +74,8 @@ pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[
         Arity::Exactly(3),
         set_statusline_text,
     ),
-    HostNative::with_parameters("diagnostics-for-buffer", &DIAGNOSTICS_FOR_BUFFER),
-    HostNative::with_parameters("diagnostic-counts", &DIAGNOSTIC_COUNTS),
+    HostNative::with_parameters("buffer-diagnostics", &BUFFER_DIAGNOSTICS),
+    HostNative::with_parameters("buffer-diagnostic-counts", &BUFFER_DIAGNOSTIC_COUNTS),
     HostNative::new("diagnostic-glyph", Arity::Exactly(1), diagnostic_glyph),
 ];
 
@@ -444,10 +444,10 @@ fn severity_floor(heap: &Heap, value: Value) -> Result<Option<DiagSeverity>, Err
     })
 }
 
-/// `(diagnostics-for-buffer buffer #:severity #f #:range #f)`: `#:range` is a
+/// `(buffer-diagnostics buffer #:severity #f #:range #f)`: `#:range` is a
 /// request's range or a hashmap with the keys `start-char` and `end-char`. See
-/// [`decorations::diagnostics_for_buffer`].
-fn diagnostics_for_buffer(
+/// [`decorations::buffer_diagnostics`].
+fn buffer_diagnostics(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     Arguments {
@@ -465,14 +465,13 @@ fn diagnostics_for_buffer(
                 .map(|(start, end)| DiagnosticRange::Chars { start, end }),
         }
     })?;
-    let diagnostics =
-        decorations::diagnostics_for_buffer(ctx, buffer, floor, range).map_err(raise)?;
+    let diagnostics = decorations::buffer_diagnostics(ctx, buffer, floor, range).map_err(raise)?;
     Ok(convert::script_value(heap, diagnostics))
 }
 
-/// `(diagnostic-counts buffer #:severity #f)`: see
-/// [`decorations::diagnostic_counts`].
-fn diagnostic_counts(
+/// `(buffer-diagnostic-counts buffer #:severity #f)`: see
+/// [`decorations::buffer_diagnostic_counts`].
+fn buffer_diagnostic_counts(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     Arguments {
@@ -483,7 +482,7 @@ fn diagnostic_counts(
 ) -> Result<Value, Error> {
     let buffer = decode::buffer(heap, buffer, "buffer")?;
     let floor = severity_floor(heap, or_false(severity))?;
-    let counts = decorations::diagnostic_counts(ctx, buffer, floor).map_err(raise)?;
+    let counts = decorations::buffer_diagnostic_counts(ctx, buffer, floor).map_err(raise)?;
     Ok(convert::script_value(heap, counts))
 }
 

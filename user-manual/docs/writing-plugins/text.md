@@ -55,10 +55,10 @@ With `#:range`, it returns only the characters from `start` up to, not including
 (buffer-lines pane #:range (hash 'start-line start 'end-line end))
 ```
 
-Returns the buffer's lines as a list, line endings stripped: all of them, or with `#:range`, a 0-based, end-exclusive slice. `(buffer-lines pane #:range (hash 'start-line 10 'end-line 40))` returns lines 10 through 39. `(viewport-range pane)` returns a range of the same shape, so this reads only what's on screen:
+Returns the buffer's lines as a list, line endings stripped: all of them, or with `#:range`, a 0-based, end-exclusive slice. `(buffer-lines pane #:range (hash 'start-line 10 'end-line 40))` returns lines 10 through 39. `(pane-viewport-range pane)` returns a range of the same shape, so this reads only what's on screen:
 
 ```scheme
-(buffer-lines pane #:range (viewport-range pane))
+(buffer-lines pane #:range (pane-viewport-range pane))
 ```
 
 - `(buffer-line-count pane)` returns the number of lines `buffer-lines` returns, without fetching them.

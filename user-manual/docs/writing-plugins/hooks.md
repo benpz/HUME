@@ -27,12 +27,12 @@ A `buffer` below is a buffer value and a `pane` a pane value (see [Buffer and pa
 | `on-focus-gained` | `()` | The terminal regains focus |
 | `on-mode-change` | `(old new)`: mode symbols (`'normal`, `'insert`, `'extend`, `'command`, `'search`, `'sift`); compare with `eq?` | The editor mode changes |
 | `on-language-set` | `(buffer lang)`: `lang` is the language name, or `""` when the buffer has none | A buffer's language is detected or changed |
-| `on-diagnostics-changed` | `(buffer)`: pull details with `diagnostics-for-buffer` | A buffer's LSP diagnostics change |
+| `on-diagnostics-changed` | `(buffer)`: pull details with `buffer-diagnostics` | A buffer's LSP diagnostics change |
 | `on-lsp-attach` | `(buffer server)`: `server` is the server value, the same one each time for one running server | A language server is ready for a buffer, once per server on that buffer |
 | `on-inlay-hints-refresh` | `(buffer server)`: `server` is the asking server's value | A language server asks for fresh inlay hints, once per buffer it gives hints to |
 | `on-lsp-detach` | `(buffer server)` | A language server stops serving a buffer that stays open: it was stopped or restarted, or the server list or the buffer's language changed so it doesn't include it |
 | `on-lsp-notification` | `(server method params)`: the sending server, the method name, and `params` as a JSON handle | A language server sends a notification HUME doesn't handle itself |
-| `on-viewport-change` | `(pane range headers)`: `range` is the value `viewport-range` returns; `headers` lists the lines the pane's scope headers show | The lines a pane shows change, the lines its scope headers show included |
+| `on-viewport-change` | `(pane range headers)`: `range` is the value `pane-viewport-range` returns; `headers` lists the lines the pane's scope headers show | The lines a pane shows change, the lines its scope headers show included |
 | `on-trigger-char` | `(pane char source)`: `char` is a Scheme char, like `#\.`, and `source` the name it was registered under | A character registered with [`set-hook-triggers!`](../reference/plugin-api/completion.md) is typed |
 | `on-completion-accept` | `(pane item)` | A completion entry is accepted |
 | `on-paste` | `(pane pasted previous)`: return the text to paste instead, or `#f`; see [Rewriting a paste](#rewriting-a-paste) | Text is about to be pasted into a buffer, by `p`, `P`, `[`, `]`, the terminal or `paste-text!` |
@@ -50,7 +50,7 @@ A handler can pull details when it fires. This one logs how many errors a buffer
 ```scheme
 (register-hook! 'on-diagnostics-changed
   (lambda (buffer)
-    (let ((errs (diagnostics-for-buffer buffer #:severity 'error)))
+    (let ((errs (buffer-diagnostics buffer #:severity 'error)))
       (log! 'info "errors:" (length errs)))))
 ```
 

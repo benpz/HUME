@@ -188,11 +188,11 @@ impl BufferReads for NullHost {
     fn buffer_undo_tree(&self, _id: BufferId) -> Option<Vec<crate::host::UndoNode>> {
         None
     }
-    fn viewport_range(
+    fn pane_viewport_range(
         &mut self,
         _pane: ShownHandle,
     ) -> Result<hume_rope::offset::ExclusiveRange<hume_rope::line::ContentLine>, String> {
-        Err("NullHost: viewport_range not available".into())
+        Err("NullHost: pane_viewport_range not available".into())
     }
     fn buffer_viewport_ranges(&mut self, _id: BufferId) -> crate::host::ViewportLines {
         crate::host::ViewportLines::default()
@@ -388,11 +388,11 @@ impl CursorHost for NullHost {
     fn symbol_under_cursor(&self, _pane: ShownHandle) -> Result<Option<String>, String> {
         Err("NullHost: symbol_under_cursor not available".into())
     }
-    fn selections_linewise(&self, _pane: ShownHandle) -> Result<bool, String> {
-        Err("NullHost: selections_linewise not available".into())
+    fn pane_selections_linewise(&self, _pane: ShownHandle) -> Result<bool, String> {
+        Err("NullHost: pane_selections_linewise not available".into())
     }
-    fn selections_charwise(&self, _pane: ShownHandle) -> Result<bool, String> {
-        Err("NullHost: selections_charwise not available".into())
+    fn pane_selections_charwise(&self, _pane: ShownHandle) -> Result<bool, String> {
+        Err("NullHost: pane_selections_charwise not available".into())
     }
 }
 

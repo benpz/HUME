@@ -255,7 +255,7 @@ fn hiding_the_tab_bar_resizes_a_hidden_tab_s_pane_before_the_next_frame() {
 }
 
 /// A hidden tab's pane whose cursor moved while hidden, as a plugin's
-/// `set-selections!` can move it, answers `(viewport-range)` with the lines
+/// `set-selections!` can move it, answers `(pane-viewport-range)` with the lines
 /// it shows once its tab is focused again. Two tabs leave 23 of 25 rows to
 /// the pane, so line 80, held scroll-margin (3) rows above the bottom, puts
 /// the top at 61.

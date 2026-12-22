@@ -8,8 +8,8 @@ Every setter takes a `source`: a string your plugin chooses, such as its own nam
 
 | Call | Effect |
 |------|--------|
-| `diagnostics-for-buffer` | `(diagnostics-for-buffer buffer [#:severity floor] [#:range range])`{.sig} The buffer's first 1000 diagnostics by position, at or above `floor`, a severity symbol (default: the `lsp-diagnostics-min-severity` option). `range`, a hashmap of `'start-char` and `'end-char`, restricts them to that char range. See [Diagnostic entries](#diagnostic-entries) |
-| `diagnostic-counts` | `(diagnostic-counts buffer [#:severity floor])`{.sig} A hashmap of `'error`, `'warning`, `'info` and `'hint` to the buffer's count of each; a severity below `floor` (default: `lsp-diagnostics-min-severity`) counts 0 |
+| `buffer-diagnostics` | `(buffer-diagnostics buffer [#:severity floor] [#:range range])`{.sig} The buffer's first 1000 diagnostics by position, at or above `floor`, a severity symbol (default: the `lsp-diagnostics-min-severity` option). `range`, a hashmap of `'start-char` and `'end-char`, restricts them to that char range. See [Diagnostic entries](#diagnostic-entries) |
+| `buffer-diagnostic-counts` | `(buffer-diagnostic-counts buffer [#:severity floor])`{.sig} A hashmap of `'error`, `'warning`, `'info` and `'hint` to the buffer's count of each; a severity below `floor` (default: `lsp-diagnostics-min-severity`) counts 0 |
 | `diagnostic-glyph` | `(diagnostic-glyph severity)`{.sig} The mark the status line shows for a severity symbol: `"✘"` for `'error`, `"⚠"` for `'warning`, `"ℹ"` for `'info`, `"·"` for `'hint`. Raises on any other symbol |
 | `set-inlay-hints!` | `(set-inlay-hints! buffer source hints)`{.sig} Replace `source`'s inlay hints for the buffer. `hints`: a list of hashmaps of `'char-offset`, `'text` and `'side`, which is `'before` or `'after`. An offset inside a character puts a `'before` hint before the whole character and an `'after` hint after it |
 | `register-sign-source!` | `(register-sign-source! buffer source priority)`{.sig} Reserve a gutter sign slot for `source` on the buffer, ordered among every source registered for it by `priority`, an integer, higher first, ties broken by source name |
@@ -23,9 +23,9 @@ Every setter takes a `source`: a string your plugin chooses, such as its own nam
 
 ## Diagnostic entries
 
-A `diagnostics-for-buffer` `range` raises if it ends before it starts or past the end of the buffer. It may also be the `"range"` of `lsp-primary-range-params`, which raises once the buffer has changed since it was taken.
+A `buffer-diagnostics` `range` raises if it ends before it starts or past the end of the buffer. It may also be the `"range"` of `lsp-primary-range-params`, which raises once the buffer has changed since it was taken.
 
-Each `diagnostics-for-buffer` entry is a hashmap with:
+Each `buffer-diagnostics` entry is a hashmap with:
 
 - `'start-char` and `'end-char`: a diagnostic past the last character of the buffer starts on that character;
 - `'start-line`, and `'end-line`, one past the last line the diagnostic touches;
@@ -34,7 +34,7 @@ Each `diagnostics-for-buffer` entry is a hashmap with:
 - `'message`, a string, and `'code` and `'source`, each a string, or `#f` when the diagnostic has none;
 - `'raw`, a JSON handle onto the diagnostic as the server sent it, and `'server`, the server that published it.
 
-[Hooks](../../writing-plugins/hooks.md) shows `diagnostics-for-buffer` and the hook that feeds it.
+[Hooks](../../writing-plugins/hooks.md) shows `buffer-diagnostics` and the hook that feeds it.
 
 ## Decoration entries
 

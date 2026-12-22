@@ -404,7 +404,7 @@ fn scrolled_to_the_tail(tmp: &std::path::Path) -> Editor {
     let top = value_of(
         &mut ed,
         tmp,
-        "(hashmap-ref (viewport-range pane) 'start-line)",
+        "(hashmap-ref (pane-viewport-range pane) 'start-line)",
     );
     assert!(top.parse::<usize>().unwrap() > 8, "viewport top {top}");
     ed
@@ -414,10 +414,10 @@ fn scrolled_to_the_tail(tmp: &std::path::Path) -> Editor {
 /// pattern returns the headings of the sections the visible tail sits in,
 /// which start above it.
 #[test]
-fn viewport_range_feeds_syntax_captures_unchanged() {
+fn pane_viewport_range_feeds_syntax_captures_unchanged() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = scrolled_to_the_tail(tmp.path());
-    let call = r#"(syntax-captures pane "markdown" "(section (atx_heading) @h)" #:ranges (list (viewport-range pane)))"#;
+    let call = r#"(syntax-captures pane "markdown" "(section (atx_heading) @h)" #:ranges (list (pane-viewport-range pane)))"#;
     assert_eq!(
         captures(&mut ed, tmp.path(), call),
         "[h 0..4;|h 11..16;|h 23..29;|]"
@@ -430,7 +430,7 @@ fn viewport_range_feeds_syntax_captures_unchanged() {
 fn heading_rooted_pattern_over_the_viewport_range_returns_no_hidden_heading() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = scrolled_to_the_tail(tmp.path());
-    let call = r#"(syntax-captures pane "markdown" "(atx_heading) @h" #:ranges (list (viewport-range pane)))"#;
+    let call = r#"(syntax-captures pane "markdown" "(atx_heading) @h" #:ranges (list (pane-viewport-range pane)))"#;
     assert_eq!(captures(&mut ed, tmp.path(), call), "[]");
 }
 

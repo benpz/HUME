@@ -20,12 +20,12 @@ Each hook calls its handlers with the arguments listed here:
 | `on-focus-gained` | `()` | The terminal regains focus |
 | `on-mode-change` | `(old new)` | The editor mode changes. Both are mode symbols (`'normal`, `'insert`, `'extend`, `'command`, `'search`, `'sift`); compare with `eq?` |
 | `on-language-set` | `(buffer lang)` | A buffer's language is detected or changed. `lang` is the language name, or `""` when the buffer has none |
-| `on-diagnostics-changed` | `(buffer)` | A buffer's LSP diagnostics change. Pull details with `diagnostics-for-buffer` |
+| `on-diagnostics-changed` | `(buffer)` | A buffer's LSP diagnostics change. Pull details with `buffer-diagnostics` |
 | `on-lsp-attach` | `(buffer server)` | A language server is ready for a buffer, once per server on that buffer. `server` is the server value, the same one each time for one running server |
 | `on-inlay-hints-refresh` | `(buffer server)` | A language server asks for fresh inlay hints, once per buffer it gives hints to. `server` is the asking server's value |
 | `on-lsp-detach` | `(buffer server)` | A language server stops serving a buffer that stays open: it was stopped or restarted, or the server list or the buffer's language changed so it doesn't include it |
 | `on-lsp-notification` | `(server method params)` | A language server sends a notification HUME doesn't handle itself. The arguments are the sending server, the method name, and `params` as a JSON handle |
-| `on-viewport-change` | `(pane range headers)` | The lines a pane shows change, the lines its scope headers show included. `range` is the value `viewport-range` returns; `headers` lists the lines the pane's scope headers show |
+| `on-viewport-change` | `(pane range headers)` | The lines a pane shows change, the lines its scope headers show included. `range` is the value `pane-viewport-range` returns; `headers` lists the lines the pane's scope headers show |
 | `on-trigger-char` | `(pane char source)` | A registered trigger character is typed. `char` is a Scheme char, like `#\.`, and `source` the string `set-hook-triggers!` registered it under |
 | `on-completion-accept` | `(pane item)` | A completion entry is accepted. `item` is that entry, as a [JSON handle](../lsp-api.md#json-handles) |
 | `on-paste` | `(pane pasted previous)` | Text is about to be pasted into a buffer, by `p`, `P`, `[`, `]`, the terminal or `paste-text!`. Called for each selection with `pasted`, the text it is about to get, and `previous`, the text the paste replaces there, or `#f` when it replaces none. Return the text to paste instead, or `#f`. See [Rewriting a paste](../../writing-plugins/hooks.md#rewriting-a-paste) |

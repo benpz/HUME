@@ -83,12 +83,12 @@
 
 (define (lsp/format-source! pane)
   (cond
-    ((selections-linewise? pane)
+    ((pane-selections-linewise? pane)
      (lsp/format-document! pane
                            (lambda () (hashmap-ref (lsp-linewise-ranges-params pane) "ranges"))
                            #f
                            #f))
-    ((selections-charwise? pane) (lsp/format-document! pane #f #f #f))
+    ((pane-selections-charwise? pane) (lsp/format-document! pane #f #f #f))
     (else (log! 'info "mixed whole-line and partial selections — nothing formatted"))))
 
 (define-command! "lsp/format-source"

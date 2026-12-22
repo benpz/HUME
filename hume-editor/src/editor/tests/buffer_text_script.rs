@@ -1,6 +1,6 @@
 // End-to-end script coverage for `buffer-text` / `buffer-lines` /
-// `buffer-line-count` / `buffer-char-count` / `selections-linewise?` /
-// `selections-charwise?`.
+// `buffer-line-count` / `buffer-char-count` / `pane-selections-linewise?` /
+// `pane-selections-charwise?`.
 
 use super::*;
 use hume_core::Severity;
@@ -304,13 +304,13 @@ fn buffer_text_range_missing_an_end_raises() {
     );
 }
 
-/// The user manual's `(viewport-range pane)` + `buffer-lines` recipe
+/// The user manual's `(pane-viewport-range pane)` + `buffer-lines` recipe
 /// (`user-manual/docs/writing-plugins/text.md`) must not raise on the common case of a
 /// buffer shorter than the pane, where the viewport's `end` sits at one past
-/// the buffer's last content line. `viewport-range` returns the very range
+/// the buffer's last content line. `pane-viewport-range` returns the very range
 /// value `buffer-lines` takes, so it passes straight through.
 ///
-/// If `viewport-range` ended one past the ropey phantom line (two past the
+/// If `pane-viewport-range` ended one past the ropey phantom line (two past the
 /// last content line), that range would fail `buffer-lines`' bounds
 /// check and raise.
 #[test]
@@ -322,12 +322,12 @@ fn manual_viewport_range_recipe_reads_every_content_line_without_raising() {
         &mut ed,
         bare_host(&Dirs::none()),
         tmp.path(),
-        r#"(let ((vr (viewport-range pane)))
+        r#"(let ((vr (pane-viewport-range pane)))
              (equal? (buffer-lines pane #:range vr) (list "a" "b" "c")))"#,
     );
     assert!(
         fired,
-        "the documented viewport-range recipe must read every content line without raising"
+        "the documented pane-viewport-range recipe must read every content line without raising"
     );
 }
 
@@ -376,10 +376,10 @@ fn char_offset_to_line_past_the_buffer_end_raises() {
     );
 }
 
-/// `viewport-range`'s value is `buffer-lines`' `#:range`: with a pane two
+/// `pane-viewport-range`'s value is `buffer-lines`' `#:range`: with a pane two
 /// lines tall over a three-line buffer, the pair reads only what is on screen.
 #[test]
-fn viewport_range_passes_straight_to_buffer_lines() {
+fn pane_viewport_range_passes_straight_to_buffer_lines() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[a]>\nb\nc\n");
     ed.resize_terminal(80, 3);
@@ -388,7 +388,7 @@ fn viewport_range_passes_straight_to_buffer_lines() {
         &mut ed,
         bare_host(&Dirs::none()),
         tmp.path(),
-        r#"(equal? (buffer-lines pane #:range (viewport-range pane)) (list "a" "b"))"#,
+        r#"(equal? (buffer-lines pane #:range (pane-viewport-range pane)) (list "a" "b"))"#,
     );
     assert!(fired, "only the two visible lines must be read");
 }
@@ -413,7 +413,7 @@ fn buffer_viewport_ranges_keeps_panes_far_apart_separate() {
         &mut ed,
         bare_host(&Dirs::none()),
         tmp.path(),
-        r#"(let* ((shown (map viewport-range (buffer-panes pane)))
+        r#"(let* ((shown (map pane-viewport-range (buffer-panes pane)))
                   (lower (car shown))
                   (upper (cadr shown)))
              (and (< (hashmap-ref upper 'end-line) (hashmap-ref lower 'start-line))
@@ -432,7 +432,7 @@ fn buffer_viewport_ranges_joins_panes_showing_the_same_lines() {
         &mut ed,
         bare_host(&Dirs::none()),
         tmp.path(),
-        r#"(equal? (hashmap-ref (buffer-viewport-ranges pane) 'ranges) (list (viewport-range pane)))"#,
+        r#"(equal? (hashmap-ref (buffer-viewport-ranges pane) 'ranges) (list (pane-viewport-range pane)))"#,
     );
     assert!(fired, "the two panes' lines must come back as one range");
 }
@@ -607,11 +607,11 @@ fn line_to_char_offset_on_a_stale_bid_raises_invalid_buffer_id() {
     );
 }
 
-// ── selections-linewise? / selections-charwise? ─────────────────────────────
+// ── pane-selections-linewise? / pane-selections-charwise? ─────────────────────────────
 
 /// `initial` must make `(<builtin> pane)` equal `expected`; `why` is the
-/// assertion message on failure. `builtin` is `"selections-linewise?"` or
-/// `"selections-charwise?"`. The two predicates share every fixture below
+/// assertion message on failure. `builtin` is `"pane-selections-linewise?"` or
+/// `"pane-selections-charwise?"`. The two predicates share every fixture below
 /// since together they classify the same three-way verdict (all/none/mixed)
 /// `:format-source`'s range-format gate needs.
 fn assert_selections_predicate(builtin: &str, initial: &str, expected: bool, why: &str) {
@@ -627,9 +627,9 @@ fn assert_selections_predicate(builtin: &str, initial: &str, expected: bool, why
 }
 
 #[test]
-fn selections_linewise_true_for_a_full_line_selection() {
+fn pane_selections_linewise_true_for_a_full_line_selection() {
     assert_selections_predicate(
-        "selections-linewise?",
+        "pane-selections-linewise?",
         "-[abc\n]>def\n",
         true,
         "a single full-line selection must be linewise",
@@ -637,9 +637,9 @@ fn selections_linewise_true_for_a_full_line_selection() {
 }
 
 #[test]
-fn selections_charwise_false_for_a_full_line_selection() {
+fn pane_selections_charwise_false_for_a_full_line_selection() {
     assert_selections_predicate(
-        "selections-charwise?",
+        "pane-selections-charwise?",
         "-[abc\n]>def\n",
         false,
         "an all-linewise selection set must not be charwise",
@@ -647,9 +647,9 @@ fn selections_charwise_false_for_a_full_line_selection() {
 }
 
 #[test]
-fn selections_linewise_false_for_a_partial_selection() {
+fn pane_selections_linewise_false_for_a_partial_selection() {
     assert_selections_predicate(
-        "selections-linewise?",
+        "pane-selections-linewise?",
         "-[ab]>cdef\n",
         false,
         "a partial-line selection must not be linewise",
@@ -657,9 +657,9 @@ fn selections_linewise_false_for_a_partial_selection() {
 }
 
 #[test]
-fn selections_charwise_true_for_a_partial_selection() {
+fn pane_selections_charwise_true_for_a_partial_selection() {
     assert_selections_predicate(
-        "selections-charwise?",
+        "pane-selections-charwise?",
         "-[ab]>cdef\n",
         true,
         "a single partial-line selection must be charwise",
@@ -670,9 +670,9 @@ fn selections_charwise_true_for_a_partial_selection() {
 /// linewise: the case `lsp/format-source`'s range-format gate (`core:lsp/format.scm`)
 /// depends on to offer "one or more complete lines", not just one.
 #[test]
-fn selections_linewise_true_for_a_multi_line_whole_line_selection() {
+fn pane_selections_linewise_true_for_a_multi_line_whole_line_selection() {
     assert_selections_predicate(
-        "selections-linewise?",
+        "pane-selections-linewise?",
         "-[abc\ndef\n]>ghi\n",
         true,
         "a selection spanning two whole lines must be linewise",
@@ -680,9 +680,9 @@ fn selections_linewise_true_for_a_multi_line_whole_line_selection() {
 }
 
 #[test]
-fn selections_linewise_true_for_several_linewise_selections() {
+fn pane_selections_linewise_true_for_several_linewise_selections() {
     assert_selections_predicate(
-        "selections-linewise?",
+        "pane-selections-linewise?",
         "-{abc\n}>-[def\n]>ghi\n",
         true,
         "several selections that are each individually linewise must be linewise",
@@ -690,9 +690,9 @@ fn selections_linewise_true_for_several_linewise_selections() {
 }
 
 #[test]
-fn selections_linewise_false_when_one_of_several_selections_is_partial() {
+fn pane_selections_linewise_false_when_one_of_several_selections_is_partial() {
     assert_selections_predicate(
-        "selections-linewise?",
+        "pane-selections-linewise?",
         "-{abc\n}>-[de]>f\n",
         false,
         "one non-linewise selection among several must make the whole set non-linewise",
@@ -701,9 +701,9 @@ fn selections_linewise_false_when_one_of_several_selections_is_partial() {
 
 /// The mixed case: neither all-linewise nor all-charwise.
 #[test]
-fn selections_charwise_false_for_a_mixed_selection_set() {
+fn pane_selections_charwise_false_for_a_mixed_selection_set() {
     assert_selections_predicate(
-        "selections-charwise?",
+        "pane-selections-charwise?",
         "-{abc\n}>-[de]>f\n",
         false,
         "one linewise selection among several partial ones must make the whole set not charwise",
@@ -711,9 +711,9 @@ fn selections_charwise_false_for_a_mixed_selection_set() {
 }
 
 #[test]
-fn selections_charwise_true_for_several_partial_selections() {
+fn pane_selections_charwise_true_for_several_partial_selections() {
     assert_selections_predicate(
-        "selections-charwise?",
+        "pane-selections-charwise?",
         "-{ab}>c-[de]>f\n",
         true,
         "several selections that are each individually partial must be charwise",
@@ -724,9 +724,9 @@ fn selections_charwise_true_for_several_partial_selections() {
 // `linewise_classification`) votes in neither predicate. ───────────────────
 
 #[test]
-fn selections_linewise_true_with_a_stray_collapsed_selection_on_a_blank_line() {
+fn pane_selections_linewise_true_with_a_stray_collapsed_selection_on_a_blank_line() {
     assert_selections_predicate(
-        "selections-linewise?",
+        "pane-selections-linewise?",
         "-{abc\n}>-[\n]>def\n",
         true,
         "a real linewise selection plus an unrelated blank-line cursor must still be linewise",
@@ -734,9 +734,9 @@ fn selections_linewise_true_with_a_stray_collapsed_selection_on_a_blank_line() {
 }
 
 #[test]
-fn selections_charwise_false_for_a_real_linewise_selection_plus_a_blank_line_selection() {
+fn pane_selections_charwise_false_for_a_real_linewise_selection_plus_a_blank_line_selection() {
     assert_selections_predicate(
-        "selections-charwise?",
+        "pane-selections-charwise?",
         "-{abc\n}>-[\n]>def\n",
         false,
         "a real linewise selection must not be masked into charwise by an unrelated blank-line cursor",
@@ -744,9 +744,9 @@ fn selections_charwise_false_for_a_real_linewise_selection_plus_a_blank_line_sel
 }
 
 #[test]
-fn selections_charwise_true_with_a_stray_collapsed_selection_on_a_blank_line() {
+fn pane_selections_charwise_true_with_a_stray_collapsed_selection_on_a_blank_line() {
     assert_selections_predicate(
-        "selections-charwise?",
+        "pane-selections-charwise?",
         "-{ab}>c\n-[\n]>def\n",
         true,
         "a real partial-line selection plus an unrelated blank-line cursor must still be charwise",
@@ -754,9 +754,9 @@ fn selections_charwise_true_with_a_stray_collapsed_selection_on_a_blank_line() {
 }
 
 #[test]
-fn selections_linewise_false_for_a_real_charwise_selection_plus_a_blank_line_selection() {
+fn pane_selections_linewise_false_for_a_real_charwise_selection_plus_a_blank_line_selection() {
     assert_selections_predicate(
-        "selections-linewise?",
+        "pane-selections-linewise?",
         "-{ab}>c\n-[\n]>def\n",
         false,
         "a real partial-line selection must not be masked into linewise by an unrelated blank-line cursor",
@@ -764,9 +764,9 @@ fn selections_linewise_false_for_a_real_charwise_selection_plus_a_blank_line_sel
 }
 
 #[test]
-fn selections_linewise_false_for_a_lone_collapsed_selection_on_a_blank_line() {
+fn pane_selections_linewise_false_for_a_lone_collapsed_selection_on_a_blank_line() {
     assert_selections_predicate(
-        "selections-linewise?",
+        "pane-selections-linewise?",
         "a\n-[\n]>b\n",
         false,
         "a lone collapsed selection on a blank line must default to not-linewise",
@@ -774,9 +774,9 @@ fn selections_linewise_false_for_a_lone_collapsed_selection_on_a_blank_line() {
 }
 
 #[test]
-fn selections_charwise_true_for_a_lone_collapsed_selection_on_a_blank_line() {
+fn pane_selections_charwise_true_for_a_lone_collapsed_selection_on_a_blank_line() {
     assert_selections_predicate(
-        "selections-charwise?",
+        "pane-selections-charwise?",
         "a\n-[\n]>b\n",
         true,
         "a lone collapsed selection on a blank line must default to charwise, matching a bare cursor",
@@ -784,11 +784,11 @@ fn selections_charwise_true_for_a_lone_collapsed_selection_on_a_blank_line() {
 }
 
 /// A buffer's linewise selection must still resolve through
-/// `selections-linewise?` when the buffer is shown only in a *non-focused*
+/// `pane-selections-linewise?` when the buffer is shown only in a *non-focused*
 /// pane, the same pane-resolution policy `symbol-under-cursor` and the
 /// `lsp-*-params` builders share (see `EditorState::buffer_panes`).
 #[test]
-fn selections_linewise_true_for_a_buffer_shown_in_a_non_focused_pane() {
+fn pane_selections_linewise_true_for_a_buffer_shown_in_a_non_focused_pane() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[abc\n]>def\n");
 
@@ -809,11 +809,11 @@ fn selections_linewise_true_for_a_buffer_shown_in_a_non_focused_pane() {
         tmp.path(),
         r#"(let* ((hidden (car (filter (lambda (b) (not (equal? (pane-buffer b) (pane-buffer pane)))) (buffers))))
                   (shown (car (buffer-panes hidden))))
-             (selections-linewise? shown))"#,
+             (pane-selections-linewise? shown))"#,
     );
     assert!(
         fired,
-        "selections-linewise? must resolve bid's selections in whichever pane shows it, named via buffer-panes"
+        "pane-selections-linewise? must resolve bid's selections in whichever pane shows it, named via buffer-panes"
     );
 }
 

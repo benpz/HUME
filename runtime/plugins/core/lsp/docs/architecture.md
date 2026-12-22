@@ -52,7 +52,7 @@ refresh ask every qualifying server with `lsp-request-all!`, whose callback gets
 `'server`/`'err`/`'result` hashmap per server, in attachment order. Hover, signature help,
 rename, formatting and the code-action follow-ups send `lsp-request!` to one server.
 `diagnostics.scm` sends no request: it reads the diagnostics store through
-`diagnostics-for-buffer`.
+`buffer-diagnostics`.
 
 ```
 lsp-request-all! ─┬─▶ transform response ──▶ UI builtin (show-popup!/show-menu!/goto-location!/picker!)

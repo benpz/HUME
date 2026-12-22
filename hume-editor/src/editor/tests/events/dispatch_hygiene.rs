@@ -124,7 +124,7 @@ fn buffer_scoped_event_is_skipped_once_its_buffer_has_closed() {
 /// stays open elsewhere.
 ///
 /// The pane half of `run_pending_batch`'s filter keeps the handler off the
-/// closed pane, where `viewport-range` (which needs a live pane) raises and
+/// closed pane, where `pane-viewport-range` (which needs a live pane) raises and
 /// logs a hook error.
 #[test]
 fn pane_scoped_event_is_skipped_once_its_pane_has_closed() {
@@ -141,7 +141,7 @@ fn pane_scoped_event_is_skipped_once_its_pane_has_closed() {
     let mut mock = MockHost::new();
     host.eval_source(
         r#"(register-hook! 'on-viewport-change
-             (lambda (pane range headers) (viewport-range pane) (log! 'trace "viewport-fired")))"#,
+             (lambda (pane range headers) (pane-viewport-range pane) (log! 'trace "viewport-fired")))"#,
         &mut mock,
     )
     .unwrap();

@@ -457,7 +457,7 @@ pub(crate) fn set_statusline_text(
 /// for the `lsp-diagnostics-min-severity` option's) and `range` (`None` for
 /// the whole buffer). `'raw` is the server's own wire diagnostic, a handle
 /// sharing the entry's `Arc`, and `'server` the publishing server.
-pub(crate) fn diagnostics_for_buffer(
+pub(crate) fn buffer_diagnostics(
     run: &mut RunState<'_>,
     bid: BufferId,
     floor: Option<DiagSeverity>,
@@ -467,7 +467,7 @@ pub(crate) fn diagnostics_for_buffer(
         .host
         .live()?
         .decorations()?
-        .diagnostics_for_buffer(bid, floor, range)?;
+        .buffer_diagnostics(bid, floor, range)?;
     Ok(ScriptValue::List(
         entries.into_iter().map(diagnostic_value).collect(),
     ))
@@ -510,7 +510,7 @@ fn diagnostic_value(entry: DiagnosticEntry) -> ScriptValue {
 /// `bid`'s diagnostics counted per severity, as a hashmap
 /// `'error n 'warning n 'info n 'hint n`; those below `floor` (`None` for the
 /// `lsp-diagnostics-min-severity` option's) count as none.
-pub(crate) fn diagnostic_counts(
+pub(crate) fn buffer_diagnostic_counts(
     run: &mut RunState<'_>,
     bid: BufferId,
     floor: Option<DiagSeverity>,
@@ -519,7 +519,7 @@ pub(crate) fn diagnostic_counts(
         .host
         .live()?
         .decorations()?
-        .diagnostic_counts(bid, floor);
+        .buffer_diagnostic_counts(bid, floor);
     Ok(ScriptValue::Hash(
         DiagSeverity::ALL
             .map(|severity| {

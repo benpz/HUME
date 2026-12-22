@@ -135,7 +135,7 @@ const ENTRIES: &[(&str, &[Argument])] = &[
         &[PANE, ("position", Some("101"))],
     ),
     ("lsp-range->char-range", &[PANE, ("range", Some("101"))]),
-    ("viewport-range", &[PANE]),
+    ("pane-viewport-range", &[PANE]),
     ("buffer-viewport-ranges", &[PANE]),
     ("buffer-generation", &[PANE]),
     ("buffer-search", &[PANE, ("(regex \"a\")", Some("101"))]),
@@ -236,8 +236,8 @@ const ENTRIES: &[(&str, &[Argument])] = &[
             ("#:expect-generation #f", Some("#:expect-generation 102")),
         ],
     ),
-    ("selections-linewise?", &[PANE]),
-    ("selections-charwise?", &[PANE]),
+    ("pane-selections-linewise?", &[PANE]),
+    ("pane-selections-charwise?", &[PANE]),
     (
         "prompt!",
         &[

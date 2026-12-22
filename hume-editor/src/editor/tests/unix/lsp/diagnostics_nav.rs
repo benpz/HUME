@@ -1,6 +1,6 @@
 // Diagnostics navigation: `lsp/goto-next-diagnostic`,
 // `lsp/goto-prev-diagnostic`, `:diagnostics` drawer. No LSP request: reads the
-// diagnostics store via `diagnostics-for-buffer`. Depends on `core:stdlib`
+// diagnostics store via `buffer-diagnostics`. Depends on `core:stdlib`
 // (`stdlib/cursor-char-offset`), loaded alongside `core:lsp` via
 // `RealRuntimeDirs` (both resolve from the real on-disk runtime/ dir).
 //
@@ -387,7 +387,7 @@ fn drawer_closes_when_all_diagnostics_are_fixed() {
 
 /// Raising `lsp-diagnostics-min-severity` must refresh the open drawer,
 /// not just future opens and the decorations: the drawer snapshots
-/// `diagnostics-for-buffer` (which defaults to the floor) at open time.
+/// `buffer-diagnostics` (which defaults to the floor) at open time.
 #[test]
 fn drawer_refreshes_rows_when_the_severity_floor_changes() {
     let DiagSetup {

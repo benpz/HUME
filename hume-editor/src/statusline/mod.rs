@@ -113,7 +113,7 @@ pub enum StatusElement {
     /// Diagnostic counts for the focused buffer: `"✘ 3 ⚠ 12"`, empty when
     /// both counts are zero. Reads the diagnostics store directly in
     /// Rust. The statusline renders every frame, so this never goes
-    /// through the `(diagnostic-counts …)` builtin (that one is for
+    /// through the `(buffer-diagnostic-counts …)` builtin (that one is for
     /// plugins, not the render path).
     Diagnostics,
     /// A plugin-defined element, named by `(set-statusline-text! buffer source

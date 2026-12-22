@@ -14,7 +14,7 @@ A value naming a closed buffer raises for almost every call:
 - every call that writes to a buffer;
 - the reads of its bookkeeping: `buffer-path`, `buffer-text`, `buffer-generation`, `buffer-undo-tree`, `get-buffer-option`, the decoration setters, `apply-text-edits!`, `lsp-request!`, and the like.
 
-Only `pane-buffer`, `buffer-live?`, `pane-live?`, `diagnostic-counts`, and `diagnostics-for-buffer` answer for one. The last two answer with zero counts and an empty list, as for a buffer with no diagnostics; check `buffer-live?` first to tell the two apart.
+Only `pane-buffer`, `buffer-live?`, `pane-live?`, `buffer-diagnostic-counts`, and `buffer-diagnostics` answer for one. The last two answer with zero counts and an empty list, as for a buffer with no diagnostics; check `buffer-live?` first to tell the two apart.
 
 [Reading selections](../../writing-plugins/text.md#reading-selections) and [Reading buffer text](../../writing-plugins/text.md#reading-buffer-text) show these calls with examples.
 
@@ -57,7 +57,7 @@ Only `pane-buffer`, `buffer-live?`, `pane-live?`, `diagnostic-counts`, and `diag
 The `range` of `buffer-text` and `buffer-lines` is end-exclusive, and raises instead of being clamped:
 
 - `buffer-text` takes a hashmap of `'start-char` and `'end-char` and returns only those characters, line breaks inside it included. A range missing either end, ending past the buffer, or ending before it starts raises.
-- `buffer-lines` takes a hashmap of `'start-line` and `'end-line`, the shape `viewport-range` returns. A range missing either end, ending past the last line, or starting after it ends raises.
+- `buffer-lines` takes a hashmap of `'start-line` and `'end-line`, the shape `pane-viewport-range` returns. A range missing either end, ending past the last line, or starting after it ends raises.
 
 ## Selections
 
@@ -69,22 +69,22 @@ The `range` of `buffer-text` and `buffer-lines` is end-exclusive, and raises ins
 | `selection-primary?` | `(selection-primary? sel)`{.sig} `#t` if `sel` is the primary selection |
 | `pane-cursor-line` | `(pane-cursor-line pane)`{.sig} The line of the primary cursor in `pane`; never the empty line after the final line break |
 | `symbol-under-cursor` | `(symbol-under-cursor pane)`{.sig} The identifier under the primary cursor in `pane`, as a string; `#f` when the cursor is not on a word character |
-| `selections-linewise?` | `(selections-linewise? pane)`{.sig} `#t` if every selection in `pane` covers whole lines, cursors on empty lines aside |
-| `selections-charwise?` | `(selections-charwise? pane)`{.sig} `#t` if no selection in `pane` covers whole lines, cursors on empty lines aside |
+| `pane-selections-linewise?` | `(pane-selections-linewise? pane)`{.sig} `#t` if every selection in `pane` covers whole lines, cursors on empty lines aside |
+| `pane-selections-charwise?` | `(pane-selections-charwise? pane)`{.sig} `#t` if no selection in `pane` covers whole lines, cursors on empty lines aside |
 
-A cursor on an empty line counts for neither `selections-linewise?` nor `selections-charwise?`: the other selections decide the answer. When every selection is such a cursor, `selections-linewise?` is `#f` and `selections-charwise?` is `#t`.
+A cursor on an empty line counts for neither `pane-selections-linewise?` nor `pane-selections-charwise?`: the other selections decide the answer. When every selection is such a cursor, `pane-selections-linewise?` is `#f` and `pane-selections-charwise?` is `#t`.
 
 ## Viewport and folds
 
 | Call | Effect |
 |------|--------|
-| `viewport-range` | `(viewport-range pane)`{.sig} A hashmap of `'start-line` and `'end-line`, end-exclusive: the lines `pane` shows. It runs from the line on the pane's top row, the lines under its scope headers included, to the last line with a row on screen, a line cut off at the bottom edge included |
+| `pane-viewport-range` | `(pane-viewport-range pane)`{.sig} A hashmap of `'start-line` and `'end-line`, end-exclusive: the lines `pane` shows. It runs from the line on the pane's top row, the lines under its scope headers included, to the last line with a row on screen, a line cut off at the bottom edge included |
 | `buffer-viewport-ranges` | `(buffer-viewport-ranges buffer)`{.sig} The lines every pane showing `buffer` shows, as a hashmap of `'ranges` and `'headers`. See [Viewport and folds](#viewport-and-folds) |
 | `fold-start?` | `(fold-start? pane line)`{.sig} `#t` if a fold starts on line `line` in `pane`: a closed fold, or a region its language can fold, where the fold column draws its caret. `#f` in a language with no folds. Raises when `line` is at or past the line count |
 
 `buffer-viewport-ranges` returns two lists, both `'()` when no pane shows the buffer:
 
-- `'ranges` is a list of `viewport-range` values sorted by first line, with the ranges that overlap or touch joined into one. Two panes showing the same lines give one range, two panes far apart give two, and the lines between them are in neither.
+- `'ranges` is a list of `pane-viewport-range` values sorted by first line, with the ranges that overlap or touch joined into one. Two panes showing the same lines give one range, two panes far apart give two, and the lines between them are in neither.
 - `'headers` lists the lines the panes' scope headers show that no range already holds, as a list of the same shape, sorted and joined the same way. Scope headers draw conceals and highlights but no inlay text, virtual line or line background.
 
 ## Opening and showing buffers

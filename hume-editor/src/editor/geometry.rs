@@ -281,7 +281,7 @@ impl EditorState {
 /// What a pane shows: the lines of its body and of its scope header rows.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(in crate::editor) struct ShownLines {
-    /// The lines the pane lays out, end-exclusive, what `(viewport-range
+    /// The lines the pane lays out, end-exclusive, what `(pane-viewport-range
     /// pane)` returns: from the line on its top row, under any header row, to
     /// the last line with a row on screen, one cut off at the bottom edge or
     /// shown only by its virtual lines included, and the lines a fold hides
@@ -332,7 +332,7 @@ impl ShownLines {
     }
 }
 
-/// The lines pane `pid` shows between frames, for `(viewport-range pane)`,
+/// The lines pane `pid` shows between frames, for `(pane-viewport-range pane)`,
 /// `(buffer-viewport-ranges buffer)` and the `OnViewportChange` payload, read
 /// from the settled view (`settle::settled_pane_rows`).
 pub(in crate::editor) fn shown_lines(

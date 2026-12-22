@@ -218,11 +218,11 @@ impl BufferReads for MockHost {
     fn word_search_pattern(&self, _id: BufferId, _word: &str) -> Option<String> {
         None
     }
-    fn viewport_range(
+    fn pane_viewport_range(
         &mut self,
         _pane: ShownHandle,
     ) -> Result<hume_rope::offset::ExclusiveRange<hume_rope::line::ContentLine>, String> {
-        Err("MockHost: viewport_range not available".into())
+        Err("MockHost: pane_viewport_range not available".into())
     }
     fn buffer_viewport_ranges(&mut self, _id: BufferId) -> hume_scripting::host::ViewportLines {
         hume_scripting::host::ViewportLines::default()
@@ -539,10 +539,10 @@ impl CursorHost for MockHost {
     fn symbol_under_cursor(&self, _pane: ShownHandle) -> Result<Option<String>, String> {
         Err("MockHost: symbol_under_cursor not available".into())
     }
-    fn selections_linewise(&self, _pane: ShownHandle) -> Result<bool, String> {
-        Err("MockHost: selections_linewise not available".into())
+    fn pane_selections_linewise(&self, _pane: ShownHandle) -> Result<bool, String> {
+        Err("MockHost: pane_selections_linewise not available".into())
     }
-    fn selections_charwise(&self, _pane: ShownHandle) -> Result<bool, String> {
-        Err("MockHost: selections_charwise not available".into())
+    fn pane_selections_charwise(&self, _pane: ShownHandle) -> Result<bool, String> {
+        Err("MockHost: pane_selections_charwise not available".into())
     }
 }

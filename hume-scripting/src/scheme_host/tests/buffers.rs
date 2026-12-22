@@ -183,16 +183,16 @@ fn the_selection_verdicts_are_the_hosts_two_answers() {
     holds_on(
         &mut host,
         &mut editor,
-        r#"(and (eq? (selections-linewise? (open-pane)) #t)
-                (eq? (selections-charwise? (open-pane)) #f))"#,
+        r#"(and (eq? (pane-selections-linewise? (open-pane)) #t)
+                (eq? (pane-selections-charwise? (open-pane)) #f))"#,
     );
     editor.linewise = false;
     editor.charwise = true;
     holds_on(
         &mut host,
         &mut editor,
-        r#"(and (eq? (selections-linewise? (open-pane)) #f)
-                (eq? (selections-charwise? (open-pane)) #t))"#,
+        r#"(and (eq? (pane-selections-linewise? (open-pane)) #f)
+                (eq? (pane-selections-charwise? (open-pane)) #t))"#,
     );
 }
 

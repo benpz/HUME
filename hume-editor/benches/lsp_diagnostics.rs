@@ -1,5 +1,5 @@
 //! What a buffer's diagnostics cost `core:lsp` on a publish, one per line:
-//! `read`, one `diagnostics-for-buffer` call from a script, and `publish`, the
+//! `read`, one `buffer-diagnostics` call from a script, and `publish`, the
 //! `on-diagnostics-changed` hook that reads them and sets the end-of-line
 //! summary and the gutter signs. The diagnostics are all errors, and on the
 //! `mixed_publish` rows each severity in turn, which orders the signs.

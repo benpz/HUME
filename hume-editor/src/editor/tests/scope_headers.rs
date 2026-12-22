@@ -626,7 +626,7 @@ fn buffer_viewport_ranges_name_the_header_lines_apart() {
             &mut ed,
             tmp.path(),
             r#"(let ([shown (buffer-viewport-ranges pane)])
-                 (if (and (equal? (hashmap-ref shown 'ranges) (list (viewport-range pane)))
+                 (if (and (equal? (hashmap-ref shown 'ranges) (list (pane-viewport-range pane)))
                           (equal? (hashmap-ref shown 'headers)
                                   (list (hashmap (make-default-comparator) 'start-line 0 'end-line 2))))
                      "headers apart"
@@ -717,9 +717,9 @@ fn buffer_viewport_ranges_join_header_lines_across_panes() {
 
 /// With `fn b` as the top line, the two header rows cover it and the line
 /// after it. Those lines decide which line the first body row shows, so
-/// `viewport-range` starts at the top line and a plugin decorates them too.
+/// `pane-viewport-range` starts at the top line and a plugin decorates them too.
 #[test]
-fn viewport_range_starts_on_the_line_under_the_first_header_row() {
+fn pane_viewport_range_starts_on_the_line_under_the_first_header_row() {
     let tmp = tempfile::tempdir().unwrap();
     let source = two_fn_impl();
     let mut ed = rust_context_editor(&source);
@@ -736,7 +736,7 @@ fn viewport_range_starts_on_the_line_under_the_first_header_row() {
         log_probe(
             &mut ed,
             tmp.path(),
-            r#"(number->string (hashmap-ref (viewport-range pane) 'start-line))"#
+            r#"(number->string (hashmap-ref (pane-viewport-range pane) 'start-line))"#
         ),
         top_line(&ed, pid).to_string()
     );

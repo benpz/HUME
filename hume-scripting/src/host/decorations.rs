@@ -41,7 +41,7 @@ impl MarkedLines {
     }
 }
 
-/// What `diagnostics-for-buffer`'s `#:range` names: a char range of the
+/// What `buffer-diagnostics`'s `#:range` names: a char range of the
 /// buffer as it is, or a request's range, which carries the buffer and text
 /// it was taken from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -105,7 +105,7 @@ pub fn each_entry<S, T>(
 
 /// A buffer's diagnostics.
 pub trait DecorationReads {
-    /// `(diagnostics-for-buffer buffer #:severity floor #:range range)`, `range`
+    /// `(buffer-diagnostics buffer #:severity floor #:range range)`, `range`
     /// a hashmap `'start-char s 'end-char e`:
     /// one [`DiagnosticEntry`] per diagnostic, filtered then capped at 1000.
     /// A read the cap cuts is traced in `:messages`.
@@ -114,17 +114,21 @@ pub trait DecorationReads {
     /// the user). `severity_floor` is `None` for the
     /// `lsp-diagnostics-min-severity` option's floor; `range` is `None` for
     /// the whole buffer.
-    fn diagnostics_for_buffer(
+    fn buffer_diagnostics(
         &mut self,
         bid: BufferId,
         severity_floor: Option<DiagSeverity>,
         range: Option<DiagnosticRange>,
     ) -> Result<Vec<DiagnosticEntry>, String>;
 
-    /// `(diagnostic-counts buffer #:severity floor)`: `bid`'s diagnostics
+    /// `(buffer-diagnostic-counts buffer #:severity floor)`: `bid`'s diagnostics
     /// counted per severity, those below `floor` (default
     /// `lsp-diagnostics-min-severity`) as none.
-    fn diagnostic_counts(&self, bid: BufferId, floor: Option<DiagSeverity>) -> DiagnosticCounts;
+    fn buffer_diagnostic_counts(
+        &self,
+        bid: BufferId,
+        floor: Option<DiagSeverity>,
+    ) -> DiagnosticCounts;
 }
 
 /// The decorations a source sets on a buffer.
@@ -290,8 +294,8 @@ impl DiagnosticCounts {
     }
 }
 
-/// One `diagnostics-for-buffer` result entry; see
-/// [`DecorationReads::diagnostics_for_buffer`]. A typed struct rather than a
+/// One `buffer-diagnostics` result entry; see
+/// [`DecorationReads::buffer_diagnostics`]. A typed struct rather than a
 /// `serde_json::Value` blob because every field but `raw` is HUME-computed
 /// (native Scheme data the builtin decodes field-by-field), while `raw` is
 /// the server's own wire `Diagnostic`: the one field that crosses as an

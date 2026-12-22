@@ -515,7 +515,7 @@ fn lsp_primary_range_params_end_lands_on_a_grapheme_boundary_not_mid_cluster() {
 }
 
 #[test]
-fn viewport_range_matches_the_on_viewport_change_hooks_own_computation() {
+fn pane_viewport_range_matches_the_on_viewport_change_hooks_own_computation() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[a]>bcdef\n");
     let mut host = bare_host(&Dirs::none());
@@ -543,21 +543,21 @@ fn viewport_range_matches_the_on_viewport_change_hooks_own_computation() {
         &mut ed,
         host,
         tmp.path(),
-        r#"(equal? *captured* (viewport-range pane))"#,
+        r#"(equal? *captured* (pane-viewport-range pane))"#,
     );
     assert!(
         fired,
-        "viewport-range must agree with the on-viewport-change hook's own \
+        "pane-viewport-range must agree with the on-viewport-change hook's own \
          computation for the same pane"
     );
 }
 
-/// `viewport-range`'s `end` names one past the buffer's last *content* line,
+/// `pane-viewport-range`'s `end` names one past the buffer's last *content* line,
 /// never ropey's phantom line past the structural trailing `\n`, so the
 /// manual's documented recipe (`user-manual/docs/writing-plugins/text.md`) stays within
 /// `buffer-lines`' bounds check when the viewport reaches EOF.
 #[test]
-fn viewport_range_end_is_one_past_the_last_content_line_at_eof() {
+fn pane_viewport_range_end_is_one_past_the_last_content_line_at_eof() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[a]>\nb\nc\n");
 
@@ -565,11 +565,11 @@ fn viewport_range_end_is_one_past_the_last_content_line_at_eof() {
         &mut ed,
         bare_host(&Dirs::none()),
         tmp.path(),
-        r#"(equal? (hashmap-ref (viewport-range pane) 'end-line) 3)"#,
+        r#"(equal? (hashmap-ref (pane-viewport-range pane) 'end-line) 3)"#,
     );
     assert!(
         fired,
-        "viewport-range's end must be one past the buffer's last content line (3), not one past the ropey phantom-line index (4)"
+        "pane-viewport-range's end must be one past the buffer's last content line (3), not one past the ropey phantom-line index (4)"
     );
 }
 
@@ -579,7 +579,7 @@ fn viewport_range_end_is_one_past_the_last_content_line_at_eof() {
 /// probe) so the pane's height is what the terminal leaves it, not
 /// whatever a dispatched command might have touched.
 #[test]
-fn viewport_range_end_is_one_past_the_last_visible_row() {
+fn pane_viewport_range_end_is_one_past_the_last_visible_row() {
     let mut ed = editor_from("-[a]>\nb\nc\nd\ne\nf\n");
     ed.resize_terminal(80, 4);
     let t = crate::editor::commands::FocusedPane::current(&ed.view).pane();
@@ -601,7 +601,7 @@ fn viewport_range_end_is_one_past_the_last_visible_row() {
 /// every resize, same as the active tab's own (see
 /// `editor::tests::tab::resizing_while_a_tab_is_hidden_still_resyncs_its_viewport`).
 #[test]
-fn viewport_range_succeeds_for_a_buffer_shown_only_in_a_background_tab() {
+fn pane_viewport_range_succeeds_for_a_buffer_shown_only_in_a_background_tab() {
     let tmp = tempfile::tempdir().unwrap();
     let path = tmp.path().join("hidden.rs");
     std::fs::write(&path, "fn hidden() {}\n").unwrap();
@@ -632,11 +632,11 @@ fn viewport_range_succeeds_for_a_buffer_shown_only_in_a_background_tab() {
     );
 }
 
-/// The script-facing `(viewport-range pane)` builtin itself, not just the
+/// The script-facing `(pane-viewport-range pane)` builtin itself, not just the
 /// Rust `geometry::shown_lines` function the sibling test above calls
 /// directly, must resolve a background-tab pane too.
 #[test]
-fn viewport_range_builtin_succeeds_for_a_background_tab_pane() {
+fn pane_viewport_range_builtin_succeeds_for_a_background_tab_pane() {
     let tmp = tempfile::tempdir().unwrap();
     let path = tmp.path().join("hidden.rs");
     std::fs::write(&path, "fn hidden() {}\n").unwrap();
@@ -658,11 +658,11 @@ fn viewport_range_builtin_succeeds_for_a_background_tab_pane() {
         &mut host,
         // Only two buffers exist, so the one that isn't focused is the
         // hidden one. `(buffer-panes hidden)` resolves it to its own
-        // background-tab pane before calling viewport-range on that.
+        // background-tab pane before calling pane-viewport-range on that.
         r#"(define-typed-command! "probe" "" (lambda (pane)
              (let* ((hidden (car (filter (lambda (b) (not (equal? (pane-buffer b) (pane-buffer pane)))) (buffers))))
                     (hidden-pane (car (buffer-panes hidden)))
-                    (range (viewport-range hidden-pane)))
+                    (range (pane-viewport-range hidden-pane)))
                (log! 'info (string-append "range: " (number->string (hashmap-ref range 'start-line)) ".." (number->string (hashmap-ref range 'end-line)))))))"#,
         tmp.path(),
     );
@@ -672,7 +672,7 @@ fn viewport_range_builtin_succeeds_for_a_background_tab_pane() {
     assert_eq!(
         ed.state.status_msg.text(),
         Some("range: 0..1"),
-        "viewport-range on a background-tab pane must succeed, not raise"
+        "pane-viewport-range on a background-tab pane must succeed, not raise"
     );
 }
 
@@ -726,7 +726,7 @@ fn lsp_position_params_resolves_a_buffer_shown_in_a_non_focused_pane() {
 /// cursor, which stays live no matter which tab is active. A buffer shown
 /// only in a *background* tab's pane must still resolve via `buffer-panes`,
 /// the same as one shown in a non-focused *pane* does above. The active-tab
-/// restriction applies to `viewport-range`, the one caller that needs it.
+/// restriction applies to `pane-viewport-range`, the one caller that needs it.
 #[test]
 fn lsp_position_params_resolves_a_buffer_shown_only_in_a_background_tab() {
     let tmp = tempfile::tempdir().unwrap();

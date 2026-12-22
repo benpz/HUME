@@ -101,12 +101,12 @@ impl<'a> CursorHost for EditorHostImpl<'a> {
         Ok(Some(text.slice(range.chars()).to_string()))
     }
 
-    fn selections_linewise(&self, pane: ShownHandle) -> Result<bool, String> {
+    fn pane_selections_linewise(&self, pane: ShownHandle) -> Result<bool, String> {
         let t = self.shown(pane)?;
         Ok(self.all_unambiguous_selections(t, |linewise| linewise))
     }
 
-    fn selections_charwise(&self, pane: ShownHandle) -> Result<bool, String> {
+    fn pane_selections_charwise(&self, pane: ShownHandle) -> Result<bool, String> {
         let t = self.shown(pane)?;
         Ok(self.all_unambiguous_selections(t, |linewise| !linewise))
     }

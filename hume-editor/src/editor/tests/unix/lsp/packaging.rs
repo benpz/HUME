@@ -54,7 +54,7 @@ fn setup_declared(
     // 30 lines: comfortably taller than the default pane height's ⅓-cap
     // (see lsp_hover.rs's `setup` for the full rationale): a 1-2 line
     // fixture makes even trivial hover content overflow to the drawer once
-    // `(viewport-range bid)` resolves against real (if pre-`prepare_frame`
+    // `(pane-viewport-range bid)` resolves against real (if pre-`prepare_frame`
     // default) pane geometry instead of a test-only #f fallback.
     let filler = (0..29)
         .map(|i| format!("// line {i}"))

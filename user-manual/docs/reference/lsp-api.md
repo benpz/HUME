@@ -5,7 +5,7 @@ The editor functions a plugin uses to register, configure and talk to language s
 The rest of what a language server plugin calls is on the Plugin API page:
 
 - the hooks `on-lsp-attach`, `on-lsp-detach`, `on-lsp-notification`, `on-inlay-hints-refresh` and `on-diagnostics-changed`, under [Hooks](plugin-api/hooks.md#hooks);
-- `diagnostics-for-buffer`, `diagnostic-counts` and `set-inlay-hints!`, under [Diagnostics & decorations](plugin-api/decorations.md);
+- `buffer-diagnostics`, `buffer-diagnostic-counts` and `set-inlay-hints!`, under [Diagnostics & decorations](plugin-api/decorations.md);
 - `apply-text-edits!` and `goto-location!`, under [Editing & navigation](plugin-api/editing.md#editing-navigation).
 
 ## Registrations and server lists
@@ -219,7 +219,7 @@ The triggers go when the buffer detaches from `server`. They also go when a chan
 
 ## JSON handles
 
-An `lsp-request!` response, `lsp-capabilities`, a `diagnostics-for-buffer` entry's `'raw` field, the `on-lsp-notification` hook's params, `on-completion-accept`'s item and `json-parse`'s result are opaque JSON handles, not decoded hashmaps. Read them with these calls instead of `hashmap-ref`/`hashmap?`/`list?`:
+An `lsp-request!` response, `lsp-capabilities`, a `buffer-diagnostics` entry's `'raw` field, the `on-lsp-notification` hook's params, `on-completion-accept`'s item and `json-parse`'s result are opaque JSON handles, not decoded hashmaps. Read them with these calls instead of `hashmap-ref`/`hashmap?`/`list?`:
 
 | Call | Effect |
 |------|--------|
@@ -230,4 +230,4 @@ An `lsp-request!` response, `lsp-capabilities`, a `diagnostics-for-buffer` entry
 | `json-list` | `(json-list j)`{.sig} The elements of `j`, a JSON array handle, as a list, each converted as `json-ref` would. Raises if `j` isn't an array |
 | `json-array?`<br>`json-object?` | `(json-array? v)`{.sig} `(json-object? v)`{.sig} `#t` if `v` is a JSON handle onto an array/object, `#f` for anything else, including a value that isn't a handle |
 
-Values HUME builds itself, rather than decoding from a server's JSON, are ordinary hashmaps read with `hashmap-ref`: `lsp-request!`'s `err`, `lsp-server-status`, and a `diagnostics-for-buffer` entry outside its `'raw` field.
+Values HUME builds itself, rather than decoding from a server's JSON, are ordinary hashmaps read with `hashmap-ref`: `lsp-request!`'s `err`, `lsp-server-status`, and a `buffer-diagnostics` entry outside its `'raw` field.

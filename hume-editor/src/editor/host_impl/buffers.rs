@@ -131,7 +131,7 @@ impl<'a> BufferReads for EditorHostImpl<'a> {
         ))
     }
 
-    fn viewport_range(
+    fn pane_viewport_range(
         &mut self,
         pane: ShownHandle,
     ) -> Result<ExclusiveRange<hume_rope::line::ContentLine>, String> {

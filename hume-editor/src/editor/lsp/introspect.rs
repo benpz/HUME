@@ -198,7 +198,7 @@ pub(in crate::editor) fn server_encoding(
     lsp.instances.get(sid).map(|i| i.client.encoding())
 }
 
-/// `(diagnostic-counts bid #:severity floor)`: with no `floor`,
+/// `(buffer-diagnostic-counts bid #:severity floor)`: with no `floor`,
 /// [`severity_floor`](super::diagnostics::severity_floor)'s default.
 pub(crate) fn diagnostic_counts(
     state: &EditorState,

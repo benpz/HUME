@@ -1,5 +1,5 @@
 // A pane's visible line range under soft wrap: the lines with a row on
-// screen, as `(viewport-range)` reads it between frames and as the frame
+// screen, as `(pane-viewport-range)` reads it between frames and as the frame
 // records it for `on-viewport-change`.
 
 use super::*;

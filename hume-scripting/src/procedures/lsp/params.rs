@@ -122,11 +122,11 @@ pub(crate) fn lsp_primary_range_params(
 /// `{"textDocument" {"uri"} "ranges" [...]}`, one opaque range per linewise
 /// selection in `pane`'s pane (touching selections coalesced into one range
 /// apiece). Carries no all/none/mixed verdict: `:format-source` gets that
-/// from `selections-linewise?`/`selections-charwise?`, since every
+/// from `pane-selections-linewise?`/`pane-selections-charwise?`, since every
 /// `lsp-*-params` result is a wire-ready params hashmap forwarded to
 /// `lsp-request!` unchanged or with a protocol key inserted, and a
 /// non-protocol key here would break that (see
-/// `CursorHost::selections_linewise`'s doc comment).
+/// `CursorHost::pane_selections_linewise`'s doc comment).
 pub(crate) fn lsp_linewise_ranges_params(
     run: &mut RunState<'_>,
     pane: ShownHandle,

@@ -169,7 +169,7 @@ Together, these make a command that removes trailing spaces and tabs from the se
 (define-typed-command! "trim-trailing"
   "Remove trailing spaces and tabs."
   (lambda (pane)
-    (when (selections-charwise? pane)
+    (when (pane-selections-charwise? pane)
       (call! "select-all" pane))
     (when (call! "sift-within" pane "(?m)[ \t]+$")
       (call! "delete-char-forward" pane)

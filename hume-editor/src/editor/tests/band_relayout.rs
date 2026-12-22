@@ -152,7 +152,7 @@ fn paging_in_a_headless_run_with_two_tabs_counts_the_tab_bar() {
 }
 
 #[test]
-fn viewport_range_in_the_script_call_that_opened_a_drawer_counts_the_drawer() {
+fn pane_viewport_range_in_the_script_call_that_opened_a_drawer_counts_the_drawer() {
     let tmp = tempfile::tempdir().unwrap();
     let (path, _f) = tall_file();
     let mut ed = open_headless(Some(path));
@@ -163,7 +163,7 @@ fn viewport_range_in_the_script_call_that_opened_a_drawer_counts_the_drawer() {
         tmp.path(),
         r#"(begin
              (show-drawer-list! pane (map (lambda (row) (cons row row)) (list "a")) (lambda (row tok) (if #f #f)))
-             (text-of (hashmap-ref (viewport-range pane) 'end-line)))"#,
+             (text-of (hashmap-ref (pane-viewport-range pane) 'end-line)))"#,
     );
 
     // The viewport starts at line 0, so its end is the pane's row count.

@@ -99,7 +99,7 @@ pub(in crate::editor) enum EditorEvent {
     /// drain batch that ingested a `publishDiagnostics` for it, a pull
     /// report, a server detaching or its filter changing, `:e!` dropping
     /// them, and a config reload replaying them. Payload-free by design;
-    /// pull via `(diagnostics-for-buffer bid …)`.
+    /// pull via `(buffer-diagnostics bid …)`.
     OnDiagnosticsChanged {
         buffer: BufferId,
     },
@@ -114,7 +114,7 @@ pub(in crate::editor) enum EditorEvent {
     /// that moves the EOF-clamped end, a buffer switch, its scope header
     /// rows changing), debounced (`hook-viewport-debounce-ms`) so a burst
     /// fires once. `lines.visible` reaches the hook as the value
-    /// `viewport-range` returns, and `lines.headers` as a list of ranges in
+    /// `pane-viewport-range` returns, and `lines.headers` as a list of ranges in
     /// that shape, one line each, top row first.
     /// `target`'s pane is the pane whose viewport actually scrolled, not
     /// necessarily the focused one.

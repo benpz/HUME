@@ -783,8 +783,8 @@ fn the_keywords_a_setter_does_not_declare_are_refused_by_the_binder() {
     for call in [
         "(set-eol-text! (open-pane) \"s\" '() #:nope 1)",
         "(set-conceals! (open-pane) \"s\" '() #:nope 1)",
-        "(diagnostics-for-buffer (open-pane) #:nope 1)",
-        "(diagnostic-counts (open-pane) #:nope 1)",
+        "(buffer-diagnostics (open-pane) #:nope 1)",
+        "(buffer-diagnostic-counts (open-pane) #:nope 1)",
     ] {
         assert!(
             refusal_on(&mut host, &mut editor, call).contains("unknown keyword"),
@@ -816,25 +816,21 @@ fn diagnostic(severity: DiagSeverity, message: &str) -> DiagnosticEntry {
 }
 
 #[test]
-fn diagnostics_for_buffer_asks_for_the_option_floor_and_the_whole_buffer_unless_told() {
+fn buffer_diagnostics_asks_for_the_option_floor_and_the_whole_buffer_unless_told() {
     let (mut host, mut editor) = host_decorating();
-    run_on(
-        &mut host,
-        &mut editor,
-        "(diagnostics-for-buffer (open-pane))",
-    );
+    run_on(&mut host, &mut editor, "(buffer-diagnostics (open-pane))");
     run_on(
         &mut host,
         &mut editor,
         &format!(
-            "(diagnostics-for-buffer (open-pane) #:severity 'warning #:range {})",
+            "(buffer-diagnostics (open-pane) #:severity 'warning #:range {})",
             hash("'start-char 1 'end-char 4")
         ),
     );
     run_on(
         &mut host,
         &mut editor,
-        "(diagnostics-for-buffer (open-pane) #:range (open-range))",
+        "(buffer-diagnostics (open-pane) #:range (open-range))",
     );
     let buffer = editor.first_buffer();
     let text = &editor.buffers[0].text;
@@ -842,17 +838,17 @@ fn diagnostics_for_buffer_asks_for_the_option_floor_and_the_whole_buffer_unless_
     assert_eq!(
         *editor.reads.borrow(),
         [
-            Call::DiagnosticsForBuffer {
+            Call::BufferDiagnostics {
                 buffer,
                 floor: None,
                 range: None,
             },
-            Call::DiagnosticsForBuffer {
+            Call::BufferDiagnostics {
                 buffer,
                 floor: Some(DiagSeverity::Warning),
                 range: Some(DiagnosticRange::Chars { start: 1, end: 4 }),
             },
-            Call::DiagnosticsForBuffer {
+            Call::BufferDiagnostics {
                 buffer,
                 floor: None,
                 range: Some(DiagnosticRange::Request(request)),
@@ -862,7 +858,7 @@ fn diagnostics_for_buffer_asks_for_the_option_floor_and_the_whole_buffer_unless_
 }
 
 #[test]
-fn diagnostics_for_buffer_answers_hashmaps_with_symbol_keys() {
+fn buffer_diagnostics_answers_hashmaps_with_symbol_keys() {
     let (mut host, mut editor) = host_decorating();
     editor.diagnostics = vec![
         diagnostic(DiagSeverity::Warning, "boom"),
@@ -871,7 +867,7 @@ fn diagnostics_for_buffer_answers_hashmaps_with_symbol_keys() {
     holds_on(
         &mut host,
         &mut editor,
-        r#"(let* ((all (diagnostics-for-buffer (open-pane)))
+        r#"(let* ((all (buffer-diagnostics (open-pane)))
                   (d (car all)))
              (and (= (length all) 2)
                   (= (hashmap-ref d 'start-char) 4)
@@ -892,7 +888,7 @@ fn diagnostics_for_buffer_answers_hashmaps_with_symbol_keys() {
 }
 
 #[test]
-fn diagnostic_counts_answers_a_count_per_severity_for_the_floor() {
+fn buffer_diagnostic_counts_answers_a_count_per_severity_for_the_floor() {
     let (mut host, mut editor) = host_decorating();
     editor.counts = DiagnosticCounts {
         error: 2,
@@ -903,7 +899,7 @@ fn diagnostic_counts_answers_a_count_per_severity_for_the_floor() {
     holds_on(
         &mut host,
         &mut editor,
-        r#"(let ((counts (diagnostic-counts (open-pane))))
+        r#"(let ((counts (buffer-diagnostic-counts (open-pane))))
              (and (= (hashmap-ref counts 'error) 2)
                   (= (hashmap-ref counts 'warning) 1)
                   (= (hashmap-ref counts 'info) 0)
@@ -912,7 +908,7 @@ fn diagnostic_counts_answers_a_count_per_severity_for_the_floor() {
     run_on(
         &mut host,
         &mut editor,
-        "(diagnostic-counts (open-pane) #:severity 'info)",
+        "(buffer-diagnostic-counts (open-pane) #:severity 'info)",
     );
     let buffer = editor.first_buffer();
     assert_eq!(
@@ -932,8 +928,8 @@ fn the_diagnostic_reads_answer_for_a_closed_buffer_with_no_diagnostics() {
     holds_on(
         &mut host,
         &mut editor,
-        r#"(and (null? (diagnostics-for-buffer (closed-pane)))
-                (let ((counts (diagnostic-counts (closed-pane))))
+        r#"(and (null? (buffer-diagnostics (closed-pane)))
+                (let ((counts (buffer-diagnostic-counts (closed-pane))))
                   (and (= (hashmap-ref counts 'error) 0)
                        (= (hashmap-ref counts 'warning) 0)
                        (= (hashmap-ref counts 'info) 0)
@@ -946,15 +942,15 @@ fn the_diagnostic_reads_refuse_a_severity_that_is_no_severity_and_a_range_that_i
     let (mut host, mut editor) = host_decorating();
     for (call, expected) in [
         (
-            "(diagnostics-for-buffer (open-pane) #:severity 'loud)",
+            "(buffer-diagnostics (open-pane) #:severity 'loud)",
             "#:severity: expected 'error, 'warning, 'info, or 'hint loud",
         ),
         (
-            "(diagnostic-counts (open-pane) #:severity 5)",
+            "(buffer-diagnostic-counts (open-pane) #:severity 5)",
             "#:severity: expected 'error, 'warning, 'info, or 'hint 5",
         ),
         (
-            "(diagnostics-for-buffer (open-pane) #:range 5)",
+            "(buffer-diagnostics (open-pane) #:range 5)",
             "#:range: expected a hashmap with keys from 'start-char 'end-char 5",
         ),
     ] {

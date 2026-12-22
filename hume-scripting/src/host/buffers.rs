@@ -11,7 +11,7 @@ use crate::BufferVisibility;
 /// `(buffer-viewport-ranges buffer)` reports them.
 #[derive(Debug, Default)]
 pub struct ViewportLines {
-    /// Each pane's [`viewport_range`](BufferReads::viewport_range), joined by
+    /// Each pane's [`pane_viewport_range`](BufferReads::pane_viewport_range), joined by
     /// [`hume_rope::line::join_line_ranges`] and each given up to the line
     /// after its last.
     pub ranges: Vec<hume_rope::offset::ExclusiveRange<hume_rope::line::ContentLine>>,
@@ -133,13 +133,13 @@ pub trait BufferReads {
     fn buffer_undo_tree(&self, id: BufferId) -> Option<Vec<UndoNode>>;
 
     /// The content lines `pane`'s pane shows below its scope header rows,
-    /// for `(viewport-range pane)` (0-based, end-exclusive). A pane on a
+    /// for `(pane-viewport-range pane)` (0-based, end-exclusive). A pane on a
     /// background tab answers too, with the lines it shows once that tab is
     /// focused again: its size follows the terminal, and its view follows
     /// its cursor.
     /// `&mut self` so the host can first lay its panes out against a band
     /// opened or closed since its last frame.
-    fn viewport_range(
+    fn pane_viewport_range(
         &mut self,
         pane: ShownHandle,
     ) -> Result<hume_rope::offset::ExclusiveRange<hume_rope::line::ContentLine>, String>;

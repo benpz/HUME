@@ -50,7 +50,7 @@ fn single_diagnostic_on_a_line_shows_a_bare_message() {
 #[test]
 fn two_diagnostics_on_the_same_line_show_count_and_leftmost_message() {
     // Both on line1 ("bb", chars 3..5): D1 at col0 (char3), D2 at col1
-    // (char4); diagnostics-for-buffer is start-ascending, so D1 (leftmost)
+    // (char4); buffer-diagnostics is start-ascending, so D1 (leftmost)
     // supplies the message.
     let d1: DiagFixture = ((1, 0), (1, 1), 2, "warn near start");
     let d2: DiagFixture = ((1, 1), (1, 2), 1, "error further right");
@@ -126,7 +126,7 @@ fn eol_summary_is_flagged_by_default_and_unflagged_when_the_option_is_set() {
     );
 }
 
-/// `diagnostics-for-buffer` (no `#:severity`) must default to
+/// `buffer-diagnostics` (no `#:severity`) must default to
 /// `lsp-diagnostics-min-severity`, same as the underline/gutter-sign
 /// bridges: a below-floor diagnostic must not appear in the EOL summary
 /// either. And raising the floor at runtime must refresh already-rendered

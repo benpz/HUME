@@ -225,10 +225,10 @@ fn a_paste_after_an_unrendered_jump_leaves_the_view_a_frame_between_would() {
     );
 }
 
-/// `(viewport-range pane)` read right after a jump, with no frame between,
+/// `(pane-viewport-range pane)` read right after a jump, with no frame between,
 /// names the lines the jump's frame shows.
 #[test]
-fn viewport_range_after_an_unrendered_jump_is_the_jump_s_view() {
+fn pane_viewport_range_after_an_unrendered_jump_is_the_jump_s_view() {
     let rect = hume_grid::Rect::new(0, 0, 80, 25);
     let range_after_jump = |render: bool| {
         let mut ed = long_page_test_editor();

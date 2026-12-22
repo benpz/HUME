@@ -423,19 +423,19 @@ pub(crate) fn pane_selections(
 }
 
 /// Whether every selection of `pane`'s pane covers whole lines.
-pub(crate) fn selections_linewise(
+pub(crate) fn pane_selections_linewise(
     cursor: &mut dyn CursorHost,
     pane: ShownHandle,
 ) -> Result<bool, String> {
-    cursor.selections_linewise(pane)
+    cursor.pane_selections_linewise(pane)
 }
 
 /// Whether the selections of `pane`'s pane are charwise.
-pub(crate) fn selections_charwise(
+pub(crate) fn pane_selections_charwise(
     cursor: &mut dyn CursorHost,
     pane: ShownHandle,
 ) -> Result<bool, String> {
-    cursor.selections_charwise(pane)
+    cursor.pane_selections_charwise(pane)
 }
 
 /// The symbol under the primary cursor of `pane`'s pane, `None` when the
@@ -449,11 +449,13 @@ pub(crate) fn symbol_under_cursor(
 
 /// The lines `pane`'s pane shows below its scope header rows, as a
 /// `start-line`/`end-line` range, background tabs included.
-pub(crate) fn viewport_range(
+pub(crate) fn pane_viewport_range(
     buffers: &mut dyn BufferReads,
     pane: ShownHandle,
 ) -> Result<ScriptValue, String> {
-    buffers.viewport_range(pane).map(ScriptValue::LineRange)
+    buffers
+        .pane_viewport_range(pane)
+        .map(ScriptValue::LineRange)
 }
 
 /// The lines every pane showing `bid` shows: `ranges` lists the viewport

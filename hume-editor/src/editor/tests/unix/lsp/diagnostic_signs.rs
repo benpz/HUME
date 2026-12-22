@@ -140,7 +140,7 @@ fn multiline_diagnostic_marks_every_line_it_touches() {
     assert!(signs.contains_key(&hume_rope::line::ContentLine::new(1)));
 }
 
-/// `diagnostics-for-buffer`'s `"end-line"` field is one past the last line
+/// `buffer-diagnostics`'s `"end-line"` field is one past the last line
 /// the diagnostic touches, independent of its sign-placement consequence
 /// above: a diagnostic on one line ends at the next line, one crossing a
 /// line boundary ends after the last line it reaches, and an empty one
@@ -162,7 +162,7 @@ fn end_line_is_one_past_the_last_line_the_diagnostic_touches() {
 
     let entries =
         crate::editor::lsp::diagnostics::diagnostics_for_buffer(&mut ed.state, bid, None, None)
-            .expect("diagnostics-for-buffer must not error");
+            .expect("buffer-diagnostics must not error");
     let lines = |msg: &str| {
         let entry = entries
             .iter()
@@ -192,7 +192,7 @@ fn start_of(text: &str, diag: DiagFixture) -> (usize, usize, usize) {
     let bid = ed.focused_buffer_id();
     let entries =
         crate::editor::lsp::diagnostics::diagnostics_for_buffer(&mut ed.state, bid, None, None)
-            .expect("diagnostics-for-buffer must not error");
+            .expect("buffer-diagnostics must not error");
     let entry = &entries[0];
     (
         entry.start_char,

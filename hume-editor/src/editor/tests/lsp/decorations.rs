@@ -1,6 +1,6 @@
 // Decoration stores (set-inlay-hints!,
 // set-signs!, set-virtual-lines!, set-extra-highlights!, set-eol-text!) and
-// the diagnostics pull (diagnostics-for-buffer, diagnostic-counts).
+// the diagnostics pull (buffer-diagnostics, buffer-diagnostic-counts).
 
 use super::rig::{LspRig, RigSpec};
 use super::*;
@@ -1178,28 +1178,28 @@ fn rig_with_three_diagnostics(tmp: &std::path::Path) -> LspRig {
 }
 
 #[test]
-fn diagnostics_for_buffer_takes_a_request_range_as_its_range() {
+fn buffer_diagnostics_takes_a_request_range_as_its_range() {
     let tmp = tempfile::tempdir().unwrap();
     let mut rig = rig_with_three_diagnostics(tmp.path());
 
     rig.probe(
         r#"(let ((range (hashmap-ref (lsp-primary-range-params pane) "range")))
              (log! 'warning (text-of (map (lambda (d) (hashmap-ref d 'message))
-                                            (diagnostics-for-buffer pane #:severity 'hint #:range range)))))"#,
+                                            (buffer-diagnostics pane #:severity 'hint #:range range)))))"#,
     );
 
     assert_eq!(rig.warnings(), vec![r#"("an error")"#.to_string()]);
 }
 
 #[test]
-fn diagnostics_for_buffer_refuses_a_request_range_from_an_earlier_text() {
+fn buffer_diagnostics_refuses_a_request_range_from_an_earlier_text() {
     let tmp = tempfile::tempdir().unwrap();
     let mut rig = rig_with_three_diagnostics(tmp.path());
 
     rig.probe(
         r#"(let ((range (hashmap-ref (lsp-primary-range-params pane) "range")))
              (call! "delete" pane)
-             (log! 'warning (text-of (diagnostics-for-buffer pane #:range range))))"#,
+             (log! 'warning (text-of (buffer-diagnostics pane #:range range))))"#,
     );
 
     assert!(rig.warnings().is_empty());
@@ -1207,7 +1207,7 @@ fn diagnostics_for_buffer_refuses_a_request_range_from_an_earlier_text() {
     assert!(
         raised_by(
             &errors,
-            "diagnostics-for-buffer",
+            "buffer-diagnostics",
             "#:range position is from an earlier version of the buffer"
         ),
         "{errors:?}"
@@ -1215,21 +1215,21 @@ fn diagnostics_for_buffer_refuses_a_request_range_from_an_earlier_text() {
 }
 
 #[test]
-fn diagnostics_for_buffer_refuses_a_request_range_of_another_buffer() {
+fn buffer_diagnostics_refuses_a_request_range_of_another_buffer() {
     let tmp = tempfile::tempdir().unwrap();
     let mut rig = rig_with_three_diagnostics(tmp.path());
     rig.eval("(define *range* #f)");
     rig.probe(r#"(set! *range* (hashmap-ref (lsp-primary-range-params pane) "range"))"#);
     rig.show_other_file();
 
-    rig.probe("(log! 'warning (text-of (diagnostics-for-buffer pane #:range *range*)))");
+    rig.probe("(log! 'warning (text-of (buffer-diagnostics pane #:range *range*)))");
 
     assert!(rig.warnings().is_empty());
     let errors = error_log(&rig.ed);
     assert!(
         raised_by(
             &errors,
-            "diagnostics-for-buffer",
+            "buffer-diagnostics",
             "#:range position belongs to another buffer"
         ),
         "{errors:?}"
@@ -1237,7 +1237,7 @@ fn diagnostics_for_buffer_refuses_a_request_range_of_another_buffer() {
 }
 
 #[test]
-fn diagnostics_for_buffer_and_diagnostic_counts_reflect_the_published_batch() {
+fn buffer_diagnostics_and_buffer_diagnostic_counts_reflect_the_published_batch() {
     let tmp = tempfile::tempdir().unwrap();
     let mut rig = LspRig::rust(
         tmp.path(),
@@ -1279,25 +1279,25 @@ fn diagnostics_for_buffer_and_diagnostic_counts_reflect_the_published_batch() {
         &mut ed,
         &mut host,
         r#"(define-typed-command! "counts" "" (lambda (pane)
-             (let ((c (diagnostic-counts pane)))
+             (let ((c (buffer-diagnostic-counts pane)))
                (log! 'info (text-of (hashmap-ref c 'error) (hashmap-ref c 'warning)
                                       (hashmap-ref c 'info) (hashmap-ref c 'hint))))))
            (define-typed-command! "floored-counts" "" (lambda (pane)
-             (let ((c (diagnostic-counts pane #:severity 'warning)))
+             (let ((c (buffer-diagnostic-counts pane #:severity 'warning)))
                (log! 'info (text-of (hashmap-ref c 'error) (hashmap-ref c 'warning)
                                       (hashmap-ref c 'info) (hashmap-ref c 'hint))))))
            (define-typed-command! "all" "" (lambda (pane)
-             (log! 'info (text-of (length (diagnostics-for-buffer pane))))))
+             (log! 'info (text-of (length (buffer-diagnostics pane))))))
            (define-typed-command! "floored" "" (lambda (pane)
-             (log! 'info (text-of (length (diagnostics-for-buffer pane #:severity 'warning))))))
+             (log! 'info (text-of (length (buffer-diagnostics pane #:severity 'warning))))))
            (define-typed-command! "ranged" "" (lambda (pane)
-             (log! 'info (text-of (length (diagnostics-for-buffer pane #:range (hashmap (make-default-comparator) 'start-char 5 'end-char 10)))))))
+             (log! 'info (text-of (length (buffer-diagnostics pane #:range (hashmap (make-default-comparator) 'start-char 5 'end-char 10)))))))
            (define-typed-command! "first" "" (lambda (pane)
-             (let ((d (car (diagnostics-for-buffer pane))))
+             (let ((d (car (buffer-diagnostics pane))))
                (log! 'info (text-of (hashmap-ref d 'message) "@" (hashmap-ref d 'start-char)
                                       (eq? (hashmap-ref d 'severity) 'error))))))
            (define-typed-command! "hint-rank" "" (lambda (pane)
-             (let ((d (car (diagnostics-for-buffer pane #:range (hashmap (make-default-comparator) 'start-char 5 'end-char 10)))))
+             (let ((d (car (buffer-diagnostics pane #:range (hashmap (make-default-comparator) 'start-char 5 'end-char 10)))))
                (log! 'info (text-of (hashmap-ref d 'severity) (hashmap-ref d 'severity-rank))))))"#,
         tmp.path(),
     );
@@ -1355,7 +1355,7 @@ fn diagnostics_for_buffer_and_diagnostic_counts_reflect_the_published_batch() {
 /// A `#:range` names a span of the buffer's text: it may end at the text's
 /// end, but not past it, and it may not end before it starts.
 #[test]
-fn diagnostics_for_buffer_rejects_a_range_outside_the_buffer() {
+fn buffer_diagnostics_rejects_a_range_outside_the_buffer() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[a]>bc\n");
     let mut host = bare_host(&Dirs::none());
@@ -1363,11 +1363,11 @@ fn diagnostics_for_buffer_rejects_a_range_outside_the_buffer() {
         &mut ed,
         &mut host,
         r#"(define-typed-command! "to-end" "" (lambda (pane)
-             (diagnostics-for-buffer pane #:range (hashmap (make-default-comparator) 'start-char 0 'end-char 4))))
+             (buffer-diagnostics pane #:range (hashmap (make-default-comparator) 'start-char 0 'end-char 4))))
            (define-typed-command! "past-end" "" (lambda (pane)
-             (diagnostics-for-buffer pane #:range (hashmap (make-default-comparator) 'start-char 0 'end-char 5))))
+             (buffer-diagnostics pane #:range (hashmap (make-default-comparator) 'start-char 0 'end-char 5))))
            (define-typed-command! "reversed" "" (lambda (pane)
-             (diagnostics-for-buffer pane #:range (hashmap (make-default-comparator) 'start-char 3 'end-char 1))))"#,
+             (buffer-diagnostics pane #:range (hashmap (make-default-comparator) 'start-char 3 'end-char 1))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -1384,7 +1384,7 @@ fn diagnostics_for_buffer_rejects_a_range_outside_the_buffer() {
         type_cmd(&mut ed, command);
         let errors = error_log(&ed);
         assert!(
-            raised_by(&errors[before..], "diagnostics-for-buffer", "#:range"),
+            raised_by(&errors[before..], "buffer-diagnostics", "#:range"),
             "{command} must raise naming #:range: {errors:?}"
         );
     }
@@ -1393,7 +1393,7 @@ fn diagnostics_for_buffer_rejects_a_range_outside_the_buffer() {
 /// A `#:range` whose start is past the buffer's end and whose end is not
 /// raises naming the start.
 #[test]
-fn diagnostics_for_buffer_range_error_names_the_end_that_is_past() {
+fn buffer_diagnostics_range_error_names_the_end_that_is_past() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[a]>bc\n");
     let mut host = bare_host(&Dirs::none());
@@ -1401,7 +1401,7 @@ fn diagnostics_for_buffer_range_error_names_the_end_that_is_past() {
         &mut ed,
         &mut host,
         r#"(define-typed-command! "start-past" "" (lambda (pane)
-             (diagnostics-for-buffer pane #:range (hashmap (make-default-comparator) 'start-char 5 'end-char 4))))"#,
+             (buffer-diagnostics pane #:range (hashmap (make-default-comparator) 'start-char 5 'end-char 4))))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -1419,7 +1419,7 @@ fn diagnostics_for_buffer_range_error_names_the_end_that_is_past() {
 /// A silent empty result is indistinguishable from "no diagnostics at
 /// that floor".
 #[test]
-fn diagnostics_for_buffer_errors_loudly_on_an_unknown_severity_name() {
+fn buffer_diagnostics_errors_loudly_on_an_unknown_severity_name() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[x]>\n");
     let mut host = bare_host(&Dirs::none());
@@ -1427,7 +1427,7 @@ fn diagnostics_for_buffer_errors_loudly_on_an_unknown_severity_name() {
         &mut ed,
         &mut host,
         r#"(define-typed-command! "typo" "" (lambda (pane)
-             (diagnostics-for-buffer pane #:severity 'warn)))"#,
+             (buffer-diagnostics pane #:severity 'warn)))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);

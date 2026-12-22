@@ -225,7 +225,7 @@ impl ContentLineCount {
     }
 
     /// One past the last content line: the exclusive upper bound a
-    /// half-open content-domain range (`viewport-range`, `buffer-lines`)
+    /// half-open content-domain range (`pane-viewport-range`, `buffer-lines`)
     /// ends at. The sanctioned way to name this index: unlike
     /// [`ContentLine::new`], which requires the value already be a real
     /// line, this index is one past every real line.

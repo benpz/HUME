@@ -202,7 +202,7 @@ fn hints_are_requested_once_a_server_attaches() {
 }
 
 /// `lsp/inlay-hint-params` builds its wire `range` straight from
-/// `viewport-range`, already 0-based end-exclusive, so no `+ 1` needed.
+/// `pane-viewport-range`, already 0-based end-exclusive, so no `+ 1` needed.
 /// Nothing else in this file inspects the request's `params`, so a stray
 /// `+ 1` (re-adding the pre-exclusive-range LSP-end-conversion) would ask
 /// for one line past the pane's actual viewport with no test failing.
@@ -225,7 +225,7 @@ fn inlay_hint_request_range_matches_the_viewport() {
         .find(|(_, method, _)| method == "textDocument/inlayHint")
         .expect("one textDocument/inlayHint request must have fired");
     // Fixture buffer ("let x = 1;\n") has exactly one content line, so
-    // `viewport-range` clamps to it regardless of the pane's exact height.
+    // `pane-viewport-range` clamps to it regardless of the pane's exact height.
     assert_eq!(params["range"]["start"]["line"], 0);
     assert_eq!(params["range"]["end"]["line"], 1);
 }
@@ -538,7 +538,7 @@ fn hidden_buffer_skips_a_server_triggered_refresh() {
 
     // Switch the (only) pane to a second file. `bid` stays open in the
     // buffer list (and stays attached to `sid`) but is no longer shown in
-    // any pane, so `(viewport-range bid)` must be `#f`. The second file
+    // any pane, so `(pane-viewport-range bid)` must be `#f`. The second file
     // attaches to `sid` too and asks for its own hints.
     let other_file = rig_root(tmp.path()).join("other.rs");
     std::fs::write(&other_file, "let y = 2;\n").unwrap();
@@ -558,7 +558,7 @@ fn hidden_buffer_skips_a_server_triggered_refresh() {
     assert_eq!(
         requests_for_hidden(),
         before,
-        "a buffer not shown in any pane must skip the refresh, viewport-range being #f"
+        "a buffer not shown in any pane must skip the refresh, pane-viewport-range being #f"
     );
 }
 

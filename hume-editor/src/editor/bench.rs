@@ -227,7 +227,7 @@ fn hidden(
 #[derive(Clone, Copy, Debug)]
 pub enum StoreSize {
     /// The conceals of the first [`VIEWPORT_LINES`] lines, widened to every
-    /// table a held line belongs to: a stand-in for what a viewport-range
+    /// table a held line belongs to: a stand-in for what a pane-viewport-range
     /// render sets, sized to the plugin's own store on the sample.
     Viewport,
     /// The conceals of every line, about 10k on the 5,000-line sample.
@@ -1155,7 +1155,7 @@ impl DiagnosticsBench {
         let init = format!(
             "(load-plugin! \"core:stdlib\")\n(load-plugin! \"core:lsp\")\n\
              (define-command! \"{READ_DIAGNOSTICS}\" \"Read the buffer's diagnostics.\"\n  \
-             (lambda (pane) (diagnostics-for-buffer pane) #t))\n"
+             (lambda (pane) (buffer-diagnostics pane) #t))\n"
         );
         let mut editor = plugin_editor(root, &init, "diagnostics.rs", &text);
         editor.settle();
@@ -1221,7 +1221,7 @@ impl DiagnosticsBench {
         self.editor.settle();
     }
 
-    /// One `diagnostics-for-buffer` call from a script, its result dropped.
+    /// One `buffer-diagnostics` call from a script, its result dropped.
     pub fn read(&mut self) {
         self.editor
             .execute_keymap_command(READ_DIAGNOSTICS, hume_core::Count::UNTYPED, false);

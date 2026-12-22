@@ -178,11 +178,15 @@ const DEFINITIONS: &[Definition] = &[
     ),
     definition("debounce-by", &["ms", "proc"], &[named("key", A_PROCEDURE)]),
     definition(
-        "diagnostics-for-buffer",
+        "buffer-diagnostics",
         &["pane"],
         &[named("severity", FALSE), named("range", FALSE)],
     ),
-    definition("diagnostic-counts", &["pane"], &[named("severity", FALSE)]),
+    definition(
+        "buffer-diagnostic-counts",
+        &["pane"],
+        &[named("severity", FALSE)],
+    ),
     definition(
         "set-eol-text!",
         &["pane", "source", "lines"],

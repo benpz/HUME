@@ -19,7 +19,7 @@
 
 ;; `pick` is `lsp/first-after` or `lsp/last-before`.
 (define (lsp/diag-jump! pane pick)
-  (let ((diags (diagnostics-for-buffer pane)))
+  (let ((diags (buffer-diagnostics pane)))
     (if (null? diags)
         (log! 'info "No diagnostics")
         (let ((target (pick diags (call! "stdlib/cursor-char-offset" (pane-selections pane)))))
@@ -61,7 +61,7 @@
 
 (define-typed-command! "diagnostics" "List this buffer's diagnostics."
   (lambda (pane)
-    (let ((diags (diagnostics-for-buffer pane)))
+    (let ((diags (buffer-diagnostics pane)))
       (if (null? diags)
           (log! 'info "No diagnostics")
           (let ((token (show-drawer-list! pane (lsp/payload-rows lsp/diag-row diags)
@@ -171,7 +171,7 @@
   (set-signs! buffer lsp/diagnostics-source (lsp/diagnostic-signs diags)))
 
 (define (lsp/refresh-diagnostics! buffer)
-  (let ((diags (diagnostics-for-buffer buffer)))
+  (let ((diags (buffer-diagnostics buffer)))
     (lsp/refresh-diagnostic-decorations! buffer diags)
     (lsp/refresh-diagnostics-drawer! buffer diags)))
 

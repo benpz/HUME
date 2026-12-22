@@ -685,9 +685,9 @@ fn zero_width_diagnostic_on_minimal_buffer_is_widened_onto_the_newline() {
     );
 }
 
-// ── The diagnostics-for-buffer read cap ─────────────────────────────────────
+// ── The buffer-diagnostics read cap ─────────────────────────────────────
 
-/// The `:messages` traces saying `diagnostics-for-buffer` cut a buffer's
+/// The `:messages` traces saying `buffer-diagnostics` cut a buffer's
 /// diagnostics.
 fn read_cap_traces(ed: &Editor) -> Vec<String> {
     ed.state
@@ -708,7 +708,7 @@ fn publish_n(uri: &str, n: u32) -> lsp_types::PublishDiagnosticsParams {
     params_of(publish_diagnostics_notification(uri, &n_diagnostics(n, 1)))
 }
 
-/// A `diagnostics-for-buffer` read of the rig's buffer at `floor` over the
+/// A `buffer-diagnostics` read of the rig's buffer at `floor` over the
 /// char range `range`; how many diagnostics it returned.
 fn read(rig: &mut LspRig, floor: Option<DiagSeverity>, range: Option<(usize, usize)>) -> usize {
     crate::editor::lsp::diagnostics::diagnostics_for_buffer(
@@ -740,8 +740,7 @@ fn a_read_past_the_cap_is_traced_once_per_crossing() {
     let traces = read_cap_traces(&rig.ed);
     assert_eq!(traces.len(), 1, "{traces:?}");
     assert!(
-        traces[0]
-            .contains("main.rs: diagnostics-for-buffer matched 1001 diagnostics at hint or above"),
+        traces[0].contains("main.rs: buffer-diagnostics matched 1001 diagnostics at hint or above"),
         "{traces:?}"
     );
 

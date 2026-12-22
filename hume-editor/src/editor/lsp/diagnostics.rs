@@ -36,7 +36,7 @@ pub(in crate::editor) struct StoredDiag {
     /// `start`/`end`'s char offsets would mean Scheme fabricating wire
     /// positions itself, which the encoding-safety rule forbids). Fields
     /// `lsp_types` does not model, and `data`, survive. `Arc`-wrapped so
-    /// `diagnostics-for-buffer` can hand
+    /// `buffer-diagnostics` can hand
     /// each entry's `"raw"` to Scheme as a `JsonHandle` sharing this same
     /// allocation, instead of cloning the value to build one.
     pub(in crate::editor) raw: Arc<serde_json::Value>,
@@ -74,7 +74,7 @@ impl RangeAnchored for StoredDiag {
 #[derive(Default)]
 pub(in crate::editor) struct DiagnosticsStore {
     store: SourceStore<ServerId, StoredDiag>,
-    /// Each buffer and floor a `diagnostics-for-buffer` read found past
+    /// Each buffer and floor a `buffer-diagnostics` read found past
     /// [`DIAGNOSTICS_READ_CAP`], until a whole-buffer read at that floor
     /// finds it under.
     over_cap: FxHashSet<(BufferId, DiagSeverity)>,
@@ -582,7 +582,7 @@ pub(in crate::editor) fn severity_floor(
     requested.unwrap_or(state.settings.lsp_diagnostics_min_severity)
 }
 
-/// How many diagnostics `diagnostics-for-buffer` returns at most: the first
+/// How many diagnostics `buffer-diagnostics` returns at most: the first
 /// ones by position. A read costs about 1.2 µs per diagnostic, each converted
 /// to a hashmap, and core:lsp pulls a buffer's diagnostics on every publish,
 /// which at the cap costs its hook about 4.4 ms (`benches/lsp_diagnostics.rs`).
@@ -590,7 +590,7 @@ pub(in crate::editor) fn severity_floor(
 /// whole-buffer read at that floor finds the buffer under it again.
 pub(in crate::editor) const DIAGNOSTICS_READ_CAP: usize = 1000;
 
-/// `(diagnostics-for-buffer bid #:severity floor #:range range)`, `range` a
+/// `(buffer-diagnostics bid #:severity floor #:range range)`, `range` a
 /// hashmap of `'start-char` and `'end-char`:
 /// decoded, filtered hashmaps, at most [`DIAGNOSTICS_READ_CAP`] of them.
 /// `start-char`/`end-char` are char offsets, *addressing* units that
@@ -689,7 +689,7 @@ pub(in crate::editor) fn diagnostics_for_buffer(
         state.report(
             Severity::Trace,
             format!(
-                "lsp: {name}: diagnostics-for-buffer matched {count} diagnostics at {} or above \
+                "lsp: {name}: buffer-diagnostics matched {count} diagnostics at {} or above \
                  and returns the first {DIAGNOSTICS_READ_CAP} by position",
                 floor.name()
             ),

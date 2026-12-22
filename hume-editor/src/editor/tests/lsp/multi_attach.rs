@@ -261,7 +261,7 @@ fn diagnostics_entries_carry_server() {
 
     rig.probe(
         r#"(log! 'warning (text-of (map (lambda (d) (lsp-server-name (hashmap-ref d 'server)))
-                                       (diagnostics-for-buffer pane))))"#,
+                                       (buffer-diagnostics pane))))"#,
     );
 
     assert_eq!(

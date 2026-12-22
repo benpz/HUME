@@ -139,7 +139,7 @@
 
 ;; Claim order: README.md, "Render budget".
 (define (colorizer/shown-ranges buffer)
-  (let loop ([ranges (append (map viewport-range (buffer-panes buffer))
+  (let loop ([ranges (append (map pane-viewport-range (buffer-panes buffer))
                              (hashmap-ref (buffer-viewport-ranges buffer) 'headers))]
              [taken '()])
     (if (null? ranges)

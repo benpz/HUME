@@ -27,7 +27,7 @@ use hume_scripting::host::{
 use hume_scripting::{ConcealOverlaps, ConcealSpec, ConcealSpecSpan, ConcealSpecText, ScopedSpans};
 
 impl<'a> DecorationReads for EditorHostImpl<'a> {
-    fn diagnostics_for_buffer(
+    fn buffer_diagnostics(
         &mut self,
         bid: BufferId,
         severity_floor: Option<DiagSeverity>,
@@ -41,7 +41,11 @@ impl<'a> DecorationReads for EditorHostImpl<'a> {
         )
     }
 
-    fn diagnostic_counts(&self, bid: BufferId, floor: Option<DiagSeverity>) -> DiagnosticCounts {
+    fn buffer_diagnostic_counts(
+        &self,
+        bid: BufferId,
+        floor: Option<DiagSeverity>,
+    ) -> DiagnosticCounts {
         crate::editor::lsp::introspect::diagnostic_counts(self.state, bid, floor)
     }
 }

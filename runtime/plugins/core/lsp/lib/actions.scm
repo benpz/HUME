@@ -66,7 +66,7 @@
       (lambda (servers)
         (let* ((gen (buffer-generation pane))
                (base (lsp-primary-range-params pane))
-               (diags (diagnostics-for-buffer pane #:range (hashmap-ref base "range"))))
+               (diags (buffer-diagnostics pane #:range (hashmap-ref base "range"))))
           (lsp-request-all! pane "textDocument/codeAction"
             (lsp/code-action-params base servers diags)
             (lsp/on-answers "code action"

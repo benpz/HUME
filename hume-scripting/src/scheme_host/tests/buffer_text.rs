@@ -220,13 +220,13 @@ fn the_symbol_is_false_when_the_host_reads_none_under_the_cursor() {
 }
 
 #[test]
-fn viewport_range_is_a_line_range_hashmap() {
+fn pane_viewport_range_is_a_line_range_hashmap() {
     let (mut host, mut editor) = host_reading("ab\n");
     editor.viewport = lines(3, 9);
     holds_on(
         &mut host,
         &mut editor,
-        r#"(let ((range (viewport-range (open-pane))))
+        r#"(let ((range (pane-viewport-range (open-pane))))
              (and (= (hashmap-ref range 'start-line) 3)
                   (= (hashmap-ref range 'end-line) 9)))"#,
     );

@@ -46,7 +46,7 @@ tables grow through.
 
 ### Scanning
 
-A render reads the lines every pane on the buffer shows: the `viewport-range` of each pane
+A render reads the lines every pane on the buffer shows: the `pane-viewport-range` of each pane
 `(buffer-panes pane)` lists, in that order, then the `'headers` of
 `(buffer-viewport-ranges pane)`, the lines scope header rows show. Each range keeps only the
 lines no earlier range holds, so it becomes zero or more disjoint ranges and no line is read

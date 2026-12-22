@@ -35,14 +35,14 @@ pub trait CursorHost {
     /// `pane`'s pane, `None` on whitespace or punctuation.
     fn symbol_under_cursor(&self, pane: ShownHandle) -> Result<Option<String>, String>;
 
-    /// `(selections-linewise? pane)`: every *unambiguous* selection in
+    /// `(pane-selections-linewise? pane)`: every *unambiguous* selection in
     /// `pane`'s pane is linewise (spans whole lines, anchor to trailing
     /// `\n`). A selection collapsed onto a single empty line is ambiguous
     /// (see `SelectionView::linewise_classification`) and carries
     /// no vote either way. `false` when every selection is ambiguous,
     /// matching an ordinary collapsed cursor's default.
     ///
-    /// Paired with [`Self::selections_charwise`] to express `:format-source`'s
+    /// Paired with [`Self::pane_selections_charwise`] to express `:format-source`'s
     /// three-way verdict (all linewise / none linewise / mixed) as two
     /// booleans rather than a symbol on `lsp-linewise-ranges-params`'s wire
     /// params. Every other `lsp-*-params` builtin returns a hashmap forwarded
@@ -51,12 +51,12 @@ pub trait CursorHost {
     /// pair means *mixed*; an all-ambiguous set answers `(false, true)`,
     /// indistinguishable from all-charwise, which is the
     /// default it's meant to take.
-    fn selections_linewise(&self, pane: ShownHandle) -> Result<bool, String>;
+    fn pane_selections_linewise(&self, pane: ShownHandle) -> Result<bool, String>;
 
-    /// `(selections-charwise? pane)`: no *unambiguous* selection in
+    /// `(pane-selections-charwise? pane)`: no *unambiguous* selection in
     /// `pane`'s pane is linewise. `true` when every selection is
-    /// ambiguous (the complementary default to [`Self::selections_linewise`]'s
-    /// `false` in that same case). See [`Self::selections_linewise`] for why
+    /// ambiguous (the complementary default to [`Self::pane_selections_linewise`]'s
+    /// `false` in that same case). See [`Self::pane_selections_linewise`] for why
     /// this is a second predicate rather than a verdict field elsewhere.
-    fn selections_charwise(&self, pane: ShownHandle) -> Result<bool, String>;
+    fn pane_selections_charwise(&self, pane: ShownHandle) -> Result<bool, String>;
 }

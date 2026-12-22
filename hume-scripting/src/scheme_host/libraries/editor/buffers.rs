@@ -76,14 +76,14 @@ pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[
     HostNative::new("selection-primary?", Arity::Exactly(1), selection_primary),
     HostNative::new("pane-selections", Arity::Exactly(1), pane_selections),
     HostNative::new(
-        "selections-linewise?",
+        "pane-selections-linewise?",
         Arity::Exactly(1),
-        selections_linewise,
+        pane_selections_linewise,
     ),
     HostNative::new(
-        "selections-charwise?",
+        "pane-selections-charwise?",
         Arity::Exactly(1),
-        selections_charwise,
+        pane_selections_charwise,
     ),
     HostNative::with_parameters("focused-pane", &FOCUSED_PANE),
     HostNative::new("buffers", Arity::Exactly(0), open_buffers),
@@ -105,7 +105,11 @@ pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[
     HostNative::new("pane-cursor-line", Arity::Exactly(1), pane_cursor_line),
     HostNative::new("char-offset->line", Arity::Exactly(2), char_offset_to_line),
     HostNative::new("line->char-offset", Arity::Exactly(2), line_to_char_offset),
-    HostNative::new("viewport-range", Arity::Exactly(1), viewport_range),
+    HostNative::new(
+        "pane-viewport-range",
+        Arity::Exactly(1),
+        pane_viewport_range,
+    ),
     HostNative::new(
         "buffer-viewport-ranges",
         Arity::Exactly(1),
@@ -244,27 +248,29 @@ fn pane_selections(
     Ok(heap.alloc_list(&entries))
 }
 
-/// `(selections-linewise? pane)`: see [`buffers::selections_linewise`].
-fn selections_linewise(
+/// `(pane-selections-linewise? pane)`: see [`buffers::pane_selections_linewise`].
+fn pane_selections_linewise(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     arguments: &[Value],
 ) -> Result<Value, Error> {
     let pane = decode::shown_pane(heap, ctx, arguments[0], "pane")?;
-    let linewise = buffers::selections_linewise(ctx.host.live().map_err(raise)?.cursor(), pane)
-        .map_err(raise)?;
+    let linewise =
+        buffers::pane_selections_linewise(ctx.host.live().map_err(raise)?.cursor(), pane)
+            .map_err(raise)?;
     Ok(Value::Bool(linewise))
 }
 
-/// `(selections-charwise? pane)`: see [`buffers::selections_charwise`].
-fn selections_charwise(
+/// `(pane-selections-charwise? pane)`: see [`buffers::pane_selections_charwise`].
+fn pane_selections_charwise(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     arguments: &[Value],
 ) -> Result<Value, Error> {
     let pane = decode::shown_pane(heap, ctx, arguments[0], "pane")?;
-    let charwise = buffers::selections_charwise(ctx.host.live().map_err(raise)?.cursor(), pane)
-        .map_err(raise)?;
+    let charwise =
+        buffers::pane_selections_charwise(ctx.host.live().map_err(raise)?.cursor(), pane)
+            .map_err(raise)?;
     Ok(Value::Bool(charwise))
 }
 
@@ -548,15 +554,15 @@ fn line_to_char_offset(
     Ok(convert::integer(offset))
 }
 
-/// `(viewport-range pane)`: see [`buffers::viewport_range`].
-fn viewport_range(
+/// `(pane-viewport-range pane)`: see [`buffers::pane_viewport_range`].
+fn pane_viewport_range(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
     arguments: &[Value],
 ) -> Result<Value, Error> {
     let pane = decode::shown_pane(heap, ctx, arguments[0], "pane")?;
-    let range =
-        buffers::viewport_range(ctx.host.live().map_err(raise)?.buffers(), pane).map_err(raise)?;
+    let range = buffers::pane_viewport_range(ctx.host.live().map_err(raise)?.buffers(), pane)
+        .map_err(raise)?;
     Ok(convert::script_value(heap, range))
 }
 

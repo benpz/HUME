@@ -496,7 +496,7 @@ fn a_sift_after_a_cancelled_prompt_scans_its_own_pattern() {
 /// no selection covers whole lines, then delete them.
 const TRIM_TRAILING: &str = r#"(define-typed-command! "trim-trailing" "Remove trailing blanks."
      (lambda (pane)
-       (when (selections-charwise? pane)
+       (when (pane-selections-charwise? pane)
          (call! "select-all" pane))
        (when (call! "sift-within" pane "(?m)[ \t]+$")
          (call! "delete-char-forward" pane))))"#;

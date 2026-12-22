@@ -239,7 +239,7 @@ pub(crate) enum Call {
         buffer: BufferId,
         text: String,
     },
-    DiagnosticsForBuffer {
+    BufferDiagnostics {
         buffer: BufferId,
         floor: Option<DiagSeverity>,
         range: Option<DiagnosticRange>,
@@ -495,9 +495,9 @@ pub(crate) struct RecordingHost {
         Vec<ExclusiveRange<ContentLine>>,
         Vec<ExclusiveRange<ContentLine>>,
     ),
-    /// What `selections_linewise` answers.
+    /// What `pane_selections_linewise` answers.
     pub(crate) linewise: bool,
-    /// What `selections_charwise` answers.
+    /// What `pane_selections_charwise` answers.
     pub(crate) charwise: bool,
     /// The global options a read finds, by key.
     pub(crate) options: BTreeMap<String, OptionValue>,
@@ -531,7 +531,7 @@ pub(crate) struct RecordingHost {
     pub(crate) diagnostics: Vec<DiagnosticEntry>,
     /// What an open buffer's diagnostics count as, for a read that names one.
     pub(crate) counts: DiagnosticCounts,
-    /// The `(buffer, floor)` of each `diagnostic-counts` read, in order.
+    /// The `(buffer, floor)` of each `buffer-diagnostic-counts` read, in order.
     pub(crate) counted: RefCell<Vec<(BufferId, Option<DiagSeverity>)>>,
     /// The reads the natives made of the methods that record theirs, in
     /// order. A read may take `&self`, so the record is behind a cell.
@@ -1031,11 +1031,11 @@ impl CursorHost for RecordingHost {
         self.shown(pane)?;
         Ok(self.symbol.clone())
     }
-    fn selections_linewise(&self, pane: ShownHandle) -> Result<bool, String> {
+    fn pane_selections_linewise(&self, pane: ShownHandle) -> Result<bool, String> {
         self.shown(pane)?;
         Ok(self.linewise)
     }
-    fn selections_charwise(&self, pane: ShownHandle) -> Result<bool, String> {
+    fn pane_selections_charwise(&self, pane: ShownHandle) -> Result<bool, String> {
         self.shown(pane)?;
         Ok(self.charwise)
     }
@@ -1124,7 +1124,10 @@ impl BufferReads for RecordingHost {
     fn buffer_undo_tree(&self, id: BufferId) -> Option<Vec<UndoNode>> {
         Some(self.canned(id)?.undo_tree.clone())
     }
-    fn viewport_range(&mut self, pane: ShownHandle) -> Result<ExclusiveRange<ContentLine>, String> {
+    fn pane_viewport_range(
+        &mut self,
+        pane: ShownHandle,
+    ) -> Result<ExclusiveRange<ContentLine>, String> {
         self.shown(pane)?;
         Ok(self.viewport)
     }
@@ -1449,13 +1452,13 @@ impl EditWrites for RecordingHost {
 }
 
 impl DecorationReads for RecordingHost {
-    fn diagnostics_for_buffer(
+    fn buffer_diagnostics(
         &mut self,
         bid: BufferId,
         severity_floor: Option<DiagSeverity>,
         range: Option<DiagnosticRange>,
     ) -> Result<Vec<DiagnosticEntry>, String> {
-        self.reads.borrow_mut().push(Call::DiagnosticsForBuffer {
+        self.reads.borrow_mut().push(Call::BufferDiagnostics {
             buffer: bid,
             floor: severity_floor,
             range,
@@ -1467,7 +1470,11 @@ impl DecorationReads for RecordingHost {
         })
     }
 
-    fn diagnostic_counts(&self, bid: BufferId, floor: Option<DiagSeverity>) -> DiagnosticCounts {
+    fn buffer_diagnostic_counts(
+        &self,
+        bid: BufferId,
+        floor: Option<DiagSeverity>,
+    ) -> DiagnosticCounts {
         self.counted.borrow_mut().push((bid, floor));
         if self.buffers.iter().any(|buffer| buffer.id == bid) {
             self.counts
