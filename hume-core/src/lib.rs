@@ -101,7 +101,7 @@ pub use lsp::{
 };
 pub use non_empty::NonEmpty;
 pub use origin::{
-    Behalf, ByOrigin, Claim, ConfigOrigin, Rank, Ranked, WriteOutcome, Written, shadowed_message,
+    Behalf, ByOrigin, Claim, ConfigOrigin, Ranked, WriteOutcome, Written, shadowed_message,
 };
 pub use os_wait::OsWait;
 pub use picker::TruncateEnd;

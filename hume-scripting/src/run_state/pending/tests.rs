@@ -1,4 +1,4 @@
-use hume_core::{Behalf, FeatureFilter, ListTier, LspServerConfig, Rank, fresh_ids};
+use hume_core::{Behalf, FeatureFilter, ListTier, LspServerConfig, fresh_ids};
 
 use super::*;
 use crate::types::PendingLspServerReg;
@@ -55,7 +55,7 @@ fn list(language: &str, tier: ListTier, servers: &[&str]) -> Effect {
     })
 }
 
-fn claim_of<R: Rank>(by: Option<R>) -> Claim<R> {
+fn claim_of<R: Copy + Into<Behalf>>(by: Option<R>) -> Claim<R> {
     let mut claim = Claim::default();
     if let Some(by) = by {
         let _ = claim.claim(by);

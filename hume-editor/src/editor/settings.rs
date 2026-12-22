@@ -32,9 +32,7 @@ use std::fmt;
 use std::hash::Hash;
 use std::num::NonZeroUsize;
 
-use hume_core::{
-    Behalf, BufferIntrinsicOption, Claim, ConfigOrigin, DiagSeverity, OptionInput, Rank,
-};
+use hume_core::{Behalf, BufferIntrinsicOption, Claim, ConfigOrigin, DiagSeverity, OptionInput};
 use hume_editing::tab_style::TabStyle;
 use hume_editing::text::LineEnding;
 use hume_engine::builtins::line_number::LineNumberStyle;
@@ -105,7 +103,7 @@ impl<K, O> Default for SettingOrigins<K, O> {
     }
 }
 
-impl<K: Copy + Eq + Hash, O: Rank> SettingOrigins<K, O> {
+impl<K: Copy + Eq + Hash, O: Copy + Into<Behalf>> SettingOrigins<K, O> {
     /// Whether `by` may write `key`; recorded as its writer when it may.
     fn claim(&mut self, key: K, by: O) -> bool {
         self.0.entry(key).or_default().claim(by).is_applied()

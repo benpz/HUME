@@ -53,9 +53,13 @@ pub fn shadowed_message(op: &str, subject: impl fmt::Display) -> String {
 }
 
 impl ConfigOrigin {
-    /// Every origin, lowest first: the declaration order, which gives each
-    /// its level.
+    /// Every origin, lowest first: the declaration order, which
+    /// [`Self::level`] numbers.
     const LOWEST_FIRST: [Self; 3] = [Self::Bundled, Self::Plugin, Self::User];
+
+    const fn level(self) -> u8 {
+        self as u8
+    }
 }
 
 /// Whom a piece of code runs for, lowest first: its author, when it runs on
@@ -81,36 +85,21 @@ impl Behalf {
             Self::Hand => ConfigOrigin::User,
         }
     }
-}
 
-mod level {
-    /// The level of a [`Rank`](super::Rank). The module is private, so no
-    /// other crate gives a type a level.
-    pub trait Level: Copy {
-        fn level(self) -> u8;
-    }
-}
-use level::Level;
-
-/// What a [`Ranked`] slot ranks writes by: [`ConfigOrigin`], or [`Behalf`]
-/// for a buffer's own options.
-pub trait Rank: Level {}
-
-impl Rank for ConfigOrigin {}
-impl Rank for Behalf {}
-
-impl Level for ConfigOrigin {
-    fn level(self) -> u8 {
-        self as u8
-    }
-}
-
-impl Level for Behalf {
-    fn level(self) -> u8 {
+    /// Its origin's level for code that runs on its own, and one above the
+    /// user's for what is done by hand.
+    const fn level(self) -> u8 {
         match self {
             Self::Own(origin) => origin.level(),
             Self::Hand => ConfigOrigin::User.level() + 1,
         }
+    }
+}
+
+/// An origin ranks as code of that origin running on its own.
+impl From<ConfigOrigin> for Behalf {
+    fn from(origin: ConfigOrigin) -> Self {
+        Self::Own(origin)
     }
 }
 
@@ -147,11 +136,13 @@ pub struct Written<T> {
     pub displaced: Option<T>,
 }
 
-impl<T, O: Rank> Ranked<T, O> {
+impl<T, O: Copy + Into<Behalf>> Ranked<T, O> {
     /// What a write from `by` would do to this slot.
     pub fn rank(&self, by: O) -> WriteOutcome {
-        match &self.held {
-            Some((_, held)) if held.level() > by.level() => WriteOutcome::Shadowed,
+        let held: Option<Behalf> = self.by().map(Into::into);
+        let by: Behalf = by.into();
+        match held {
+            Some(held) if held.level() > by.level() => WriteOutcome::Shadowed,
             _ => WriteOutcome::Applied,
         }
     }
@@ -203,7 +194,7 @@ impl<T, O: Rank> Ranked<T, O> {
     }
 }
 
-impl<O: Rank> Claim<O> {
+impl<O: Copy + Into<Behalf>> Claim<O> {
     /// Records `by` as the slot's origin when a write from it applies.
     pub fn claim(&mut self, by: O) -> WriteOutcome {
         self.write((), by).outcome
