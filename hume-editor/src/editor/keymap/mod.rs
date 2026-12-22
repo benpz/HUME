@@ -134,14 +134,13 @@ impl Binding {
 
 /// A single level of the keymap trie.
 ///
-/// Maps [`KeyEvent`] values to a sub-trie (interior node), a leaf command,
-/// or an unbinding.
+/// Maps [`KeyEvent`] values to a sub-trie (interior node) or a leaf command.
 #[derive(Clone, Default)]
 pub(super) struct KeyTrie {
     map: FxHashMap<CanonicalKey, KeyTrieNode>,
-    /// Built where this layer had unbound the prefix: a sequence under it
-    /// that this layer does not bind stays unbound instead of reaching a
-    /// lower layer.
+    /// `unbind-key!` from this layer unbound the prefix this trie sits at: the
+    /// prefix, and every sequence under it that this layer does not bind, is
+    /// unbound here, in lower layers and in keymaps looked up later.
     hides_lower: bool,
 }
 
@@ -149,11 +148,9 @@ pub(super) struct KeyTrie {
 enum KeyTrieNode {
     /// Terminal node: execute this command.
     Leaf(KeymapCommand),
-    /// Interior node: more keys needed.
+    /// Interior node: more keys needed, or an unbinding where the trie
+    /// [hides the lower layers](KeyTrie::hides_lower).
     Node(KeyTrie),
-    /// `unbind-key!` from this layer: the sequence and everything under it
-    /// is unbound here, in lower layers and in keymaps looked up later.
-    Unbound,
 }
 
 impl KeyTrie {
@@ -181,14 +178,19 @@ impl KeyTrie {
     /// hides is left as it is, which keeps a shorter binding that hides it.
     pub(in crate::editor::keymap) fn unbind_sequence(&mut self, keys: &[KeyEvent]) {
         if !matches!(self.walk(keys), Some(WalkResult::NoMatch)) {
-            self.set_sequence(keys, KeyTrieNode::Unbound);
+            self.set_sequence(
+                keys,
+                KeyTrieNode::Node(KeyTrie {
+                    hides_lower: true,
+                    ..KeyTrie::default()
+                }),
+            );
         }
     }
 
-    /// Put `node` at `keys`, turning a leaf or unbinding on the way into an
-    /// interior node and replacing whatever `keys` held. An unbinding turned
-    /// into an interior node keeps hiding the lower layers' sequences under
-    /// it.
+    /// Put `node` at `keys`, turning a leaf on the way into an interior node
+    /// and replacing whatever `keys` held. An unbinding on the way keeps
+    /// hiding the lower layers' sequences under it.
     fn set_sequence(&mut self, keys: &[KeyEvent], node: KeyTrieNode) {
         debug_assert!(!keys.is_empty());
         let [first, rest @ ..] = keys else {
@@ -202,12 +204,8 @@ impl KeyTrie {
             .map
             .entry(CanonicalKey::from(*first))
             .or_insert_with(|| KeyTrieNode::Node(KeyTrie::default()));
-        if !matches!(entry, KeyTrieNode::Node(_)) {
-            let hides_lower = matches!(entry, KeyTrieNode::Unbound);
-            *entry = KeyTrieNode::Node(KeyTrie {
-                hides_lower,
-                ..KeyTrie::default()
-            });
+        if matches!(entry, KeyTrieNode::Leaf(_)) {
+            *entry = KeyTrieNode::Node(KeyTrie::default());
         }
         if let KeyTrieNode::Node(sub) = entry {
             sub.set_sequence(rest, node);
@@ -224,18 +222,15 @@ impl KeyTrie {
             .expect("walk called with empty key sequence");
 
         let mut current = self;
-        let mut hiding = self.hides_lower;
+        let mut hiding = false;
         for key in prefix {
             match current.map.get(&CanonicalKey::from(*key)) {
                 Some(KeyTrieNode::Node(subtrie)) => {
                     current = subtrie;
                     hiding |= subtrie.hides_lower;
                 }
-                Some(KeyTrieNode::Leaf(_) | KeyTrieNode::Unbound) => {
-                    return Some(WalkResult::NoMatch);
-                }
-                None if hiding => return Some(WalkResult::NoMatch),
-                None => return None,
+                Some(KeyTrieNode::Leaf(_)) => return Some(WalkResult::NoMatch),
+                None => return hiding.then_some(WalkResult::NoMatch),
             }
         }
         match current.map.get(&CanonicalKey::from(*last)) {
@@ -244,7 +239,6 @@ impl KeyTrie {
             Some(KeyTrieNode::Node(sub)) => {
                 (hiding || sub.hides_lower).then_some(WalkResult::NoMatch)
             }
-            Some(KeyTrieNode::Unbound) => Some(WalkResult::NoMatch),
             None => hiding.then_some(WalkResult::NoMatch),
         }
     }
@@ -254,7 +248,6 @@ impl KeyTrie {
         self.map.values().any(|node| match node {
             KeyTrieNode::Leaf(_) => true,
             KeyTrieNode::Node(sub) => sub.has_binding(),
-            KeyTrieNode::Unbound => false,
         })
     }
 
@@ -266,7 +259,7 @@ impl KeyTrie {
         for key in prefix {
             match current.map.get(&CanonicalKey::from(*key)) {
                 Some(KeyTrieNode::Node(subtrie)) => current = subtrie,
-                Some(KeyTrieNode::Leaf(_) | KeyTrieNode::Unbound) | None => return,
+                Some(KeyTrieNode::Leaf(_)) | None => return,
             }
         }
         out.extend(current.map.keys().copied());
@@ -278,7 +271,6 @@ impl KeyTrie {
             match node {
                 KeyTrieNode::Leaf(cmd) => out.push(cmd.name.to_string()),
                 KeyTrieNode::Node(sub) => sub.collect_command_names(out),
-                KeyTrieNode::Unbound => {}
             }
         }
     }

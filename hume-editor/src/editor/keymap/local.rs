@@ -49,9 +49,7 @@ impl LocalKeymaps {
         force_extend: bool,
         by: ConfigOrigin,
     ) -> bool {
-        self.maps
-            .entry(name.into_boxed_str())
-            .or_insert_with(Keymap::empty)
+        self.keymap_mut(name)
             .bind(mode, keys, command, force_extend, by)
     }
 
@@ -66,10 +64,14 @@ impl LocalKeymaps {
         keys: &[KeyEvent],
         by: ConfigOrigin,
     ) -> bool {
+        self.keymap_mut(name).unbind(mode, keys, by)
+    }
+
+    /// The keymap `name`, created with nothing bound if needed.
+    fn keymap_mut(&mut self, name: String) -> &mut Keymap {
         self.maps
             .entry(name.into_boxed_str())
             .or_insert_with(Keymap::empty)
-            .unbind(mode, keys, by)
     }
 
     /// Attach the keymap `name` to `buffer` as its newest keymap. Attaching
