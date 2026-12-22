@@ -146,6 +146,7 @@ const EDITOR_GROUPS: &[(&str, &[&str])] = &[
             "parsed-text-captures",
             "fold-start?",
             "bundled-languages",
+            "language-script-buffer",
         ],
     ),
     (

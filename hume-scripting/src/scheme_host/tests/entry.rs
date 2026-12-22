@@ -22,7 +22,7 @@ fn plain_host(dirs: &Dirs) -> SchemeHost {
 }
 
 /// A directory holding `files`, each a path under it and its text.
-fn dir_with(files: &[(&str, &str)]) -> tempfile::TempDir {
+pub(super) fn dir_with(files: &[(&str, &str)]) -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("a temp dir");
     for (path, text) in files {
         let file = dir.path().join(path);
@@ -53,7 +53,7 @@ fn swept(effects: &[Effect]) -> Vec<&str> {
 }
 
 /// The messages the host holds, as text with their severity.
-fn messages(host: &mut SchemeHost) -> Vec<(Severity, String)> {
+pub(super) fn messages(host: &mut SchemeHost) -> Vec<(Severity, String)> {
     host.take_pending_messages()
 }
 
@@ -828,7 +828,7 @@ fn a_batch_that_returns_hands_back_the_effects_of_every_call() {
 
 /// An editor whose commands have a budget of 100 milliseconds.
 #[derive(Default)]
-struct HurriedHost {
+pub(super) struct HurriedHost {
     null: NullHost,
 }
 

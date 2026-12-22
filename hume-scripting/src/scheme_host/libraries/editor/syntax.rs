@@ -1,6 +1,6 @@
 //! The syntax-and-languages group of `(hume editor)`: defining and
-//! configuring languages, registering grammars, and reading what a query
-//! captures in a syntax tree.
+//! configuring languages, registering grammars, reading what a query captures
+//! in a syntax tree, and naming the buffer a language script runs for.
 
 use hume_core::{
     BlockCommentTokens, GrammarSource, LanguageField, LanguageFields, LineCommentTokens,
@@ -9,9 +9,10 @@ use hume_core::{
 use hume_scheme::{Arity, Error, Heap, NamedParameter, Value};
 
 use crate::host::Captures;
-use crate::ids::ParsedText;
+use crate::ids::{ParsedText, ScriptBuffer};
 use crate::procedures::shapes::{END_LINE, START_LINE};
 use crate::procedures::syntax;
+use crate::run_state::EvalSession;
 use crate::scheme_host::HostNative;
 use crate::scheme_host::libraries::{Arguments, Keyed, Spec, or_false};
 use crate::scheme_host::libraries::{keyword, raise, raise_fs, string_list, text_or_absent};
@@ -92,6 +93,11 @@ pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[
     ),
     HostNative::new("fold-start?", Arity::Exactly(2), fold_start),
     HostNative::new("bundled-languages", Arity::Exactly(0), bundled_languages),
+    HostNative::new(
+        "language-script-buffer",
+        Arity::Exactly(0),
+        language_script_buffer,
+    ),
 ];
 
 /// `(define-language! name [extensions '()] [globs '()] [shebangs '()])`:
@@ -419,4 +425,17 @@ fn bundled_languages(
     let names =
         syntax::bundled_languages(ctx.dirs.runtime_dir_display.as_ref()).map_err(raise_fs)?;
     Ok(string_list(heap, names))
+}
+
+/// `(language-script-buffer)`: the buffer the running language script is for,
+/// `#f` in a run that is no language script's.
+fn language_script_buffer(
+    ctx: &mut ScriptCtx<'_>,
+    heap: &mut Heap,
+    _: &[Value],
+) -> Result<Value, Error> {
+    Ok(match ctx.session() {
+        EvalSession::LanguageScript(buffer) => heap.alloc_opaque(ScriptBuffer(buffer)),
+        EvalSession::Init | EvalSession::Runtime => convert::ABSENT,
+    })
 }

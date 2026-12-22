@@ -2302,6 +2302,7 @@ mod key_commands;
 mod key_hints;
 mod kitty;
 mod language;
+mod language_scripts;
 mod lazy_drawer;
 mod line_store;
 mod list_buffers_drawer;

@@ -107,25 +107,51 @@ The value has the type `get-option` returns for that option, and any other type 
 - A buffer override beats the global value, whoever set either.
 :::
 
-`init.scm` can also react to what's being opened. The most common case is an option per file type. Register an `on-language-set` handler that calls `(set-buffer-option! pane "option" value)` to override the option for that buffer (see [Hooks](writing-plugins/hooks.md) for the full hook API):
+To set an option for one language only, write a [language script](#language-scripts).
+
+## Language scripts
+
+A language script holds your settings for one language. Name it after the language and put it in a `languages` folder beside `init.scm`. HUME runs it for each buffer that takes the language.
+
+This is `~/.config/hume/languages/markdown.scm`, for 2-space indentation and word wrap in Markdown:
 
 ```scheme
-; 2-space indentation and word wrap for Markdown, source code unwrapped
-(register-hook! 'on-language-set
-  (lambda (buffer lang)
-    (when (equal? lang "markdown")
-      (set-buffer-option! buffer "indent-width" 2)
-      (set-buffer-option! buffer "wrap-mode" "word"))))
+(define buffer (language-script-buffer))
 
-; treat '-' as a word character in CSS-family buffers, so `w`/`b`/`mm`/`*`
-; see "foo-bar" as one word instead of three
-(register-hook! 'on-language-set
-  (lambda (buffer lang)
-    (when (member lang '("css" "scss" "less"))
-      (set-buffer-option! buffer "word-chars" "-"))))
+(set-buffer-option! buffer "indent-width" 2)
+(set-buffer-option! buffer "wrap-mode" "word")
 ```
 
-The same hook can give a file type keys of its own; see [Keys for one buffer](#keys-for-one-buffer).
+`(language-script-buffer)` is the buffer the script runs for. The language's name is the value of the buffer's `language` option, as in `css`, `make` or `cpp`, in the same upper and lower case.
+
+::: warning Use `set-buffer-option!`, not `set-option!`
+`set-option!` works in a language script, but it changes the option for every buffer of every language. `set-buffer-option!` changes it for this buffer only.
+:::
+
+A language script can also give a language keys of its own:
+
+```scheme
+; languages/markdown.scm
+(bind-keys! 'normal #:keymap "markdown-keys"
+  ("ctrl-j" "goto-next-paragraph")
+  ("ctrl-k" "goto-prev-paragraph"))
+(attach-keymap! (language-script-buffer) "markdown-keys")
+```
+
+A keymap stays attached when the buffer changes to another language. [Keys for one buffer](#keys-for-one-buffer) shows how to detach it then.
+
+::: details How language scripts run
+- A script runs when a file of its language opens, when a buffer's language changes to it, and for every open buffer on `:reload-config`. It runs before `on-language-set` and `on-buffer-open` handlers.
+- Each run starts afresh: a `define` in a script is gone when the run ends, and neither `init.scm` nor another script sees it.
+- A script can do what a hook body can. Hooks, commands and global key bindings belong in `init.scm`.
+- `(include "file.scm")` takes a path from the script's own folder, so languages can share a file.
+- What you set here ranks as if you set it in `init.scm`, so it beats a plugin's value.
+- Options a script set stay when the buffer changes to another language.
+- `:messages` reports a script that fails, with its file name. What it did before the error stays.
+- With `--config <FILE>`, HUME looks for `languages` beside that file. With `--no-config`, it runs no script of yours.
+:::
+
+To run the same code for several languages or for all of them, register an [`on-language-set`](writing-plugins/hooks.md) hook in `init.scm` instead.
 
 ## Key bindings
 

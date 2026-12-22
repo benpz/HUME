@@ -198,13 +198,13 @@ impl Editor {
     /// Returns the error's message unreported.
     ///
     /// Every such script entry point ends here: a command body, a hook, a
-    /// queued-call batch, `init.scm`, a `runtime/` file, and a plugin
-    /// activation. The close comes first so a script error raised after screen
-    /// entry still gets the TUI restored. The flush comes before any error
-    /// report, so a body's log lines land ahead of its own error. `init.scm`
-    /// and `runtime/` files run before `self.scripting` is installed, so they
-    /// come through [`Self::apply_init_result`], which reports their messages
-    /// first.
+    /// queued-call batch, a language script, `init.scm`, a `runtime/scheme/`
+    /// file, and a plugin activation. The close comes first so a script error
+    /// raised after screen entry still gets the TUI restored. The flush comes
+    /// before any error report, so a body's log lines land ahead of its own
+    /// error. `init.scm` and `runtime/scheme/` files run before
+    /// `self.scripting` is installed, so they come through
+    /// [`Self::apply_init_result`], which reports their messages first.
     pub(in crate::editor) fn finish_script_session(
         &mut self,
         result: Result<Vec<Effect>, hume_scripting::EvalError>,

@@ -253,9 +253,11 @@ impl fmt::Display for EntryId {
 /// handler or a callback is credited to, and what a registration from it
 /// ranks as.
 ///
-/// - [`Owner::Core`]: HUME's own runtime files, and built-in Rust commands
+/// - [`Owner::Core`]: HUME's own runtime files, its language scripts
+///   included, and built-in Rust commands
 ///   (`(command-plugin …)`'s answer for a command no script defined).
-/// - [`Owner::User`]: `init.scm`, and the procs it defines.
+/// - [`Owner::User`]: `init.scm`, the user's language scripts, and the procs
+///   they define.
 /// - [`Owner::Plugin`]: a plugin's entry file, and the procs it defines.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Owner {

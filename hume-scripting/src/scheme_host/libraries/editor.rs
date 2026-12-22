@@ -44,7 +44,7 @@
 //!   picker's source, or `#f` for no rows.
 //! - `load-plugin!` loads a plugin: its manifest, or its main entry when it
 //!   has no manifest. Each entry loads, with `load`, into the environment
-//!   `%environment` makes for its plugin, so a plugin's definitions
+//!   kept for its plugin, made on the first load, so a plugin's definitions
 //!   are in no other plugin's environment and not in the caller's. A file
 //!   the plugin's code loads joins that environment too, since an
 //!   interaction environment's own `load` loads into it. An entry
@@ -56,7 +56,8 @@
 //! `%host-procedures!` when the library loads: the activation of a plugin
 //! entry, the finish of a paste, the call of a held event's handler with its
 //! `done`, the loading of a runtime script into the environment HUME's own
-//! scripts share, and the reader of a language's bundled data file.
+//! scripts share, the loading of a language script into a new environment
+//! that nothing keeps, and the reader of a language's bundled data file.
 //! `%bundled-language-config` reads `scheme/languages/<name>.scm` of the
 //! runtime directory with `read-data-file`. It answers the pair of the
 //! file's path and the datum read, which `syntax::bundled_language_fields`

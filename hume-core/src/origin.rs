@@ -14,16 +14,17 @@ use std::fmt;
 /// Whose code made a registration, lowest first: the user's beats a plugin's,
 /// and either beats HUME's bundled data, whichever arrives first.
 ///
-/// An origin comes from the code that is running: `init.scm` and the procs it
-/// defines are the user's, a plugin's own body is a plugin's, and a command or
-/// hook runs as whoever it was started for.
+/// An origin comes from the code that is running: `init.scm`, the user's
+/// language scripts and the procs they define are the user's, a plugin's own
+/// body is a plugin's, and a command or hook runs as whoever it was started
+/// for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ConfigOrigin {
     /// HUME's runtime files: `languages.scm`, the per-language data files,
-    /// and the rest of `runtime/scheme`.
+    /// the rest of `runtime/scheme`, and the language scripts HUME ships.
     Bundled,
     Plugin,
-    /// `init.scm`, and the procs it defines.
+    /// `init.scm`, the user's language scripts, and the procs they define.
     User,
 }
 

@@ -380,9 +380,8 @@ fn set_buffer_option_from_hook_writes_target_override() {
     );
 }
 
-/// End-to-end version of the `word-chars` per-language recipe documented in
-/// `configuration.md`: an `on-language-set` hook sets `word-chars` for one
-/// language, and `w` immediately honors it in that buffer.
+/// An `on-language-set` hook sets `word-chars` for one language, and `w`
+/// honors it in that buffer at once.
 #[test]
 fn on_language_set_hook_configures_word_chars() {
     let mut ed = editor_from("-[f]>oo-bar baz\n");

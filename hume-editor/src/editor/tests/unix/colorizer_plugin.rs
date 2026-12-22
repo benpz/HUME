@@ -22,8 +22,8 @@ const SPANS_MARKER: &str = "colorizer-test: set-extra-highlights!";
 /// under other names and defines each anew to log its marker at trace level
 /// and call the kept one, so a test counts the calls in the message log.
 const COUNTING_SETTERS: &str = r#"
-(import (only (hume %editor) %environment %keep-environment!))
-(let* ((made (%environment "core:colorizer"))
+(import (only (hume %editor) %new-environment %keep-environment!))
+(let* ((made (%new-environment))
        (environment (car made)))
   (eval (cdr made) environment)
   (%keep-environment! "core:colorizer" environment)

@@ -76,7 +76,8 @@ pub(in crate::scheme_host) const PRIVATE: &[HostNative] = &[
         finish_manifest_load,
     ),
     HostNative::new("%entry-loaded?", Arity::Exactly(2), entry_loaded),
-    HostNative::new("%environment", Arity::Exactly(1), environment),
+    HostNative::new("%new-environment", Arity::Exactly(0), new_environment),
+    HostNative::new("%kept-environment", Arity::Exactly(1), kept_environment),
     HostNative::new("%keep-environment!", Arity::Exactly(2), keep_environment),
 ];
 
@@ -265,29 +266,31 @@ fn environment_owner(heap: &Heap, owner: Value) -> Result<EnvironmentOwner, Erro
     })
 }
 
-/// `(%environment owner)`: the pair of the environment the code of `owner`
-/// runs in and what to evaluate in it before any of that code does. An
-/// owner whose environment is kept gets it with `#f` in its place. Any
-/// other gets a new environment with the declaration importing the layers,
-/// and keeps it only once `%keep-environment!` says the declaration has run.
-fn environment(
-    ctx: &mut ScriptCtx<'_>,
-    heap: &mut Heap,
-    arguments: &[Value],
-) -> Result<Value, Error> {
-    let owner = environment_owner(heap, arguments[0])?;
-    if let Some(root) = ctx.environments.get(&owner) {
-        let environment = heap.rooted(root);
-        return Ok(Value::Pair(heap.alloc_pair(environment, convert::ABSENT)));
-    }
+/// `(%new-environment)`: the pair of an environment that defines nothing and
+/// the declaration to evaluate in it before any other code, which imports
+/// the layers.
+fn new_environment(ctx: &mut ScriptCtx<'_>, heap: &mut Heap, _: &[Value]) -> Result<Value, Error> {
     let environment = heap.alloc_interaction_environment()?;
     let declaration = import_declaration(heap, ctx.layers);
     Ok(Value::Pair(heap.alloc_pair(environment, declaration)))
 }
 
-/// `(%keep-environment! owner environment)`: makes `environment`, which
-/// `%environment` made for `owner` and whose declaration has been
-/// evaluated, the one every later ask for `owner` answers.
+/// `(%kept-environment owner)`: the environment the code of `owner` runs in,
+/// `#f` before `%keep-environment!` has given it one.
+fn kept_environment(
+    ctx: &mut ScriptCtx<'_>,
+    heap: &mut Heap,
+    arguments: &[Value],
+) -> Result<Value, Error> {
+    let owner = environment_owner(heap, arguments[0])?;
+    Ok(ctx
+        .environments
+        .get(&owner)
+        .map_or(convert::ABSENT, |root| heap.rooted(root)))
+}
+
+/// `(%keep-environment! owner environment)`: makes `environment` the one
+/// every later ask for `owner` answers.
 fn keep_environment(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,

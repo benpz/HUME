@@ -393,6 +393,7 @@ pub(in crate::scheme_host::tests) const CALLS: &[(&str, &str)] = &[
     ("json-object?", "(json-object? 1)"),
     ("error-text", "(error-text 1)"),
     ("bundled-languages", "(bundled-languages)"),
+    ("language-script-buffer", "(language-script-buffer)"),
     ("dir-entries", "(dir-entries \".\")"),
     ("dir?", "(dir? \".\")"),
     ("file?", "(file? \"gate-file\")"),
@@ -452,15 +453,16 @@ pub(in crate::scheme_host::tests) const CALLS: &[(&str, &str)] = &[
         "(%finish-manifest-load! \"gate/gate\" #f)",
     ),
     ("%entry-loaded?", "(%entry-loaded? \"gate/gate\" #f)"),
-    ("%environment", "(%environment \"gate/gate\")"),
+    ("%new-environment", "(%new-environment)"),
+    ("%kept-environment", "(%kept-environment \"gate/gate\")"),
     (
         "%keep-environment!",
-        "(%keep-environment! \"gate/gate\" (car (%environment \"gate/gate\")))",
+        "(%keep-environment! \"gate/gate\" (car (%new-environment)))",
     ),
     // Last: the procedures it hands over replace those the host calls, so
     // no call after it may need them.
     (
         "%host-procedures!",
-        "(%host-procedures! #:activate-plugin list #:finish-paste list #:call-held-handler list #:bundled-language-config list #:load-runtime-script list)",
+        "(%host-procedures! #:activate-plugin list #:finish-paste list #:call-held-handler list #:bundled-language-config list #:load-runtime-script list #:load-language-script list)",
     ),
 ];

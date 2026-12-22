@@ -739,11 +739,11 @@ fn the_keywords_a_plugin_call_does_not_declare_are_refused_by_the_binder() {
 }
 
 #[test]
-fn an_environment_is_kept_only_once_its_import_has_run() {
+fn an_owner_has_no_environment_until_one_is_kept_for_it() {
     let (mut host, _dir) = plugin_host(&[]);
     host.eval(
         "import",
-        "(import (only (hume %editor) %environment %keep-environment!))",
+        "(import (only (hume %editor) %new-environment %kept-environment %keep-environment!))",
         1000,
         &mut NullHost,
     )
@@ -751,17 +751,11 @@ fn an_environment_is_kept_only_once_its_import_has_run() {
     .expect("the private natives import");
     holds(
         &mut host,
-        r#"(let* ((first (%environment "acme/env"))
-                 (again (%environment "acme/env")))
-             (and (pair? (cdr first)) (pair? (cdr again))))"#,
-    );
-    holds(
-        &mut host,
-        r#"(let* ((made (%environment "acme/env"))
-                 (environment (car made)))
-             (%keep-environment! "acme/env" environment)
-             (let ((kept (%environment "acme/env")))
-               (and (eq? (car kept) environment) (not (cdr kept)))))"#,
+        r#"(let ((environment (car (%new-environment))))
+             (and (not (%kept-environment "acme/env"))
+                  (begin (%keep-environment! "acme/env" environment)
+                         (eq? (%kept-environment "acme/env") environment))
+                  (not (eq? (car (%new-environment)) environment))))"#,
     );
 }
 

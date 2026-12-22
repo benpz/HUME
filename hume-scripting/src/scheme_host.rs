@@ -19,7 +19,8 @@
 //! [`Layers`] on the host's first run. A plugin's code runs in an
 //! environment of its own, made on the plugin's first activation and kept
 //! for the life of the host: it imports the layers and nothing a caller or
-//! another plugin defines. HUME's runtime scripts share one more.
+//! another plugin defines. HUME's runtime scripts share one more. A language
+//! script runs in one made for that run, which nothing keeps.
 //!
 //! A call of `exit` or `emergency-exit` ends the run that made it and never
 //! the process. With no argument, `#t` or `0` the run ends as one that
@@ -29,6 +30,7 @@
 mod capabilities;
 mod convert;
 pub(crate) mod decode;
+mod language_scripts;
 mod libraries;
 mod report;
 mod resolvers;
@@ -49,6 +51,7 @@ use hume_scheme::{Embedding, Error, ExitStatus, Fresh, Halt, Heap, Interpreter, 
 
 pub use capabilities::ScriptClock;
 use capabilities::{HeldOutput, HeldRunOutput, ProcessHost};
+pub use language_scripts::LanguageScript;
 #[cfg(any(test, feature = "test-util"))]
 pub(crate) use libraries::string_literal;
 use libraries::{HumeLibrary, LIBRARIES, Layers, runtime_file_path};
@@ -204,6 +207,8 @@ pub(crate) struct HostProcedures {
     bundled_language_config: hume_scheme::Rooted,
     /// `(load-runtime-script path)`.
     load_runtime_script: hume_scheme::Rooted,
+    /// `(load-language-script path)`.
+    load_language_script: hume_scheme::Rooted,
 }
 
 /// Whose code an environment a native made runs.
@@ -464,8 +469,9 @@ impl SchemeHost {
     /// failing form stays. `:reload-config` builds a new host, so that state
     /// never builds up across reloads.
     ///
-    /// The directory of `path` is where a `./file.scm` plugin resolves from
-    /// then on, whether or not the file exists.
+    /// The directory of `path` is where a `./file.scm` plugin and the user's
+    /// language scripts are found from then on, whether or not the file
+    /// exists.
     pub fn eval_init(
         &mut self,
         path: &Path,

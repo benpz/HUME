@@ -16,13 +16,14 @@ const fn procedure(name: &'static str) -> NamedParameter {
 }
 
 /// `%host-procedures!`, whose keywords each name one procedure.
-const HOST_PROCEDURES: Keyed<0, 5> = Keyed {
+const HOST_PROCEDURES: Keyed<0, 6> = Keyed {
     named: &[
         procedure("activate-plugin"),
         procedure("finish-paste"),
         procedure("call-held-handler"),
         procedure("bundled-language-config"),
         procedure("load-runtime-script"),
+        procedure("load-language-script"),
     ],
     function: host_procedures,
 };
@@ -33,8 +34,8 @@ pub(in crate::scheme_host) const PRIVATE: &[HostNative] = &[HostNative::with_par
 )];
 
 /// `(%host-procedures! #:activate-plugin p #:finish-paste p
-/// #:call-held-handler p #:bundled-language-config p #:load-runtime-script
-/// p)`: roots the procedures of `editor.scm` the host calls, which the
+/// #:call-held-handler p #:bundled-language-config p #:load-runtime-script p
+/// #:load-language-script p)`: roots the procedures of `editor.scm` the host calls, which the
 /// library hands over when it loads. Each is named, so the call site shows
 /// which procedure serves which call.
 fn host_procedures(
@@ -48,9 +49,10 @@ fn host_procedures(
                 call_held_handler,
                 bundled_language_config,
                 load_runtime_script,
+                load_language_script,
             ],
         ..
-    }: Arguments<0, 0, 5>,
+    }: Arguments<0, 0, 6>,
 ) -> Result<Value, Error> {
     let root =
         |slot: Option<Value>| heap.root(slot.expect("a call supplies every required keyword"));
@@ -60,6 +62,7 @@ fn host_procedures(
         call_held_handler: root(call_held_handler),
         bundled_language_config: root(bundled_language_config),
         load_runtime_script: root(load_runtime_script),
+        load_language_script: root(load_language_script),
     });
     Ok(Value::Unspecified)
 }

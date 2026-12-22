@@ -136,8 +136,10 @@ impl<'h> SessionHost<'h> {
         match (self.session, self.attribution.in_body()) {
             (EvalSession::Init, false) => EvalMode::Init,
             (EvalSession::Init, true) => EvalMode::PluginLoad,
-            (EvalSession::Runtime, true) => EvalMode::PluginActivation,
-            (EvalSession::Runtime, false) => EvalMode::Command,
+            (EvalSession::Runtime | EvalSession::LanguageScript(_), true) => {
+                EvalMode::PluginActivation
+            }
+            (EvalSession::Runtime | EvalSession::LanguageScript(_), false) => EvalMode::Command,
         }
     }
 

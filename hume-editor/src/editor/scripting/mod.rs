@@ -1,6 +1,7 @@
 //! The editor's side of the scripting host: starting it and
 //! evaluating config (`init`), applying what each eval queued (`effects`),
-//! and activating lazily declared plugins (`lazy`).
+//! running a language's scripts (`language_scripts`), and activating lazily
+//! declared plugins (`lazy`).
 
 use std::path::PathBuf;
 
@@ -9,6 +10,7 @@ use hume_core::Severity;
 
 mod effects;
 mod init;
+mod language_scripts;
 mod lazy;
 
 pub(in crate::editor) use init::theme_search_paths;

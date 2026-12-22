@@ -37,6 +37,7 @@ mod fs;
 mod gates;
 mod hooks;
 mod keys;
+mod language_scripts;
 mod libraries;
 mod lsp;
 mod panes;

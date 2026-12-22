@@ -26,8 +26,9 @@ pub(crate) struct ScriptDirs {
     pub(crate) data_dir_display: Option<PathBuf>,
     /// `<runtime>/` as a display path (same UNC reasoning).
     pub(crate) runtime_dir_display: Option<AbsolutePath>,
-    /// The directory holding the user's `init.scm`; a local plugin's
-    /// `./file.scm` resolves against it. `None` until `eval_init` sets it, so
+    /// The directory holding the user's `init.scm`: a local plugin's
+    /// `./file.scm` resolves against it, and the user's language scripts are
+    /// in its `languages/`. `None` until `eval_init` sets it, so
     /// it stays unset under `--no-config`.
     pub(crate) init_dir: Option<PathBuf>,
 }

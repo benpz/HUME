@@ -40,16 +40,22 @@
           (%load-into-environment path plugin)
           (%finish-lazy-activation! #f)))))
 
+  (define (%make-environment)
+    (let ((made (%new-environment)))
+      (eval (cdr made) (car made))
+      (car made)))
+
   (define (%load-into-environment path owner)
-    (let* ((made (%environment owner))
-           (environment (car made)))
-      (when (cdr made)
-        (eval (cdr made) environment)
-        (%keep-environment! owner environment))
-      (load path environment)))
+    (load path (or (%kept-environment owner)
+                   (let ((environment (%make-environment)))
+                     (%keep-environment! owner environment)
+                     environment))))
 
   (define (%load-runtime-script path)
     (%load-into-environment path #f))
+
+  (define (%load-language-script path)
+    (load path (%make-environment)))
 
   (define (load-plugin! name #:entry (entry #f)
                             #:config (config (hashmap (make-default-comparator)))
@@ -185,4 +191,5 @@
                      #:finish-paste %finish-paste!
                      #:call-held-handler %call-held-handler
                      #:bundled-language-config %bundled-language-config
-                     #:load-runtime-script %load-runtime-script))
+                     #:load-runtime-script %load-runtime-script
+                     #:load-language-script %load-language-script))

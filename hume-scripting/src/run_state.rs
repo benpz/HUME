@@ -10,7 +10,7 @@ use super::rooted::Callback;
 use super::session_host::{ReadOnlySession, SessionHost};
 use super::types::{Effect, QueuedEffect};
 use super::{HostBundle, ScriptingRegistries};
-use hume_core::Severity;
+use hume_core::{BufferId, Severity};
 use pending::Pending;
 
 /// Where a run's messages go and what releases the terminal to a program the
@@ -88,6 +88,9 @@ pub(crate) enum EvalSession {
     Init,
     /// `call_script_cmd` / `fire_hook` / `run_script_calls` / `activate_plugin_inline`.
     Runtime,
+    /// `run_language_script`, for the buffer that took the language. The
+    /// gates treat it as `Runtime`.
+    LanguageScript(BufferId),
 }
 
 /// Effective legality context that the gates read, derived per call from
@@ -104,7 +107,7 @@ pub(crate) enum EvalSession {
 /// | `Init` (init.scm top level)         | ✗ | ✓ | ✓ |
 /// | `PluginLoad` (eager, during init)   | ✗ | ✓ | ✗ |
 /// | `PluginActivation` (lazy, runtime)  | ✓ | ✓ | ✗ |
-/// | `Command` (plain command/hook body) | ✓ | ✗ | ✗ |
+/// | `Command` (plain command/hook body, language script) | ✓ | ✗ | ✗ |
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum EvalMode {
     /// init.scm top level: `EvalSession::Init`, no plugin body running.
@@ -115,7 +118,8 @@ pub(crate) enum EvalMode {
     /// Inside a lazily-activated plugin body at runtime: `EvalSession::Runtime`,
     /// a plugin body running.
     PluginActivation,
-    /// Plain command / hook body: `EvalSession::Runtime`, no plugin body running.
+    /// Plain command / hook body: `EvalSession::Runtime`, no plugin body
+    /// running. A language script's own code too.
     Command,
 }
 

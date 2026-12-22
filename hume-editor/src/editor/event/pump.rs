@@ -305,6 +305,10 @@ impl Editor {
                         continue;
                     }
                     self.react_to_event(&event);
+                    // A language script can close the buffer.
+                    if !self.event_is_live(&event) {
+                        continue;
+                    }
                     self.fire_one_event(event);
                 }
                 PendingWork::CommandAsKey { pane, name } => self.run_command_as_key(pane, &name),
@@ -327,12 +331,12 @@ impl Editor {
     }
 
     /// Whether `event` still names live state. Any buffer-scoped event is
-    /// queued from a point earlier than its dispatch (a live-buffer sweep,
-    /// an LSP dispatch, a completion accept), and whatever runs before it
-    /// (a `Call` or `Event` queued ahead of it, a plugin its own dispatch
-    /// activates) can close the buffer first. `OnBufferClose` is exempt: it
-    /// is raised for an id that's already gone by design (see
-    /// `buffer/lifecycle.rs`'s pairing check).
+    /// queued from a point earlier than its dispatch (a live-buffer sweep, an
+    /// LSP dispatch, a completion accept), and whatever runs before it (a
+    /// `Call` or `Event` queued ahead of it, a plugin its own dispatch
+    /// activates, a language script it runs) can close the buffer first.
+    /// `OnBufferClose` is exempt: it is raised for an id that's already gone
+    /// by design (see `buffer/lifecycle.rs`'s pairing check).
     ///
     /// A pane-carrying event (`OnBufferEnter`, `OnViewportChange`,
     /// `OnTriggerChar`, `OnCompletionAccept`) goes stale the same way: a
@@ -371,11 +375,15 @@ impl Editor {
         match event {
             EditorEvent::OnBufferEnter { target } => self.enter_buffer_disk_check(target.buffer()),
             EditorEvent::OnFocusGained => self.check_all_disk_state(DiskCheckTrigger::Ambient),
+            EditorEvent::OnLanguageSet {
+                buffer,
+                language: Some(language),
+            } => self.run_language_scripts(*buffer, language),
             EditorEvent::OnBufferOpen { .. }
             | EditorEvent::OnBufferClose { .. }
             | EditorEvent::OnBufferSave { .. }
             | EditorEvent::OnModeChange { .. }
-            | EditorEvent::OnLanguageSet { .. }
+            | EditorEvent::OnLanguageSet { language: None, .. }
             | EditorEvent::OnLspAttach { .. }
             | EditorEvent::OnLspDetach { .. }
             | EditorEvent::OnDiagnosticsChanged { .. }
