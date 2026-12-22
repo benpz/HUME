@@ -34,8 +34,9 @@ a time budget:
 
 - 10 seconds for `init.scm`, and for a plugin that a hook, a language or one
   of its own commands loads;
-- 1 second for a command, a hook handler or a callback, and for a plugin a
-  command loads through `call!`, which runs inside that command's budget.
+- 1 second for a command, a hook handler, a callback or a language script,
+  and for a plugin a command loads through `call!`, which runs inside that
+  command's budget.
 
 Both budgets are settings.
 

@@ -68,15 +68,14 @@ HUME has no TOML config file. Every setting and keybinding is a call to a Scheme
 | Statusline | `[editor.statusline]`<br>`left = [...]` | `(configure-statusline! '(...) '(...) '(...))`, see [Statusline](#statusline) |
 | Keybinding | `[keys.normal]`<br>`"C-j" = "move_line_down"` | `(bind-key! 'normal "ctrl-j" "move-down")` |
 
-Indentation (Helix's per-language `indent.tab-width`/`indent.unit` in `languages.toml`) is a buffer option in HUME, so you set it per language from a hook instead of a separate file:
+Indentation (Helix's per-language `indent.tab-width`/`indent.unit` in `languages.toml`) is a buffer option in HUME, so you set it in a [language script](configuration.md#language-scripts), one file per language:
 
 ```scheme
-(register-hook! 'on-language-set
-  (lambda (buffer lang)
-    (when (equal? lang "go")
-      (set-buffer-option! buffer "indent-width" 8)
-      (set-buffer-option! buffer "indent-style" "hard"))))
+; ~/.config/hume/languages/go.scm
+(set-buffer-option! (language-script-buffer) "indent-width" 8)
 ```
+
+HUME already indents Go with tabs.
 
 `bind-key!` takes a command *name* (listed in [Editor Commands](reference/editor-commands.md)), not a key sequence: there's no key-to-key remapping.
 

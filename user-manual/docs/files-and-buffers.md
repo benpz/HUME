@@ -198,7 +198,7 @@ Either way, `:w` refuses to overwrite a file that changed since you last read or
 
 With `undo-persist` on, every save of a file, and every reload of it from disk, also saves its undo history: every revision, including branches you undid away from. The next time you open the file, `u`, `U`, `:earlier` and `:later` walk that history as if you had never closed it, and `m u` brings back the selections you edited with.
 
-- Turn it on everywhere with `(set-option! "undo-persist" #t)` in `init.scm`, or for one buffer with `:set buffer undo-persist=true`. To keep some files out, such as files holding secrets, set it to `false` for them from an `on-language-set` hook.
+- Turn it on everywhere with `(set-option! "undo-persist" #t)` in `init.scm`, or for one buffer with `:set buffer undo-persist=true`. To keep some files out, such as files holding secrets, set it to `false` in a [language script](configuration.md#language-scripts) for their language.
 - Opening a file brings its saved history back whatever `undo-persist` says. Turning the option off stops saving new history but deletes nothing.
 - The history comes back only when the file still holds the text it was saved with. A file changed elsewhere since the save opens with fresh history. So does a file whose history file is damaged, can't be read, or isn't a HUME history file, with a warning.
 - When two HUME instances save the same file, the last save's history wins.

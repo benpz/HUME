@@ -40,7 +40,7 @@ The `lsp-` options apply to every language server. `core:lsp` takes its own opti
 | `pane-dividers` | bool | `true` | Draw a 1-cell divider between sibling panes |
 | `popup-border` | bool | `true` | Show borders on popups, menus, pickers and the bottom drawer |
 | `prompt-history-levels` | integer ≥ 1 | `100` | Max entries per `:`/`/`/`?`/`\|`/`s` prompt history |
-| `script-command-budget-ms` | integer ≥ 1 | `1000` | Max time (ms) a script command, hook or callback may spend running Scheme before it is stopped. Time spent waiting on the system for it, such as for a program it runs, doesn't count. A stopped script runs none of its error handlers |
+| `script-command-budget-ms` | integer ≥ 1 | `1000` | Max time (ms) a script command, hook, callback or language script may spend running Scheme before it is stopped. Time spent waiting on the system for it, such as for a program it runs, doesn't count. A stopped script runs none of its error handlers |
 | `script-init-budget-ms` | integer ≥ 1 | `10000` | The same budget for `init.scm` and for loading a plugin. A plugin that a `call!` inside a running command loads uses `script-command-budget-ms` instead. Set from `init.scm`, it applies from the next plugin load |
 | `scroll-jump-align` | `top` \| `center` \| `off` | `center` | Where the view lands after jumping forward to a paragraph or structural object (`}`, `g f`, …). `top` still respects `scroll-margin` |
 | `scroll-margin` | integer | `3` | Minimum lines kept above/below cursor. Above the cursor, scope header rows at the top of a pane count on top of it |
@@ -74,7 +74,7 @@ The `lsp-` options apply to every language server. `core:lsp` takes its own opti
 Each of these options has a global default and a per-buffer override, which wins when present. A buffer without an override follows the global default, including buffers already open when you change it.
 
 - Set the global default with `:set global <option>=<value>` or `(set-option! "option" value)`.
-- Override the current buffer with `:set buffer <option>=<value>`, or from a script with `(set-buffer-option! pane "option" value)`. To override per language, do it from the `on-language-set` hook (see [From `init.scm`](../configuration.md#from-init-scm)).
+- Override the current buffer with `:set buffer <option>=<value>`, or from a script with `(set-buffer-option! pane "option" value)`. To override per language, write a [language script](../configuration.md#language-scripts). HUME ships a few of its own, which set `indent-style` or `word-chars`: see [Settings HUME ships](../configuration.md#settings-hume-ships).
 
 `language`, `line-ending` and `read-only` are the exceptions, with no global default:
 
@@ -82,7 +82,7 @@ Each of these options has a global default and a per-buffer override, which wins
 - `line-ending` is read from the file when it opens (new buffers use `lf`) and can only be set per buffer. Reloading the file from disk takes its line ending again.
 - `read-only` starts off for every file and scratch buffer and can only be set per buffer. `:ro` toggles it. See [Read-only buffers](../files-and-buffers.md#read-only-buffers).
 
-A buffer option you set, with `:set buffer` or from a hook in your `init.scm`, beats a value a plugin sets for the same buffer, whichever comes first. `language`, `line-ending` and `read-only` rank the same way.
+A buffer option you set, with `:set buffer`, in a language script or from a hook in your `init.scm`, beats a value a plugin sets for the same buffer, whichever comes first. `language`, `line-ending` and `read-only` rank the same way.
 
 | Option | Type | Default | Effect |
 |--------|------|---------|-------------|
@@ -107,7 +107,7 @@ A buffer option you set, with `:set buffer` or from a hook in your `init.scm`, b
 | `whitespace-newline` | `none` \| `all` | `none` | When to render newline indicators |
 | `whitespace-space` | `none` \| `all` \| `trailing` | `none` | When to render space indicators. Also reveals invisible Unicode spaces (non-breaking and ideographic) with a distinct `⍽` marker |
 | `whitespace-tab` | `none` \| `all` \| `trailing` | `none` | When to render tab indicators |
-| `word-chars` | string | `""` | Extra characters counted as part of a word, e.g. `-` makes `foo-bar` one word instead of three. Set it per language from an `on-language-set` hook (see [From `init.scm`](../configuration.md#from-init-scm)). Everything it affects is listed under this table |
+| `word-chars` | string | `""` | Extra characters counted as part of a word, e.g. `-` makes `foo-bar` one word instead of three. Set it per language in a [language script](../configuration.md#language-scripts). Everything it affects is listed under this table |
 | `word-selects-whitespace` | `off` \| `before` \| `after` | `before` | Which whitespace `w`/`W`/`b`/`B`, `m m`/`M M` and `m a w`/`m a W` add to the word they select. Listed under this table |
 | `wrap-mode` | `none` \| `soft[:N]` \| `word[:N]` \| `indent[:N]` | `indent` | Line wrapping. `N` is the wrap column (`0` or omitted = pane content width). `:set pane wrap-mode=<value>` also pins one pane above the buffer/global setting; see [Text wrap](#text-wrap) |
 
@@ -143,7 +143,7 @@ Characters the terminal cannot show (control characters, and invisible ones such
 
 Three layers control text wrap: a global default, a per-buffer override and a per-pane pin. A command also toggles it per pane.
 
-- `wrap-mode` is a **buffer option**: a global default and per-buffer overrides, set as described under [Buffer options](#buffer-options). To wrap by file type (markdown but not source code, say), set it per language from an `on-language-set` hook (see [From `init.scm`](../configuration.md#from-init-scm)).
+- `wrap-mode` is a **buffer option**: a global default and per-buffer overrides, set as described under [Buffer options](#buffer-options). To wrap by file type (markdown but not source code, say), set it per language in a [language script](../configuration.md#language-scripts).
 - `:set pane wrap-mode=<value>` pins the style for the current pane and the buffer it's showing, above both the buffer and global setting, without affecting other panes on the same buffer.
 - `:wrap` (alias of `:toggle-soft-wrap`) **toggles** wrapping on or off for the current pane and buffer.
 

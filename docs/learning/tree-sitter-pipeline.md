@@ -340,13 +340,17 @@ Here is what happens when you open `main.rs`:
    throughout the session: a buffer that grows past it loses its syntax tree,
    and one that shrinks back under it gets it back without a restart.
 
-5. **`on-language-set`** fires with the buffer and `"rust"`. Plugins can
-   react, for example by setting indent width.
+5. **Language scripts.** The script the editor ships for Rust runs, if there
+   is one, then the user's. They set this buffer's options, such as its indent
+   width.
 
-6. **`on-buffer-open`** fires next. The language is already set, so its
+6. **`on-language-set`** fires with the buffer and `"rust"`, so plugins can
+   react.
+
+7. **`on-buffer-open`** fires next. The language is already set, so its
    handlers can branch on it.
 
-7. **Render.** The renderer's style stage reads the syntax trees once they
+8. **Render.** The renderer's style stage reads the syntax trees once they
    are available (the root plus any injected layers) and walks each with its
    language's shared query to produce per-grapheme style spans, deeper layers
    winning where they overlap. Where the locals query resolved a name, the

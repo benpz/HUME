@@ -63,7 +63,7 @@ A plugin that fails to load doesn't stop the rest of `init.scm`; see [Recovering
 
 If the file fails partway through this time, you're left with defaults plus whatever ran before the error, as at startup.
 
-Buffers stay open and language servers stay attached across a reload. It behaves as if every open file were closed and reopened. Completion triggers, inline diagnostics, and any per-language setup your config applies (e.g. from `on-language-set`) come back too, without restarting the language server or losing your place in the file.
+Buffers stay open and language servers stay attached across a reload. It behaves as if every open file were closed and reopened. Completion triggers, inline diagnostics, and any per-language setup from a [language script](#language-scripts) or an `on-language-set` hook come back too, without restarting the language server or losing your place in the file.
 
 A file named with `--config` must exist. If it is missing at startup or when you reload, HUME reports an error instead of falling back to defaults.
 :::
@@ -102,7 +102,7 @@ The value has the type `get-option` returns for that option, and any other type 
 - a list of strings for a word-list option such as `shell`: `'("sh" "-c")`
 
 ::: details When you and a plugin set the same option
-- A value you set, in your `init.scm`, a hook it registers or with `:set`, beats the plugin's, whichever comes first. A plugin's later `set-option!` is ignored and noted at trace level, which `:messages` shows when `messages-min-severity` is `trace`.
+- A value you set, in your `init.scm`, a hook it registers, a language script or with `:set`, beats the plugin's, whichever comes first. A plugin's later `set-option!` is ignored and noted at trace level, which `:messages` shows when `messages-min-severity` is `trace`.
 - Per-buffer overrides rank the same way among themselves.
 - A buffer override beats the global value, whoever set either.
 :::
@@ -128,30 +128,49 @@ This is `~/.config/hume/languages/markdown.scm`, for 2-space indentation and wor
 `set-option!` works in a language script, but it changes the option for every buffer of every language. `set-buffer-option!` changes it for this buffer only.
 :::
 
-A language script can also give a language keys of its own:
+A language script can also give a language keys of its own. Bind them in `init.scm`, in a keymap with a name:
 
 ```scheme
-; languages/markdown.scm
 (bind-keys! 'normal #:keymap "markdown-keys"
   ("ctrl-j" "goto-next-paragraph")
   ("ctrl-k" "goto-prev-paragraph"))
+```
+
+Then attach the keymap in `languages/markdown.scm`:
+
+```scheme
 (attach-keymap! (language-script-buffer) "markdown-keys")
 ```
 
-A keymap stays attached when the buffer changes to another language. [Keys for one buffer](#keys-for-one-buffer) shows how to detach it then.
+The keymap stays attached when the buffer changes to another language. To detach it then, use the hook in [Keys for one buffer](#keys-for-one-buffer) instead of the script.
 
 ::: details How language scripts run
 - A script runs when a file of its language opens, when a buffer's language changes to it, and for every open buffer on `:reload-config`. It runs before `on-language-set` and `on-buffer-open` handlers.
 - Each run starts afresh: a `define` in a script is gone when the run ends, and neither `init.scm` nor another script sees it.
 - A script can do what a hook body can. Hooks, commands and global key bindings belong in `init.scm`.
 - `(include "file.scm")` takes a path from the script's own folder, so languages can share a file.
-- What you set here ranks as if you set it in `init.scm`, so it beats a plugin's value.
+- What you set here ranks as if you set it in `init.scm`, so it beats a plugin's value. A plugin's value beats that of a script HUME ships.
 - Options a script set stay when the buffer changes to another language.
-- `:messages` reports a script that fails, with its file name. What it did before the error stays.
+- `:messages` reports a script that fails, with its file name. Options it set before the error stay, except `language`. The key bindings it made and the keymaps it attached are dropped.
 - With `--config <FILE>`, HUME looks for `languages` beside that file. With `--no-config`, it runs no script of yours.
 :::
 
 To run the same code for several languages or for all of them, register an [`on-language-set`](writing-plugins/hooks.md) hook in `init.scm` instead.
+
+### Settings HUME ships
+
+HUME has scripts of its own, for the languages that leave no choice:
+
+- Makefiles and Go files indent with tabs.
+- YAML files, Elm, Nim and F# indent with spaces.
+- `word-chars` holds `-` in CSS, SCSS and Less, and the punctuation of symbols in Scheme and the other Lisps.
+
+Yours runs after HUME's, so what you set there wins. A global `set-option!` doesn't change these, since a buffer's own value beats the global one. To make `w` stop at each `-` in CSS, for example:
+
+```scheme
+; languages/css.scm
+(set-buffer-option! (language-script-buffer) "word-chars" "")
+```
 
 ## Key bindings
 
@@ -332,9 +351,9 @@ HUME resolves its directories per OS:
 
 | Path | macOS / Linux | Windows |
 |------|---------------|---------|
-| Config dir (`init.scm`, hand-authored `themes/`) | `$XDG_CONFIG_HOME/hume/` (default `~/.config/hume/`) | `%APPDATA%\hume\` |
+| Config dir (`init.scm`, your `languages/` scripts, hand-authored `themes/`) | `$XDG_CONFIG_HOME/hume/` (default `~/.config/hume/`) | `%APPDATA%\hume\` |
 | Data dir (plugin clones, tree-sitter grammars, installed `themes/`) | `$XDG_DATA_HOME/hume/` (default `~/.local/share/hume/`) | `%LOCALAPPDATA%\hume\` (fallback `%APPDATA%\hume\`) |
-| Runtime dir (bundled `runtime/`: `tutor.rst`, `themes/`, `scheme/`, `init.scm.example`, core plugins) | see below | see below |
+| Runtime dir (bundled `runtime/`: `tutor.rst`, `themes/`, `scheme/`, `languages/`, `init.scm.example`, core plugins) | see below | see below |
 
 HUME looks for its runtime directory in this order:
 

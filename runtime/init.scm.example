@@ -37,13 +37,10 @@
 ;;
 ;; "space" is free by default, so it's a natural prefix for your own bindings.
 
-;; Per-language options: react to `on-language-set` instead of only setting
-;; fixed global defaults. This treats '-' as a word character in CSS-family
-;; buffers, so `w`/`b`/`mm`/`*` see "foo-bar" as one word instead of three.
-;; (register-hook! 'on-language-set
-;;   (lambda (buffer lang)
-;;     (when (member lang '("css" "scss" "less"))
-;;       (set-buffer-option! buffer "word-chars" "-"))))
+;; Per-language options: put them in a file named after the language, in a
+;; `languages` folder beside this file. HUME runs it for each buffer of that
+;; language. This one, `languages/markdown.scm`, indents Markdown by 2:
+;;   (set-buffer-option! (language-script-buffer) "indent-width" 2)
 
 ;; Sessions: quitting saves your open files and layout, and starting `hume`
 ;; with no files brings them back. One session per git repository, or per

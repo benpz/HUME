@@ -97,15 +97,14 @@ HUME has no `vimrc`. Every setting and keybinding is a call to a Scheme function
 
 `word-chars` is a buffer option listing extra characters that count as part of a word (see [Buffer options](reference/settings.md#buffer-options)). `iskeyword`'s range syntax (`48-57`, `@`, `192-255`) doesn't carry over: list the characters directly.
 
-Vim's per-filetype `autocmd FileType go set …` becomes an `on-language-set` hook:
+Vim's per-filetype `autocmd FileType go set …`, or an `ftplugin/go.vim`, becomes a [language script](configuration.md#language-scripts):
 
 ```scheme
-(register-hook! 'on-language-set
-  (lambda (buffer lang)
-    (when (equal? lang "go")
-      (set-buffer-option! buffer "indent-width" 8)
-      (set-buffer-option! buffer "indent-style" "hard"))))
+; ~/.config/hume/languages/go.scm
+(set-buffer-option! (language-script-buffer) "indent-width" 8)
 ```
+
+HUME already indents Go with tabs.
 
 `bind-key!` takes a command *name* (listed in [Editor Commands](reference/editor-commands.md)), not a key sequence: there's no key-to-key remapping.
 

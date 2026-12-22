@@ -103,10 +103,11 @@ Only `#f` is false. Every other value counts as true, `0`, `""` and `'()` includ
 `when` runs its body only when the test is true, and `unless` only when it is false. Use them for side effects, where there is no "else" value:
 
 ```scheme
-(register-hook! 'on-language-set
-  (lambda (buffer lang)
-    (when (equal? lang "go")
-      (set-buffer-option! buffer "indent-style" "hard"))))
+; no indent guides in long files
+(register-hook! 'on-buffer-open
+  (lambda (buffer)
+    (when (> (buffer-line-count buffer) 10000)
+      (set-buffer-option! buffer "indent-guides" #f))))
 ```
 
 `and` returns its first false value, or its last value when none is false. `or` returns its first true value, or `#f`. So they do more than combine tests:

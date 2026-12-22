@@ -119,8 +119,8 @@ Every UI opener (`show-popup!`, `show-menu!`, `show-drawer-list!`, `picker!`, `l
 
 It depends on what the call touches:
 
-- Calls that read or change a live buffer, pane, selection, or widget raise at the top level of `init.scm` and in a plugin body loaded at startup, since nothing is on screen yet. So do calls that start background work that calls you back later (`after!`, `spawn-async!`, `path-programs`) and the calls that stop it (`cancel-timer!`, `cancel-async!`). Call them from a command, hook, timer, or callback.
-- Registrations raise inside a command, hook, timer, or callback. Call them at the top level of `init.scm` or in a plugin body. They are `bind-key!` and its variants without `#:keymap`, `define-command!`, `define-function!`, `define-typed-command!`, `register-hook!`, `register-lsp-notification-hook!`, `register-completion-source!`, `register-text-formatter!`, `define-language!` and `configure-language!`.
+- Calls that read or change a live buffer, pane, selection, or widget raise at the top level of `init.scm` and in a plugin body loaded at startup, since nothing is on screen yet. So do calls that start background work that calls you back later (`after!`, `spawn-async!`, `path-programs`) and the calls that stop it (`cancel-timer!`, `cancel-async!`). Call them from a command, hook, timer, callback, or [language script](../configuration.md#language-scripts).
+- Registrations raise inside a command, hook, timer, callback, or language script. Call them at the top level of `init.scm` or in a plugin body. They are `bind-key!` and its variants without `#:keymap`, `define-command!`, `define-function!`, `define-typed-command!`, `register-hook!`, `register-lsp-notification-hook!`, `register-completion-source!`, `register-text-formatter!`, `define-language!` and `configure-language!`.
 - `load-plugin!` works only at the top level of `init.scm`. `declare-plugin!` works there and in a plugin's own `manifest.scm`.
 
 ### When a call takes effect
@@ -140,6 +140,7 @@ A run is everything one event starts:
 
 - the command a key or the `:` prompt runs, along with every command it `call!`s;
 - one hook, timer or callback;
+- one language script, for one buffer;
 - loading `init.scm` and its plugins at startup.
 
 A file lock and a language server registration both go by the run that made them: see [File locks](libraries.md#file-locks) and [Registrations and server lists](lsp-api.md#registrations-and-server-lists).
@@ -156,7 +157,7 @@ A procedure you hand over to be called later (a hook handler, a callback, a `#:r
 
 Settings, key bindings, languages and their settings, grammars and text formatters rank by whose behalf they are made: the user's beat a plugin's, and a plugin's beat HUME's own. Of two values from the same rank, the later wins.
 
-- Code acts for the user in `init.scm`, at `:set`, and in any command run from a key or the `:` prompt, including one a plugin defined, along with the hooks, timers and callbacks that code sets up.
+- Code acts for the user in `init.scm`, in the user's language scripts, at `:set`, and in any command run from a key or the `:` prompt, including one a plugin defined, along with the hooks, timers and callbacks that code sets up.
 - A plugin's body acts for the plugin, as do the hooks, timers and callbacks the body sets up.
 
 ### Script time budget

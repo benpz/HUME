@@ -80,14 +80,14 @@ The tutor you started is the hands-on tour of everything else: carry on from its
 | Whitespace indicators | `add-highlighter global/whitespace show-whitespaces` | `(set-option! "whitespace-space" "all")`<br>`(set-option! "whitespace-tab" "all")`<br>`(set-option! "whitespace-newline" "all")` |
 | Keybinding | `map global normal <c-j> ...` | `(bind-key! 'normal "ctrl-j" "move-down")` |
 
-Kakoune's `extra_word_chars` is usually set per filetype from a `hook`. HUME's equivalent is `on-language-set`, setting the `word-chars` buffer option (see [Buffer options](reference/settings.md#buffer-options)):
+Kakoune's `extra_word_chars` is usually set per filetype from a `hook`. In HUME, set the `word-chars` buffer option in a [language script](configuration.md#language-scripts):
 
 ```scheme
-(register-hook! 'on-language-set
-  (lambda (buffer lang)
-    (when (member lang '("css" "scss" "less"))
-      (set-buffer-option! buffer "word-chars" "-"))))
+; ~/.config/hume/languages/html.scm
+(set-buffer-option! (language-script-buffer) "word-chars" "-")
 ```
+
+HUME already does this for CSS, SCSS and Less.
 
 `bind-key!` takes a command *name* (listed in [Editor Commands](reference/editor-commands.md)), not a key sequence: there's no key-to-key remapping.
 

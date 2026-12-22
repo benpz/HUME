@@ -183,15 +183,10 @@ When the first thing you type on a new line closes a block, such as a closing br
 
 This uses the language's grammar and its indentation rules, which [PLUM](syntax-highlighting.md) installs with `:plum-install-grammar <language>`. Without them, a new line copies the current line's indent, and nothing moves back as you type. Set `indent-smart` to `#f` to turn automatic indentation off: new lines then start at the left margin, except a line that continues a comment.
 
-New indentation follows the buffer's `indent-width` and `indent-style`, as `>` and `<` do. To indent with tabs in a language, set its `indent-style` to `hard` (see [Buffer options](reference/settings.md#buffer-options)).
-
-Makefiles need tabs: `make` rejects a recipe line indented with spaces. Add this to `init.scm` to indent them with tabs:
+New indentation follows the buffer's `indent-width` and `indent-style`, as `>` and `<` do. HUME indents with spaces, and with tabs in Makefiles and Go files. To change that for a language, set its `indent-style` in a [language script](configuration.md#language-scripts). This indents C with tabs, in `~/.config/hume/languages/c.scm`:
 
 ```scheme
-(register-hook! 'on-language-set
-  (lambda (buffer lang)
-    (when (equal? lang "make")
-      (set-buffer-option! buffer "indent-style" "hard"))))
+(set-buffer-option! (language-script-buffer) "indent-style" "hard")
 ```
 
 ## Comments

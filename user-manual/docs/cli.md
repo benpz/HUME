@@ -27,11 +27,11 @@ You can paste a `file:line:col` from a compiler, linter or `grep` straight onto 
 | `--keys <STREAM>` | Headless mode: replays the key `STREAM` against a single `FILE` on an 80×25 screen, with no terminal, and writes the result to `--output`. See [Headless mode](#headless-mode). |
 | `--output <PATH>` | Where headless mode writes the result. Required by and requires `--keys`. A relative `PATH` is resolved against the shell's working directory at startup, so a `:cd` in the key stream does not move it. |
 | `--config <FILE>` | Load configuration from `FILE` instead of the default `init.scm`. Not valid with `--no-config`. |
-| `--no-config` | Skip `init.scm`: no plugins, no keybindings or settings from your config. Not valid with `--config`. |
+| `--no-config` | Skip `init.scm` and your language scripts: no plugins, no keybindings or settings from your config. Not valid with `--config`. |
 | `-h`, `--help` | Print help and exit. |
 | `-V`, `--version` | Print the HUME version (e.g. `hume x.y.z`) and exit. `:version` shows the same string inside the editor. |
 
-- `--config`: themes and the data directory still resolve from the standard directories (see [Configuration](configuration.md#file-locations)). `FILE` must exist and be readable. A relative `FILE` is resolved at startup, and `:reload-config` re-reads that same path, even after a `:cd`.
+- `--config`: your [language scripts](configuration.md#language-scripts) are read from the `languages` folder beside `FILE`. Themes and the data directory still resolve from the standard directories (see [Configuration](configuration.md#file-locations)). `FILE` must exist and be readable. A relative `FILE` is resolved at startup, and `:reload-config` re-reads that same path, even after a `:cd`.
 - `--no-config`: language detection and syntax highlighting still work. Useful to rule out your config while tracking down a bug. `:reload-config` refuses to run for the rest of the session.
 
 ## Headless mode

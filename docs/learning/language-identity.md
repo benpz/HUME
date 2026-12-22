@@ -79,8 +79,9 @@ directly. Clearing the option removes the language.
 The funnel does five things in order:
 
 1. Writes the new language name to the buffer.
-2. Queues the `on-language-set` hook so plugins can react. Queued hooks run
-   at the end of the current event, after the steps below.
+2. Queues the language's scripts, then the `on-language-set` hook so plugins
+   can react. What is queued runs at the end of the current event, after the
+   steps below.
 3. Activates any lazy plugins that listed this language as an activation
    entry, so a plugin declared with `#:languages '("rust")` loads its body
    the first time a buffer becomes Rust. A body may change the buffer's
@@ -102,6 +103,24 @@ identity may differ; every other subsystem reads the name.
 
 With one funnel, no code path can change the language and forget to update
 syntax state, activate plugins, notify hooks or attach servers.
+
+## Language scripts
+
+A language can have two scripts: one the editor ships and one the user wrote,
+each a file named after the language. They run once for each buffer that takes
+the language, the shipped one first, so the user's settings are the last word
+of the two. Both run before any `on-language-set` handler, which therefore
+sees the options they set.
+
+The scripts belong to one change of language. If the buffer has changed
+language again by the time they would run, or has closed, they are skipped:
+only the scripts of the language the buffer ends up with matter. A hook is
+different, and hears of every change in order.
+
+A script sets options on the buffer, and a buffer's option beats the global
+one. The editor therefore ships a script only where a language or its tools
+leave no choice, such as tabs in a Makefile. Shipping a matter of taste would
+override what the user chose globally.
 
 ## The `on-language-set` hook
 

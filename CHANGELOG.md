@@ -15,7 +15,8 @@
 - `s` can split selections on a regex, and keep or drop the selections that match one.
 - `#` pairs tags as the language's grammar parses them, where the grammar supports tags.
 - `Ctrl-o` returns the cursor to where it was before closing a fold moved it.
-- `indent-style` defaults to `soft`, so HUME indents with spaces. To keep tabs, add `(set-option! "indent-style" "hard")` to `init.scm`; [Indentation](user-manual/docs/editing.md#indentation) shows how to keep them in Makefiles only.
+- `indent-style` defaults to `soft`, so HUME indents with spaces. To keep tabs, add `(set-option! "indent-style" "hard")` to `init.scm`.
+- Makefiles and Go files indent with tabs, YAML, Elm, Nim and F# with spaces, and `w` takes a whole identifier in CSS and Lisp files. See [Settings HUME ships](user-manual/docs/configuration.md#settings-hume-ships).
 
 ### Panes & interface
 - Renamed commands: `goto-next-tab`, `goto-prev-tab` → `tab-goto-next`, `tab-goto-prev`; `goto-next-buffer`, `goto-prev-buffer`, `goto-alternate-buffer` → `buffer-goto-next`, `buffer-goto-prev`, `buffer-goto-alternate`; `toggle-fold`, `open-fold`, `close-fold`, `open-all-folds`, `close-all-folds` → `fold-toggle`, `fold-open`, `fold-close`, `fold-open-all`, `fold-close-all`. Rename them in your key bindings.
@@ -31,6 +32,7 @@
 - A hover popup arriving while the `:` prompt is open no longer hides the prompt or closes its completion menu.
 
 ### Plugins & scripting
+- New language scripts: HUME runs `languages/<language>.scm`, beside your `init.scm`, for each buffer of that language. See [Language scripts](user-manual/docs/configuration.md#language-scripts).
 - `define-typed-command!` takes `#:usage`, shown in the command's help at the `:` prompt.
 - `show-read-only-buffer!` is replaced by `read-only-buffer!` and the new `split-pane!`. Write `(switch-to-buffer! pane (read-only-buffer! name text))` instead.
 - New `open-tab!` opens a tab on a buffer.
