@@ -317,6 +317,13 @@
   (remove (lambda (col) (equal? (md-lists/numbers-at old col) (md-lists/numbers-at new col)))
           (list-delete-neighbor-dups equal? (list-sort < (map md-lists/line-marker-col (append old new))))))
 
+;;; The column of the last of `markers`, the ordered markers of the line `text`, when only blanks follow it.
+(define (md-lists/bare-marker-col text markers)
+  (and (pair? markers)
+       (let* ([col (md-lists/line-marker-col (last markers))]
+              [end (md-preview/skip-while text col md-preview/digit?)])
+         (and (string-every md-preview/blank? text (+ end 1)) col))))
+
 ;;; `old-line-markers` holds the markers of each old line; `reindented?` is true when only prefix blanks changed,
 ;;; so old and new lines pair up in order.
 (define-record-type <md-lists/edited>
@@ -349,6 +356,20 @@
       (define (unindented texts containers start end)
         (map (lambda (line) (md-lists/unindented (vector-ref texts line) (vector-ref containers line)))
              (iota (- end start) start)))
+      (define (old-bare-col line) (md-lists/bare-marker-col (vector-ref old-texts line) (vector-ref old-by-line line)))
+      ;; The columns of the markers with nothing after them on an old line and text on the new one paired with it.
+      (define (filled-cols old-start old-end new-start new-end)
+        (if (= (- old-end old-start) (- new-end new-start))
+            (filter-map (lambda (i)
+                          (let* ([new-line (+ new-start i)]
+                                 [new-markers (vector-ref new-by-line new-line)]
+                                 [col (old-bare-col (+ old-start i))])
+                            (and col
+                                 (find (lambda (m) (= (md-lists/line-marker-col m) col)) new-markers)
+                                 (not (equal? col (md-lists/bare-marker-col (vector-ref new-texts new-line) new-markers)))
+                                 col)))
+                        (iota (- old-end old-start)))
+            '()))
       ;; `part`'s line numbers count from the hunk's first line on each side.
       (define (part-edit part)
         (let* ([old-start (hashmap-ref part 'old-start-line)]
@@ -361,13 +382,17 @@
           (md-lists/edited (+ offset new-start)
                            (+ offset new-end)
                            old-line-markers
-                           (md-lists/changed-cols old new)
+                           (list-delete-neighbor-dups
+                             =
+                             (list-sort < (append (md-lists/changed-cols old new)
+                                                  (filled-cols old-start old-end new-start new-end))))
                            (and (< old-start old-end)
                                 (equal? (unindented old-texts old-containers old-start old-end)
                                         (unindented new-texts new-containers new-start new-end))))))
       (cond
-        [(null? (md-lists/changed-cols (apply append (vector->list old-by-line))
-                                       (apply append (vector->list new-by-line))))
+        [(and (null? (md-lists/changed-cols (apply append (vector->list old-by-line))
+                                            (apply append (vector->list new-by-line))))
+              (not (find old-bare-col (iota (length old-lines)))))
          '()]
         [(or (null? old-lines) (null? new-lines))
          (list (part-edit (hash 'old-start-line 0 'old-end-line (length old-lines)

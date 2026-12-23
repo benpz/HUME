@@ -80,7 +80,12 @@ the edited text on the spot. It skips a read-only buffer and an event whose hunk
 
 **Which hunks.** `md-lists/edited-hunks` keeps a hunk when, at some column, its old and
 new lines hold different ordered-marker numbers, so typing in an item's text drops the
-hunk before the tree is read. Both sides go through `md-lists/container-of`, the prefix
+hunk before the tree is read. It also keeps one that gives text to a marker with nothing
+after it, and counts that marker's column as changed: CommonMark does not let an empty item
+interrupt a paragraph, so the `1. ` that `O` adds above a list right under a paragraph
+line, as a nested list's first item often is, is text of that paragraph until it has text
+of its own. Adding the marker gives the list no event, and the first character typed after
+it is the edit that makes it the list's first item. Both sides go through `md-lists/container-of`, the prefix
 reader the table commands use, so a line it misreads counts the same on both. Edits on
 adjacent lines arrive as one hunk, as Enter at two adjacent items gives, so a kept hunk is
 split by `diff-lines` into the lines it changed, and the item between two new ones counts

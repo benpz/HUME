@@ -248,6 +248,42 @@ fn one_undo_after_o_brings_back_the_list() {
     assert_eq!(text(&p.ed), "1. a\n2. b\n");
 }
 
+/// The text after `O`, then `typed`, then `Esc`.
+fn opened_above_and_typed(marked: &str, typed: &str) -> String {
+    let mut p = editing(marked);
+    let keys = std::iter::once(key('O'))
+        .chain(typed.chars().map(key))
+        .chain([key_esc()]);
+    feed_settled(&mut p, keys);
+    text(&p.ed)
+}
+
+#[test]
+fn an_item_opened_right_under_a_paragraph_line_is_numbered_once_it_has_text() {
+    for (marked, expected) in [
+        ("- a\n  -[1]>. x\n  2. z\n", "- a\n  1. y\n  2. x\n  3. z\n"),
+        ("- a\n  -[1]>. x\n", "- a\n  1. y\n  2. x\n"),
+        ("para\n-[1]>. x\n2. z\n", "para\n1. y\n2. x\n3. z\n"),
+    ] {
+        assert_eq!(opened_above_and_typed(marked, "y"), expected, "{marked:?}");
+    }
+}
+
+#[test]
+fn an_item_opened_right_under_a_paragraph_line_and_left_empty_renumbers_nothing() {
+    assert_eq!(
+        opened_above_and_typed("- a\n  -[1]>. x\n  2. z\n", ""),
+        "- a\n  1. \n  1. x\n  2. z\n"
+    );
+}
+
+#[test]
+fn one_undo_after_an_item_typed_right_under_a_paragraph_line_brings_back_the_list() {
+    let mut p = editing("- a\n  -[1]>. x\n  2. z\n");
+    feed_settled(&mut p, [key('O'), key('y'), key_esc(), key('u')]);
+    assert_eq!(text(&p.ed), "- a\n  1. x\n  2. z\n");
+}
+
 #[test]
 fn dot_repeats_o_with_its_list_item() {
     let mut p = editing("-[1]>. a\n2. b\n");

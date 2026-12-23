@@ -88,6 +88,7 @@ This is the last beta planned to have breaking changes. After some testing and p
 - Yanking reaches the system clipboard on Wayland.
 - `core:markdown` numbers an item from 1 when indenting it starts a nested list.
 - `core:markdown` numbers each list from its own items when one change edits two numbered lists.
+- `core:markdown` renumbers a numbered list when `O` adds an item above its first one right under a paragraph line, as in a nested list.
 - `core:markdown` follows a link to an absolute path, and turns a pasted absolute path into a link, in a buffer that has no file yet.
 - The structural keys such as `g f` and `m i f` say when the buffer has no syntax tree, or its grammar doesn't describe that kind, rather than "no match".
 - The quote text objects and `m s` select a string by the grammar's own quotes, raw, triple-quoted and multi-line strings included, and skip a quote escaped with `\`.
