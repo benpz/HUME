@@ -4,7 +4,7 @@
 
 A command that needs characters from the user (a surround operation, say) reads them with `(on-next-char! callback)`:
 
-- The next key calls `callback` with its character. `Enter` and `Tab` count as `#\newline` and `#\tab`.
+- The next key calls `callback` with its character. `Enter` and `Tab` count as `#\newline` and `#\tab`, and a character typed with `Ctrl` or `Alt` held counts as that character.
 - Any other key, such as `Esc`, a mouse click, or a paste, calls it with `#f` and does nothing else.
 - The mouse wheel scrolls as usual and the read keeps waiting.
 

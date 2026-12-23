@@ -3,7 +3,7 @@
 ## Setting options
 
 - `(set-option! "option" value)` sets an option's global value, from a plugin body, a hook or a command.
-- `(set-buffer-option! pane "option" value)` sets it on `pane`'s buffer only ([Buffer options](../reference/settings.md#buffer-options) lists the options a buffer can override). Pass the pane a hook hands you: a hook can fire for a buffer that isn't focused.
+- `(set-buffer-option! pane "option" value)` sets it on `pane`'s buffer only ([Buffer options](../reference/settings.md#buffer-options) lists the options a buffer can override). Pass the pane or buffer value a hook hands you: a hook can fire for a buffer that isn't focused.
 
 Setting `language` changes the buffer's language; `""` clears it.
 
@@ -25,7 +25,7 @@ So `set-option!` in a typed command of yours changes an option as `:set` would, 
 
 `get-option` returns the option's global value, ignoring any buffer override. `get-buffer-option` returns `pane`'s buffer's effective value: its own override if one is set, else the global value.
 
-Pass the pane you were given (an `on-language-set` handler receives one) rather than assuming the buffer you care about is the focused one. A named value comes back as a string, like `indent-style`'s `"soft"`. Both raise for an unknown option name.
+Pass the pane or buffer value you were given (an `on-language-set` handler receives a buffer value) rather than assuming the buffer you care about is the focused one. A named value comes back as a string, like `indent-style`'s `"soft"`. Both raise for an unknown option name.
 
 - A global-only option, such as `theme`, has no buffer value, so `get-buffer-option` and `set-buffer-option!` raise for it.
 - `language`, `line-ending` and `read-only` are per-buffer, with no global value, so `get-option` and `set-option!` raise for them:

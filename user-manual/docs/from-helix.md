@@ -81,7 +81,7 @@ HUME already indents Go with tabs.
 
 ### Themes
 
-HUME reads Helix's theme format: the same TOML with `[palette]` indirection, the same color forms (hex, a palette name, or one of the sixteen bare terminal color names like `red`), the same modifier names, and the same underline styles. Most Helix themes work unchanged.
+HUME reads Helix's theme format: the same TOML with `[palette]` indirection, the color forms most themes use (hex, a palette name, or one of the sixteen bare terminal color names like `red`), the same modifier names, and the same underline styles. Most Helix themes work unchanged.
 
 - **Your own themes:** copy them from `~/.config/helix/themes/` to `~/.config/hume/themes/` (`%APPDATA%\hume\themes\` on Windows). `inherits` works too. HUME bundles many of Helix's popular themes (`onedark`, `catppuccin_mocha`, `gruvbox`, `nord`, …), so a theme built on one of them still finds its parent.
 - **Published themes:** run `:plum-install-theme <user/repo>` and [PLUM](core-plugins/plum.md) fetches the theme repo from GitHub, the same way it installs plugins.

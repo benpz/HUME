@@ -174,7 +174,7 @@ HUME's `x` re-anchors instead: each press selects one line and moves on, rather 
 | `<a-k>` / `<a-K>` (keep selections matching / not matching a regex) | `s`, then the regex after `k/` / `k!/` |
 | `<a-C>` (copy selection onto the line above) | no default key: bind `copy-selection-on-prev-line` (see below) |
 | `<a-_>` (merge contiguous selections) | automatic: selections that share a character merge; touching ones stay separate |
-| `<a-u>` / `<a-U>` (undo / redo a selection change) | `m u` / `m U` |
+| `<a-u>` / `<a-U>` (undo / redo a selection change) | `m u` / `m U`, for selections you built; a motion or a search saves nothing to go back to (see [Undoing a selection change](selections.md#undoing-a-selection-change)) |
 
 To get `<a-C>` back, bind the command in your `init.scm`:
 

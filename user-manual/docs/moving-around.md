@@ -153,7 +153,7 @@ Press `z` then a second key to reposition the view; the cursor itself stays put:
 
 A search selects the match it lands on. After `/foo` and `Enter`, `foo` is the selection, so `c` changes it and `d` deletes it at once, and `n` and `N` select the next and the previous match the same way. The match previews as you type the pattern, and `Esc` takes you back to where you were.
 
-`m /` uses the current search, or else the last pattern given to `/`, `?`, `*` or `Ctrl-/`. With no search at all it does nothing: no error, and the selections stay as they were. It runs from Normal or Extend mode.
+`m /` uses the current search, or else the last pattern given to `/`, `?`, `*` or `Ctrl-/`. With no search at all it says "no search pattern" and the selections stay as they were. It runs from Normal or Extend mode.
 
 ### Regex syntax
 

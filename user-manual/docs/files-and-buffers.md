@@ -41,7 +41,7 @@ HUME has one working directory, which `:print-working-directory` (`:pwd`) shows 
 A **buffer** is an open file (or scratch text). HUME can have several buffers open at once, and these commands move between them:
 
 - `:list-buffers` (`:ls`) lists them; see below.
-- `:buffer <name>` (`:b`) switches to a buffer by its name, the start of its file name, its path or its number in the list. When two open files share a name, `Tab` completion shows their parent directories to tell them apart.
+- `:buffer <name>` (`:b`) switches to a buffer by its name, the start of its file name, its full path or its number in the list. When two open files share a name, `Tab` completion shows their parent directories to tell them apart.
 - `:bnext` and `:bprev` (`:bn` and `:bp`) switch to the next and previous buffer, in the order you opened them.
 - `:buffer-delete` (`:bd`) closes the buffer, and each pane showing it goes back to the file it showed before. It refuses while the buffer has unsaved changes; `:buffer-delete!` discards them.
 
@@ -150,7 +150,7 @@ The statusline shows `[RO]` for them, and editing commands are refused with a wa
 
 Any file or scratch buffer can be made read-only too: `:read-only` (`:ro`) turns it on, and `:read-only` again turns it off. `:set buffer read-only=on` does the same. A read-only buffer refuses every edit and every write: `:w`, `:w!` and `:w <path>` all fail until you turn it off, and `:wa` names it among the buffers it skips. `:e!` still reloads it from disk, and it stays read-only. A buffer can't be made read-only while a shell command started with `|` is running in it. A view such as `[messages]` is always read-only and can't be made writable.
 
-Files you open are always editable, whatever their permissions on disk. A write you aren't allowed to make fails at `:w` rather than being blocked up front.
+Files you open are always editable, whatever their permissions on disk. A write you aren't allowed to make fails at `:w` rather than being blocked up front. On macOS and Linux a read-only file in a folder you can write to is still saved, because saving replaces the file.
 
 ## Messages
 
@@ -188,7 +188,7 @@ Either way, `:w` refuses to overwrite a file that changed since you last read or
 - **Unsaved changes survive a crash.** If HUME itself panics, it writes them to disk and offers them back the next time you open the file; see [Crash recovery](#crash-recovery).
 - **A background crash doesn't stop HUME.** If a background task crashes (syntax highlighting, a language server connection), HUME keeps running. The crash appears as an error in `:messages` and is printed on the terminal after you quit. The feature that task ran can stop working until you restart.
 - **UTF-8 only.** Invalid bytes are rejected with an error (no lossy fallback). A byte-order mark isn't stripped; it appears as a character at the top of the buffer.
-- **CRLF detected and preserved.** A CRLF file is normalized to LF in the buffer and re-expanded to CRLF on save. The statusline shows `CRLF` or `LF`.
+- **CRLF detected and preserved.** A CRLF file is normalized to LF in the buffer and re-expanded to CRLF on save. To see which a file has, add the `"LineEnding"` element to the [statusline](configuration.md#statusline).
   - To convert a file, run `:set buffer line-ending=lf` or `:set buffer line-ending=crlf` and save.
   - Text arriving from anywhere else (a paste, a register, an edit from a language server) is normalized the same way, so a buffer's lines always end in LF.
   - A file with bare CR line endings (pre-OS X Mac) reads correctly, but HUME doesn't preserve that convention: it loads and saves as LF.

@@ -13,7 +13,7 @@ Each hook calls its handlers with the arguments listed here:
 | Hook | Arguments | Fires when |
 |------|-----------|------------|
 | `on-buffer-open` | `(buffer)` | A buffer is opened |
-| `on-buffer-close` | `(buffer)` | A buffer is about to close |
+| `on-buffer-close` | `(buffer)` | A buffer has closed. It is not live by then, so reading it raises |
 | `on-before-buffer-save` | `(buffer)` or `(buffer done)` | A buffer is about to be written to its file. A handler that takes `done` finishes when it calls `(done)`, so it can wait for a later answer. See [Before a save](../../writing-plugins/hooks.md#before-a-save) |
 | `on-buffer-save` | `(buffer)` | A buffer has been written to its file |
 | `on-buffer-enter` | `(pane)` | The focused buffer changes |

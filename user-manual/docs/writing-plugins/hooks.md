@@ -20,7 +20,7 @@ A `buffer` below is a buffer value and a `pane` a pane value (see [Buffer and pa
 | Hook | Lambda args | Fires when |
 |------|-------------|------------|
 | `on-buffer-open` | `(buffer)` | A buffer is opened |
-| `on-buffer-close` | `(buffer)` | A buffer is about to close |
+| `on-buffer-close` | `(buffer)` | A buffer has closed. It is not live by then, so reading it raises |
 | `on-before-buffer-save` | `(buffer)` or `(buffer done)` | A buffer is about to be written to its file |
 | `on-buffer-save` | `(buffer)` | A buffer has been written to its file |
 | `on-buffer-enter` | `(pane)` | The focused buffer changes |

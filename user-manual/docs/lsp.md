@@ -16,7 +16,7 @@ Then three steps get a language working:
 
 1. Open a file in that language.
 2. Run `:lsp-install`. It downloads a server for the language and starts it. See [Installing servers](#installing-servers).
-3. Use the keys under [Commands and keys](#commands-and-keys): `K` shows the docs of the symbol under the cursor, `g d` jumps to its definition, and `g n` to the next error or warning.
+3. Use the keys under [Commands and keys](#commands-and-keys): `K` shows the docs of the symbol under the cursor, `g d` jumps to its definition, and `g n` to the next diagnostic.
 
 Neither plugin loads at startup. Each loads the first time a buffer gets a language, or when you run one of its commands. To start `core:lsp` only for some languages, or only from some commands, see [Choosing your own triggers](plugins.md#choosing-your-own-triggers).
 
@@ -127,8 +127,8 @@ For the last three, install the server yourself and [register it by hand](#regis
 | `z a` | `lsp/code-actions` | Show fixes and refactors available at the cursor |
 | `z s` | `lsp/document-symbols` | Pick a symbol of this file (functions, types, and so on) and jump to it |
 | `z S` | `lsp/workspace-symbols` | Search the symbols of the whole project as you type and jump to one |
-| `g n` | `lsp/goto-next-diagnostic` | Jump to the next error or warning after the cursor (wraps) |
-| `g p` | `lsp/goto-prev-diagnostic` | Jump to the previous error or warning before the cursor (wraps) |
+| `g n` | `lsp/goto-next-diagnostic` | Jump to the next diagnostic after the cursor (wraps) |
+| `g p` | `lsp/goto-prev-diagnostic` | Jump to the previous diagnostic before the cursor (wraps) |
 | — | `:diagnostics` | List every diagnostic in the buffer, each with the tool that reported it |
 | — | `:format-source` | Format the whole buffer, or only the selected lines when every selection covers whole lines. A mix of whole-line and other selections formats nothing, with a message |
 | — | `lsp/format-source` | The same as `:format-source`, as an editor command you can bind to a key |
@@ -192,7 +192,7 @@ The `lsp-*` options configure HUME's language-server support, shared by every pl
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `inlay-hints` | bool | `#f` | Show inferred types and parameter names inline, next to the code they describe, in every buffer. `:toggle-inlay-hints` turns them on or off for the current buffer |
-| `format-max-ranges` | integer ≥ 1 | `16` | Above this many separate ranges, `:format-source` formats nothing and says so |
+| `format-max-ranges` | integer ≥ 1 | `16` | Above this many separate ranges, `:format-source` formats nothing and says so. A server that takes every range in one request has no limit |
 
 ### Format on save
 
@@ -253,7 +253,7 @@ A registration says how to start a server. A language uses it once the language'
 | `#:settings` | Server configuration, available to the server while it runs; see [Server configuration](#server-configuration-init-options-and-settings) |
 | `#:env` | Extra environment variables for the server process, as a list of `("NAME" . "value")` pairs, added to HUME's own environment |
 
-A server you register under the same name as one installed with `:lsp-install` takes its place, wherever the call sits in your `init.scm`. `core:lsp-install` registers only names nobody has registered. Running `:lsp-install` for that name replaces your registration until the next start, when yours applies again. To keep both, register yours under a name of its own.
+A server you register under the same name as one installed with `:lsp-install` takes its place, wherever the call sits in your `init.scm`. `core:lsp-install` registers only names nobody has registered. Installing or reinstalling that name with `:lsp-install` replaces your registration until the next start, when yours applies again. When the installed copy is already up to date, `:lsp-install` leaves yours in place. To keep both, register yours under a name of its own.
 
 ### Choosing which server a language uses
 

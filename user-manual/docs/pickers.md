@@ -17,7 +17,7 @@ A panel for jumping to a file or an open buffer, or running a command, without l
 - **Outside a git repository**, it lists files with [`fd`](https://github.com/sharkdp/fd) (or Debian's `fdfind`) if you have it installed.
 - If neither applies, an error message tells you to install `fd`.
 
-A file deleted from disk without `git rm` still appears in the list, and fails to open.
+A file deleted from disk without `git rm` still appears in the list, and opens as a new, empty file.
 
 ## Picking buffers
 

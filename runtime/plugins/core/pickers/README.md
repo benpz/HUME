@@ -58,7 +58,7 @@ the command when the picker closes, and reports a failed exit with the command's
 3. Otherwise, an error naming `fd` as the thing to install.
 
 `git ls-files --cached` can list a file that was deleted from disk without `git rm`;
-selecting one surfaces an error when the picker tries to open it.
+selecting one opens an empty buffer on its path, as `:e` does for a file that does not exist.
 
 ### Buffers
 

@@ -28,7 +28,7 @@ With `insert-auto-pairs` on (the default), typing `(`, `[`, `{`, `"`, `'` or `` 
 - A quote typed right after a word character, or right after the same quote, is inserted on its own: `don't`, ```` ``` ```` and `"""` come out as typed.
 - Typing a closing character while the cursor sits on that same character moves past it instead of adding another.
 - `Backspace` between an empty pair deletes both characters.
-- `Enter` between a pair of brackets opens an indented block (see [Indentation](#indentation)).
+- `Enter` between a pair of brackets opens an indented block, in a language whose grammar is installed (see [Indentation](#indentation)).
 - Text you paste is never auto-paired.
 
 ## Deleting and changing text
@@ -181,7 +181,7 @@ Enter, `o` and `O` start the new line at the indent the surrounding code calls f
 
 When the first thing you type on a new line closes a block, such as a closing bracket or keyword, the line moves back to the block's indent. A closing word moves back once it is finished: when you type a space or punctuation after it, or press Enter. A line whose indent you changed by hand is left alone.
 
-This uses the language's grammar and its indentation rules, which [PLUM](syntax-highlighting.md) installs with `:plum-install-grammar <language>`. Without them, a new line copies the current line's indent, and nothing moves back as you type. Set `indent-smart` to `#f` to turn automatic indentation off: new lines then start at the left margin, except a line that continues a comment.
+This uses the language's grammar and its indentation rules, which [PLUM](syntax-highlighting.md) installs with `:plum-install-grammar <language>`. Without them, a new line copies the current line's indent, Enter between brackets only breaks the line, and nothing moves back as you type. Set `indent-smart` to `#f` to turn automatic indentation off: new lines then start at the left margin, except a line that continues a comment.
 
 New indentation follows the buffer's `indent-width` and `indent-style`, as `>` and `<` do. HUME indents with spaces, and with tabs in Makefiles and Go files. To change that for a language, set its `indent-style` in a [language script](configuration.md#language-scripts). This indents C with tabs, in `~/.config/hume/languages/c.scm`:
 
@@ -285,7 +285,7 @@ In Insert mode, `Ctrl-|` runs the command once for each cursor, with no input, a
 
 When the selection doesn't end with a line break, one line break at the end of the output is dropped, so `| sort` on a word keeps it on its line. `Ctrl-|` has no input, so it always drops one: `Ctrl-| date` inserts the date without starting a new line.
 
-If any process fails (it can't start, exits with an error, or prints something that isn't UTF-8 text), nothing changes. The error goes to `:messages`, with what the command printed on its error output. When a command succeeds but prints on its error output, that text goes to `:messages` without an error.
+If any process fails (it can't start, exits with an error, or prints something that isn't UTF-8 text), nothing changes. The error goes to `:messages`, with what the command printed on its error output. When a command succeeds but prints on its error output, that text is kept as a trace message, which `:messages` shows once [`messages-min-severity`](reference/settings.md#global-options) is `trace`.
 
 A run is one undo step. In Insert mode its output belongs to the insert session's undo step, like the text you type. A run that fails or is stopped leaves `.` repeating whatever it repeated before.
 

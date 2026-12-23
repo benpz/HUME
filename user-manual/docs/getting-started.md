@@ -21,7 +21,7 @@ Or run `hume` with no arguments to open a scratch buffer.
 5. **Look things up:** three tools tell you what a key or a command does.
    - After a key that starts a sequence, such as `g`, `m`, `z` or `Ctrl-p`, a box in the bottom-right corner lists the keys that can follow, with a description of each.
    - With the starter config, `H` lists every command with the keys that run it. Type part of a name or a description to narrow the list, and press `Enter` to run the command. See [Running commands](pickers.md#running-commands).
-   - With the starter config, `:help` shows this manual inside HUME. `:help write` shows a command's entry and `:help g d` a key's. The Contents link at the top of every help page lists the whole manual. See [core:help](core-plugins/help.md).
+   - With the starter config, `:help` shows this manual inside HUME. `:help write` shows a command's entry and `:help g l` a key's. The Contents link at the top of every help page lists the whole manual. See [core:help](core-plugins/help.md).
 
 ## The modal idea
 

@@ -64,7 +64,7 @@ While the top of a pane is inside a function, class, or Markdown section whose f
 - Scrolling keeps the cursor below the headers.
 - Clicking a header row puts the cursor on its line, at the column you clicked. With `mouse-select` on, dragging over one extends the selection to that line the same way.
 - The headers come from the grammar's `context.scm` query. A grammar without one falls back to its function and class text objects. A buffer with no grammar shows none.
-- In Markdown, only `#` headings start a section. A heading underlined with `===` or `---` gets no header row, so write it as `#` or `##` to keep it in view.
+- In Markdown, only `#` headings start a section. A heading underlined with `===` or `---` gets no header row, so write it as `#` or `##` to keep it in view. The text before the first `#` heading is a section too, so the file's first line shows as its header row.
 - `:set buffer context-headers=false` turns the headers off. `context-outer-level` (off by default) keeps the outermost scope's line when a line is inside more scopes than there are rows. Otherwise the innermost ones stay. See [Buffer options](reference/settings.md#buffer-options).
 
 ## Folding
@@ -204,7 +204,7 @@ If the language server you'll connect expects a different identifier than `"my-l
 
 A language with no roots uses the directory HUME was started in.
 
-`#:comment-tokens` and `#:block-comment-tokens` set what `G G` writes and recognises. `G G` writes the first entry of each list. Any entry counts as a comment when removing one. Enter, `o` and `O` continue a line that starts with any `#:comment-tokens` entry, and `J` drops it from the joined line:
+`#:comment-tokens` and `#:block-comment-tokens` set what `G G` writes and recognises. `G G` writes the first entry of each list. Any entry counts as a comment when removing one. Enter, `o` and `O` continue a line that starts with any `#:comment-tokens` entry, and `J` drops it from a joined line that starts with the same entry as the line above:
 
 ```scheme
 (configure-language! "my-lang"
@@ -214,7 +214,7 @@ A language with no roots uses the directory HUME was started in.
 
 Built-in languages already come with the roots, identifiers and comments their language servers and `G G` expect; `configure-language!` replaces them.
 
-A setting from your `init.scm` beats one from a plugin, whichever runs first. Setting the same thing twice in your `init.scm` keeps the first value and notes the second in `:messages`.
+A setting from your `init.scm` beats one from a plugin, whichever runs first. Setting the same thing twice in your `init.scm` keeps the second value.
 
 ### Registering a grammar by hand
 

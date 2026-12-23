@@ -29,7 +29,7 @@ To try a few lines before making a directory for them, write them in `init.scm`:
 
 With [PLUM](core-plugins/plum.md) loaded, its commands see the directory too:
 
-- `:plum-cleanup-plugins` deletes every plugin directory that `init.scm` doesn't name, so keep the `load-plugin!` line while you work on the plugin.
+- `:plum-cleanup-plugins` deletes every plugin directory holding a `plugin.scm` that `init.scm` doesn't name, so keep the `load-plugin!` line while you work on the plugin.
 - `:plum-update-plugins` runs `git` in every plugin directory. It reports an error for one that is not a git clone and leaves its files as they are. In one that is your own clone, it checks out the latest commit of `origin`'s default branch, or the `#:ref` you pinned, as a detached HEAD.
 - `:plum-install-plugins` leaves a directory that is already there alone.
 

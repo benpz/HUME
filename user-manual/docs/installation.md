@@ -118,7 +118,7 @@ prints something like `hume x.y.z` (a nightly or source build adds its commit, a
 
 ## Building from source
 
-**Prerequisites:** a Rust toolchain. Install one from [rustup.rs](https://rustup.rs/).
+**Prerequisites:** a Rust toolchain, from [rustup.rs](https://rustup.rs/), and Python 3, which the build runs to prepare the manual that `:help` shows.
 
 ```sh
 git clone https://github.com/cvlmtg/HUME

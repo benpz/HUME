@@ -270,7 +270,7 @@ Vim puts a count before a command (`3dw`). HUME also takes a count prefix (`1`â€
 |-----|------|
 | `3w` | `3w` |
 | `5j` | `5j` |
-| `d3w` | `3w` then `d` (select first, then act) |
+| `d3w` | `e`, `2w`, then `d` (select first, then act; `3w` alone selects only the third word) |
 
 ### Line motion
 

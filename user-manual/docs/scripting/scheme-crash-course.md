@@ -1,6 +1,6 @@
 # Scheme Crash Course
 
-This page teaches enough Scheme to read and write an `init.scm` or a plugin. Each example shows its result after `; →`. Everything here is standard R7RS or one of the SRFIs HUME provides, so it is already imported. [Scripting Language](../scripting.md) covers what HUME adds and where it differs from the standard.
+This page teaches enough Scheme to read and write an `init.scm` or a plugin. Each example shows its result after `; →`. Everything here is standard R7RS, one of the SRFIs HUME provides, or one of HUME's own procedures, so it is already imported. [Scripting Language](../scripting.md) covers what HUME adds and where it differs from the standard.
 
 ## Reading Scheme
 
