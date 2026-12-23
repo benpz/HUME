@@ -240,7 +240,7 @@ Other open files, scratch buffers, read-only views such as `[messages]`, unsaved
 
   A session root that isn't a directory is reported at startup, and nothing is saved to it.
 - HUME saves it however it ends, including when you close the terminal window, but not when HUME itself crashes.
-- A file changed since the session was saved comes back in its place in the layout, at its top. A file that has been deleted since is left out. A damaged session file is ignored, with a warning.
+- A file changed since the session was saved comes back in its place in the layout, at its top. A file that has been deleted since is not reopened, and a pane that showed it shows the file you used last among those that are. A damaged session file is ignored, with a warning.
 - A pane that would be too small in the current terminal is left out, with a warning, and its space stays with the pane it was split from.
 - When two HUME instances with the same session root quit, the last one's session wins, wherever under the root each was started.
 
