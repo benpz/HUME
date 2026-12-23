@@ -13,6 +13,20 @@ fn parse_headless_happy_path() {
     assert_eq!(cli.files, vec![PathBuf::from("in.txt")]);
 }
 
+/// `-` is a key, so a stream may start with one or two of them, and with
+/// the spelling of a flag.
+#[test]
+fn parse_a_key_stream_that_starts_with_a_hyphen() {
+    for stream in ["-d", "-", "--", "--x", "--no-config"] {
+        let cli = Cli::try_parse_from(["hume", "--keys", stream, "--output", "o.txt", "in.txt"])
+            .unwrap_or_else(|e| panic!("--keys {stream} should parse: {e}"));
+        assert_eq!(cli.keys.as_deref(), Some(stream));
+        assert_eq!(cli.output.as_deref(), Some(std::path::Path::new("o.txt")));
+        assert_eq!(cli.files, vec![PathBuf::from("in.txt")]);
+        assert!(!cli.no_config, "{stream} is the stream, not a flag");
+    }
+}
+
 #[test]
 fn parse_keys_without_output_is_rejected() {
     let err = Cli::try_parse_from(["hume", "--keys", "dwx", "in.txt"]);

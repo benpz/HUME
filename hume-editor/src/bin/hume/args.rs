@@ -10,7 +10,12 @@ pub(super) struct Cli {
     ///
     /// Requires --output and exactly one positional input file.
     /// Used by the golf harness (`tools/golf/golf.sh`).
-    #[arg(long, value_name = "STREAM", requires = "output")]
+    #[arg(
+        long,
+        value_name = "STREAM",
+        requires = "output",
+        allow_hyphen_values = true
+    )]
     keys: Option<String>,
 
     /// Output file for headless mode.
