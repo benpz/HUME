@@ -112,6 +112,7 @@ This is the last beta planned to have breaking changes. After some testing and p
 - Replacing the text of a syntax-highlighted read-only view with a shorter one no longer crashes the editor.
 - Unbinding a sequence such as `g g` leaves a binding of `g` alone working, rather than turning it off too.
 - `--keys` takes a key stream that starts with `-`.
+- Headless `--output` keeps a file's CRLF line endings.
 
 ## [0.24.0] - 2026-12-12
 

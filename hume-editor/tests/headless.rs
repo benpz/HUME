@@ -69,6 +69,28 @@ fn write_failure_still_returns_err() {
 }
 
 #[test]
+fn the_output_keeps_the_files_crlf_line_endings() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("in.txt");
+    let output = dir.path().join("out.txt");
+    std::fs::write(&input, "hello\r\nworld\r\n").unwrap();
+
+    hume::run_keys(
+        FileArg {
+            path: hume_platform::path::AbsolutePath::rooted(&input),
+            pos: None,
+        },
+        "d",
+        output.clone(),
+        ConfigSource::Skip,
+        hume_platform::path::AbsolutePath::current_dir().unwrap(),
+    )
+    .unwrap();
+
+    assert_eq!(std::fs::read(&output).unwrap(), b"ello\r\nworld\r\n");
+}
+
+#[test]
 fn a_crash_dump_next_to_the_file_is_neither_offered_nor_touched() {
     let run = |with_dump: bool| {
         let dir = tempfile::tempdir().unwrap();

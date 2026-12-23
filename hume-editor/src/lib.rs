@@ -102,7 +102,7 @@ pub fn run_keys(
         // fixpoint, so a timer armed during the last key's settle becomes due
         // work only on the next call.
         editor.settle();
-        std::fs::write(&output, editor.doc().text().to_string())
+        std::fs::write(&output, editor.doc().serialized())
     };
     // Config can spawn LSP servers: give them `run`'s graceful shutdown
     // window rather than leaving `ServerHandle::drop` to `SIGKILL` them.
