@@ -359,7 +359,7 @@ Open it with `s` from Normal mode. As you type, the selections the pattern would
 
 ### Pickers
 
-The default keys of every picker that uses `core:stdlib`'s picker keymap, the file and buffer pickers of [`core:pickers`](../pickers.md) included. Typing filters the list. The command picker on `H` and the `:help` picker have no `Ctrl-t`, `Ctrl-v` or `Ctrl-s`.
+The default keys of every picker that uses `core:stdlib`'s picker keymap, the file and buffer pickers of [`core:pickers`](../pickers.md) included. Typing filters the list, as [Narrowing the list](../pickers.md#narrowing-the-list) describes. The command picker on `H` and the `:help` picker have no `Ctrl-t`, `Ctrl-v` or `Ctrl-s`.
 
 | Key | Action |
 |-----|--------|

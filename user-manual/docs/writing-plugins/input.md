@@ -49,7 +49,7 @@ The modal fuzzy-finder panel behind [Fuzzy Finder](../pickers.md) is a generic w
 
 `pane` must still be the focused pane when the picker opens. Pass the pane the enclosing command or hook was given, or `(focused-pane)` if none is in scope.
 
-`items` is a list of `(display . payload)` pairs. `display` is the string shown and matched against. `payload` is anything you like (a path, a number, a hashmap) except `#f`, which means "nothing matches"; HUME never looks inside it.
+`items` is a list of `(display . payload)` pairs. `display` is the string shown and matched against, with the query forms of [Narrowing the list](../pickers.md#narrowing-the-list). `payload` is anything you like (a path, a number, a hashmap) except `#f`, which means "nothing matches"; HUME never looks inside it.
 
 ### Picker keys
 

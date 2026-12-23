@@ -43,6 +43,26 @@ Untracked files are included by default. To leave them out, configure the plugin
 | `#t` (default) | Untracked files are included |
 | `#f` | Untracked files are left out |
 
+## Narrowing the list
+
+In the file, buffer and modified-files pickers, what you type is split at spaces into words, and a row stays when every word matches it. A word matches a row that has its letters in order, with or without others between them, so `mn` finds `src/main.rs`. The rows that match best come first.
+
+A mark at the start or the end of a word asks for more:
+
+| You type | The row must |
+|----------|--------------|
+| `'main` | contain `main` with nothing between its letters |
+| `^src` | start with `src` |
+| `.md$` | end with `.md` |
+| `^README.md$` | be `README.md` and nothing more |
+| `!test` | not contain `test` |
+| `!^src`, `!.md$` | not start with `src`, not end with `.md` |
+
+- A word in lower case matches upper case too. A word with a capital letter matches only as written: `README` finds `README.md`, and `Readme` does not.
+- A backslash before a space or before one of these marks makes it a plain character, as in `to\ do` and `\^caret`.
+
+Other pickers that list a fixed set of rows narrow the same way, such as the one `:help` opens and `core:lsp`'s document symbols. A picker that searches as you type, such as `core:lsp`'s workspace symbols, hands what you type to its search, and the command picker below matches in its own way.
+
 ## Running commands
 
 `H` opens a picker over the editor commands your keys run in this buffer. Each row shows the keys that run the command, its name and the first line of its description, and typing narrows the list by any of them. The commands no key runs come after, with no keys, plugins' commands included. Built-in commands that work only in Insert mode, such as `exit-insert`, are left out unless one of your keys runs them.
