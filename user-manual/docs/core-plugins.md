@@ -23,4 +23,4 @@ Bring a plugin in with `load-plugin!`:
 (load-plugin! "core:plum")
 ```
 
-Most core plugins wait until you first use them, such as when you run one of their commands or open a file in a language they handle. `core:buffer-words` and the ones that add keys load at startup, except `core:lsp`, which loads the first time a buffer gets a language. See [How plugins are loaded](plugins.md#how-plugins-are-loaded).
+Most core plugins wait until you first use them, such as when you run one of their commands or open a file in a language they handle. `core:buffer-words`, `core:pickers`, `core:vim-keybind` and `core:classic-paste` load at startup. `core:lsp` loads the first time a buffer gets a language. See [How plugins are loaded](plugins.md#how-plugins-are-loaded).

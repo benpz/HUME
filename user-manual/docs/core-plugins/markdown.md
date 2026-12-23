@@ -53,7 +53,7 @@ Pasting the path of a file or folder does the same: over `foo`, `notes/todo.md` 
 
 - A path makes a link only when the file or folder exists. A relative path is read from the Markdown file's folder.
 - A path to a heading works too: `notes/todo.md#today` makes a link when `notes/todo.md` exists.
-- In a buffer not yet saved to a file, only a URL makes a link.
+- In a buffer not yet saved to a file, a URL or an absolute path makes a link.
 
 A URL or a path with a space, or with a parenthesis that has no partner, goes between `<` and `>`, as Markdown needs.
 
@@ -197,7 +197,7 @@ With a Markdown [language server](../lsp.md#install-a-server) installed (`:lsp-i
 
 ## Commands
 
-The keys are bound in Markdown buffers only.
+The keys are bound in Markdown buffers only, in the keymap named `"markdown"`. Pass that name as `#:keymap` to rebind or unbind one; see [Keys for one buffer](../configuration.md#keys-for-one-buffer).
 
 | Command | Default key | Effect |
 |---------|-------------|--------|

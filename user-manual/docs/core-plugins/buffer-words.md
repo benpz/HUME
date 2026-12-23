@@ -9,6 +9,12 @@ Offers every identifier already in the buffer as an Insert-mode completion, in a
 
 Requires `core:stdlib` loaded first.
 
+The completions show when you press `Ctrl-Space` in Insert mode. To have a character open them as you type, give the plugin's completion source, named `"buffer-words"`, that character with [`set-completion-triggers!`](../reference/plugin-api/completion.md) in `init.scm`:
+
+```scheme
+(set-completion-triggers! "markdown" "buffer-words" '(#\-))
+```
+
 When both plugins are loaded, its candidates rank alongside `core:lsp`'s in the same menu, with `core:lsp`'s answers preferred on a tie.
 
 A word written capitalized (`Apply`) is also offered lowercase (`apply`), and the reverse, following the case you type. A word capitalized only because it started a sentence is still found when you type it lowercase mid-sentence. A word with an inner capital (`HashMap`) or in all caps (`MAX_LEN`) is offered only as written.

@@ -51,3 +51,5 @@ The page is Markdown: install the `markdown` grammar for its highlighting. With 
 | `help/follow-link` | `Enter` in a help page | Follow the link under the cursor |
 | `help/back` | `[` in a help page | Show the help page shown before this one |
 | `help/forward` | `]` in a help page | Show again the page `help/back` left |
+
+The help page's keys are in the keymap named `"help"`. Pass that name as `#:keymap` to rebind or unbind one; see [Keys for one buffer](../configuration.md#keys-for-one-buffer).

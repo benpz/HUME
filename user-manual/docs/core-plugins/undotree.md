@@ -42,7 +42,7 @@ The history lasts until HUME exits, unless the `undo-persist` option saves it wi
 
 ## Moving through history
 
-The drawer opens with the highlight on the current revision. `Down`/`Up` move the highlight and `Ctrl-d`/`Ctrl-u` page it, as in the [language server lists](../lsp.md#the-list-drawer).
+The drawer opens with the highlight on the current revision. `Down`/`Up` move the highlight and `Ctrl-d`/`Ctrl-u` move it by half the drawer, as in the [language server lists](../lsp.md#the-list-drawer).
 
 `Enter` moves the buffer to the highlighted revision and leaves the drawer open, so you can step through history one revision at a time. `Esc` closes it. After a jump, `U` and `Ctrl-r` redo along the branch you jumped into.
 
