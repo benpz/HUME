@@ -30,7 +30,7 @@ generic picker widget with no native (Rust) picker definitions.
 | `z f` | `pickers/files` | Fuzzy-pick a file in the current directory tree and open it |
 | `z b` | `pickers/buffers` | Fuzzy-pick an open buffer and switch to it |
 | `z m` | `pickers/git-modified` | Fuzzy-pick a file with staged or unstaged git changes and open it |
-| `H` | `pickers/commands` | Fuzzy-pick an editor command and run it as its key would |
+| `H` | `pickers/commands` | Pick an editor command and run it as its key would |
 
 The finders' keys sit under `z` because a picker opens a panel and waits, the layout
 [`core:lsp`'s default keys](../lsp/docs/architecture.md#default-keys) explain. The command
@@ -109,9 +109,33 @@ of the repo.
 
 ### Command picker
 
-`pickers/commands` lists what `key-commands` answers for the pane it was called with. An
-item's text, which the query matches, is the command's name, its keys and its doc. Its
-`#:render` lays a row out as a key column, a name column and the doc: each column is as wide
+`pickers/commands` lists what `key-commands` answers for the pane it was called with. It is
+a `picker-show-live!` picker whose source ranks the commands itself: the fuzzy filter of
+`picker-show!` scores one string per row, so a word found in a doc ties with the same word
+as a whole name, and the tie goes to the list's order. The picker opens holding every row,
+fed through the token `picker-show-live!` returns.
+
+The source lowercases the query and splits it at spaces. A row matches when every word
+does, its rank is the sum of its words' ranks, and rows of one rank keep `key-commands`'
+order. A word ranks by the first of these it meets, against the lowercased name, keys and
+doc:
+
+| Rank | The word |
+|------|----------|
+| 0 | is the name |
+| 1 | starts the name |
+| 2 | starts a part of the name, after a `-` or a `/` |
+| 3 | is found in the name |
+| 4 | is found in the keys |
+| 5 | is found in the doc |
+| 6 | has its letters in the name in order, with gaps |
+
+Ranking every command takes well under a millisecond, so `#:debounce-ms 30` is there to
+fold a held key or a paste into one requery, not to save work. The rows follow a keystroke
+one timer later whatever the delay, so `Enter` sent in the same key stream as the query, as
+a macro or `--keys` does, acts on the rows of the query before it.
+
+An item's text is the command's name. Its `#:render` lays a row out as a key column, a name column and the doc: each column is as wide
 as its widest entry, measured once when the picker opens, and at most a third of the
 panel, and `#:truncate 'tail` cuts the doc. A command's key sequences are joined with ` / `,
 and each sequence is styled `markup.raw.inline` (`ui.text.focus` on the selected row), so a

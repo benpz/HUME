@@ -142,34 +142,91 @@
                                "  " (hashmap-ref command 'doc))
           'spans (pickers/key-spans (hashmap-ref command 'keys) kept))))
 
+(define (pickers/command-entry command)
+  (let ([name (hashmap-ref command 'name)]
+        [keys (string-join (hashmap-ref command 'keys) pickers/key-separator)]
+        [doc (hashmap-ref command 'doc)])
+    (vector (cons name (cons keys command))
+            (string-downcase name)
+            (string-downcase keys)
+            (string-downcase doc))))
+
+(define (pickers/subsequence? word text)
+  (let ([word-end (string-length word)]
+        [text-end (string-length text)])
+    (let loop ([i 0] [j 0])
+      (cond [(= i word-end) #t]
+            [(= j text-end) #f]
+            [(char=? (string-ref word i) (string-ref text j)) (loop (+ i 1) (+ j 1))]
+            [else (loop i (+ j 1))]))))
+
+;;; See README.md's "Command picker".
+(define (pickers/word-rank word name keys doc)
+  (cond [(string=? name word) 0]
+        [(string-prefix? word name) 1]
+        [(or (string-contains name (string-append "-" word))
+             (string-contains name (string-append "/" word)))
+         2]
+        [(string-contains name word) 3]
+        [(string-contains keys word) 4]
+        [(string-contains doc word) 5]
+        [(pickers/subsequence? word name) 6]
+        [else #f]))
+
+(define (pickers/command-rank entry words)
+  (let loop ([words words] [total 0])
+    (if (null? words)
+        total
+        (let ([rank (pickers/word-rank (car words) (vector-ref entry 1) (vector-ref entry 2)
+                                       (vector-ref entry 3))])
+          (and rank (loop (cdr words) (+ total rank)))))))
+
+(define (pickers/ranked-commands entries words)
+  (if (null? words)
+      (map (lambda (entry) (vector-ref entry 0)) entries)
+      (map cddr
+           (list-sort (lambda (a b)
+                        (or (< (car a) (car b))
+                            (and (= (car a) (car b)) (< (cadr a) (cadr b)))))
+                      (filter-map (lambda (entry index)
+                                    (let ([rank (pickers/command-rank entry words)])
+                                      (and rank (cons rank (cons index (vector-ref entry 0))))))
+                                  entries
+                                  (iota (length entries)))))))
+
+(define (pickers/command-source entries)
+  (lambda (token query)
+    (picker-replace! token
+                     (pickers/ranked-commands
+                      entries
+                      (filter (lambda (word) (not (string-null? word)))
+                              (string-split (string-downcase query) " "))))))
+
 (define-command! "pickers/commands"
-  "Fuzzy-pick an editor command and run it."
+  "Pick an editor command and run it."
   (lambda (pane)
-    (let* ([rows (map (lambda (command)
-                        (cons (string-join (hashmap-ref command 'keys) pickers/key-separator)
-                              command))
-                      (key-commands pane))]
-           [key-widest (pickers/widest (map car rows))]
-           [name-widest (pickers/widest (map (lambda (row) (hashmap-ref (cdr row) 'name)) rows))])
-      (picker-show! pane
-                    (map (lambda (row)
-                           (cons (string-append (hashmap-ref (cdr row) 'name) " " (car row)
-                                                " " (hashmap-ref (cdr row) 'doc))
-                                 row))
-                         rows)
-                    (hashmap-delete (call! "stdlib/picker-keymap"
-                                           (lambda (row place)
-                                             (when row
-                                               (run-command-as-key! pane (hashmap-ref (cdr row) 'name)))))
-                                    "ctrl-t" "ctrl-v" "ctrl-s")
-                    #:prompt "commands: "
-                    #:truncate 'tail
-                    #:render (lambda (items budget query)
-                               (let ([key-cells (pickers/column-cells key-widest budget)]
-                                     [name-cells (pickers/column-cells name-widest budget)])
-                                 (map (lambda (item)
-                                        (pickers/command-row (cddr item) (cadr item) key-cells name-cells))
-                                      items)))))))
+    (let* ([entries (map pickers/command-entry (key-commands pane))]
+           [items (pickers/ranked-commands entries '())]
+           [key-widest (pickers/widest (map cadr items))]
+           [name-widest (pickers/widest (map (lambda (item) (hashmap-ref (cddr item) 'name)) items))]
+           [token (picker-show-live!
+                   pane
+                   (hashmap-delete (call! "stdlib/picker-keymap"
+                                          (lambda (row place)
+                                            (when row
+                                              (run-command-as-key! pane (hashmap-ref (cdr row) 'name)))))
+                                   "ctrl-t" "ctrl-v" "ctrl-s")
+                   #:source (pickers/command-source entries)
+                   #:debounce-ms 30
+                   #:prompt "commands: "
+                   #:truncate 'tail
+                   #:render (lambda (items budget query)
+                              (let ([key-cells (pickers/column-cells key-widest budget)]
+                                    [name-cells (pickers/column-cells name-widest budget)])
+                                (map (lambda (item)
+                                       (pickers/command-row (cddr item) (cadr item) key-cells name-cells))
+                                     items))))])
+      (when token (picker-replace! token items)))))
 
 ;; ── Keybindings ───────────────────────────────────────────────────────────────
 

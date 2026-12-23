@@ -2,24 +2,38 @@
 //! each run on the picker's pane as its key would. Every run is compared
 //! with pressing the command's own key.
 
+use std::time::Duration;
+
 use hume_grid::Rect;
 
 use super::super::super::render_snapshot::render_to_styled_string;
 use super::*;
 
-/// An editor on `input` with `core:pickers` loaded, and the directory its
-/// runtime lives in.
+/// How long the palette waits after a keystroke before it ranks its rows.
+const REQUERY_DELAY: Duration = Duration::from_millis(30);
+
+/// An editor on `input` with `core:pickers` loaded and its clock held, and
+/// the directory its runtime lives in.
 fn palette_editor(input: &str) -> (Editor, RuntimeDirs, tempfile::TempDir) {
     let guard = RuntimeDirs::new();
     let tmp = tempfile::tempdir().unwrap();
     let ed = setup(&guard, tmp.path(), input, "");
+    ed.state.clock.hold();
     (ed, guard, tmp)
+}
+
+/// Type `query` into the open palette and wait for its rows.
+fn type_query(ed: &mut Editor, query: &str) {
+    press(ed, query);
+    ed.settle();
+    ed.state.clock.advance(REQUERY_DELAY);
+    ed.settle();
 }
 
 /// Open the palette, type `name`, select the row that runs it and accept it.
 fn run_from_palette(ed: &mut Editor, name: &str) {
     press(ed, "H");
-    press(ed, name);
+    type_query(ed, name);
     let place = matched_names(ed)
         .iter()
         .position(|matched| matched == name)
@@ -79,25 +93,75 @@ fn a_query_narrows_the_rows_by_name_key_or_doc_word() {
     press(&mut ed, "H");
     let total = ed.state.input.picker().unwrap().total_len();
 
-    press(&mut ed, "goto-first-line");
+    type_query(&mut ed, "goto-first-line");
     assert_eq!(
         matched_names(&ed).first().map(String::as_str),
         Some("goto-first-line")
     );
-    assert!(ed.state.input.picker().unwrap().matched_len() < total);
+    assert!(ed.state.input.picker().unwrap().total_len() < total);
 
     ed.feed_event(key_esc());
     press(&mut ed, "H");
-    press(&mut ed, "pagedown");
+    type_query(&mut ed, "pagedown");
     assert!(matched_names(&ed).contains(&"page-down".to_owned()));
-    assert!(ed.state.input.picker().unwrap().matched_len() < total);
+    assert!(ed.state.input.picker().unwrap().total_len() < total);
 
     ed.feed_event(key_esc());
     press(&mut ed, "H");
-    press(&mut ed, "grapheme");
+    type_query(&mut ed, "grapheme");
     let names = matched_names(&ed);
     assert!(names.contains(&"move-left".to_owned()), "{names:?}");
     assert!(!names.contains(&"goto-first-line".to_owned()), "{names:?}");
+}
+
+#[test]
+fn a_name_typed_in_full_is_the_first_row() {
+    for name in ["delete", "undo", "redo", "change", "yank"] {
+        let (mut ed, _guard, _tmp) = palette_editor("-[a]>bc\n");
+        press(&mut ed, "H");
+        type_query(&mut ed, name);
+        assert_eq!(
+            matched_names(&ed).first().map(String::as_str),
+            Some(name),
+            "typing {name}"
+        );
+    }
+}
+
+#[test]
+fn a_name_match_ranks_above_a_key_match_and_a_doc_match() {
+    let (mut ed, _guard, _tmp) = palette_editor("-[a]>bc\n");
+    press(&mut ed, "H");
+    type_query(&mut ed, "undo");
+    let names = matched_names(&ed);
+    assert_eq!(
+        names[..4],
+        [
+            "undo",
+            "undo-selection-change",
+            "redo",
+            "redo-selection-change"
+        ],
+        "{names:?}"
+    );
+}
+
+#[test]
+fn every_word_of_a_query_must_match() {
+    let (mut ed, _guard, _tmp) = palette_editor("-[a]>bc\n");
+    press(&mut ed, "H");
+    type_query(&mut ed, "goto line");
+    let names = matched_names(&ed);
+    assert!(names.contains(&"goto-first-line".to_owned()), "{names:?}");
+    assert!(
+        !names.contains(&"goto-matching-pair".to_owned()),
+        "{names:?}"
+    );
+
+    ed.feed_event(key_esc());
+    press(&mut ed, "H");
+    type_query(&mut ed, "goto xyzzy");
+    assert_eq!(matched_names(&ed), Vec::<String>::new());
 }
 
 #[test]
@@ -207,7 +271,7 @@ fn one_keystroke_renders_at_most_the_visible_rows() {
     assert!(picker.total_len() > list_rows, "more rows than fit");
     assert_eq!(picker.rendered_count(), list_rows);
 
-    press(&mut ed, "m");
+    type_query(&mut ed, "m");
     render(&mut ed);
     let rendered = ed.state.input.picker().unwrap().rendered_count();
     assert!(
@@ -221,7 +285,7 @@ fn palette_render(width: u16) -> String {
     let (mut ed, _guard, _tmp) = palette_editor("-[a]>bc\n");
     ed.view.theme = crate::testing::build_snapshot_theme();
     press(&mut ed, "H");
-    press(&mut ed, "move-");
+    type_query(&mut ed, "move-");
     render_to_styled_string(&mut ed, Rect::new(0, 0, width, 16))
 }
 

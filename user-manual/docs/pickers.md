@@ -65,7 +65,16 @@ Other pickers that list a fixed set of rows narrow the same way, such as the one
 
 ## Running commands
 
-`H` opens a picker over the editor commands your keys run in this buffer. Each row shows the keys that run the command, its name and the first line of its description, and typing narrows the list by any of them. The commands no key runs come after, with no keys, plugins' commands included. Built-in commands that work only in Insert mode, such as `exit-insert`, are left out unless one of your keys runs them.
+`H` opens a picker over the editor commands your keys run in this buffer. Each row shows the keys that run the command, its name and the first line of its description. The commands no key runs come after, with no keys, plugins' commands included. Built-in commands that work only in Insert mode, such as `exit-insert`, are left out unless one of your keys runs them.
+
+Typing narrows the list to the commands that match every word you type, in upper or lower case. A word matches a name, a key or a description that contains it, and a name that has its letters in order, as `gfl` matches `goto-first-line`. The best matches come first:
+
+1. the command whose name is the word;
+2. names that start with it;
+3. names that contain it;
+4. keys;
+5. descriptions;
+6. names with its letters in order.
 
 `Enter` runs the selected command in the pane you opened the picker from, as pressing its key would: a command that needs a character or a pattern asks for it, a motion extends the selection in Extend mode, and `.` repeats the command afterwards. A count or register typed before `H` is not passed on. `Ctrl-t`, `Ctrl-v` and `Ctrl-s` do nothing in this picker.
 
