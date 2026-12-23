@@ -10,7 +10,7 @@ fn lsp_install_stub_kind_names_the_unsupported_kind() {
     let mut ed = editor_from("-[x]>\n");
     load_lsp_install(&mut ed, data_tmp.path());
 
-    // ocamllsp's Mason source is purl kind `opam`, a stub, never installable in v1.
+    // ocamllsp's Mason source is purl kind `opam`, a stub, never installable.
     type_cmd(&mut ed, ":lsp-install ocaml");
 
     let log = ed.state.message_log.format_for_display();

@@ -29,7 +29,7 @@
       ((not fields) "no install source")
       ((assq 'blocked fields)
        (string-append "not installable (kind " (symbol->string (lsp-install/ref fields 'blocked))
-                      ") in v1"))
+                      ")"))
       ((not row)
        (if (eq? (lsp-install/ref fields 'missing) 'download)
            "no prebuilt asset for this platform"

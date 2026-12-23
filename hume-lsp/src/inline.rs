@@ -86,7 +86,7 @@ impl InlineLspBackend {
         self.queue.push_back((server, InboundEvent::Message(msg)));
     }
 
-    /// Canned successful `initialize` result with the standard v1
+    /// Canned successful `initialize` result with the standard
     /// `ServerCapabilities`; tests override single capabilities as needed by
     /// calling `respond_to("initialize", ...)` again before the request fires.
     pub fn with_default_handshake() -> Self {

@@ -476,7 +476,7 @@ def build_github_record(
         # claim installability that never exists on any platform. Downgrade
         # to the same stub shape used when Mason carries no assets at all
         # (`not assets` above): `:lsp-catalog` reports it uniformly as
-        # "not installable (kind github-build) in v1".
+        # "not installable (kind github-build)".
         reports["no_usable_targets"].append(name)
         return {"kind": "github-build", "version": version}
 

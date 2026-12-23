@@ -1,5 +1,5 @@
 //! Protocol-only decode helpers a `textDocument/completion` item's fields
-//! need: stripping snippet syntax HUME's v1 completion UI can't render, and
+//! need: stripping snippet syntax HUME's completion UI can't render, and
 //! the lenient `TextEdit` fallback for off-spec servers. `hume-editor`'s
 //! `CompletionItem` itself (the completion store's item type, ranked/
 //! filtered by `CompletionSession` and rendered as a menu row) is not a
@@ -9,7 +9,7 @@
 
 /// Rewrites `${n:default}` -> `default` (empty string if no `:default`) and
 /// bare `$n` -> "" (dropped) in an `insertTextFormat: Snippet` item's text:
-/// v1 has no snippet-expansion UI (no tabstop cycling), so inserting raw
+/// HUME has no snippet-expansion UI (no tabstop cycling), so inserting raw
 /// snippet syntax verbatim would show it literally in the buffer. No
 /// choices (`${n|a,b|}`), no nested placeholders, no `\$` escapes. An
 /// unclosed `${` runs to the end of `text`. This is text-content

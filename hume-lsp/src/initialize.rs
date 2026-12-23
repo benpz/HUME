@@ -176,7 +176,7 @@ fn build_client_capabilities() -> ClientCapabilities {
             }),
             completion: Some(CompletionClientCapabilities {
                 completion_item: Some(CompletionItemCapability {
-                    // v1 strips snippet placeholders to plain text.
+                    // Snippet placeholders are stripped to plain text.
                     snippet_support: Some(false),
                     // Markdown first: the documentation box highlights it.
                     documentation_format: Some(vec![MarkupKind::Markdown, MarkupKind::PlainText]),

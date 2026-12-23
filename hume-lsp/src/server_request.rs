@@ -5,11 +5,10 @@ use lsp_types::request::Request as _;
 use crate::codec::ResponseError;
 
 /// Answers a server-initiated request. Exhaustive by design: every request
-/// gets exactly one response, even the ones this v1 doesn't otherwise
-/// support. `workspace/applyEdit` is absent: it's the one
-/// server request that needs `&mut Editor` (the edit engine), so the editor
-/// glue answers it separately (`apply_edit_request_response`) rather than
-/// through this pure lookup table.
+/// gets one response, even the ones HUME doesn't otherwise support.
+/// `workspace/applyEdit` is absent: it's the one server request that needs
+/// `&mut Editor` (the edit engine), so the editor glue answers it separately
+/// (`apply_edit_request_response`) rather than through this pure lookup table.
 ///
 /// `settings` is the requesting server's spawned configuration blob, if any.
 pub fn server_request_response(

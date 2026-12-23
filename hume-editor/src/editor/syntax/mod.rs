@@ -127,8 +127,8 @@ impl Editor {
 
     /// No-op when the value is unchanged (avoids spurious hook fires).
     /// On change: writes `Buffer.language`, queues `OnLanguageSet` with
-    /// `(bid, name-or-#f)`, then activates the plugins the new language
-    /// declares.
+    /// `(bid, name)`, the name `""` for a cleared language, then activates
+    /// the plugins the new language declares.
     fn set_buffer_language_impl(
         &mut self,
         bid: BufferId,

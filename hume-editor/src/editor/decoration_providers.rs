@@ -394,8 +394,8 @@ impl Editor {
     pub(super) fn update_inlay_hint_providers(&mut self, panes: &[LaidOutPane]) {
         use hume_engine::providers::InlineInsert;
 
-        // Every inlay hint shares this one scope (locked decision: no
-        // per-hint styling in v1).
+        // Every inlay hint shares this one scope: hints have no per-hint
+        // styling.
         let scope = self.view.registry.intern(ui_scopes::VIRTUAL_INLAY_HINT);
         for p in panes {
             let (pid, bid) = (p.pid, p.bid);
