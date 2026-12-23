@@ -91,7 +91,10 @@ since `diff-lines` reads an empty text as one empty line.
 **Which lists.** `md-lists/edited-query`, the list patterns and the paragraphs of items,
 runs over each kept hunk's new lines, reaching back to the last non-blank line before them
 and on to the first one after, so a list that now starts after a blanked item comes back.
-A hunk touches a list when it changed a column that one of the list's markers is at, or a
+One query answers for every hunk, and `md-lists/edited-events` pairs a hunk only with the
+lists whose marker lines, first through last, reach into that hunk's own lines: a change
+that edits two lists numbers each from its own hunk.
+Such a hunk touches a list when it changed a column that one of the list's markers is at, or a
 column where its old lines held a list's item: at or past the list's base and left of the
 text of the list's last item before the hunk, where Markdown places a sibling of that
 item. So `>` on `  3.` and `  4.` under `2. b` touches the list they leave, though its

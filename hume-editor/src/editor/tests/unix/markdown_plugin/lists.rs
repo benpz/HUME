@@ -463,6 +463,39 @@ fn a_deletion_undoes_its_renumbering_first() {
     assert_eq!(text(&p.ed), "1. a\n2. b\n3. c\n4. d\n");
 }
 
+/// Two lists a paragraph keeps apart, with a selection on the second item
+/// of each.
+const TWO_LISTS: &str = "1. a\n-[2]>. b\n3. c\n\npara\n\n1. d\n-{2}>. e\n3. f\n";
+
+#[test]
+fn one_deletion_in_each_of_two_lists_renumbers_each_from_its_own_items() {
+    let p = edited(TWO_LISTS, "xd");
+    assert_eq!(text(&p.ed), "1. a\n2. c\n\npara\n\n1. d\n2. f\n");
+}
+
+#[test]
+fn a_deletion_in_each_of_two_lists_undoes_its_renumbering_first() {
+    let mut p = edited(TWO_LISTS, "xd");
+    press(&mut p.ed, "u");
+    p.render();
+    assert_eq!(text(&p.ed), "1. a\n3. c\n\npara\n\n1. d\n3. f\n");
+    press(&mut p.ed, "u");
+    p.render();
+    assert_eq!(
+        text(&p.ed),
+        "1. a\n2. b\n3. c\n\npara\n\n1. d\n2. e\n3. f\n"
+    );
+}
+
+#[test]
+fn one_deletion_in_each_of_two_nested_lists_renumbers_each_from_its_own_items() {
+    let p = edited(
+        "- x\n  1. a\n  -[2]>. b\n  3. c\n- y\n  1. d\n  -{2}>. e\n  3. f\n",
+        "xd",
+    );
+    assert_eq!(text(&p.ed), "- x\n  1. a\n  2. c\n- y\n  1. d\n  2. f\n");
+}
+
 #[test]
 fn deleting_a_word_in_an_items_text_renumbers_nothing() {
     let p = edited("1. a\n3. b -[c]>\n7. d\n", "d");

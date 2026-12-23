@@ -429,9 +429,19 @@
                         '())))
                 edited)))
 
-;;; The events `edited`, from `md-lists/edited-hunks`, gives `lists`, from `md-lists/numbered-lists`.
-(define (md-lists/edited-events lists edited)
-  (append-map (lambda (numbered) (md-lists/list-events numbered edited)) lists))
+;;; The events `edited`, from `md-lists/edited-hunks`, gives `lists`, from `md-lists/numbered-lists`: each hunk
+;;; for the lists with a marker line on its span of `spans`. See docs/lists.md's "Which lists".
+(define (md-lists/edited-events lists edited spans)
+  (append-map (lambda (numbered)
+                (let* ([items (md-lists/numbered-list-items numbered)]
+                       [first-line (md-lists/numbered-line (car items))]
+                       [last-line (md-lists/numbered-line (last items))])
+                  (md-lists/list-events numbered
+                                        (filter-map (lambda (e span)
+                                                      (and (< first-line (cdr span)) (<= (car span) last-line) e))
+                                                    edited
+                                                    spans))))
+              lists))
 
 ;;; `tree-lists`, from `md-lists/numbered-lists` over `groups`, a match of `md-lists/edited-query`, with the
 ;;; lists a reindent in `edited` leaves as the text of an item's paragraph, at most one per paragraph, each

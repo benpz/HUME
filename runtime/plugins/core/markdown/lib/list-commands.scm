@@ -77,10 +77,10 @@
     (unless (null? edited)
       (let* ([reader (md-preview/line-reader buffer)]
              [line-info (md-preview/lines-info reader)]
-             [groups (md-lists/groups buffer md-lists/edited-query
-                                      (md-lists/edited-spans edited (buffer-line-count buffer) line-info))]
+             [spans (md-lists/edited-spans edited (buffer-line-count buffer) line-info)]
+             [groups (md-lists/groups buffer md-lists/edited-query spans)]
              [lists (md-lists/with-text-lists (md-lists/numbered-lists groups reader) groups edited reader)]
-             [edits (car (md-lists/renumber lists (md-lists/edited-events lists edited)))])
+             [edits (car (md-lists/renumber lists (md-lists/edited-events lists edited spans)))])
         (unless (null? edits)
           (let ([shown (buffer-panes buffer)])
             (edit-text! (if (pair? shown) (car shown) buffer) edits #:expect-generation generation)
