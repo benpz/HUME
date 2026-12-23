@@ -11,6 +11,8 @@ This is the last beta planned to have breaking changes. After some testing and p
 - The `context-enabled` option is renamed `context-headers`. Rename it in your `init.scm` and `:set` calls.
 - Renamed commands: `goto-next-tab`, `goto-prev-tab` → `tab-goto-next`, `tab-goto-prev`; `goto-next-buffer`, `goto-prev-buffer`, `goto-alternate-buffer` → `buffer-goto-next`, `buffer-goto-prev`, `buffer-goto-alternate`; `toggle-fold`, `open-fold`, `close-fold`, `open-all-folds`, `close-all-folds` → `fold-toggle`, `fold-open`, `fold-close`, `fold-open-all`, `fold-close-all`; `top-view-on-cursor`, `center-view-on-cursor`, `bottom-view-on-cursor` → `view-cursor-top`, `view-cursor-center`, `view-cursor-bottom`. Rename them in your key bindings.
 - The editor commands `insert-before`, `insert-after`, `delete-selection` and `surround-paren`/`-bracket`/`-brace`/`-angle` are removed. Use `insert-at-selection-start`, `insert-at-selection-end`, `delete-char-forward` and `surround-select` with the character, as in `(call! "surround-select" pane #\()`.
+- A `"` register applies only to the command right after it: type it right before the yank, delete or paste it is for.
+- `_` drops the selections that hold only whitespace, and so does `trim-selection-whitespace` called from a script: don't call it where every selection must stay.
 - A buffer option you set by hand, with `:set buffer` or a command you run, is kept when a language script or a hook of your `init.scm` sets it later. See [Which value wins](user-manual/docs/configuration.md#which-value-wins).
 - `unbind-key!` with `#:keymap` turns the key off in the buffers the keymap is attached to, its global binding included. To get the global binding back there, detach the keymap or bind the same command in it. See [Keys for one buffer](user-manual/docs/configuration.md#keys-for-one-buffer).
 - A second `define-language!` or `configure-language!` from `init.scm`, or from a plugin, replaces the first, where it was ignored with a warning: delete the one you don't want.
@@ -32,6 +34,7 @@ This is the last beta planned to have breaking changes. After some testing and p
 - A popup's text formatter is registered with the new `register-text-formatter!`, and a lazy plugin lists its languages under `#:text-formatters`. A script function named `format-text/<language>` does nothing for popups: register its procedure instead.
 - `diff-lines`, `diff-buffer-lines`, `buffer-revision-diff` and `diff-words` return the list of hunks itself: drop the `(hashmap-ref … 'hunks)` around them. A diagnostic's missing `'code` or `'source` is `#f` instead of `null`, `symbol-under-cursor` off a word is `#f` instead of `""`, and `completion-top` items have symbol keys: read `'source` instead of `"source"`.
 - An `on-paste` handler that returns `""` leaves that selection as it is, rather than deleting it.
+- `write-register!` with no text empties the register, and `read-register` then answers `#f`: test its answer before using it.
 - `command-plugin` answers `#f`, not `"hume"`, for a name that is neither a command nor a script function.
 - `completion-emit!` raises for a hashmap item with a key that is not a `CompletionItem` field or a value of the wrong type. Carry a value of your own to `on-completion-accept` under `"data"`.
 
@@ -40,11 +43,9 @@ This is the last beta planned to have breaking changes. After some testing and p
 - New `:reflow` command and `reflow-width` option rewrap the selected paragraphs, keeping comment markers, quotes and list items intact.
 - Enter, `o`, `O`, `J` and `:reflow` treat the ` * ` that starts a line inside a `/* … */` or `(* … *)` comment like a comment marker.
 - Insert mode highlights the bracket matching the one beside the cursor.
-- A `"` register applies only to the command right after it.
 - `"q` names the macro register like any other: `"qy` yanks into it and `"qp` pastes it. `read-register` and `write-register!` take it too.
 - `p` and `P` take a count.
 - A recorded macro is stored in its register as text, so it can be pasted, edited and yanked back. See [Macros](user-manual/docs/copy-and-paste.md#macros).
-- `_` drops the selections that hold only whitespace.
 - `s` can split selections on a regex, and keep or drop the selections that match one.
 - `#` pairs tags as the language's grammar parses them, where the grammar supports tags.
 - `Ctrl-o` returns the cursor to where it was before closing a fold moved it.
@@ -73,7 +74,6 @@ This is the last beta planned to have breaking changes. After some testing and p
 - New `key-commands` lists the editor commands a key can run, and `run-command-as-key!` runs one as its key would.
 - New `define-function!` defines a script function, a procedure reached by name with `call!` that no key runs.
 - An editor command whose arguments after `(pane count extend)` are optional now runs from a key.
-- `write-register!` with no text empties the register, and `read-register` then answers `#f`.
 - `read-register` answers a recorded macro's keys as text, and `write-register!` can write a macro.
 - `bind-key!` and `--keys` take the `super-`, `hyper-` and `meta-` modifiers, function keys past `f12`, and names for the lock, media and modifier keys. Lists of keys show Enter as `ret`.
 - In `--keys`, a line break presses Enter and a tab presses Tab.
