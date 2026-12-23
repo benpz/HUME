@@ -94,6 +94,7 @@ This is the last beta planned to have breaking changes. After some testing and p
 - Enter, `o`, `O` and `J` keep a repeated comment marker such as `;;` or `///` whole, rather than continuing or dropping only its first part.
 - `S` leaves the line break out of the last line's selection, as it does for every other line.
 - `:wq!` keeps the buffer open when the write fails.
+- `:` followed by a plugin's command or function name says what kind of name it is, rather than "unknown command".
 - `Tab` on a `:` argument typed in full keeps it, rather than replacing it with the only longer match.
 - A count, `"` register or half-typed keys pending when a picker, prompt or menu opens on its own are dropped, rather than applying to the first command after it closes.
 - A `"` that gets no register name drops the count or register typed before it, as `Esc` does.

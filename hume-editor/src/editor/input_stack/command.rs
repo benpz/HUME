@@ -234,7 +234,16 @@ fn run_command_line(ed: &mut Editor, input: &str) -> Result<(), CommandError> {
     // `:` resolves only typed commands: an editor (key-bindable) command's
     // name is unreachable here; see `registry/mod.rs`'s module doc.
     let Some(tc) = ed.state.config.registry.get_typed(cmd) else {
-        return Err(ed.unknown_command(cmd, unknown_command_text(cmd)));
+        // An editor command's or a script function's name can hold chars a
+        // typed name stops at (`lsp/hover`), so the line's first word is
+        // what the kind hint is asked about when the registry knows it.
+        let word = input.split_whitespace().next().unwrap_or(cmd);
+        let named = if ed.state.config.registry.contains(word) {
+            word
+        } else {
+            cmd
+        };
+        return Err(ed.unknown_command(named, unknown_command_text(cmd)));
     };
 
     let (name, body) = match &tc.body {

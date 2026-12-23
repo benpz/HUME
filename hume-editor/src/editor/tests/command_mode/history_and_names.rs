@@ -379,6 +379,35 @@ fn colon_editor_command_name_in_another_case_does_not_dispatch() {
     assert_eq!(state(&ed), before, "selection must be untouched");
 }
 
+/// A plugin's editor command or script function holds chars a typed name
+/// cannot, such as `/` and `!`. Typed whole at `:`, it gets the kind hint
+/// under its own name.
+#[test]
+fn colon_names_the_kind_of_a_name_no_typed_command_can_have() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ed = editor_from("-[h]>ello\n");
+    run(
+        &mut ed,
+        tmp.path(),
+        r#"(define-command! "test/probe" "" (lambda (pane) #t))
+           (define-function! "test/go!" "" (lambda () #t))"#,
+    );
+    let cases = [
+        (
+            ":test/probe",
+            "'test/probe' is an editor command; bind it to a key, or run it with call!, not `:`",
+        ),
+        (
+            ":test/go! now",
+            "'test/go!' is a script function: call it with call!; keys and `:` can't run it",
+        ),
+    ];
+    for (line, hint) in cases {
+        type_cmd(&mut ed, line);
+        assert_eq!(ed.state.status_msg.text(), Some(hint), "for {line}");
+    }
+}
+
 /// A native typed command's alias is as taken as its name.
 #[test]
 fn a_native_alias_cannot_be_defined() {
