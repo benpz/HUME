@@ -70,7 +70,7 @@ command body selects the whitespace each buffer asks for.
 Commands declare at registration time whether they *have* extend semantics.
 The flag is a guard, not a trigger. The Ctrl-key one-shot (described below)
 only fires for commands that have it: a Ctrl-key resolving to a command
-without extend semantics, like undo, is suppressed as a no-op rather than
+without extend semantics, like yank, is suppressed as a no-op rather than
 run. Bindings that should *always* extend are a separate, per-binding
 declaration (see "Three ways to get Extend mode" below).
 

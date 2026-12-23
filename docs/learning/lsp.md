@@ -235,18 +235,21 @@ Traffic the server starts reaches plugins in different ways:
 
 | Comes from the server | Handled by | Reaches plugins? |
 |---|---|---|
-| Diagnostics | core stores and remaps them | yes: a hook fires so plugins can react; rendering reads the store directly |
+| Diagnostics | core stores and remaps them | yes: a hook fires so plugins can react and draw; the underlines and the statusline count read the store directly |
 | Progress, log and status messages | core only | no |
 | "Apply this edit" | core applies it through the same edit path as everything else | no |
 | A request for settings, or to register a capability | core answers it | no |
 | Any other notification | core forwards it through the `on-lsp-notification` hook | yes, to every handler on that hook, or only to one registered for specific methods |
+| A request to refresh diagnostics | core asks the server for them again | no |
+| A request to refresh inlay hints | core answers it | yes: the `on-inlay-hints-refresh` hook fires |
 | Any other request | core answers "not supported" | no: every request gets one response |
 
 Diagnostics show the split most clearly. The core owns storage and position
 remapping, so a diagnostic keeps pointing at the right text as the buffer
-changes, and rendering (gutter signs, underlines, the statusline count) reads
-that store directly with no plugin involved. A plugin's job is reacting to
-the change: deciding what `:diagnostics` lists or where `g n` / `g p` jump.
+changes. The underlines and the statusline count read that store directly,
+with no plugin involved. A plugin's job is reacting to the change: drawing the
+gutter signs and the end-of-line summary, and deciding what `:diagnostics`
+lists or where `g n` / `g p` jump.
 
 A results list is plugin work too. The list a find-references or multi-match
 goto opens shows the positions the server gave, and edits can make them

@@ -41,7 +41,7 @@ Motions and text objects are two of four patterns for building a selection:
 | Motion | a new cursor position | the new head | `h/j/k/l`, goto-line |
 | Text object | an optional run of characters | the run's start | `miw`, `mi(`, `mi"` |
 | Word select | an optional run of characters | the run's start | `w/b/W/B` |
-| Structural navigation | an optional run of characters | the run's start | `{`/`}`, next function |
+| Structural navigation | an optional run of characters | the run's end | `{`/`}`, next function |
 
 Word motions (`w`/`b`/`W`/`B`) sit between the first two: navigational like
 motions, but returning a full word range. They are described in
@@ -53,7 +53,9 @@ tuple or struct literal) or tag pair, and the paragraph motions (`{`/`}`)
 follow the same pattern. Like a text object, each step returns a whole
 object span rather than a coordinate. Like a motion, it is a repeatable,
 count-driven search that can no-op: pressing it past the last object in the
-buffer leaves the selection where it was.
+buffer leaves the selection where it was. In move mode the selection it leaves
+faces backward, with the cursor on the object's first character, so the view
+lands on where the object begins.
 
 Its extend mode borrows the text object's growth rule rather than the plain
 motion one. Instead of pinning the anchor and moving only the head, each

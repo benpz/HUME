@@ -11,8 +11,9 @@ makes along a list or a nested structure has to know when it has been round.
 
 ## The tortoise walk
 
-A list walk keeps a second pointer, the tortoise, that trails the walk. The
-walk advances one pair per step and the tortoise one pair for every two steps.
+A list walk keeps a second pointer, the tortoise, that waits at a pair the walk
+has passed. Each pair the walk reaches is compared with it. When the count of
+pairs passed reaches a power of two, the tortoise jumps to the current pair.
 
 ```
 a -> b -> c -> d -> e
@@ -21,15 +22,16 @@ a -> b -> c -> d -> e
 ```
 
 In a list that ends, the walk reaches the end and the tortoise is never met. In
-a circular list the walk eventually laps the tortoise, and the two are at the
-same pair. A comparison of handles then proves the list is circular. For a list
-with a tail of μ pairs before a cycle of λ pairs, the walk has returned every
-pair once and detects the cycle within 2(μ+λ) + 1 steps.
+a circular list the tortoise ends up waiting inside the cycle for longer than
+one lap, so the walk comes round to it and the two are at the same pair. A
+comparison of handles then proves the list is circular. For a list with a tail
+of μ pairs before a cycle of λ pairs, the walk has returned every pair once and
+detects the cycle within 2·max(μ+1, λ) + λ steps.
 
 The walk costs a pointer and a counter of extra state, and no allocation. It
-does not mark the pairs it visits, so it works on a heap that is free to change
-between two steps: if the tortoise's own tail has stopped being a pair, it
-restarts from where the walk is.
+does not mark the pairs it visits, and it compares the tortoise without ever
+following it. So it works on a heap that is free to change between two steps:
+it reports a cycle only when the walk comes back to a pair it passed.
 
 The expander finds a circular form in two ways. The tortoise walk finds a form
 whose spine loops back on itself. A cycle through a form's subforms is found by

@@ -59,10 +59,10 @@ Every continuation knows which buffer line it belongs to (so line numbers
 and selection highlighting still work) and which piece of that line it is
 (so a mouse click or the cursor can find the right character).
 
-Tabs are expanded to the next tab stop *before* wrapping is computed, so
-lines with wide tabs behave predictably. A tab keeps the width it was first
-measured with: if wrapping moves it onto a continuation, where columns
-restart from zero, it does not re-expand to fit a fresh tab stop there.
+A tab is measured to the next tab stop *before* wrapping is computed, so a
+line with wide tabs wraps where its drawn width says. A tab's width depends on
+the column it starts at, unlike any other character's. So a tab that wrapping
+moves whole onto a continuation is measured again from its new column there.
 
 ## Visual-line movement (`j` and `k` in wrap mode)
 

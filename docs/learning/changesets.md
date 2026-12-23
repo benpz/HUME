@@ -191,11 +191,12 @@ built from the same changeset:
 Undo is "apply the inverse" and redo is "apply the forward", with no special
 cursor logic in either.
 
-**Timing matters.** The inverse must be computed *before* the forward edit
-replaces the buffer text, because inverting a changeset reads the deleted text
-from the original buffer. Once the buffer holds the new content, the deleted
-text is gone. Every edit path computes the inverse first, and the history
-stores the pair as one revision.
+**The inverse needs the pre-edit text.** Inverting a changeset reads the deleted
+text from the text the changeset was built against, and the buffer holds the
+new content once the edit is installed. So every edit path keeps a copy of the
+pre-edit text across the edit. The copy is cheap, because a rope shares its
+structure with its copies. The history inverts the changeset against that copy
+when it records the edit, and stores the pair as one revision.
 
 ---
 

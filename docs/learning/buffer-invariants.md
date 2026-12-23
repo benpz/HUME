@@ -72,8 +72,8 @@ There are two kinds of call sites:
 - **Internal commands** (inserting and deleting text, indenting, pasting):
   these build their edits with the edit builder, which only accepts whole
   character clusters and applies the final-newline rule, so they cannot
-  violate the invariants. A broken internal edit is an engine bug, and a hard
-  crash with a diagnostic message is appropriate.
+  violate the invariants. A broken internal edit is a bug in the editor, and a
+  hard crash with a diagnostic message is appropriate.
 
 - **The trust boundary**: a script can submit a raw edit directly, most
   commonly for a language-server rename or formatting pass. That path is
@@ -113,7 +113,8 @@ once at the boundary and trust everything inside**. The boundary is narrow and
 well-defined.
 
 Internal code also carries lightweight assertions that only run in debug
-builds. They catch engine bugs during testing at no cost in release builds.
+builds. They catch the editor's own bugs during testing at no cost in release
+builds.
 
 ## Making the violation unreachable
 
@@ -134,28 +135,6 @@ built rather than from checking a value that already exists.
 A debug-only assertion still confirms the invariant, to catch a bug in the
 editor itself; it plays no part in maintaining the guarantee.
 
-## Reverting on failure without explicit cleanup
-
-Consider the sequence: build an inverse changeset (for undo), apply the
-forward changeset, check the result. If applying fails, the forward changeset
-is rejected, but the inverse is already built. Does it need cleanup?
-
-No. The inverse is a value on the stack. When the failure branch is taken and
-execution leaves that scope, the value is freed automatically.
-
-This is a small example of how Rust's ownership model turns resource
-management into a property of the language rather than a manual obligation.
-Allocating a temporary, using it on the success path, and discarding it on the
-failure path takes no explicit cleanup code.
-
-```rust
-let inverse = changeset.invert(&original);   // build while original is intact
-match changeset.apply(&original) {
-    Ok(new_text) => { /* push inverse onto the undo tree */ }
-    Err(reason)  => { /* inverse is freed here, no cleanup needed */ }
-}
-```
-
 ## Why applying an edit takes the text by reference
 
 Applying a changeset takes the text by reference, not by value. Taking it by
@@ -167,6 +146,19 @@ because the rope shares structure through reference counting: cloning bumps a
 count and shares the whole tree. Applying then works on the clone, checks the
 post-conditions, and only wraps the clone in a new text if everything
 succeeded. On failure, the clone is dropped and the original is intact.
+
+The failure path has no cleanup code. The clone is a value owned by the apply
+step, so leaving that scope frees it:
+
+```rust
+match changeset.apply(&original) {            // works on a clone of `original`
+    Ok(new_text) => { /* install new_text, record the edit */ }
+    Err(reason)  => { /* the clone is freed already; `original` is intact */ }
+}
+```
+
+This is a small example of how Rust's ownership model turns resource
+management into a property of the language rather than a manual obligation.
 
 Recoverable failure and mutation in place pull against each other. Taking a
 reference and cloning a reference-counted tree gets both.

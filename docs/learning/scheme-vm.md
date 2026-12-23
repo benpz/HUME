@@ -248,9 +248,10 @@ loop {
 ```
 
 The arms look independent: a program that never makes a closure never runs the
-closure arm. Yet a change to how that arm allocates made a recursive Fibonacci,
-which makes no closure, run 2% fewer machine instructions and take 7% to 13%
-more processor cycles, depending on the measurement.
+closure arm. Yet how that arm is written decides how fast a recursive Fibonacci
+runs, which makes no closure: one way of writing it gives 2% fewer machine
+instructions and 7% to 13% more processor cycles than another, depending on
+the measurement.
 
 Two things tie the arms together. They share the processor's registers, and
 they share one stretch of memory. From here on a register is one of the
@@ -272,8 +273,7 @@ or the base of the running frame, has to survive those calls. So the compiler
 keeps it in one of those ten registers, or in memory. Memory costs a load at
 each use: on the fast cores of Apple's M1, a loaded value reaches the
 instruction waiting for it three or four cycles after the load starts
-([Johnson]). HUME's bench runs on a later Apple processor, for which no such
-figures were found.
+([Johnson]).
 
 The part of the compiler that decides which values get the registers is its
 register allocator. Rust compiles through LLVM, a compiler back end that many
@@ -301,31 +301,33 @@ So each arm takes part in a contest for registers with every other arm. An arm
 that uses a value adds to its weight. An arm that stops using it takes that
 weight away. An arm that brings a new value into the loop adds a contender.
 
-### What the closure change did
+### The closure arm as an example
 
-The closure arm built its closure in place, and its code read the unit, the
-compiled code the frame is running, in two places. After the change the arm
-calls a function of its own to build the closure and reads the unit once.
+The closure arm can be written two ways. It can build its closure in place,
+with code that reads the unit, the compiled code the frame is running, in two
+places. Or it can call a function of its own to build the closure, and read
+the unit once.
 
-Stepping through the loop's machine code one executed instruction at a time,
-in the build of each version, showed two differences:
+The loop's machine code differs between the two, in places the closure arm
+never runs:
 
-| | first build | second build |
+| | closure built in place | closure built by a function |
 |---|---|---|
 | address of the jump table | computed on every turn, two machine instructions | kept in a register |
 | the unit | kept in a register | kept in memory, loaded at each call and each return |
 
-In the first build one path, the call, set the unit aside in memory for a few
-instructions and loaded it back well before it was needed. That looks like the
-splitting quoted above: the value keeps its register where it matters.
+With the closure built in place, one path, the call, sets the unit aside in
+memory for a few instructions and loads it back well before it is needed. That
+looks like the splitting quoted above: the value keeps its register where it
+matters.
 
-The compiler does not report why it chose differently in the second build. The
-reading that fits is the contest: the unit lost part of its weight, and its
-register went to another value.
+The compiler does not report why it chooses differently for the other shape.
+The reading that fits is the contest: read once instead of twice, the unit has
+less weight, and its register goes to another value.
 
-The two differences pull opposite ways:
+The two differences pull opposite ways. With the closure built by a function:
 
-- Every turn of the loop got two machine instructions shorter. A loop that
+- Every turn of the loop is two machine instructions shorter. A loop that
   counts to five million without a call runs 5% fewer instructions, with its
   cycles within 3%.
 - Fibonacci does little but call and return. It runs 2% fewer instructions and
@@ -336,15 +338,15 @@ unit leads to the code, and the code to the next instruction, so the next
 instruction cannot be found until the load has finished. The measurements are
 of whole runs, not of that load on its own.
 
-A shape tried on the way shows the same mechanism more plainly. It needs one
-fact about Rust. A small function written inside another one, which Rust calls
+A third shape shows the same mechanism more plainly. It needs one fact about
+Rust. A small function written inside another one, which Rust calls
 a closure as Scheme does, can use a variable of the code around it in two
 ways: it takes the value for itself, or it borrows the variable
 ([Rust Book: closures]). To borrow a variable is to hold its address
 ([Rust Book: references]).
 
-In that shape the arm handed its helper a closure, the `|register| ...` part
-below, that borrowed the frame's base:
+In that shape the arm hands its helper a closure, the `|register| ...` part
+below, that borrows the frame's base:
 
 ```rust
 let base = frame.base; // read by every instruction that names a frame register
@@ -352,18 +354,17 @@ let base = frame.base; // read by every instruction that names a frame register
 MakeClosure { .. } => build_closure(|register| stack[base + register]),
 ```
 
-A value has an address only in memory. In that build the loop read the base
-through its address, two loads, on every instruction that names a frame
-register, and Fibonacci ran 9% more instructions. The arm passes plain copies
-to its function for that reason.
+A value has an address only in memory. The loop then reads the base through
+its address, two loads, on every instruction that names a frame register, and
+Fibonacci runs 9% more instructions. The arm passes plain copies to its
+function for that reason.
 
 ### The same instructions in another place
 
-One build of the series behaved a third way. The counting loop ran the same
-operations in the same order as in the first build, apart from the two per
-turn that were gone, and it took 9% to 10% more cycles in each of four
-measurements. Nothing in the instructions explains it, and the cause was not
-found.
+The count of instructions does not settle the cycles either. Two builds of
+HUME's loop can run the counting loop with the same operations in the same
+order and differ by 9% to 10% in cycles, measurement after measurement.
+Nothing in the instructions explains such a difference.
 
 Published measurements give a candidate: where the code lies in memory.
 Processors speed programs up with caches and branch predictors, and those "are
@@ -392,7 +393,7 @@ Three results show the size this can reach:
 
 The first and the third of these ran on Intel processors. They show that
 placement alone can move a measurement by this much. They do not show that
-placement is what slowed HUME's loop. Mytkowicz and others expect such causes
+placement is what slows a given build of HUME's loop. Mytkowicz and others expect such causes
 to stay out of reach, "because hardware manufacturers do not reveal full
 details of their hardware".
 

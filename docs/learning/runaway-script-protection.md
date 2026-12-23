@@ -41,8 +41,10 @@ a time budget:
 Both budgets are settings.
 
 If the evaluation returns in time, the watchdog is told to stand down. That
-call waits for the watchdog to acknowledge it, so a timer that is about to
-fire cannot leak its interrupt into the next evaluation.
+call never waits for the watchdog thread: it clears the armed budget under a
+lock and returns. The thread interrupts only while it holds the same lock,
+and only for the budget still in place, so a timer that is about to fire
+cannot leak its interrupt into the next evaluation.
 
 If the budget runs out first, the watchdog interrupts the script. The
 interpreter checks whether it has been told to stop on every procedure call
@@ -76,9 +78,10 @@ writes included.
 
 ## Waiting without polling
 
-While armed, the watchdog thread waits for a message rather than sleeping a
-fixed time, and checks the deadline every time it wakes instead of treating
-the wake itself as the signal to fire. An early or spurious wake can never
+While armed, the watchdog thread waits to be woken, at most for what is left
+of the budget, rather than sleeping a fixed time. It checks the
+deadline every time it wakes instead of treating the wake itself as the
+signal to fire. An early or spurious wake can never
 trip the interrupt before the budget has run out, and standing the watchdog
 down is immediate instead of waiting out the rest of the budget.
 

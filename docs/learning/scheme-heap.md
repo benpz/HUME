@@ -62,17 +62,14 @@ object.
 
 Each slot keeps its generation beside its object: a free slot remembers the
 count of the object it last held, and an occupied slot stores the count with
-the object. It costs 4 more bytes per slot. That layout was measured against a
-vector of slots with a separate vector of generations beside it, in a release
-build with alternating rounds, and was faster on every benchmark:
+the object. It costs 4 more bytes per slot, and the check and the read that
+follows it touch the same memory. Against a vector of slots with a separate
+vector of generations beside it:
 
-- building and walking a list took 8% less time;
-- a countdown loop took 7% less;
-- a recursive Fibonacci took 2% less;
-- programs with boxed captures took 4% to 12% less.
-
-A third layout, an `Option<T>` in each slot beside a separate vector of
-generations, ran 2% to 13% slower than the separate-vector layout.
+- building and walking a list takes 8% less time;
+- a countdown loop takes 7% less;
+- a recursive Fibonacci takes 2% less;
+- programs with boxed captures take 4% to 12% less.
 
 ## Mark and sweep without moving
 
@@ -131,9 +128,9 @@ pause grows with the live heap. The next section adds one more condition.
 
 A fixed allocation budget suits an editor, whose scripts make small objects that
 die at once and where a pause the user sees matters more than total time. In a
-measured session of short scripts over 33 MiB of live data, young collections
-took under a millisecond, where a budget that grew with the live heap made each
-one take about 4 ms.
+session of short scripts over 33 MiB of live data, young collections take under
+a millisecond, where a budget that grows with the live heap makes each one take
+about 4 ms.
 
 The budget costs time on a program that keeps a large structure alive for a
 while: the structure outlives several young collections, becomes old, and is
@@ -166,23 +163,23 @@ mark: the most slots any full collection found, shrinking by an eighth at each
 one that finds fewer. Storage beyond twice the larger of that mark and what the
 allocation before the next full collection could add is given back.
 
-Giving it back at the first collection that needs less was measured first. A
-program whose live data rises and falls between collections then shrinks an
-arena and grows it straight back, and the copies cost more resident memory than
-the storage saved. A loop that builds and drops a million-element list ended
-24 MB to 61 MB above the arena that never shrank. With the decayed mark, that
-loop ends 11 MB below it.
+Giving it back at the first collection that needs less would cost more than it
+saves. A program whose live data rises and falls between collections would
+shrink an arena and grow it straight back, and the copies cost more resident
+memory than the storage saved: a loop that builds and drops a million-element
+list ends 24 MB to 61 MB above an arena that never shrinks. With the decayed
+mark, that loop ends 11 MB below it.
 
 An object allocated after a spike is dropped but before the next collection
 still lands above the dead spike, and keeps its slots until it dies. The
 memory comes back once the program's later allocations have filled the low
 slots and that object has gone. After a 10-million-pair spike, the loop above
-ran at 595 MB without these rules and settled at 192 MB with them, four rounds
-of the loop later.
+settles at 192 MB four rounds later, where it would stay at 595 MB without
+these rules.
 
-Timing was measured with alternating rounds in a release build. Building and
-walking lists, a countdown loop, a recursive Fibonacci and a boxed counter all
-stayed within the run-to-run spread, between 2% faster and 1% slower.
+The rules cost no measurable time. Building and walking lists, a countdown
+loop, a recursive Fibonacci and a boxed counter all run within the run-to-run
+spread, between 2% faster and 1% slower.
 
 Such an object also makes full collections dearer while it lasts. A full sweep
 visits every slot, free or not, so a full collection would sweep all the slots
@@ -206,8 +203,8 @@ until 4 MiB are gone without freeing a block, then frees everything that died
 in one sweep. Every allocation finds the cache empty, and every release finds
 it full.
 
-Measured on a loop that splits lines into strings, each string cost 208
-instructions to allocate and 156 to free, more than copying its characters.
+On a loop that splits lines into strings, each string costs 208 instructions to
+allocate and 156 to free that way, more than copying its characters.
 
 So the heap keeps the blocks itself. A sweep puts the payload of each object it
 frees on a list instead of giving it back, and the next object that needs a
@@ -235,11 +232,10 @@ one that splits lines 12% fewer, and loops that make records, closures or hash
 map entries about 13% fewer. The price is memory: a process peaks up to 4 MiB
 higher, the size of the lists.
 
-A design that put every new payload in one shared buffer, and moved the
-survivors out at each collection, was measured first. It saved the same
-allocations, but a string then had two places its characters could be, and
-every read had to ask which. Loops that read strings without making any ran 4%
-to 14% slower, so it was dropped.
+Putting every new payload in one shared buffer, and moving the survivors out at
+each collection, would save the same allocations. But a string would then have
+two places its characters could be, and every read would have to ask which:
+loops that read strings without making any run 4% to 14% slower that way.
 
 ## Safe points
 
@@ -259,7 +255,7 @@ it returns. A native procedure that calls back into Scheme is not written as a
 native at all; it is a protocol of the VM, as [The Scheme VM](scheme-vm.md)
 explains.
 
-The timing was measured against collecting after each allocating step. On a
-countdown loop of 20 million iterations, collecting at safe points ran about 4%
-faster. A recursive Fibonacci and allocation-heavy loops showed no difference
-beyond the spread between runs. The simpler argument costs nothing.
+The simpler argument costs nothing. Against collecting after each allocating
+step, a countdown loop of 20 million iterations runs about 4% faster with safe
+points, and a recursive Fibonacci and allocation-heavy loops show no difference
+beyond the spread between runs.
