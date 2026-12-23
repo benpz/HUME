@@ -528,7 +528,7 @@ fn pane_viewport_range_matches_the_on_viewport_change_hooks_own_computation() {
         &mut ed,
         &mut host,
         r#"(define *captured* #f)
-           (register-hook! 'on-viewport-change
+           (register-hook! 'on-viewport-changed
              (lambda (pane range headers) (set! *captured* range)))"#,
         tmp.path(),
     );
@@ -547,7 +547,7 @@ fn pane_viewport_range_matches_the_on_viewport_change_hooks_own_computation() {
     );
     assert!(
         fired,
-        "pane-viewport-range must agree with the on-viewport-change hook's own \
+        "pane-viewport-range must agree with the on-viewport-changed hook's own \
          computation for the same pane"
     );
 }
@@ -575,7 +575,7 @@ fn pane_viewport_range_end_is_one_past_the_last_content_line_at_eof() {
 
 /// A buffer taller than the pane: `end` is one past the last visible *row*
 /// (`top_line + height`), not `top_line + height + 1`. `shown_lines` is
-/// called directly (not through the `on-viewport-change` hook or a Scheme
+/// called directly (not through the `on-viewport-changed` hook or a Scheme
 /// probe) so the pane's height is what the terminal leaves it, not
 /// whatever a dispatched command might have touched.
 #[test]
@@ -678,7 +678,7 @@ fn pane_viewport_range_builtin_succeeds_for_a_background_tab_pane() {
 
 /// A buffer shown in a *non-focused* pane still resolves. This is the
 /// inlay-hints-in-a-split path (`inlay.scm`'s refresh fires from
-/// `on-viewport-change`, which fires for any pane, not just the focused
+/// `on-viewport-changed`, which fires for any pane, not just the focused
 /// one), but only once the caller names that pane explicitly via
 /// `(buffer-panes hidden)`: a buffer value, such as a `(buffers)` entry,
 /// names no pane.

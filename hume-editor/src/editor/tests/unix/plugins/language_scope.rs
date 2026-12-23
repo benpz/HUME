@@ -4,7 +4,7 @@
 use super::*;
 
 /// Logs every buffer hook it gets as `tp <event> <language>`, plus `tp mode`
-/// for the global `on-mode-change`.
+/// for the global `on-mode-changed`.
 const LOGGING_PLUGIN: &str = r#"
 (define (tp-lang p)
   (let ([l (get-buffer-option p "language")])
@@ -16,7 +16,7 @@ const LOGGING_PLUGIN: &str = r#"
 (register-hook! 'on-buffer-open (lambda (p) (tp-log "open " (tp-lang p))))
 (register-hook! 'on-buffer-close (lambda (p) (tp-log "close")))
 (register-hook! 'on-buffer-enter (lambda (p) (tp-log "enter " (tp-lang p))))
-(register-hook! 'on-mode-change (lambda (from to) (tp-log "mode")))
+(register-hook! 'on-mode-changed (lambda (from to) (tp-log "mode")))
 "#;
 
 fn declared(languages: &str) -> String {
@@ -490,7 +490,7 @@ fn buffers_in_the_body_lists_the_buffer_whose_change_activated_it() {
 /// and `(focused-pane)` name a pane.
 const FOCUS_PLUGIN: &str = r#"
 (define (tp-yes? p) (if p "pane" "none"))
-(register-hook! 'on-mode-change
+(register-hook! 'on-mode-changed
   (lambda (from to)
     (log! 'trace (string-append "tp " (tp-yes? (focused-pane #:in-scope #t))
                                 " " (tp-yes? (focused-pane))))))

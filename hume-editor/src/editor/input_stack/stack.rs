@@ -622,7 +622,7 @@ impl InputStack {
 
 impl EditorState {
     /// Pushes a mode layer: the single write path for mode transitions.
-    /// `OnModeChange` fires later, from `Editor::detect_mode_change` at the
+    /// `OnModeChanged` fires later, from `Editor::detect_mode_change` at the
     /// next `settle()`.
     ///
     /// A same-kind re-entry replaces the layer, since its payload may

@@ -1,5 +1,5 @@
 // New hooks: on-lsp-attach, on-diagnostics-changed,
-// on-viewport-change (debounced), on-trigger-char + set-hook-triggers!.
+// on-viewport-changed (debounced), on-trigger-char + set-hook-triggers!.
 
 use hume_platform::dirs::Dirs;
 use std::path::Path;
@@ -250,7 +250,7 @@ fn on_viewport_change_debounces_a_scroll_burst_into_one_fire() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(register-hook! 'on-viewport-change (lambda (pane range headers) (call! "move-right" pane)))"#,
+        r#"(register-hook! 'on-viewport-changed (lambda (pane range headers) (call! "move-right" pane)))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -268,18 +268,18 @@ fn on_viewport_change_debounces_a_scroll_burst_into_one_fire() {
     assert_eq!(
         state(&ed),
         "a-[b]>cdef\n",
-        "a burst of 3 debounce calls must collapse to exactly one on-viewport-change fire"
+        "a burst of 3 debounce calls must collapse to exactly one on-viewport-changed fire"
     );
 }
 
-/// Registers an `on-viewport-change` hook that bumps `indent-width` once per
+/// Registers an `on-viewport-changed` hook that bumps `indent-width` once per
 /// fire, so a test reads the fire count off the buffer's override.
 fn count_viewport_fires(ed: &mut Editor, dir: &Path) {
     let mut host = bare_host(&Dirs::none());
     eval_with_real_host(
         ed,
         &mut host,
-        r#"(register-hook! 'on-viewport-change (lambda (pane range headers)
+        r#"(register-hook! 'on-viewport-changed (lambda (pane range headers)
              (set-buffer-option! pane "indent-width" (+ 1 (get-buffer-option pane "indent-width")))))"#,
         dir,
     );

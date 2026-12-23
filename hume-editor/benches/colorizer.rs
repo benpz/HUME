@@ -1,5 +1,5 @@
 //! What one `core:colorizer` render costs on the main thread: the
-//! `on-viewport-change` hook its viewport debounce fires, alone and with the
+//! `on-viewport-changed` hook its viewport debounce fires, alone and with the
 //! frame drawn after it, on prose with no literal, on one hex literal and one
 //! out-of-gamut `oklch()` per line, on one minified CSS line of several
 //! lengths, on a minified line of the default render budget on every line,

@@ -971,7 +971,7 @@ fn settling_twice_does_not_scroll() {
     assert_eq!(ed.pane_viewport(pid).top(), settled);
 }
 
-/// An `on-viewport-change` handler gets the lines the pane's header rows
+/// An `on-viewport-changed` handler gets the lines the pane's header rows
 /// draw, after the pane's body range: a range of one line per row, top row
 /// first.
 #[test]
@@ -985,7 +985,7 @@ fn on_viewport_change_hands_the_header_lines_to_its_handler() {
         &mut ed,
         tmp.path(),
         r#"(define seen "none")
-           (register-hook! 'on-viewport-change
+           (register-hook! 'on-viewport-changed
              (lambda (pane range headers)
                (set! seen (text-of (map (lambda (r) (list (hashmap-ref r 'start-line)
                                                             (hashmap-ref r 'end-line)))
@@ -1011,7 +1011,7 @@ fn on_viewport_change_hands_the_header_lines_to_its_handler() {
 
 /// With more scopes than header rows, `context-outer-level` swaps which
 /// header the rows keep over the same body lines, and that alone fires
-/// `on-viewport-change` again.
+/// `on-viewport-changed` again.
 #[test]
 fn on_viewport_change_fires_when_only_the_header_rows_change() {
     let tmp = tempfile::tempdir().unwrap();
@@ -1029,7 +1029,7 @@ fn on_viewport_change_fires_when_only_the_header_rows_change() {
         &mut ed,
         tmp.path(),
         r#"(define fires 0)
-           (register-hook! 'on-viewport-change (lambda (pane range headers) (set! fires (+ fires 1))))
+           (register-hook! 'on-viewport-changed (lambda (pane range headers) (set! fires (+ fires 1))))
            (define-typed-command! "fires" "" (lambda (pane) (log! 'info (number->string fires))))"#,
     );
     let fires = |ed: &mut Editor| -> usize {

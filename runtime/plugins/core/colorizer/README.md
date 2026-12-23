@@ -173,11 +173,11 @@ In `'background` mode the text is black when the color's WCAG relative luminance
 
 ### Refresh and liveness
 
-`on-viewport-change` and `on-language-set` render at once. `on-text-changed` renders
+`on-viewport-changed` and `on-language-set` render at once. `on-text-changed` renders
 through a 50 ms `debounce-by` keyed by buffer, so a burst of edits renders once.
 A render whose `buffer-generation`, ranges and `'named-languages` answer are those of the
 buffer's last paint returns at once, calling no setter: an edit that also moves the view
-fires both hooks, and every pane on the buffer fires its own `on-viewport-change`. A toggle
+fires both hooks, and every pane on the buffer fires its own `on-viewport-changed`. A toggle
 forgets the last paint.
 `on-buffer-close` drops the buffer's state. A debounced render can fire after its buffer
 closed, so a render checks `buffer-live?` before it reads or tracks the buffer.

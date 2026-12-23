@@ -214,7 +214,7 @@ impl Editor {
             .queue_event(EditorEvent::OnBufferSave { buffer: bid });
     }
 
-    /// Fire `OnViewportChange (pane range headers)` for `pane_id`,
+    /// Fire `OnViewportChanged (pane range headers)` for `pane_id`,
     /// called only when its debounce timer actually fires (`timer_bridge`),
     /// reading the pane's *current* bounds rather than whatever they were
     /// when the timer was armed. A no-op if the pane closed in the meantime,
@@ -230,7 +230,7 @@ impl Editor {
         }
         let lines = crate::editor::geometry::shown_lines(&mut self.state, &mut self.view, pane_id);
         let bid = self.view.panes[pane_id].buffer_id();
-        self.state.queue_event(EditorEvent::OnViewportChange {
+        self.state.queue_event(EditorEvent::OnViewportChanged {
             target: PaneRef::new(bid, pane_id),
             lines,
         });

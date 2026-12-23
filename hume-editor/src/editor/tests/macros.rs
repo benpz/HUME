@@ -817,7 +817,7 @@ fn macro_replay_resolves_non_conformant_shift_delivery_like_clean_press() {
 /// not once after the whole queue, so a replayed `@q` matches typing the
 /// same keys by hand.
 ///
-/// `i` queues `OnModeChange` (deferred: fired by the next `settle()`, not
+/// `i` queues `OnModeChanged` (deferred: fired by the next `settle()`, not
 /// synchronously); the hook it drives writes a buffer-scoped `indent-style`
 /// override that the very next key, `<tab>`, reads. `recorded` replays the
 /// macro in one shot; `direct` uses `feed_event` to mirror `Editor::run`'s
@@ -828,7 +828,7 @@ fn macro_replay_resolves_non_conformant_shift_delivery_like_clean_press() {
 fn macro_replay_runs_a_replayed_keys_own_hook_before_the_next_replayed_key() {
     use crate::editor::tests::language::attach_host;
 
-    const HOOK: &str = r#"(register-hook! 'on-mode-change (lambda (from to)
+    const HOOK: &str = r#"(register-hook! 'on-mode-changed (lambda (from to)
         (when (eq? to 'insert)
           (set-buffer-option! (focused-pane) "indent-style" "soft"))))"#;
 
@@ -855,7 +855,7 @@ fn macro_replay_runs_a_replayed_keys_own_hook_before_the_next_replayed_key() {
     );
     assert!(
         !recorded.doc().text().to_string().contains('\t'),
-        "the on-mode-change hook must have applied soft indent-style before \
+        "the on-mode-changed hook must have applied soft indent-style before \
          <tab> dispatched during replay, got: {:?}",
         recorded.doc().text().to_string()
     );

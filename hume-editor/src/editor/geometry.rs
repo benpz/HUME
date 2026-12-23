@@ -333,7 +333,7 @@ impl ShownLines {
 }
 
 /// The lines pane `pid` shows between frames, for `(pane-viewport-range pane)`,
-/// `(buffer-viewport-ranges buffer)` and the `OnViewportChange` payload, read
+/// `(buffer-viewport-ranges buffer)` and the `OnViewportChanged` payload, read
 /// from the settled view (`settle::settled_pane_rows`).
 pub(in crate::editor) fn shown_lines(
     state: &mut EditorState,

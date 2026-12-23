@@ -934,8 +934,8 @@ fn a_mouse_wheel_closes_a_scrollable_popup_and_still_scrolls() {
 
 #[test]
 fn a_mouse_click_closes_a_scrollable_popup() {
-    // Normal-mode click: no mode change happens, so this can't pass via the
-    // `on-mode-change` hook masking the missing mouse-side dismissal.
+    // Normal-mode click: no mode change happens, so only the click itself
+    // can close the popup.
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[a]>bcdefgh\n");
     run(

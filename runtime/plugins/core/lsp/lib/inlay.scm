@@ -86,7 +86,7 @@
   (when (and (lsp/inlay-on? buffer) (lsp/resolve-pane buffer))
     (lsp/request-hints buffer)))
 
-(register-hook! 'on-viewport-change
+(register-hook! 'on-viewport-changed
   (lambda (pane range headers) (lsp/refresh-hints pane)))
 
 (register-hook! 'on-lsp-attach

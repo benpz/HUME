@@ -117,7 +117,7 @@ fn buffer_scoped_event_is_skipped_once_its_buffer_has_closed() {
     );
 }
 
-/// The pane half of the same check: `OnViewportChange`/
+/// The pane half of the same check: `OnViewportChanged`/
 /// `OnTriggerChar`/`OnCompletionAccept`/`OnBufferEnter` all carry a pane too,
 /// and a handler earlier in the same batch (a timer's own `pane-close`) can
 /// close it before this event's own turn, even though the buffer itself
@@ -140,7 +140,7 @@ fn pane_scoped_event_is_skipped_once_its_pane_has_closed() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-viewport-change
+        r#"(register-hook! 'on-viewport-changed
              (lambda (pane range headers) (pane-viewport-range pane) (log! 'trace "viewport-fired")))"#,
         &mut mock,
     )

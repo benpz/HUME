@@ -12,7 +12,7 @@ A plugin reacts to editor events by registering a hook handler with `register-ho
 
 A `buffer` below is a buffer value and a `pane` a pane value (see [Buffer and pane values](../writing-plugins.md#buffer-and-pane-values)), except `on-before-buffer-save`'s `buffer`, which is one or the other. Pass each straight to any editor function that takes that kind of value.
 
-- `on-buffer-enter`, `on-viewport-change`, `on-trigger-char` and `on-completion-accept` get the pane the event happened in.
+- `on-buffer-enter`, `on-viewport-changed`, `on-trigger-char` and `on-completion-accept` get the pane the event happened in.
 - `on-paste` gets the pane the text is pasted into.
 - `on-before-buffer-save` gets the pane the save was asked from while that pane shows the buffer, and the buffer otherwise (see [Before a save](#before-a-save)).
 - Every other hook is about a buffer, whatever pane shows it, and gets the buffer.
@@ -25,24 +25,24 @@ A `buffer` below is a buffer value and a `pane` a pane value (see [Buffer and pa
 | `on-buffer-save` | `(buffer)` | A buffer has been written to its file |
 | `on-buffer-enter` | `(pane)` | The focused buffer changes |
 | `on-focus-gained` | `()` | The terminal regains focus |
-| `on-mode-change` | `(old new)`: mode symbols (`'normal`, `'insert`, `'extend`, `'command`, `'search`, `'sift`); compare with `eq?` | The editor mode changes |
+| `on-mode-changed` | `(old new)`: mode symbols (`'normal`, `'insert`, `'extend`, `'command`, `'search`, `'sift`); compare with `eq?` | The editor mode changes |
 | `on-language-set` | `(buffer lang)`: `lang` is the language name, or `""` when the buffer has none | A buffer's language is detected or changed |
 | `on-diagnostics-changed` | `(buffer)`: pull details with `buffer-diagnostics` | A buffer's LSP diagnostics change |
 | `on-lsp-attach` | `(buffer server)`: `server` is the server value, the same one each time for one running server | A language server is ready for a buffer, once per server on that buffer |
 | `on-inlay-hints-refresh` | `(buffer server)`: `server` is the asking server's value | A language server asks for fresh inlay hints, once per buffer it gives hints to |
 | `on-lsp-detach` | `(buffer server)` | A language server stops serving a buffer that stays open: it was stopped or restarted, or the server list or the buffer's language changed so it doesn't include it |
 | `on-lsp-notification` | `(server method params)`: the sending server, the method name, and `params` as a JSON handle | A language server sends a notification HUME doesn't handle itself |
-| `on-viewport-change` | `(pane range headers)`: `range` is the value `pane-viewport-range` returns; `headers` lists the lines the pane's scope headers show | The lines a pane shows change, the lines its scope headers show included |
+| `on-viewport-changed` | `(pane range headers)`: `range` is the value `pane-viewport-range` returns; `headers` lists the lines the pane's scope headers show | The lines a pane shows change, the lines its scope headers show included |
 | `on-trigger-char` | `(pane char source)`: `char` is a Scheme char, like `#\.`, and `source` the name it was registered under | A character registered with [`set-hook-triggers!`](../reference/plugin-api/completion.md) is typed |
 | `on-completion-accept` | `(pane item)` | A completion entry is accepted |
 | `on-paste` | `(pane pasted previous)`: return the text to paste instead, or `#f`; see [Rewriting a paste](#rewriting-a-paste) | Text is about to be pasted into a buffer, by `p`, `P`, `[`, `]`, the terminal or `paste-text!` |
-| `on-option-change` | `(key value)`: `key` is a string, `value` the option's new value as `get-option` returns it | A global setting is changed (`:set global`, `set-option!`, `:theme`) |
+| `on-option-changed` | `(key value)`: `key` is a string, `value` the option's new value as `get-option` returns it | A global setting is changed (`:set global`, `set-option!`, `:theme`) |
 | `on-text-changed` | `(buffer changes)`: `changes` lists what changed since the previous `on-text-changed`, or is `#f`; see [Text and undo changes](#text-and-undo-changes) | A buffer's text changes |
 | `on-undo-history-changed` | `(buffer)`: pull the tree with `buffer-undo-tree` | A buffer's undo history changes: an edit is recorded, an undo, redo or jump moves to another revision, or a write changes which revision is saved |
 | `on-syntax-changed` | `(buffer)` | A buffer's syntax tree is parsed or reparsed, or the buffer loses its tree |
 
 - `on-lsp-notification`: HUME handles `window/logMessage`, `window/showMessage`, `$/progress`, and `publishDiagnostics` itself. To handle only some methods, use `register-lsp-notification-hook!`.
-- `on-viewport-change`: `range` is 0-based and end-exclusive. `headers` holds one range of the same shape per header row, top row first, `'()` with none.
+- `on-viewport-changed`: `range` is 0-based and end-exclusive. `headers` holds one range of the same shape per header row, top row first, `'()` with none.
 - `on-syntax-changed`: after a parse or reparse, `syntax-captures` answers from the new tree. A buffer loses its tree when its language is cleared or it grows past `syntax-highlight-max-bytes`, and `syntax-captures` then returns an empty list.
 
 A handler can pull details when it fires. This one logs how many errors a buffer has whenever its diagnostics change:
@@ -75,7 +75,7 @@ Closing the buffer while its save waits drops the save; `:reload-config` lets it
 
 A plugin declared with `#:languages` (see [Limiting a plugin to some languages](packaging.md#limiting-a-plugin-to-some-languages)) hears only about buffers of those languages: none of its hooks fire for any other buffer.
 
-- **Hooks about no buffer** (`on-focus-gained`, `on-mode-change`, `on-option-change` and `on-lsp-notification`) fire as usual. In one of them, take the buffer to act on with `(focused-pane #:in-scope #t)`, which is `#f` when the focused buffer is of another language. Plain `(focused-pane)` names whatever buffer the user is on.
+- **Hooks about no buffer** (`on-focus-gained`, `on-mode-changed`, `on-option-changed` and `on-lsp-notification`) fire as usual. In one of them, take the buffer to act on with `(focused-pane #:in-scope #t)`, which is `#f` when the focused buffer is of another language. Plain `(focused-pane)` names whatever buffer the user is on.
 - **A language in the list:** when a buffer's language changes to one in the list, the plugin gets `on-language-set` and then `on-buffer-open` for it, as for a buffer just opened.
 - **A language outside the list:** when it changes to one outside the list, the plugin gets `on-buffer-close`, as for a buffer just closed.
 

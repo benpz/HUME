@@ -83,7 +83,7 @@ pub(in crate::editor) fn apply_global(
     // module doc). A plugin owning one setting's policy (e.g. `core:lsp`
     // re-cutting diagnostics on `lsp-diagnostics-min-severity`) needs
     // one hook, not one per write path.
-    state.queue_event(crate::editor::event::EditorEvent::OnOptionChange {
+    state.queue_event(crate::editor::event::EditorEvent::OnOptionChanged {
         key: key.name().to_string(),
         value: super::read_global(key, &state.settings).value(),
     });

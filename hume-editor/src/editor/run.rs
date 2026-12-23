@@ -462,7 +462,7 @@ impl Editor {
 
             // ── 1. Sync geometry, then settle (single sync point) ────────────
             // `resize_terminal` must run before `settle`: `drain_due_timers`
-            // fires `OnViewportChange` with each pane's size, which is laid
+            // fires `OnViewportChanged` with each pane's size, which is laid
             // out against this terminal. `prepare_frame` lays the frame out
             // after `settle`, so a bottom-band height change made during the
             // drain lands in this frame's render too.

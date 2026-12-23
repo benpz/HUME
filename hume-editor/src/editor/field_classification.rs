@@ -110,7 +110,7 @@ fn editor_state_fields_are_classified() {
             pending_writes: _,
             // config: reset_config_state re-baselines this to mode() after
             // its reset_input call, so detect_mode_change's diff
-            // doesn't fire a phantom OnModeChange for a mode the fresh
+            // doesn't fire a phantom OnModeChanged for a mode the fresh
             // hooks never observed
             last_observed_mode: _,
             mouse_drag: _,             // preserved

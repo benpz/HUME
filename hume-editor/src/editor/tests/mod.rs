@@ -1311,7 +1311,7 @@ fn settle_until_idle(ed: &mut Editor) {
 
 /// A `frame` that leaves no viewport-debounce timer pending afterward, for
 /// a test that seeds baseline state, then registers a real
-/// `on-viewport-change` hook and does something slow (`eval_with_real_host`
+/// `on-viewport-changed` hook and does something slow (`eval_with_real_host`
 /// builds a whole interpreter from disk) before observing the *next* viewport
 /// change. Plain `frame` leaves a real timer armed (`viewport_debounce_ms`,
 /// default 80ms); if enough wall-clock time passes before the next drain, it

@@ -189,7 +189,7 @@ stale id, from a menu dismissed or replaced since, is dropped without effect.
 
 `word-chars` is read on every scan tick, so a change during a walk applies to the lines not
 yet scanned. A global `:set global word-chars=…` reindexes every open buffer through the
-`on-option-change` hook. A buffer-scoped `:set buffer word-chars=…` does not, because that
+`on-option-changed` hook. A buffer-scoped `:set buffer word-chars=…` does not, because that
 hook is raised only by the global write path; see [Known limitations](#known-limitations).
 
 ### Non-ASCII words

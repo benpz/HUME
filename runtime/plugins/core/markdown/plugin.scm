@@ -58,7 +58,7 @@
     (md-preview/warn-missing-grammars!)
     (attach-keymap! buffer md-preview/keymap)))
 
-(register-hook! 'on-viewport-change
+(register-hook! 'on-viewport-changed
   (lambda (pane range headers) (md-preview/render! pane)))
 
 (register-hook! 'on-syntax-changed

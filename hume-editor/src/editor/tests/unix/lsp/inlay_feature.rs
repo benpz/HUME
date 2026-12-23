@@ -1,6 +1,6 @@
 // Inlay hints: debounced textDocument/inlayHint on viewport change and on a
 // server's refresh request, composing `lsp-request!`, `lsp-capabilities`,
-// debounce, `set-inlay-hints!`, `on-viewport-change`, `on-inlay-hints-refresh`,
+// debounce, `set-inlay-hints!`, `on-viewport-changed`, `on-inlay-hints-refresh`,
 // and rendering (not tested here, its own pinned snapshots cover that).
 // Named lsp_inlay_feature.rs because lsp_inlay_hints.rs already covers rendering
 // of the decoration store directly; this file drives the same store through
@@ -766,7 +766,7 @@ fn refreshes_for_two_buffers_in_the_same_window_both_refresh() {
 /// Two buffers, each attached to its own server with different
 /// capabilities: buffer A ("rust", no inlayHintProvider) stays focused;
 /// buffer B ("python", inlayHintProvider: true) sits in a background pane.
-/// `on-viewport-change` fires per-pane, so a viewport event for the
+/// `on-viewport-changed` fires per-pane, so a viewport event for the
 /// background pane must resolve capabilities and the request target
 /// against buffer B's own server, never the focused buffer's.
 #[test]
@@ -820,7 +820,7 @@ fn undo_also_refreshes_hints() {
     // baseline (1). No `fire_viewport_change`/`prepare_frame` call in the
     // mix: that helper arms Rust's own viewport-debounce timer as a side
     // effect (`frame.rs`'s `debounce_viewport_change`), which would cascade
-    // into a second, unrelated `on-viewport-change` fire during the next
+    // into a second, unrelated `on-viewport-changed` fire during the next
     // `settle_after_debounce`'s sleep: noise this test doesn't want.
     ed.feed_key(key('i'));
     ed.feed_key(key('a'));

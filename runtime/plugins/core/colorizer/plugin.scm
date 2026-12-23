@@ -27,7 +27,7 @@
 
 ;; ── Lifecycle ─────────────────────────────────────────────────────────────────
 
-(register-hook! 'on-viewport-change
+(register-hook! 'on-viewport-changed
   (lambda (pane range headers) (colorizer/render! pane)))
 
 (register-hook! 'on-text-changed

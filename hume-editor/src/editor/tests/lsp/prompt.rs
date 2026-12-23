@@ -186,7 +186,7 @@ fn minibuf_does_not_resolve_a_prompt_buried_under_a_picker() {
 }
 
 #[test]
-fn prompt_mode_round_trips_and_fires_on_mode_change() {
+fn prompt_mode_round_trips_and_fires_on_mode_changed() {
     let tmp = tempfile::tempdir().unwrap();
     let mut ed = editor_from("-[a]>bcdefghij\n");
     run(
@@ -194,7 +194,7 @@ fn prompt_mode_round_trips_and_fires_on_mode_change() {
         tmp.path(),
         r#"(define-typed-command! "go" "" (lambda (pane)
              (prompt-show! pane "x: " (lambda (s) (if #f #f)))))
-           (register-hook! 'on-mode-change (lambda (old new) (call! "move-right" (focused-pane))))"#,
+           (register-hook! 'on-mode-changed (lambda (old new) (call! "move-right" (focused-pane))))"#,
     );
 
     let before = state(&ed);
@@ -208,7 +208,7 @@ fn prompt_mode_round_trips_and_fires_on_mode_change() {
     let after_enter = state(&ed);
     assert_ne!(
         before, after_enter,
-        "on-mode-change must fire entering the prompt"
+        "on-mode-changed must fire entering the prompt"
     );
 
     ed.feed_key(key_esc());
@@ -217,7 +217,7 @@ fn prompt_mode_round_trips_and_fires_on_mode_change() {
     assert_ne!(
         state(&ed),
         after_enter,
-        "on-mode-change must fire again leaving the prompt"
+        "on-mode-changed must fire again leaving the prompt"
     );
 }
 

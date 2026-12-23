@@ -42,7 +42,7 @@
         (git-diff/schedule-branch-refresh! pane git-diff/branch-style)))))
 
 ;;; Drives the branch fetch — see docs/pipeline.md's "Branch tracking (`branch.scm`)".
-(register-hook! 'on-option-change
+(register-hook! 'on-option-changed
   (lambda (key value)
     (when (equal? key "statusline")
       (let ([pane (focused-pane #:in-scope #t)])

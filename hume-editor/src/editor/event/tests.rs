@@ -19,7 +19,7 @@ fn all_variants() -> Vec<EditorEvent> {
         EditorEvent::OnBufferSave { buffer },
         EditorEvent::OnBufferEnter { target },
         EditorEvent::OnFocusGained,
-        EditorEvent::OnModeChange {
+        EditorEvent::OnModeChanged {
             from: Mode::Insert,
             to: Mode::Normal,
         },
@@ -40,7 +40,7 @@ fn all_variants() -> Vec<EditorEvent> {
             buffer,
             server: sample_server(),
         },
-        EditorEvent::OnViewportChange {
+        EditorEvent::OnViewportChanged {
             target,
             lines: crate::editor::geometry::ShownLines {
                 visible: hume_rope::offset::ExclusiveRange::new(
@@ -59,7 +59,7 @@ fn all_variants() -> Vec<EditorEvent> {
             target,
             item: hume_scripting::json::JsonHandle::new(serde_json::json!({"label": "foo"})),
         },
-        EditorEvent::OnOptionChange {
+        EditorEvent::OnOptionChanged {
             key: "lsp-diagnostics-on-insert-line".to_string(),
             value: OptionValue::Bool(true),
         },
@@ -325,7 +325,7 @@ fn on_focus_gained_carries_no_args() {
 
 #[test]
 fn on_mode_change_passes_the_mode_names_as_symbols() {
-    let event = EditorEvent::OnModeChange {
+    let event = EditorEvent::OnModeChanged {
         from: Mode::Insert,
         to: Mode::Normal,
     };
@@ -402,7 +402,7 @@ fn on_viewport_change_carries_pane_line_range_and_header_lines() {
         hume_rope::line::ContentLine::new(3),
         hume_rope::line::ContentLine::new(42),
     );
-    let event = EditorEvent::OnViewportChange {
+    let event = EditorEvent::OnViewportChanged {
         target,
         lines: crate::editor::geometry::ShownLines {
             visible,
@@ -485,7 +485,7 @@ fn on_lsp_notification_carries_server_method_and_params_handle() {
 
 #[test]
 fn on_option_change_carries_key_and_value_no_buffer_id() {
-    let event = EditorEvent::OnOptionChange {
+    let event = EditorEvent::OnOptionChanged {
         key: "lsp-diagnostics-on-insert-line".to_string(),
         value: OptionValue::Bool(true),
     };
@@ -501,7 +501,7 @@ fn on_option_change_carries_key_and_value_no_buffer_id() {
 
 #[test]
 fn on_option_change_passes_an_enum_value_as_its_name() {
-    let event = EditorEvent::OnOptionChange {
+    let event = EditorEvent::OnOptionChanged {
         key: "indent-style".to_string(),
         value: OptionValue::Str("soft".to_string()),
     };

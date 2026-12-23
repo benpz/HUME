@@ -130,7 +130,7 @@ fn eol_summary_is_flagged_by_default_and_unflagged_when_the_option_is_set() {
 /// `lsp-diagnostics-min-severity`, same as the underline/gutter-sign
 /// bridges: a below-floor diagnostic must not appear in the EOL summary
 /// either. And raising the floor at runtime must refresh already-rendered
-/// summaries via the `on-option-change` hook, not just future ones.
+/// summaries via the `on-option-changed` hook, not just future ones.
 #[test]
 fn eol_summary_respects_the_severity_floor_and_updates_when_it_changes() {
     let diag: DiagFixture = ((1, 0), (1, 2), 2, "just a warning"); // severity 2 = warning
@@ -210,11 +210,6 @@ fn goto_next_diagnostic_opens_a_dismiss_on_key_popup_with_the_full_message() {
         ..
     } = setup_diagnostics(FIXTURE, &[diag]);
 
-    // The real `g n` keybinding, not `lsp/goto-next-diagnostic`: invoking via
-    // the command line round-trips Command -> Normal mode, firing
-    // hover.scm's unconditional `on-mode-change` -> `popup-close!` and
-    // wiping the popup this same command just set. `g n` stays in Normal
-    // mode throughout, matching real usage.
     ed.feed_key(key('g'));
     ed.feed_key(key('n'));
 

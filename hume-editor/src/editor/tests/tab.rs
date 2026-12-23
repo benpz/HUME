@@ -803,7 +803,7 @@ fn tabclose_while_in_insert_exits_insert_and_commits_the_outgoing_pane() {
 
 /// `prepare_frame`'s scroll pass only ever visits *active-tab* panes, so a
 /// background tab's pane is not observed while it is hidden. Returning to it
-/// at unchanged terminal geometry must still re-arm `on-viewport-change`.
+/// at unchanged terminal geometry must still re-arm `on-viewport-changed`.
 /// A stale `last_shown_lines` entry matching on return would leave a
 /// viewport-driven consumer (LSP inlay hints) pinned to whatever it last saw
 /// before the tab went to the background.
@@ -827,7 +827,7 @@ fn returning_to_a_background_tab_at_unchanged_geometry_still_refires_viewport_ch
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(register-hook! 'on-viewport-change (lambda (pane range headers)
+        r#"(register-hook! 'on-viewport-changed (lambda (pane range headers)
              (set-buffer-option! pane "indent-width" (+ 1 (get-buffer-option pane "indent-width")))))"#,
         tmp.path(),
     );
@@ -843,13 +843,13 @@ fn returning_to_a_background_tab_at_unchanged_geometry_still_refires_viewport_ch
     assert_eq!(
         ed.state.buffers.get(bid_b).overrides.indent_width,
         Some(default_settings().indent_width + 1),
-        "returning to B's tab at unchanged geometry must still re-fire on-viewport-change"
+        "returning to B's tab at unchanged geometry must still re-fire on-viewport-changed"
     );
 }
 
 /// `last_shown_lines`'s key includes the `buffer_id`, so a pane switching
 /// buffers (`:e`, `:b#`) at an unchanged range must re-arm
-/// `on-viewport-change` for the newly-shown buffer. Single pane, single
+/// `on-viewport-changed` for the newly-shown buffer. Single pane, single
 /// tab. This is the
 /// same-tab twin of `returning_to_a_background_tab_...` above, which covers
 /// the pane-dropped-from-the-active-set cause instead.
@@ -867,7 +867,7 @@ fn switching_buffer_in_place_at_unchanged_geometry_still_refires_viewport_change
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(register-hook! 'on-viewport-change (lambda (pane range headers)
+        r#"(register-hook! 'on-viewport-changed (lambda (pane range headers)
              (set-buffer-option! pane "indent-width" (+ 1 (get-buffer-option pane "indent-width")))))"#,
         tmp.path(),
     );
@@ -885,11 +885,11 @@ fn switching_buffer_in_place_at_unchanged_geometry_still_refires_viewport_change
         ed.state.buffers.get(bid_b).overrides.indent_width,
         Some(default_settings().indent_width + 1),
         "switching buffer in place at an unchanged visible range must still \
-         re-fire on-viewport-change"
+         re-fire on-viewport-changed"
     );
 }
 
-/// A pane's debounced `on-viewport-change` timer must not fire with its
+/// A pane's debounced `on-viewport-changed` timer must not fire with its
 /// frozen bounds if the pane's tab went to the background before the timer
 /// came due. `prepare_frame`'s own housekeeping (dropping
 /// `last_shown_lines`, retiring `viewport_debounce` on close) only runs
@@ -917,7 +917,7 @@ fn a_pending_debounced_viewport_change_does_not_fire_for_a_pane_that_went_backgr
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(register-hook! 'on-viewport-change (lambda (pane range headers)
+        r#"(register-hook! 'on-viewport-changed (lambda (pane range headers)
              (set-buffer-option! pane "indent-width" (+ 1 (get-buffer-option pane "indent-width")))))"#,
         tmp.path(),
     );
@@ -935,7 +935,7 @@ fn a_pending_debounced_viewport_change_does_not_fire_for_a_pane_that_went_backgr
 
     // The new tab's own next frame drains the still-pending timer, inside
     // its `settle()`, which runs before this same frame's own housekeeping
-    // drops pid_a's `last_shown_lines`. Must not fire on-viewport-change for A.
+    // drops pid_a's `last_shown_lines`. Must not fire on-viewport-changed for A.
     // (It legitimately arms and fires for the new tab's own buffer, but that's
     // not under test here.)
     frame(&mut ed, 40, 3);
@@ -959,7 +959,7 @@ fn a_pending_debounced_viewport_change_does_not_fire_for_a_pane_that_went_backgr
     assert_eq!(
         ed.state.buffers.get(bid_a).overrides.indent_width,
         Some(default_settings().indent_width + 1),
-        "returning to A's tab must still re-fire on-viewport-change exactly once"
+        "returning to A's tab must still re-fire on-viewport-changed exactly once"
     );
 }
 

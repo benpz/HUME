@@ -1426,14 +1426,14 @@ fn picker_source_stop_bang_matches_the_real_token_and_rejects_a_stale_one() {
 /// A keymap binding runs as a queued `PendingWork::Call`, not inline. If it
 /// enters Insert, `detect_mode_change`'s diff (run at the top of every
 /// `drain_pending_work` pass, not just once before the loop) must catch
-/// the change on the very next pass and fire `on-mode-change` within the
+/// the change on the very next pass and fire `on-mode-changed` within the
 /// same `settle()`, not a frame later.
 #[test]
 fn picker_binding_entering_insert_fires_on_mode_change_within_the_same_settle() {
     let (mut ed, _tmp) = editor_with(
         r#"(define-typed-command! "go" "" (lambda (pane)
              (picker-show! pane (list (cons "one" "p1")) (test-picker-keys (lambda (p) (call! "insert-at-selection-start" (focused-pane)))))))
-           (register-hook! 'on-mode-change (lambda (old new) (log! 'trace "mode-changed")))"#,
+           (register-hook! 'on-mode-changed (lambda (old new) (log! 'trace "mode-changed")))"#,
     );
     type_cmd(&mut ed, ":go");
     assert!(ed.state.input.picker().is_some(), "sanity: picker open");
@@ -1459,7 +1459,7 @@ fn picker_binding_entering_insert_fires_on_mode_change_within_the_same_settle() 
     assert_eq!(
         mode_changed_count(&ed),
         before + 1,
-        "on-mode-change must fire within the same settle() that ran the binding, not a frame later"
+        "on-mode-changed must fire within the same settle() that ran the binding, not a frame later"
     );
 }
 

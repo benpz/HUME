@@ -510,7 +510,7 @@ impl Editor {
     /// `(width, height)`, so it's split out from `prepare_frame` and called
     /// separately, *before* `Editor::settle()`.
     ///
-    /// Must run before `settle()`: `drain_due_timers` fires `OnViewportChange`
+    /// Must run before `settle()`: `drain_due_timers` fires `OnViewportChanged`
     /// with each pane's size (`timer_bridge.rs`), which is laid out against
     /// this terminal, so a resize has to land before that drain runs.
     pub(super) fn resize_terminal(&mut self, terminal_width: u16, terminal_height: u16) {
@@ -634,7 +634,7 @@ impl Editor {
                 ));
             }
 
-            // A change in the lines shown arms the `OnViewportChange`
+            // A change in the lines shown arms the `OnViewportChanged`
             // debounce timer; the hook fires later from the timer drain.
             if self.last_shown_lines.insert(pid, (buf_id, shown_lines))
                 != Some((buf_id, shown_lines))

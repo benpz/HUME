@@ -107,7 +107,7 @@ buffer: lines come in as procedures.
 
 `render-buffer!` is the one path that draws a buffer. It runs on:
 
-- `on-viewport-change`, which Rust debounces by `hook-viewport-debounce-ms`, whenever the
+- `on-viewport-changed`, which Rust debounces by `hook-viewport-debounce-ms`, whenever the
   lines a pane shows change, header rows included;
 - `on-syntax-changed`, debounced 50 ms per buffer, after every parse;
 - the toggle command turning the preview on.

@@ -140,7 +140,7 @@ impl Editor {
     /// Fires every due timer: a script thunk is queued (never evaluated
     /// inline; this runs from `drain_async_sources`, the per-frame
     /// chokepoint, same discipline as the LSP callbacks), a viewport
-    /// debounce fires `OnViewportChange` directly with the pane's *current*
+    /// debounce fires `OnViewportChanged` directly with the pane's *current*
     /// bounds.
     pub(super) fn drain_due_timers(&mut self) {
         for (id, payload) in self.timers.take_due(self.state.clock.now()) {

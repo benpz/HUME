@@ -430,9 +430,9 @@ fn wq_fires_on_buffer_save_before_quitting() {
 /// **Headless path.** `Editor::step` dispatches a key but does not itself
 /// settle: `hume_editor::run_keys`' loop calls `settle()` once per key,
 /// separately (see `Editor::step`'s doc for why dispatch and settle stay two
-/// calls). Pins that split: `on-mode-change` must not have fired yet right
+/// calls). Pins that split: `on-mode-changed` must not have fired yet right
 /// after `step()`, and only fires once `settle()` runs, mirroring exactly
-/// what `run_keys` does after every `step()`. `OnModeChange` itself isn't
+/// what `run_keys` does after every `step()`. `OnModeChanged` itself isn't
 /// even queued until then: `detect_mode_change`'s diff runs inside
 /// `drain_pending_work`'s loop, which only `settle()` calls, so there
 /// is no "queued but undrained" state to observe in between the way there
@@ -445,7 +445,7 @@ fn headless_step_then_settle_fires_a_queued_hook() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-mode-change (lambda (old new) (call! "move-right" (focused-pane))))"#,
+        r#"(register-hook! 'on-mode-changed (lambda (old new) (call! "move-right" (focused-pane))))"#,
         &mut mock,
     )
     .unwrap();
@@ -465,7 +465,7 @@ fn headless_step_then_settle_fires_a_queued_hook() {
     assert_eq!(
         state(&ed),
         before,
-        "step() must not settle: the on-mode-change hook must not have fired yet"
+        "step() must not settle: the on-mode-changed hook must not have fired yet"
     );
 
     // Mirrors what run_keys' loop does after every step().
@@ -473,7 +473,7 @@ fn headless_step_then_settle_fires_a_queued_hook() {
     assert_ne!(
         state(&ed),
         before,
-        "settle() must fire the OnModeChange handler step() left queued"
+        "settle() must fire the OnModeChanged handler step() left queued"
     );
 }
 

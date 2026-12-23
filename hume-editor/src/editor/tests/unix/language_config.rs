@@ -680,7 +680,7 @@ fn init_option_beats_a_plugin_activated_later_and_fires_no_change() {
         &format!(
             "{DECLARE_TSX_PLUGIN}\n\
              (set-option! \"indent-width\" 2)\n\
-             (register-hook! 'on-option-change\n\
+             (register-hook! 'on-option-changed\n\
                (lambda (key value) (log! 'warning (string-append \"changed:\" key))))"
         ),
         r#"(set-option! "indent-width" 8)"#,

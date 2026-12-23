@@ -58,7 +58,7 @@ pub(in crate::editor) enum EditorEvent {
     /// focused one. Payload-free by design: contrast `OnBufferEnter`, which
     /// names the one buffer that changed focus.
     OnFocusGained,
-    OnModeChange {
+    OnModeChanged {
         from: Mode,
         to: Mode,
     },
@@ -118,7 +118,7 @@ pub(in crate::editor) enum EditorEvent {
     /// that shape, one line each, top row first.
     /// `target`'s pane is the pane whose viewport actually scrolled, not
     /// necessarily the focused one.
-    OnViewportChange {
+    OnViewportChanged {
         target: PaneRef,
         lines: super::geometry::ShownLines,
     },
@@ -233,7 +233,7 @@ pub(in crate::editor) enum EditorEvent {
     /// on (see its doc). `value` is the setting's new value as
     /// `(get-option key)` reports it: a bool, integer, string, list of
     /// strings, or the statusline's sections hashmap.
-    OnOptionChange {
+    OnOptionChanged {
         key: String,
         value: OptionValue,
     },
@@ -270,7 +270,7 @@ impl HeldEvent {
 impl EditorEvent {
     /// The buffer (and, where the variant carries one, pane) this event
     /// concerns, if any: `None` for a buffer-less event (`OnFocusGained`,
-    /// `OnModeChange`, `OnOptionChange`). A buffer-only variant wraps its
+    /// `OnModeChanged`, `OnOptionChanged`). A buffer-only variant wraps its
     /// `buffer` in [`BufferTarget::buffer_only`] rather than exposing it bare,
     /// so every caller checking event staleness (`Editor::run_pending_batch`)
     /// runs the same liveness check regardless of which shape a given
@@ -293,12 +293,12 @@ impl EditorEvent {
             | EditorEvent::OnUndoHistoryChanged { buffer }
             | EditorEvent::OnSyntaxChanged { buffer } => Some(BufferTarget::buffer_only(*buffer)),
             EditorEvent::OnBufferEnter { target }
-            | EditorEvent::OnViewportChange { target, .. }
+            | EditorEvent::OnViewportChanged { target, .. }
             | EditorEvent::OnTriggerChar { target, .. }
             | EditorEvent::OnCompletionAccept { target, .. } => Some((*target).into()),
             EditorEvent::OnFocusGained
-            | EditorEvent::OnModeChange { .. }
-            | EditorEvent::OnOptionChange { .. }
+            | EditorEvent::OnModeChanged { .. }
+            | EditorEvent::OnOptionChanged { .. }
             | EditorEvent::OnLspNotification { .. } => None,
         }
     }
@@ -315,16 +315,16 @@ impl EditorEvent {
             | EditorEvent::OnBufferSave { .. }
             | EditorEvent::OnBufferEnter { .. }
             | EditorEvent::OnFocusGained
-            | EditorEvent::OnModeChange { .. }
+            | EditorEvent::OnModeChanged { .. }
             | EditorEvent::OnLanguageSet { .. }
             | EditorEvent::OnLspAttach { .. }
             | EditorEvent::OnLspDetach { .. }
             | EditorEvent::OnDiagnosticsChanged { .. }
             | EditorEvent::OnInlayHintsRefresh { .. }
-            | EditorEvent::OnViewportChange { .. }
+            | EditorEvent::OnViewportChanged { .. }
             | EditorEvent::OnTriggerChar { .. }
             | EditorEvent::OnCompletionAccept { .. }
-            | EditorEvent::OnOptionChange { .. }
+            | EditorEvent::OnOptionChanged { .. }
             | EditorEvent::OnTextChanged { .. }
             | EditorEvent::OnUndoHistoryChanged { .. }
             | EditorEvent::OnSyntaxChanged { .. } => None,
@@ -344,16 +344,16 @@ impl EditorEvent {
             | EditorEvent::OnBufferSave { .. }
             | EditorEvent::OnBufferEnter { .. }
             | EditorEvent::OnFocusGained
-            | EditorEvent::OnModeChange { .. }
+            | EditorEvent::OnModeChanged { .. }
             | EditorEvent::OnLanguageSet { .. }
             | EditorEvent::OnLspAttach { .. }
             | EditorEvent::OnLspDetach { .. }
             | EditorEvent::OnDiagnosticsChanged { .. }
             | EditorEvent::OnInlayHintsRefresh { .. }
-            | EditorEvent::OnViewportChange { .. }
+            | EditorEvent::OnViewportChanged { .. }
             | EditorEvent::OnTriggerChar { .. }
             | EditorEvent::OnCompletionAccept { .. }
-            | EditorEvent::OnOptionChange { .. }
+            | EditorEvent::OnOptionChanged { .. }
             | EditorEvent::OnTextChanged { .. }
             | EditorEvent::OnUndoHistoryChanged { .. }
             | EditorEvent::OnSyntaxChanged { .. } => None,
@@ -446,17 +446,17 @@ editor_event_names! {
         OnBufferSave => "on-buffer-save" (1, Buffer),
         OnBufferEnter => "on-buffer-enter" (1, Buffer),
         OnFocusGained => "on-focus-gained" (0, Editor),
-        OnModeChange => "on-mode-change" (2, Editor),
+        OnModeChanged => "on-mode-changed" (2, Editor),
         OnLanguageSet => "on-language-set" (2, Buffer),
         OnLspAttach => "on-lsp-attach" (2, Buffer),
         OnLspDetach => "on-lsp-detach" (2, Buffer),
         OnDiagnosticsChanged => "on-diagnostics-changed" (1, Buffer),
         OnInlayHintsRefresh => "on-inlay-hints-refresh" (2, Buffer),
-        OnViewportChange => "on-viewport-change" (3, Buffer),
+        OnViewportChanged => "on-viewport-changed" (3, Buffer),
         OnTriggerChar => "on-trigger-char" (3, Buffer),
         OnCompletionAccept => "on-completion-accept" (2, Buffer),
         OnLspNotification => "on-lsp-notification" (3, Editor),
-        OnOptionChange => "on-option-change" (2, Editor),
+        OnOptionChanged => "on-option-changed" (2, Editor),
         OnTextChanged => "on-text-changed" (2, Buffer),
         OnUndoHistoryChanged => "on-undo-history-changed" (1, Buffer),
         OnSyntaxChanged => "on-syntax-changed" (1, Buffer),
@@ -493,7 +493,7 @@ impl EditorEvent {
             }
             EditorEvent::OnBufferEnter { target } => vec![ScriptValue::Pane(target)],
             EditorEvent::OnFocusGained => vec![],
-            EditorEvent::OnModeChange { from, to } => {
+            EditorEvent::OnModeChanged { from, to } => {
                 vec![
                     ScriptValue::Symbol(mode_name(from)),
                     ScriptValue::Symbol(mode_name(to)),
@@ -510,7 +510,7 @@ impl EditorEvent {
             | EditorEvent::OnInlayHintsRefresh { buffer, server } => {
                 vec![ScriptValue::Buffer(buffer), ScriptValue::Server(server)]
             }
-            EditorEvent::OnViewportChange { target, lines } => {
+            EditorEvent::OnViewportChanged { target, lines } => {
                 vec![
                     ScriptValue::Pane(target),
                     ScriptValue::LineRange(lines.visible),
@@ -527,7 +527,7 @@ impl EditorEvent {
             EditorEvent::OnCompletionAccept { target, item } => {
                 vec![ScriptValue::Pane(target), ScriptValue::JsonHandle(item)]
             }
-            EditorEvent::OnOptionChange { key, value } => {
+            EditorEvent::OnOptionChanged { key, value } => {
                 vec![ScriptValue::String(key), ScriptValue::Setting(value)]
             }
             EditorEvent::OnLspNotification {

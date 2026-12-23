@@ -735,7 +735,7 @@ impl PluginRenderBench {
         bench
     }
 
-    /// The focused pane's `on-viewport-change`, fired as its debounce timer
+    /// The focused pane's `on-viewport-changed`, fired as its debounce timer
     /// fires it, and settled: one render of the visible lines.
     pub fn render(&mut self) {
         let pid = self.editor.view.focused_pane();
@@ -1066,7 +1066,7 @@ impl BufferWordsBench {
     /// side of the cursor and splits them into words.
     pub fn restart(&mut self) {
         let value = OptionValue::Str(self.editor.state.settings.word_chars.clone());
-        self.editor.state.queue_event(EditorEvent::OnOptionChange {
+        self.editor.state.queue_event(EditorEvent::OnOptionChanged {
             key: "word-chars".into(),
             value,
         });

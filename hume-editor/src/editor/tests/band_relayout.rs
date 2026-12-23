@@ -179,7 +179,7 @@ fn a_viewport_change_queued_after_a_drawer_opens_counts_the_drawer() {
         &mut ed,
         tmp.path(),
         r#"(define *end* #f)
-           (register-hook! 'on-viewport-change
+           (register-hook! 'on-viewport-changed
              (lambda (pane range headers) (set! *end* (hashmap-ref range 'end-line))))"#,
     );
     seed_frame(&mut ed, 80, 24);

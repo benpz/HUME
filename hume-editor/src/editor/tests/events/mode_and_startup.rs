@@ -1,8 +1,8 @@
-//! `on-mode-change`, the hook cascade cap, and the startup drain and buffer events.
+//! `on-mode-changed`, the hook cascade cap, and the startup drain and buffer events.
 
 use super::*;
 
-// ── OnModeChange: Insert → Normal ─────────────────────────────────────────────
+// ── OnModeChanged: Insert → Normal ─────────────────────────────────────────────
 
 /// The editor's own event table gives each event's arg count, so a handler
 /// that cannot take them is refused when it registers.
@@ -14,7 +14,7 @@ fn on_mode_change_handler_must_take_both_modes() {
     let mut mock = MockHost::new();
     let err = host
         .eval_source(
-            "(register-hook! 'on-mode-change (lambda (old) 0))",
+            "(register-hook! 'on-mode-changed (lambda (old) 0))",
             &mut mock,
         )
         .expect_err("a one-parameter handler for a two-arg event");
@@ -24,13 +24,13 @@ fn on_mode_change_handler_must_take_both_modes() {
     );
 }
 
-/// `cmd_exit_insert` (Esc) must fire `OnModeChange` for the Insert→Normal
+/// `cmd_exit_insert` (Esc) must fire `OnModeChanged` for the Insert→Normal
 /// transition: `end_insert_session` truncates the `Insert` layer, and
 /// `detect_mode_change`'s observation-point diff at the next `settle()` is
 /// what turns that into the fired hook, not any write at the truncate site
 /// itself.
 ///
-/// The test installs an `on-mode-change` handler that logs a message, so a
+/// The test installs an `on-mode-changed` handler that logs a message, so a
 /// new log entry shows the hook fired. Not a cursor motion
 /// (as the sibling mouse-click test below uses): with `insert-select-on-exit`
 /// on, the entry hook's own `move-right` would land inside the pinned typed
@@ -40,7 +40,7 @@ fn on_mode_change_handler_must_take_both_modes() {
 /// `Editor::run`'s loop, see `Editor::settle`'s doc). An explicit `settle()`
 /// after dispatch is what fires the queued hook.
 #[test]
-fn exit_insert_via_esc_fires_on_mode_change() {
+fn exit_insert_via_esc_fires_on_mode_changed() {
     use crate::testing::MockHost;
     use termina::event::Event as TerminalEvent;
 
@@ -50,7 +50,7 @@ fn exit_insert_via_esc_fires_on_mode_change() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-mode-change (lambda (old new) (log! 'trace "mode-changed")))"#,
+        r#"(register-hook! 'on-mode-changed (lambda (old new) (log! 'trace "mode-changed")))"#,
         &mut mock,
     )
     .unwrap();
@@ -72,7 +72,7 @@ fn exit_insert_via_esc_fires_on_mode_change() {
 
     let before = mode_changed_count(&ed);
 
-    // Exit via Esc, then settle() to drain the queued on-mode-change hook.
+    // Exit via Esc, then settle() to drain the queued on-mode-changed hook.
     ed.handle_input(TerminalEvent::Key(key_esc()));
     ed.settle();
 
@@ -80,11 +80,11 @@ fn exit_insert_via_esc_fires_on_mode_change() {
     assert_eq!(
         mode_changed_count(&ed),
         before + 1,
-        "on-mode-change handler must have fired exactly once on Insert→Normal via Esc"
+        "on-mode-changed handler must have fired exactly once on Insert→Normal via Esc"
     );
 }
 
-/// A left mouse click while in Insert mode must fire `OnModeChange` exactly
+/// A left mouse click while in Insert mode must fire `OnModeChanged` exactly
 /// once for the Insert→Normal transition. The click path calls
 /// `end_insert_session`, which truncates the `Insert` layer on its own.
 /// `detect_mode_change`'s diff only ever compares the final mode against
@@ -97,7 +97,7 @@ fn exit_insert_via_esc_fires_on_mode_change() {
 /// moved the cursor". The mode assertion just above it is what
 /// proves the hook actually ran.
 #[test]
-fn mouse_click_in_insert_fires_on_mode_change() {
+fn mouse_click_in_insert_fires_on_mode_changed() {
     use crate::testing::MockHost;
     use termina::event::Event as TerminalEvent;
 
@@ -109,7 +109,7 @@ fn mouse_click_in_insert_fires_on_mode_change() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-mode-change (lambda (old new) (call! "move-right" (focused-pane))))"#,
+        r#"(register-hook! 'on-mode-changed (lambda (old new) (call! "move-right" (focused-pane))))"#,
         &mut mock,
     )
     .unwrap();
@@ -136,7 +136,7 @@ fn mouse_click_in_insert_fires_on_mode_change() {
     assert_ne!(
         state(&ed),
         before,
-        "on-mode-change handler (call! \"move-right\") must have fired on Insert→Normal via click"
+        "on-mode-changed handler (call! \"move-right\") must have fired on Insert→Normal via click"
     );
 }
 

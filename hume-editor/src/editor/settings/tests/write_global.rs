@@ -139,7 +139,7 @@ fn set_global_viewport_debounce_ms() {
 #[test]
 fn set_global_viewport_debounce_ms_zero_errors() {
     // 0 would fire on every frame during a scroll burst instead of
-    // collapsing it into one OnViewportChange, which defeats the setting.
+    // collapsing it into one OnViewportChanged, which defeats the setting.
     assert!(global("hook-viewport-debounce-ms", "0").is_err());
 }
 

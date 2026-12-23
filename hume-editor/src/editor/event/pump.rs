@@ -220,7 +220,7 @@ impl Editor {
         }
     }
 
-    /// Observation point for `on-mode-change`. `mode()` is a derived
+    /// Observation point for `on-mode-changed`. `mode()` is a derived
     /// read of `EditorState.input` (`InputStack::mode`), with no write-site
     /// chokepoint of its own (a mode-layer push/truncate or an `Extend`
     /// flag flip can each change it), so this diffs it the same shape
@@ -237,7 +237,7 @@ impl Editor {
             let from = self.state.last_observed_mode;
             self.state.last_observed_mode = now;
             self.state
-                .queue_event(EditorEvent::OnModeChange { from, to: now });
+                .queue_event(EditorEvent::OnModeChanged { from, to: now });
         }
     }
 
@@ -338,7 +338,7 @@ impl Editor {
     /// `OnBufferClose` is exempt: it is raised for an id that's already gone
     /// by design (see `buffer/lifecycle.rs`'s pairing check).
     ///
-    /// A pane-carrying event (`OnBufferEnter`, `OnViewportChange`,
+    /// A pane-carrying event (`OnBufferEnter`, `OnViewportChanged`,
     /// `OnTriggerChar`, `OnCompletionAccept`) goes stale the same way: a
     /// timer's `pane-close` or a buffer switch can close that pane or
     /// repoint it at another buffer, and the builtin its handler goes on to
@@ -382,16 +382,16 @@ impl Editor {
             EditorEvent::OnBufferOpen { .. }
             | EditorEvent::OnBufferClose { .. }
             | EditorEvent::OnBufferSave { .. }
-            | EditorEvent::OnModeChange { .. }
+            | EditorEvent::OnModeChanged { .. }
             | EditorEvent::OnLanguageSet { language: None, .. }
             | EditorEvent::OnLspAttach { .. }
             | EditorEvent::OnLspDetach { .. }
             | EditorEvent::OnDiagnosticsChanged { .. }
             | EditorEvent::OnInlayHintsRefresh { .. }
-            | EditorEvent::OnViewportChange { .. }
+            | EditorEvent::OnViewportChanged { .. }
             | EditorEvent::OnTriggerChar { .. }
             | EditorEvent::OnCompletionAccept { .. }
-            | EditorEvent::OnOptionChange { .. }
+            | EditorEvent::OnOptionChanged { .. }
             | EditorEvent::OnLspNotification { .. }
             | EditorEvent::OnTextChanged { .. }
             | EditorEvent::OnUndoHistoryChanged { .. }

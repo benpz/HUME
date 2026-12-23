@@ -211,7 +211,7 @@ impl Editor {
                 .queue_event(EditorEvent::OnDiagnosticsChanged { buffer: bid });
         }
 
-        // `on-viewport-change` handlers (inlay hints) otherwise repopulate
+        // `on-viewport-changed` handlers (inlay hints) otherwise repopulate
         // only when the viewport moves. Shown panes only: a background tab's
         // pane, or one a zoom hides, has a stale scroll position, and its
         // first frame once shown again reads as a viewport change anyway.

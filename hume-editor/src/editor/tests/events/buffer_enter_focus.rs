@@ -1,4 +1,4 @@
-//! `on-buffer-enter`, `on-focus-gained` and `on-option-change`.
+//! `on-buffer-enter`, `on-focus-gained` and `on-option-changed`.
 
 use super::*;
 
@@ -285,7 +285,7 @@ fn on_focus_gained_fires_from_handle_input_and_settle_with_no_args() {
     );
 }
 
-/// `on-option-change` fires `(key value)` after `apply_global` (the single
+/// `on-option-changed` fires `(key value)` after `apply_global` (the single
 /// write path `:set global`, `set-option!`, and `:theme` all funnel through
 /// in `settings/ops.rs`) succeeds. Exercised via `:set global` here;
 /// `tests/unix/lsp/inlay_feature.rs`'s
@@ -303,7 +303,7 @@ fn on_option_change_fires_key_and_value_after_a_set_global() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-option-change (lambda (key value)
+        r#"(register-hook! 'on-option-changed (lambda (key value)
              (log! 'trace (string-append key "=" (if (equal? value #t) "on" "off")))))"#,
         &mut mock,
     )
@@ -319,7 +319,7 @@ fn on_option_change_fires_key_and_value_after_a_set_global() {
             .message_log
             .entries()
             .any(|e| e.severity == Severity::Trace && e.text == "lsp-diagnostics-on-insert-line=on"),
-        "on-option-change must fire with the changed key and its new value \
+        "on-option-changed must fire with the changed key and its new value \
          after a successful :set global"
     );
 }
@@ -334,7 +334,7 @@ fn on_option_change_passes_an_enum_value_as_its_name() {
     let mut host = bare_host(&Dirs::none());
     let mut mock = MockHost::new();
     host.eval_source(
-        r#"(register-hook! 'on-option-change (lambda (key value)
+        r#"(register-hook! 'on-option-changed (lambda (key value)
              (log! 'trace (if (equal? value "soft") "soft-name" "other"))))"#,
         &mut mock,
     )

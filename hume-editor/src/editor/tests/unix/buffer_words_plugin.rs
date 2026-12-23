@@ -116,7 +116,7 @@ fn wait_for_word(ed: &mut Editor, target: &str) {
 fn queue_word_chars_reindex(ed: &mut Editor) {
     ed.state.settings.word_chars = "-".into();
     ed.state
-        .queue_event(crate::editor::event::EditorEvent::OnOptionChange {
+        .queue_event(crate::editor::event::EditorEvent::OnOptionChanged {
             key: "word-chars".into(),
             value: hume_core::OptionValue::Str("-".into()),
         });
@@ -533,7 +533,7 @@ fn an_insertion_above_the_backward_side_skips_no_line() {
 
 /// A request the walk had already finished for is answered in full, so a
 /// reindex finishing while its menu is open leaves the menu alone. The
-/// global `word-chars` option change is the trigger: `'on-option-change`
+/// global `word-chars` option change is the trigger: `'on-option-changed`
 /// reindexes every open buffer without touching this buffer's own text or
 /// cursor, so it can't also disturb the session's tokens.
 #[test]
@@ -562,7 +562,7 @@ fn a_reindex_after_a_complete_answer_leaves_the_selection_alone() {
     assert_eq!(ed.state.input.completion_selected(), moved);
 }
 
-/// Fires `'on-option-change` for `"word-chars"` (reindexing every open
+/// Fires `'on-option-changed` for `"word-chars"` (reindexing every open
 /// buffer without touching this buffer's own text or cursor; see this
 /// file's own test doc for why that matters) and waits, bounded, for the
 /// walk it restarts to finish.
@@ -1053,7 +1053,7 @@ fn a_menu_opened_before_the_walk_finishes_catches_up_once_it_does() {
 }
 
 /// A *global* `word-chars` change reindexes every open buffer
-/// (`on-option-change`, README.md's "`word-chars` invalidation"), unlike
+/// (`on-option-changed`, README.md's "`word-chars` invalidation"), unlike
 /// `word_chars_extends_what_counts_as_a_word` above, which sets the option
 /// before the buffer is even opened (so the very first index already sees
 /// it), this sets it on an *already-indexed* buffer with no intervening

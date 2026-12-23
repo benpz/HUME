@@ -171,7 +171,7 @@ option's left, center or right elements) before it spawns anything. Nothing plac
 element by default, so an unconditional fetch would spawn `git` on every focus change and
 save for work nobody can see.
 
-`plugin.scm`'s `on-option-change` hook re-runs `schedule-branch-refresh!` whenever the
+`plugin.scm`'s `on-option-changed` hook re-runs `schedule-branch-refresh!` whenever the
 `statusline` option changes, so placing the element starts the first fetch at once. It
 reads `(focused-pane #:in-scope #t)` at that moment: the hook fires for a global setting
 write with no buffer of its own, and the branch shown is the one on screen. The keyword

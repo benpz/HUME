@@ -495,11 +495,9 @@ fn allow_stale_is_honored_despite_an_intervening_edit() {
 
     // Bump the buffer's generation between send and drain; #:allow-stale
     // keeps the response from being dropped. No settle() call until
-    // after the edit: settle() unconditionally drains LSP too;
-    // draining any earlier would deliver the
-    // response (and run lsp/hover's close-on-mode-change dismiss) before
-    // the edit ever happens, defeating the "intervening edit" this test
-    // means to exercise. The `i`/`X`/Esc mode-change hooks below simply
+    // after the edit: settle() unconditionally drains LSP too, and draining
+    // any earlier would deliver the response (and show the popup) before the
+    // edit this test means to exercise. The `i`/`X`/Esc mode-change hooks below simply
     // accumulate in `pending_work`, unfired, until the one settle() call at
     // the end, by which point no popup exists yet for a dismiss to race
     // against.

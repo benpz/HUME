@@ -62,7 +62,7 @@ fn a_read_opened_outside_the_change_before_its_first_key_ends_the_change() {
         &mut ed,
         tmp.path(),
         r#"(define armed #t)
-           (register-hook! 'on-mode-change
+           (register-hook! 'on-mode-changed
              (lambda (old new)
                (when armed
                  (set! armed #f)

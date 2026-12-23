@@ -241,12 +241,12 @@ fn register_hook_fires_on_buffer_save() {
 }
 
 #[test]
-fn register_hook_fires_on_mode_change() {
+fn register_hook_fires_on_mode_changed() {
     let mut h = host();
     let mut mock = mock_with_natives(&["move-right"]);
 
     h.eval_source(
-        r#"(register-hook! 'on-mode-change
+        r#"(register-hook! 'on-mode-changed
               (lambda (old new)
                 (when (eq? new 'insert) (call! "move-right" (focused-pane)))))"#,
         &mut mock,
@@ -255,7 +255,7 @@ fn register_hook_fires_on_mode_change() {
     let old_val = ScriptValue::Symbol("normal");
     let new_val = ScriptValue::Symbol("insert");
     h.fire_hook(
-        "on-mode-change",
+        "on-mode-changed",
         None,
         Audience::Everyone,
         vec![old_val, new_val],
@@ -367,14 +367,14 @@ fn fire_hook_globals_cleared_between_fires() {
 
     // Handler reads arg 1 (new mode) and dispatches it as a command name.
     h.eval_source(
-        r#"(register-hook! 'on-mode-change (lambda (old new) (call! (symbol->string new) (focused-pane))))"#,
+        r#"(register-hook! 'on-mode-changed (lambda (old new) (call! (symbol->string new) (focused-pane))))"#,
         &mut mock,
     )
     .unwrap();
     let old_val = ScriptValue::Symbol("normal");
     let new_val = ScriptValue::Symbol("insert");
     h.fire_hook(
-        "on-mode-change",
+        "on-mode-changed",
         None,
         Audience::Everyone,
         vec![old_val.clone(), new_val],
@@ -390,7 +390,7 @@ fn fire_hook_globals_cleared_between_fires() {
     // Second fire with different args: any stale first-fire arg would give a wrong result.
     let new_val2 = ScriptValue::Symbol("normal");
     h.fire_hook(
-        "on-mode-change",
+        "on-mode-changed",
         None,
         Audience::Everyone,
         vec![old_val, new_val2],

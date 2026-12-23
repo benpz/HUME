@@ -563,7 +563,7 @@ fn reset_clears_extend_and_does_not_fire_a_phantom_mode_change() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(register-hook! 'on-mode-change (lambda (old new) (log! 'trace "mode-changed")))"#,
+        r#"(register-hook! 'on-mode-changed (lambda (old new) (log! 'trace "mode-changed")))"#,
         tmp.path(),
     );
     ed.scripting = Some(host);
@@ -593,13 +593,13 @@ fn reset_clears_extend_and_does_not_fire_a_phantom_mode_change() {
 
     // The pre-reload host (and its hook) is still attached. If
     // `last_observed_mode` weren't re-baselined here, this settle() would
-    // wrongly queue and fire `on-mode-change` against it for a transition
+    // wrongly queue and fire `on-mode-changed` against it for a transition
     // it never watched happen.
     ed.settle();
     assert_eq!(
         mode_changed_count(&ed),
         before,
-        "must not fire a phantom on-mode-change to a hook that never \
+        "must not fire a phantom on-mode-changed to a hook that never \
          observed the transition"
     );
 }
@@ -1178,9 +1178,9 @@ fn resync_refires_diagnostics_changed_for_a_crashed_servers_surviving_cache() {
     );
 }
 
-/// Every pane showing a surviving buffer gets `OnViewportChange` re-fired on
+/// Every pane showing a surviving buffer gets `OnViewportChanged` re-fired on
 /// resync: the replay that brings back inlay hints and anything else
-/// `on-viewport-change`-gated without the user having to scroll. Two panes on
+/// `on-viewport-changed`-gated without the user having to scroll. Two panes on
 /// two different buffers, both counted via a per-buffer `indent-width` bump
 /// (same technique as `resync_refires_buffer_open_for_every_open_buffer`:
 /// a plain "did state change" check can't distinguish "each pane fired once"
@@ -1213,7 +1213,7 @@ fn resync_refires_viewport_change_once_per_pane_on_a_surviving_buffer() {
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(register-hook! 'on-viewport-change (lambda (pane range headers)
+        r#"(register-hook! 'on-viewport-changed (lambda (pane range headers)
              (set-buffer-option! pane "indent-width" (+ 1 (get-buffer-option pane "indent-width")))))"#,
         tmp.path(),
     );
@@ -1226,18 +1226,18 @@ fn resync_refires_viewport_change_once_per_pane_on_a_surviving_buffer() {
     assert_eq!(
         ed.state.buffers.get(first_bid).overrides.indent_width,
         Some(default_settings().indent_width + 1),
-        "on-viewport-change must re-fire exactly once for the first pane's buffer"
+        "on-viewport-changed must re-fire exactly once for the first pane's buffer"
     );
     assert_eq!(
         ed.state.buffers.get(second_bid).overrides.indent_width,
         Some(default_settings().indent_width + 1),
-        "on-viewport-change must re-fire exactly once for the second pane's buffer too"
+        "on-viewport-changed must re-fire exactly once for the second pane's buffer too"
     );
 }
 
 /// A pane whose buffer is absent from the snapshot (mirrors a buffer opened
 /// during this same reload, per `resync_does_not_refire_buffer_open_for_a_
-/// buffer_opened_by_this_reload`) must not get `OnViewportChange` re-fired:
+/// buffer_opened_by_this_reload`) must not get `OnViewportChanged` re-fired:
 /// there's no pre-reload state to restore for it, and its own open path
 /// already covers whatever it needs.
 #[test]
@@ -1263,7 +1263,7 @@ fn resync_does_not_refire_viewport_change_for_a_pane_on_a_buffer_absent_from_the
     eval_with_real_host(
         &mut ed,
         &mut host,
-        r#"(register-hook! 'on-viewport-change (lambda (pane range headers)
+        r#"(register-hook! 'on-viewport-changed (lambda (pane range headers)
              (set-buffer-option! pane "indent-width" (+ 1 (get-buffer-option pane "indent-width")))))"#,
         tmp.path(),
     );
@@ -1284,7 +1284,7 @@ fn resync_does_not_refire_viewport_change_for_a_pane_on_a_buffer_absent_from_the
         ed.state.buffers.get(second_bid).overrides.indent_width,
         None,
         "a pane on a buffer absent from the snapshot must not get \
-         on-viewport-change re-fired"
+         on-viewport-changed re-fired"
     );
 }
 

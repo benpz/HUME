@@ -177,7 +177,7 @@
 
 (register-hook! 'on-diagnostics-changed lsp/refresh-diagnostics!)
 
-(register-hook! 'on-option-change
+(register-hook! 'on-option-changed
   (lambda (key value)
     (when (member key '("lsp-diagnostics-min-severity" "lsp-diagnostics-on-insert-line"))
       (for-each lsp/refresh-diagnostics! (buffers)))))

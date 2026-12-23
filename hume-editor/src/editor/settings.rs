@@ -894,7 +894,7 @@ define_settings! {
         "syntax-highlight-max-bytes" => syntax_highlight_max_bytes: NonZeroUsize = const { NonZeroUsize::new(1_048_576).expect("1 MiB is not zero") },
             parser: UsizeNonzero;
         // Scroll bursts (page-down held, mouse wheel) must collapse to one
-        // OnViewportChange fire, not one per frame.
+        // OnViewportChanged fire, not one per frame.
         "hook-viewport-debounce-ms" => hook_viewport_debounce_ms: usize = 80,
             parser: Millis;
         // rust-analyzer's first requests during indexing are slow; 10s

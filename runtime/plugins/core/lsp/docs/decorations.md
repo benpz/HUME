@@ -60,7 +60,7 @@ the result for both the decorations and the drawer:
 | Hook | Effect |
 |---|---|
 | `on-diagnostics-changed` | Refreshes the EOL summary, signs and drawer for that buffer |
-| `on-option-change` for `lsp-diagnostics-min-severity` or `lsp-diagnostics-on-insert-line` | Refreshes every buffer. The store applies a new floor only when it is read, so without this each buffer would keep the previous cut until its next diagnostics change |
+| `on-option-changed` for `lsp-diagnostics-min-severity` or `lsp-diagnostics-on-insert-line` | Refreshes every buffer. The store applies a new floor only when it is read, so without this each buffer would keep the previous cut until its next diagnostics change |
 | `on-buffer-close` for a buffer still open | Clears the EOL summary, gives back the sign slot with its signs, and closes the drawer listing the buffer. Such a close comes from a language change that took the buffer out of the plugin's `#:languages`; no later hook about the buffer would reach the plugin to clear them |
 
 ## Grouping and severity
@@ -118,7 +118,7 @@ buffer that stays open (see [Refresh path](#refresh-path)).
 
 | Trigger | Pane carried | Handling |
 |---|---|---|
-| `on-viewport-change` | Live pane | Refreshes |
+| `on-viewport-changed` | Live pane | Refreshes |
 | `on-lsp-attach` | Buffer only | Refreshes, so a buffer shown while its server was starting gets hints once the server runs |
 | `on-inlay-hints-refresh` | Buffer only | Refreshes. A server sends `workspace/inlayHint/refresh` when its analysis changes hints that no edit or scroll would reveal, such as once it finishes indexing |
 | `on-lsp-detach` | Buffer only | Refreshes, or clears the hints of a buffer no pane shows |

@@ -74,7 +74,7 @@ fn a_viewport_change_fires_for_the_zoomed_pane_and_not_for_a_hidden_one() {
     let (mut ed, [a, b, _]) = width_split_of_three_focused_on_the_middle();
     let mut host = bare_host(&Dirs::none());
     host.eval_source(
-        r#"(register-hook! 'on-viewport-change
+        r#"(register-hook! 'on-viewport-changed
              (lambda (pane range headers) (log! 'trace "viewport-fired")))"#,
         &mut MockHost::new(),
     )

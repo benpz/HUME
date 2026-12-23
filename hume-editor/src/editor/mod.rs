@@ -391,7 +391,7 @@ pub(crate) struct EditorState {
     /// finish; see `before_save`.
     pub(in crate::editor) pending_writes: before_save::PendingWrites,
     /// The mode as of the last `drain_pending_work` pass, the baseline
-    /// `Editor::detect_mode_change` diffs against to raise `OnModeChange`.
+    /// `Editor::detect_mode_change` diffs against to raise `OnModeChanged`.
     /// `reset_config_state` re-baselines it, so a reload fires no transition
     /// the fresh hooks never observed.
     pub(super) last_observed_mode: Mode,
@@ -579,14 +579,14 @@ pub(crate) struct Editor {
     /// Every scheduled timer and what firing it does; script-visible via the
     /// `after!`/`debounce` builtins.
     timers: timer_bridge::Timers,
-    /// Each pane's pending `OnViewportChange` debounce timer, replaced on
+    /// Each pane's pending `OnViewportChanged` debounce timer, replaced on
     /// the next change.
     viewport_debounce: rustc_hash::FxHashMap<PaneId, hume_core::TimerId>,
     /// Each buffer's pending diagnostics-pull debounce timer, replaced on
     /// the next edit.
     diagnostic_pull_debounce: rustc_hash::FxHashMap<BufferId, hume_core::TimerId>,
     /// Each pane's `(buffer_id, shown lines)` as of the last frame it was
-    /// visible, the lines `OnViewportChange` carries. `prepare_frame` arms
+    /// visible, the lines `OnViewportChanged` carries. `prepare_frame` arms
     /// the hook only when this differs. The buffer id makes a buffer switch
     /// at unchanged lines (`:b#`) a change, and entries for panes outside
     /// the active set are dropped each frame, so a background tab's pane

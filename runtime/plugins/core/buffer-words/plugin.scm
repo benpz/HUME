@@ -230,7 +230,7 @@
   (lambda (buffer) (bw/forget! buffer)))
 
 ;;; Reindexes every open buffer on a global `word-chars` change — see README.md's "`word-chars` invalidation".
-(register-hook! 'on-option-change
+(register-hook! 'on-option-changed
   (lambda (key value)
     (when (equal? key "word-chars")
       (for-each bw/reindex! (buffers)))))
