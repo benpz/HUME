@@ -68,14 +68,6 @@ other candidates after their first is a letter or their final `(`, and a literal
 at a letter after a letter. So a candidate the rules refuse leaves every later start to the
 next candidates.
 
-### Render budget
-
-One render walks at most `'max-render-chars` chars, one budget for all its ranges, and walks
-its ranges in the order above: the focused pane's lines first, then the rest of its tab, then
-the other tabs, then the header lines, each range from its top. A line claims its `string-length` when that is at most what
-remains and is walked; a longer one is skipped and gives no piece, and a later line that fits
-still claims.
-
 A word char is an ASCII letter, an ASCII digit, `_` or `-`; every other char, non-ASCII
 ones included, ends a word.
 
@@ -87,6 +79,14 @@ ones included, ends a word.
 - **Function call:** `rgb`, `rgba`, `hsl`, `hsla` or `oklch`, in any case, after a non-word
   char and directly followed by `(`. A letter run that is a function name followed by `(`
   is read as a call first.
+
+### Render budget
+
+One render walks at most `'max-render-chars` chars, one budget for all its ranges, and walks
+its ranges in the order above: the focused pane's lines first, then the rest of its tab, then
+the other tabs, then the header lines, each range from its top. A line claims its `string-length` when that is at most what
+remains and is walked; a longer one is skipped and gives no piece, and a later line that fits
+still claims.
 
 ### Function calls
 

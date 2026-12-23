@@ -22,7 +22,7 @@ with its renderer:
 
 Every caller that paints or clears a rendering goes through one of them: `apply-hunks!` on
 a live refresh, `hide-renderings!` for the toggle command on disable and the `render-diff`
-command when it adds a cover (see [Applying hunks](pipeline.md#applying-hunks)).
+script function when it adds a cover (see [Applying hunks](pipeline.md#applying-hunks)).
 
 ## Scope naming
 
@@ -97,7 +97,7 @@ Each call replaces everything that `source` drew for the buffer, so an empty lis
 nothing. Signs are not part of it.
 
 Two inline diffs of the same lines would draw every changed line twice, so a drawing from
-another source covers the buffer's own inline rendering; the gutter signs stay. The command
+another source covers the buffer's own inline rendering; the gutter signs stay. The function
 adds `source` to the entry's `covered-by` list, and the inline rendering draws the
 `"git-diff"` source with no hunks while that list is not empty. Every refresh and toggle
 goes through the [flag → renderer dispatch](#flag--renderer-dispatch), so an edit, such as
@@ -117,7 +117,7 @@ A caller with nothing to show for one state, like `core:undotree` on the root re
 keeps the own diff hidden instead of showing a diff against git that reads as its own. A
 caller passing `"git-diff"` as `source` raises, since it would cover itself.
 
-Both commands are in this plugin's manifest, so calling either wakes the plugin even before
+Both functions are in this plugin's manifest, so calling either wakes the plugin even before
 its first buffer-open event.
 
 ## Inline: deleted lines and word highlights

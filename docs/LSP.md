@@ -56,8 +56,9 @@ feeds. LSP is the widgets' first client, not their owner. The features are Schem
   shown to a user: the shown column is a grapheme column.
 - **Wire positions stay inside an undecoded response handle.** Only `goto-location!`, the
   response-shaped setters and the named converters (`lsp-position->char-offset`,
-  `lsp-range->char-range`, `lsp-label-offsets->text`, `lsp-locations->places`) read them,
-  each in the encoding the handle carries. A script does no encoding arithmetic.
+  `lsp-range->char-range`, `lsp-label-offsets->text`, `lsp-location`,
+  `lsp-locations->places`, `lsp-locations->merged-places`) read them, each in the encoding
+  the handle carries. A script does no encoding arithmetic.
 - **Callbacks take `(err result)`**, with one of the two `#f`.
 
 ## Decisions

@@ -187,7 +187,8 @@ to the user, not by how verbose the plugin author wants to be:
 ## Doc conventions for this directory
 
 These READMEs are for contributors reading the plugin's source. What a user types, sees
-and configures is the user manual's job; a README links to it and does not restate it.
+and configures is the user manual's job; a README links to it and, beyond the tables its
+shape lists below, does not restate it.
 
 A plugin's `.scm` files carry a banner comment and, where useful, a one-line pointer to
 the doc section that explains a given piece of code (`;;; see README.md's "X"`), never the
@@ -202,19 +203,21 @@ Each plugin's README follows the same shape, skipping a section it has nothing f
 3. **`## Configuration`**: a `Key | Type | Default | Effect` table.
 4. **`## Commands`**, or **`## Key bindings`** for a plugin that exists to bind keys: a
    `Command | Effect` table, with a leading `Key` column (and `Mode` before it when more
-   than one mode is bound) when the plugin binds keys. `stdlib`, whose commands the manual
-   lists one by one, groups them instead (`Group | Entry | Commands`).
-5. **`## How it works`**: concepts and algorithms, one `###` heading per topic.
-6. **`## Design decisions`**: short "X, not Y, because Z" bullets for choices a contributor
+   than one mode is bound) when the plugin binds keys.
+5. **`## Script functions`**: a `Call | Effect` table of the plugin's script functions.
+   `stdlib`, whose functions the manual lists one by one, has a **`## Functions`** section
+   that groups them instead (`Group | Entry | Functions`).
+6. **`## How it works`**: concepts and algorithms, one `###` heading per topic.
+7. **`## Design decisions`**: short "X, not Y, because Z" bullets for choices a contributor
    might otherwise second-guess.
-7. **`## Known limitations`**.
-8. **`## Implementation notes`**: terse bullets for function-level gotchas that don't fit
+8. **`## Known limitations`**.
+9. **`## Implementation notes`**: terse bullets for function-level gotchas that don't fit
    the narrative above but are worth knowing before touching that code.
 
 A plugin whose README would outgrow one read splits along its subsystems. Its README keeps
-1-4 and ends with **`## Documentation`**, a `Doc | Covers` table of its `docs/*.md` files.
+1-5 and ends with **`## Documentation`**, a `Doc | Covers` table of its `docs/*.md` files.
 `docs/architecture.md` holds the file layout and what the subsystems share; each other
-file covers 5-8 for its own area.
+file covers 6-9 for its own area.
 
 A doc names the code it describes (a function, a hook, a state field) rather than listing
 every plugin that calls it, since such lists go stale with every new caller.

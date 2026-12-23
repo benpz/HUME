@@ -52,7 +52,9 @@
   edit; it moves every selection, so it waits for all of them. Otherwise
   `trim-selection-whitespace` drops the blanks at the selections' ends (`**foo **` is not
   bold) and the selections of only blanks while another has text, then `surround-add` adds
-  the style, once with the marker's character and the marker's length as its count.
+  the style, once with the marker's character and the marker's length as its count. A
+  `move-left` follows when there is one selection of one character, and an
+  `undo-selection-change` otherwise.
 - **Column scans:** `md-preview/skip-while` walks a line in Scheme rather than calling
   `string-skip`: the runs it skips are a few characters, and a native that calls the
   predicate back for each one made Enter in a list 4 to 7% slower
@@ -105,7 +107,7 @@ buffer: lines come in as procedures.
 
 ## Rendering
 
-`render-buffer!` is the one path that draws a buffer. It runs on:
+`md-preview/render-buffer!` is the one path that draws a buffer. It runs on:
 
 - `on-viewport-changed`, which Rust debounces by `hook-viewport-debounce-ms`, whenever the
   lines a pane shows change, header rows included;
@@ -125,7 +127,7 @@ conceals.
 ### Stale trees
 
 The `on-syntax-changed` handler stores `(buffer-generation pane)` before its debounce, and
-`render-buffer!` skips the render when the buffer has moved on since: the pending parse
+`md-preview/render-buffer!` skips the render when the buffer has moved on since: the pending parse
 fires the hook again. So a render does not make `syntax-captures` parse on the spot,
 except when a parse lands in the same wake as an edit, since the handler then stores the
 edited text's generation.

@@ -13,7 +13,8 @@ shows when `messages-min-severity` is `trace`.
 `g n` and `g p` (`lsp/goto-next-diagnostic`, `lsp/goto-prev-diagnostic`) jump to the first
 diagnostic starting strictly after the cursor, or the last starting strictly before it,
 and wrap around when none qualifies. A cursor inside a diagnostic therefore moves past it.
-The jump also pops the target's full message in a dismiss-on-any-key overlay.
+The jump also pops the target's full message in a scrollable popup: `Ctrl-u` and `Ctrl-d`
+scroll it and any other key closes it.
 
 `lsp/diag-jump-to!` passes `goto-location!` the diagnostic's own buffer as the target (the
 pane value the command ran in, or the buffer value a drawer refresh was given), with its

@@ -11,8 +11,8 @@ shows what the current revision changed.
 (bind-key! 'normal "z u" "undotree/toggle")
 ```
 
-- **Depends on:** nothing. Draws the revision diff through `core:git-diff`'s commands when
-  they exist (see [Revision diff](#revision-diff)).
+- **Depends on:** nothing. Draws the revision diff through `core:git-diff`'s script
+  functions when they exist (see [Revision diff](#revision-diff)).
 - **Activates on:** `:undotree` or `undotree/toggle` (`manifest.scm`).
 - **Keys:** none. The two commands are the plugin's only entry points, so `init.scm` binds
   one, as above.
@@ -189,12 +189,12 @@ there would read as the revision's own.
 
 The plugin calls no other plugin's code unless `(name-exists? "git-diff/render-diff")`
 and `(name-exists? "git-diff/release-diff")` hold. `name-exists?` reads the live
-command table, where `core:git-diff`'s manifest declares both, so they hold once it is
-loaded, even before it has run. Without them nothing is drawn and no error is raised;
+table of commands and script functions, where `core:git-diff`'s manifest declares both, so
+they hold once it is loaded, even before it has run. Without them nothing is drawn and no error is raised;
 opening the drawer shows one message in the status line saying to load `core:git-diff`. An
-activation list for `core:git-diff` that leaves either command out makes the check fail
+activation list for `core:git-diff` that leaves either function out makes the check fail
 until `core:git-diff` activates by another trigger, since activation defines every command
-the plugin has.
+and script function the plugin has.
 
 The session remembers the buffer and revision it last drew, whether or not the draw
 succeeded. Wherever the rows are re-rendered (after a jump, on a history change, on the age

@@ -164,6 +164,6 @@ edit, which runs while the command's Insert session is open and so joins its und
 ## Task boxes
 
 `markdown/toggle-task` reads every line a selection touches as `md-lists/line-item` does. A
-line's box is its item's `'task`, the box right after its last marker, so `1. - [ ] a`
+line's box is its item's `md-lists/item-task`, the box right after its last marker, so `1. - [ ] a`
 toggles the inner item's box. The edit replaces only the character between the brackets,
 so a cursor or selection end on the box stays put.

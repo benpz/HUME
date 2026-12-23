@@ -196,7 +196,7 @@ hook is raised only by the global write path; see [Known limitations](#known-lim
 
 The scan joins a window's lines with line breaks and hands them to `stdlib/split-words` in
 one call. A tick that calls it once per line instead measured 5% slower on lines of 2,000
-chars and 11% slower on lines of 70. That command reads the buffer's
+chars and 11% slower on lines of 70. That function reads the buffer's
 own `word-chars` and runs the native `split-words` builtin, the same classifier the `w`/`b`
 motions use. A line break is never a word character, so no word spans two lines.
 

@@ -14,7 +14,7 @@ editor's server registry, through `register-lsp-server!`, `unregister-lsp-server
 - **The installer pushes registrations; the client never asks an installer anything.** The
   registry already is the contract, so a replacement installer is a plugin that registers
   servers, with nothing to configure and no provider protocol to version.
-- **`core:plum` is not involved.** It manages plugins and grammars only.
+- **`core:plum` is not involved.** It manages plugins, grammars and themes only.
 - **Commands keep the `lsp-` prefix.** The command namespace is flat, and sitting next to
   `:lsp-status`/`:lsp-stop`/`:lsp-restart` matters more than symmetry with `core:plum`.
 
@@ -102,9 +102,9 @@ A record's `config` is delivered as both `#:init-options` and `#:settings`: push
 `workspace/didChangeConfiguration`, and the source of the answers to `workspace/configuration` pulls
 (`resolve_config_section`, `hume-lsp/src/server_request.rs`).
 
-Of the 17 seeded servers with a `config`, 15 work as delivered. `actions-language-server`
-and `pony-lsp` need a correction, which `scripts/sync-grammars.py`'s `CONFIG_OVERRIDES`
-applies: the first reads `sessionToken` with no wrapper, the second reads its config only
-from a pull for section `"pony-lsp"`. gopls and rust-analyzer pull under their own name
+Two seeded servers need a correction to the `config` Helix's settings give them, which
+`cvlmtg/treesitter.hume`'s `language-servers.toml` carries: `actions-language-server`
+reads `sessionToken` with no wrapper, and `pony-lsp` reads its config only from a pull for
+section `"pony-lsp"`. gopls and rust-analyzer pull under their own name
 and miss the unwrapped blob, which does no harm: both ignore a null answer and take their
 configuration from `initializationOptions`.

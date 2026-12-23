@@ -56,14 +56,14 @@ plugin that calls `register-lsp-server!` works with `core:lsp` the same way.
 | | `:lsp-stop [name]` | Stop a running server (default: every server on the focused buffer); it stays stopped until restarted, its name is registered again or the config reloads |
 | | `:lsp-restart [name]` | Stop and respawn a server, or start a stopped one (default: every server on the focused buffer) |
 
+All keys are Normal-mode bindings;
+[`docs/architecture.md`](docs/architecture.md#default-keys) says why each sits where it does.
+
 ## Script functions
 
 | Call | Effect |
 |---|---|
 | `(call! "lsp/format-document" buffer done [ranges])` | Format the whole buffer, or the ranges it is given, and call `done`; for `on-before-buffer-save` handlers |
-
-All keys are Normal-mode bindings;
-[`docs/architecture.md`](docs/architecture.md#default-keys) says why each sits where it does.
 
 ## Documentation
 

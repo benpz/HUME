@@ -176,13 +176,6 @@ key, so a bad `#:config` value fails at load time with a message that says what 
 All five build on an internal `stdlib/config-value`, which returns `cfg`'s value for `key`,
 or `default` if absent.
 
-## Implementation notes
-
-- **`stdlib/run-stdout` is internal.** It returns `run-capture!`'s stdout, trimmed, when the
-  command exits 0, and `#f` otherwise. Trimming is safe for a single-value probe like the
-  git commands; a `-z`-delimited multi-entry blob such as `git status` can start with
-  significant whitespace in its first entry.
-
 ### LSP request batches
 
 A batch key is a record holding a list of `#:supersede` keys, one per request index,
@@ -200,3 +193,10 @@ supersede keys only cancel the old requests on the wire. A batch's entry leaves 
 calls back, and the entries of closed buffers leave when the next batch under the key
 starts. The answers of a batch live in a box its `done` procedures share, keyed by request
 index; the callback runs when the count reaches the number of requests.
+
+## Implementation notes
+
+- **`stdlib/run-stdout` is internal.** It returns `run-capture!`'s stdout, trimmed, when the
+  command exits 0, and `#f` otherwise. Trimming is safe for a single-value probe like the
+  git commands; a `-z`-delimited multi-entry blob such as `git status` can start with
+  significant whitespace in its first entry.

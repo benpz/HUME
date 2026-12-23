@@ -17,7 +17,7 @@ that element.
 
 - **Depends on:** `core:stdlib`, at load time for config validation.
 - **Activates on:** the first `on-buffer-open`, either typed command, or any `git-diff/*`
-  command below (`manifest.scm`).
+  command or script function below (`manifest.scm`).
 - **User docs:** [core:git-diff](https://cvlmtg.github.io/HUME/core-plugins/git-diff.html).
 
 ## Configuration

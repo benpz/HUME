@@ -1,6 +1,6 @@
 # core:pickers
 
-Fuzzy file, buffer, and git-modified-file pickers, and a command palette, built on HUME's
+Fuzzy file, buffer, and git-modified-file pickers, and a command picker, built on HUME's
 generic picker widget with no native (Rust) picker definitions.
 
 ## Usage
@@ -34,7 +34,7 @@ generic picker widget with no native (Rust) picker definitions.
 
 The finders' keys sit under `z` because a picker opens a panel and waits, the layout
 [`core:lsp`'s default keys](../lsp/docs/architecture.md#default-keys) explain. The command
-palette is the exception: it takes `H`, a key HUME's default keymap leaves free.
+picker is the exception: it takes `H`, a key HUME's default keymap leaves free.
 
 ## How it works
 
@@ -107,19 +107,19 @@ editor's cwd. The handler joins the selected row's path onto the root resolved a
 before `open-buffer!`, so a selection opens the right file when `:pwd` is a subdirectory
 of the repo.
 
-### Command palette
+### Command picker
 
 `pickers/commands` lists what `key-commands` answers for the pane it was called with. An
 item's text, which the query matches, is the command's name, its keys and its doc. Its
 `#:render` lays a row out as a key column, a name column and the doc: each column is as wide
-as its widest entry, measured once when the palette opens, and at most a third of the
+as its widest entry, measured once when the picker opens, and at most a third of the
 panel, and `#:truncate 'tail` cuts the doc. A command's key sequences are joined with ` / `,
 and each sequence is styled `markup.raw.inline` (`ui.text.focus` on the selected row), so a
 `/` key reads apart from the separator. A sequence the key column cuts keeps its style up to
 the `…`.
 
 The keymap is the Picker keymap without `Ctrl-t`, `Ctrl-v` and `Ctrl-s`. The handler runs
-the picked command with `run-command-as-key!` on the pane the palette was opened over,
+the picked command with `run-command-as-key!` on the pane the picker was opened over,
 which refuses a pane that has lost focus, so a placement key would open a pane and then
 fail.
-The command is not `#:repeatable`: `.` repeats the command the palette ran, not the pick.
+The command is not `#:repeatable`: `.` repeats the command the picker ran, not the pick.

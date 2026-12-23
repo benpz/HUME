@@ -8,7 +8,7 @@ source.
 
 | File | Owns |
 |---|---|
-| `plugin.scm` | Entry point of the plugin commands; requires `lib/plugins.scm` |
+| `plugin.scm` | Entry point of the plugin commands; includes `lib/plugins.scm` |
 | `lib/plugins.scm` | Third-party plugin install, update, list and cleanup (see [`repos.md`](repos.md)) |
 | `grammars.scm` | `#:entry` of the grammar commands: the tree-sitter grammar install pipeline, built on `bundled-languages` and the grammar layout functions core provides (see [`grammars.md`](grammars.md)) |
 | `themes.scm` | `#:entry` of the theme commands: third-party theme install, update, list and remove (see [`repos.md`](repos.md#theme-install)) |
@@ -77,7 +77,7 @@ Port text reaches the terminal only in an `#:inline-output` command. `plum-clean
 `#:progress` and report only through their summary `log!` line.
 
 The list commands (`plum-list-plugins`, `plum-list-grammars`, `plum-list-themes`) build
-their report with `core:stdlib`'s [report commands](../../stdlib/README.md#reports), in a
+their report with `core:stdlib`'s [report functions](../../stdlib/README.md#reports), in a
 read-only buffer named after the command (`[plum-plugins]`, `[plum-grammars]`,
 `[plum-themes]`). `:plum-list-grammars` leaves out the languages with no installed
 grammar: that list is nearly the whole bundled catalog, which `:plum-install-grammar`'s
