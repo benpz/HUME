@@ -229,7 +229,7 @@ fn attach_event_does_not_activate_a_plugin_declared_for_a_different_event() {
 /// `G R` and bare `K` are the two keys `core:lsp` shares a namespace with:
 /// `G` is otherwise the case-transform prefix, and `z k` (a plain viewport
 /// command, distinct from `K`) sits right next to `core:lsp`'s own `z r`/
-/// `z a`. `z k` is asserted below to still resolve to `top-view-on-cursor`,
+/// `z a`. `z k` is asserted below to still resolve to `view-cursor-top`,
 /// and `G L` is asserted via `lookup_command` after the loop, as load-order
 /// proofs that `core:lsp` slots in beside these rather than clobbering them.
 ///
@@ -303,7 +303,7 @@ fn every_default_lsp_binding_dispatches_without_error() {
             .config
             .keymap
             .lookup_command(BindMode::Normal, &[key('z'), key('k')]),
-        Some(("top-view-on-cursor".to_string(), false)),
+        Some(("view-cursor-top".to_string(), false)),
         "z k must still be the native viewport command with core:lsp loaded"
     );
     assert_eq!(

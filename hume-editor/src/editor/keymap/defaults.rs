@@ -257,9 +257,9 @@ fn build_pane_trie() -> KeyTrie {
 
 fn build_view_trie() -> KeyTrie {
     let mut t = KeyTrie::default();
-    t.bind_leaf(key!('z'), cmd!("center-view-on-cursor"));
-    t.bind_leaf(key!('k'), cmd!("top-view-on-cursor"));
-    t.bind_leaf(key!('j'), cmd!("bottom-view-on-cursor"));
+    t.bind_leaf(key!('z'), cmd!("view-cursor-center"));
+    t.bind_leaf(key!('k'), cmd!("view-cursor-top"));
+    t.bind_leaf(key!('j'), cmd!("view-cursor-bottom"));
     t.bind_leaf(key!('t'), cmd!("fold-toggle"));
     t.bind_leaf(key!('o'), cmd!("fold-open"));
     t.bind_leaf(key!('c'), cmd!("fold-close"));

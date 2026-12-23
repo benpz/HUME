@@ -262,9 +262,9 @@ fn h_is_unbound_in_the_native_trie() {
 fn view_trie_is_directional_and_frees_vims_initials() {
     let trie = default_normal_keymap();
     let bound = [
-        (key!('z'), "center-view-on-cursor"),
-        (key!('k'), "top-view-on-cursor"),
-        (key!('j'), "bottom-view-on-cursor"),
+        (key!('z'), "view-cursor-center"),
+        (key!('k'), "view-cursor-top"),
+        (key!('j'), "view-cursor-bottom"),
         (key!('t'), "fold-toggle"),
         (key!('o'), "fold-open"),
         (key!('c'), "fold-close"),

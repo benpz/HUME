@@ -22,7 +22,7 @@ fn centring_in_the_script_call_that_opened_a_drawer_counts_the_drawer() {
         r#"(define-typed-command! "go" "" (lambda (pane)
              (begin
                (drawer-show-list! pane (map (lambda (row) (cons row row)) (list "a")) (lambda (row tok) (if #f #f)))
-               (call! "center-view-on-cursor" pane))))"#,
+               (call! "view-cursor-center" pane))))"#,
     );
     ed.execute_typed("goto", Some("150")).unwrap();
     frame(&mut ed, 80, 24);
@@ -240,7 +240,7 @@ fn centring_in_the_script_call_that_grew_a_drawer_counts_the_new_rows() {
            (define-typed-command! "grow" "" (lambda (pane)
              (begin
                (drawer-update-list! *tok* (map (lambda (row) (cons row row)) (list "a" "b" "c")) (lambda (row tok) (if #f #f)) #:selected 0)
-               (call! "center-view-on-cursor" pane))))"#,
+               (call! "view-cursor-center" pane))))"#,
     );
     ed.execute_typed("goto", Some("150")).unwrap();
     type_cmd(&mut ed, ":open");

@@ -250,13 +250,13 @@ Move the viewport without moving the cursor.
 
 | Command | Default key | Effect |
 |---------|-------------|--------|
-| `bottom-view-on-cursor` | `z j` | Scroll so the primary selection head sits at the bottom of the viewport. |
-| `center-view-on-cursor` | `z z` | Scroll so the primary selection head sits at the vertical center of the viewport. |
 | `half-page-down` | `Ctrl-d` | Scroll down by half a viewport height. |
 | `half-page-up` | `Ctrl-u` | Scroll up by half a viewport height. |
 | `page-down` | `PageDown` | Scroll down by one viewport height. |
 | `page-up` | `PageUp` | Scroll up by one viewport height. |
-| `top-view-on-cursor` | `z k` | Scroll so the primary selection head sits at the top of the viewport. |
+| `view-cursor-bottom` | `z j` | Scroll so the primary selection head sits at the bottom of the viewport. |
+| `view-cursor-center` | `z z` | Scroll so the primary selection head sits at the vertical center of the viewport. |
+| `view-cursor-top` | `z k` | Scroll so the primary selection head sits at the top of the viewport. |
 
 ## Folding
 

@@ -442,7 +442,7 @@ fn a_stalled_scroll_survives_repeated_idle_frames() {
     );
 }
 
-/// `z k` (`top-view-on-cursor`) only writes the viewport: the cursor is
+/// `z k` (`view-cursor-top`) only writes the viewport: the cursor is
 /// unmoved, and it writes no selection, so it raises no
 /// `reveal_pending` of its own; `scroll_cursor_to_display_line` must apply
 /// the scroll-margin clamp itself, since no follow-up `Viewport::reveal` will.
@@ -455,13 +455,13 @@ fn view_top_lands_the_cursor_at_scroll_margin_through_the_real_frame() {
 
     ed.render_to_buf(rect); // settle before `z k` writes the viewport
 
-    ed.execute_keymap_command("top-view-on-cursor", Count::UNTYPED, false);
+    ed.execute_keymap_command("view-cursor-top", Count::UNTYPED, false);
     ed.render_to_buf(rect);
 
     assert_eq!(
         ed.viewport().top().line,
         hume_rope::line::ContentLine::new(22),
-        "top-view-on-cursor must settle scroll-margin (3) rows above the cursor, \
+        "view-cursor-top must settle scroll-margin (3) rows above the cursor, \
          not pin it to screen row 0"
     );
 }

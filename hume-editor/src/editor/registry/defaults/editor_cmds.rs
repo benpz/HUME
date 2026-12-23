@@ -373,19 +373,19 @@ impl CommandRegistry {
         // ── Editor commands — view-trie scroll (z z / z k / z j) ──────────────
         // Reposition the viewport without moving the cursor.
         ecmd_pane(
-            "center-view-on-cursor",
+            "view-cursor-center",
             "Scroll the cursor to the center of the view.",
             cmd_view_center,
         )
         .reg(self);
         ecmd_pane(
-            "top-view-on-cursor",
+            "view-cursor-top",
             "Scroll the cursor to the top of the view.",
             cmd_view_top,
         )
         .reg(self);
         ecmd_pane(
-            "bottom-view-on-cursor",
+            "view-cursor-bottom",
             "Scroll the cursor to the bottom of the view.",
             cmd_view_bottom,
         )

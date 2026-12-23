@@ -415,7 +415,7 @@ fn kitty_ctrl_g_then_click_drops_one_shot_extend() {
     assert_eq!(state(&ed), "he-[l]>lo\n");
 }
 
-/// Ctrl-z z must NOT extend: center-view-on-cursor is not extendable.
+/// Ctrl-z z must NOT extend: view-cursor-center is not extendable.
 /// The flag is persisted at the Interior node but rejected at Leaf resolution.
 #[test]
 fn kitty_ctrl_z_z_does_not_extend() {

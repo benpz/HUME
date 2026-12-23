@@ -211,9 +211,9 @@ Press `z` then a second key:
 
 | Key | Command | Kitty | Action |
 |-----|---------|:-----:|--------|
-| `z k` | `top-view-on-cursor` |  | Scroll cursor to top of screen |
-| `z z` | `center-view-on-cursor` |  | Center view on cursor |
-| `z j` | `bottom-view-on-cursor` |  | Scroll cursor to bottom of screen |
+| `z k` | `view-cursor-top` |  | Scroll cursor to top of screen |
+| `z z` | `view-cursor-center` |  | Center view on cursor |
+| `z j` | `view-cursor-bottom` |  | Scroll cursor to bottom of screen |
 | `z t` | `fold-toggle` |  | Open or close the fold at the cursor |
 | `z o` | `fold-open` |  | Open the fold at the cursor |
 | `z c` | `fold-close` |  | Close the fold around the cursor |

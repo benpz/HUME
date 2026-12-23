@@ -128,7 +128,7 @@ fn goto_next_paragraph_at_end_of_buffer_does_not_move_the_viewport() {
     key_count(&mut ed, 19, '}');
     // Push the viewport somewhere centering would visibly undo, so a missing
     // `moved` guard has something to disagree with.
-    ed.execute_keymap_command("top-view-on-cursor", Count::UNTYPED, false);
+    ed.execute_keymap_command("view-cursor-top", Count::UNTYPED, false);
     let top_before = ed.viewport().top().line;
 
     ed.handle_key(key('}')); // no paragraph below: a true no-op
