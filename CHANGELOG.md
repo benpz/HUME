@@ -18,7 +18,7 @@ This is the last beta planned to have breaking changes. After some testing and p
 - A control character other than a line break or a tab is an error in `--keys`: write that key's name in angle brackets instead.
 
 **Plugins & scripting**
-- Renamed functions: `buffer-selections` → `pane-selections`, `buffer-cursor-line` → `pane-cursor-line`, `command-exists?` → `name-exists?`, `diagnostics-for-buffer` → `buffer-diagnostics`, `diagnostic-counts` → `buffer-diagnostic-counts`, `viewport-range` → `pane-viewport-range`, `selections-linewise?` → `pane-selections-linewise?`, `selections-charwise?` → `pane-selections-charwise?`, `show-popup!` → `popup-show!`, `close-popup!` → `popup-close!`, `show-menu!` → `menu-show!`, `close-menu!` → `menu-close!`, `show-drawer-list!` → `drawer-show-list!`, `update-drawer-list!` → `drawer-update-list!`, `close-drawer!` → `drawer-close!`, `picker!` → `picker-show!`, `live-picker!` → `picker-show-live!`, `prompt!` → `prompt-show!`.
+- Renamed functions: `buffer-selections` → `pane-selections`, `buffer-cursor-line` → `pane-cursor-line`, `command-exists?` → `name-exists?`, `diagnostics-for-buffer` → `buffer-diagnostics`, `diagnostic-counts` → `buffer-diagnostic-counts`, `viewport-range` → `pane-viewport-range`, `selections-linewise?` → `pane-selections-linewise?`, `selections-charwise?` → `pane-selections-charwise?`, `show-popup!` → `popup-show!`, `close-popup!` → `popup-close!`, `show-menu!` → `menu-show!`, `close-menu!` → `menu-close!`, `show-drawer-list!` → `drawer-show-list!`, `update-drawer-list!` → `drawer-update-list!`, `close-drawer!` → `drawer-close!`, `picker!` → `picker-show!`, `live-picker!` → `picker-show-live!`, `prompt!` → `prompt-show!`. Rename them in your scripts.
 - Renamed hooks: `on-mode-change` → `on-mode-changed`, `on-viewport-change` → `on-viewport-changed`, `on-option-change` → `on-option-changed`. Rename them in your `register-hook!` calls and in `#:events`.
 - A buffer and a pane are now two kinds of value, and a call that acts through a pane refuses a buffer: pick a pane with `(buffer-panes buffer)`. `buffer-key` is replaced by `pane-buffer`. See [Buffer and pane values](user-manual/docs/reference/plugin-api.md#buffer-and-pane-values).
 - `call!` takes the count and the extend flag of an editor command as keywords, after the other arguments: write `(call! "find-forward" pane #\x #:count 2)` and `(call! "goto-line-end" pane #:extend #t)`. With no `#:count` the command runs as when no count is typed: write `#:count 1` for a count of one.
@@ -27,20 +27,20 @@ This is the last beta planned to have breaking changes. After some testing and p
 - `define-command!` and `define-typed-command!` raise for a procedure that needs more than three arguments: make it a script function with `define-function!`.
 - `define-typed-command!` refuses `#:complete` on a procedure that takes no argument: give the procedure an `arg` parameter, or drop `#:complete`.
 - `show-read-only-buffer!` is replaced by `read-only-buffer!` and the new `split-pane!`. Write `(switch-to-buffer! pane (read-only-buffer! name text))` instead.
-- A `stdlib/picker-keymap` handler takes a second argument: call it in place of `switch-to-buffer!`. `stdlib/with-tab`, `stdlib/with-vsplit` and `stdlib/with-split` take a buffer instead of a handler.
-- A `menu-show!` callback takes `(payload token)`: add the second parameter. `menu-close!` and `drawer-close!` call the callback with `#f`. `drawer-update-list!` takes the row to select as `#:selected`, and keeps the selected row without it.
+- A `stdlib/picker-keymap` handler takes a second argument: call it in place of `switch-to-buffer!`. `stdlib/with-tab`, `stdlib/with-vsplit` and `stdlib/with-split` take a buffer instead of a handler: pass them the buffer to show.
+- A `menu-show!` callback takes `(payload token)`: add the second parameter. `menu-close!` and `drawer-close!` call the callback with `#f`: handle that payload. `drawer-update-list!` takes the row to select as `#:selected`: pass it as a keyword.
 - A popup's text formatter is registered with the new `register-text-formatter!`, and a lazy plugin lists its languages under `#:text-formatters`. A script function named `format-text/<language>` does nothing for popups: register its procedure instead.
-- `diff-lines`, `diff-buffer-lines`, `buffer-revision-diff` and `diff-words` return the list of hunks itself: drop the `(hashmap-ref … 'hunks)` around them. A diagnostic's missing `'code` or `'source` and `symbol-under-cursor` off a word are `#f`, and `completion-top` items have symbol keys.
+- `diff-lines`, `diff-buffer-lines`, `buffer-revision-diff` and `diff-words` return the list of hunks itself: drop the `(hashmap-ref … 'hunks)` around them. A diagnostic's missing `'code` or `'source` is `#f` instead of `null`, `symbol-under-cursor` off a word is `#f` instead of `""`, and `completion-top` items have symbol keys: read `'source` instead of `"source"`.
 - An `on-paste` handler that returns `""` leaves that selection as it is, rather than deleting it.
 - `command-plugin` answers `#f`, not `"hume"`, for a name that is neither a command nor a script function.
 - `completion-emit!` raises for a hashmap item with a key that is not a `CompletionItem` field or a value of the wrong type. Carry a value of your own to `on-completion-accept` under `"data"`.
 
 ### Editing
 - New `:ro` command and `read-only` buffer option make a buffer read-only, and writable again.
-- New `:reflow` command rewraps the selected paragraphs, keeping comment markers, quotes and list items intact.
+- New `:reflow` command and `reflow-width` option rewrap the selected paragraphs, keeping comment markers, quotes and list items intact.
 - Enter, `o`, `O`, `J` and `:reflow` treat the ` * ` that starts a line inside a `/* … */` or `(* … *)` comment like a comment marker.
 - Insert mode highlights the bracket matching the one beside the cursor.
-- A `"` register applies only to the command right after it, as a count does.
+- A `"` register applies only to the command right after it.
 - `"q` names the macro register like any other: `"qy` yanks into it and `"qp` pastes it. `read-register` and `write-register!` take it too.
 - `p` and `P` take a count.
 - A recorded macro is stored in its register as text, so it can be pasted, edited and yanked back. See [Macros](user-manual/docs/copy-and-paste.md#macros).
@@ -54,12 +54,12 @@ This is the last beta planned to have breaking changes. After some testing and p
 - New `:tabmove` command moves the current tab to a position, or some places left or right.
 - New `Ctrl-p z` zooms the focused pane to fill its tab, and back. The default statusline shows when a tab is zoomed.
 - After a key such as `g` or `m`, a box lists the keys that can follow. The new `key-hints` option turns it off.
-- The `:` prompt lists the matching commands as you type, then shows the help of the command you named.
+- The `:` prompt lists the matching commands as you type, then shows the help of the command you named. The first `Tab` on a command name fills in the first match, whatever `command-completion` is set to.
 - `core:pickers` adds `H`, a picker that lists the editor commands with their keys and runs the selected one.
 - `:q` closes a split or tab a picker opened on a read-only buffer, rather than showing the file the picker was opened over.
 - A saved session leaves out a pane showing a scratch buffer or a read-only view, such as `:help`'s, instead of reopening that pane on another file.
 - New `core:help` plugin: `:help` shows the user manual's entry for a command, function, setting or key inside HUME. See [core:help](user-manual/docs/core-plugins/help.md).
-- Completion menus and popups no longer cover the line being typed, and one that cannot be drawn beside its text closes.
+- Completion menus and popups no longer cover the line being typed.
 - A hover popup arriving while the `:` prompt is open no longer hides the prompt or closes its completion menu.
 
 ### Plugins & scripting
@@ -67,7 +67,9 @@ This is the last beta planned to have breaking changes. After some testing and p
 - `define-typed-command!` takes `#:usage`, shown in the command's help at the `:` prompt.
 - `define-typed-command!` takes `#:aliases`, other names for the command. See [Aliases](user-manual/docs/writing-plugins/commands.md#aliases).
 - New `open-tab!` opens a tab on a buffer.
-- New `focus-pane!` focuses a pane, and `buffer-panes` takes `#:active-tab` to list only the current tab's panes. `core:stdlib`'s new `stdlib/open-externally!` opens a URL or a file in the system's app for it.
+- New `focus-pane!` focuses a pane, and `buffer-panes` takes `#:active-tab` to list only the current tab's panes.
+- New `buffer?` tells a buffer value from a pane value.
+- `core:stdlib`'s new `stdlib/open-externally!` opens a URL or a file in the system's app for it.
 - New `key-commands` lists the editor commands a key can run, and `run-command-as-key!` runs one as its key would.
 - New `define-function!` defines a script function, a procedure reached by name with `call!` that no key runs.
 - An editor command whose arguments after `(pane count extend)` are optional now runs from a key.
@@ -83,6 +85,7 @@ This is the last beta planned to have breaking changes. After some testing and p
 - Files with very long lines, such as minified JSON, draw and scroll much faster when `wrap-mode` is `none`.
 
 ### Fixes
+- Yanking reaches the system clipboard on Wayland.
 - `core:markdown` numbers an item from 1 when indenting it starts a nested list.
 - `core:markdown` follows a link to an absolute path, and turns a pasted absolute path into a link, in a buffer that has no file yet.
 - The structural keys such as `g f` and `m i f` say when the buffer has no syntax tree, or its grammar doesn't describe that kind, rather than "no match".
