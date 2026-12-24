@@ -18,13 +18,20 @@ fn a_local_key_applies_only_in_the_attached_buffer() {
     assert_eq!(state(&ed), "x-[y]>z\n");
 }
 
+/// A key bound in Extend mode names another command for that key and still
+/// extends: `l` bound to `move-left` there does what `h` does.
 #[test]
-fn a_local_extend_override_runs_without_extending() {
+fn a_local_extend_binding_runs_extending() {
     let mut ed = editor_from("a-[b]>c\n");
     bind_here(&mut ed, BindMode::Extend, &[key('l')], "move-left");
     ed.feed_key(key('e'));
     ed.feed_key(key('l'));
-    assert_eq!(state(&ed), "-[a]>bc\n");
+
+    let mut pressed = editor_from("a-[b]>c\n");
+    pressed.feed_key(key('e'));
+    pressed.feed_key(key('h'));
+    assert_eq!(state(&ed), state(&pressed));
+    assert_ne!(state(&ed), "-[a]>bc\n");
 }
 
 #[test]

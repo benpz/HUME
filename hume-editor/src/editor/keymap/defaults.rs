@@ -469,10 +469,10 @@ pub(super) fn default_normal_keymap() -> KeyTrie {
 
 /// Sparse overrides active when the editor is in Extend mode.
 ///
-/// Keys bound here dispatch their command directly (with `extend = false`),
-/// bypassing the normal trie entirely. Keys *not* bound here fall through to
-/// the normal trie with `extend = true`; the extend-variant resolution in
-/// `run_keymap_command` then applies as usual.
+/// A key bound here runs this command in place of its normal one, and a key
+/// not bound here falls through to the normal trie. Either way the command
+/// runs with `extend = true`, and the extend-variant resolution in
+/// `run_keymap_command` applies.
 ///
 /// Empty by default: `Ctrl-e` already flips selections in both Normal and
 /// Extend mode (see `default_normal_keymap`), so no Extend-only override is

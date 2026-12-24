@@ -133,7 +133,6 @@ fn bind_in_normal_mode() {
         BindMode::Normal,
         &[key!('z')],
         "my-cmd".into(),
-        false,
         ConfigOrigin::User,
     );
     assert!(matches!(
@@ -151,7 +150,6 @@ fn bind_in_command_mode() {
         BindMode::Command,
         &[key!('z')],
         "my-cmd".into(),
-        false,
         ConfigOrigin::User,
     );
     assert!(matches!(
@@ -171,7 +169,6 @@ fn unbind_in_normal_mode() {
         BindMode::Normal,
         &[key!('z')],
         "my-cmd".into(),
-        false,
         ConfigOrigin::User,
     );
     km.unbind(BindMode::Normal, &[key!('z')], ConfigOrigin::User);
@@ -186,7 +183,7 @@ fn unbind_in_normal_mode() {
 /// Bind `keys` to `name` in Normal mode from `by`, returning whether a
 /// higher origin's binding hides it.
 fn bind_from(km: &mut Keymap, keys: &[KeyEvent], name: &'static str, by: ConfigOrigin) -> bool {
-    km.bind(BindMode::Normal, keys, name.into(), false, by)
+    km.bind(BindMode::Normal, keys, name.into(), by)
 }
 
 /// The command `keys` resolve to in Normal mode.
@@ -411,21 +408,18 @@ fn all_command_names_covers_every_mode() {
         BindMode::Normal,
         &[key!('Q')],
         "normal-sentinel".into(),
-        false,
         ConfigOrigin::User,
     );
     km.bind(
         BindMode::Insert,
         &[key!('Q')],
         "insert-sentinel".into(),
-        false,
         ConfigOrigin::User,
     );
     km.bind(
         BindMode::Command,
         &[key!('Q')],
         "command-sentinel".into(),
-        false,
         ConfigOrigin::User,
     );
     let names = km.all_command_names();
@@ -502,7 +496,6 @@ fn bind_shift_lowercase_and_uppercase_are_the_same_binding() {
         BindMode::Normal,
         &[KeyEvent::new(KeyCode::Char('a'), Modifiers::SHIFT)],
         "my-cmd".into(),
-        false,
         ConfigOrigin::User,
     );
     assert!(matches!(

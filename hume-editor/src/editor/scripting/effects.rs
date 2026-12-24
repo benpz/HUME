@@ -75,17 +75,13 @@ impl Editor {
                     mode,
                     keys,
                     cmd,
-                    force_extend,
                     keymap,
                     origin,
                 } => {
                     let cmd: std::rc::Rc<str> = cmd.into();
                     let hidden = match keymap {
                         KeymapTarget::Global => {
-                            self.state
-                                .config
-                                .keymap
-                                .bind(mode, &keys, cmd, force_extend, origin)
+                            self.state.config.keymap.bind(mode, &keys, cmd, origin)
                         }
                         // Bound after init too, so checked here rather than by
                         // the post-init lint, which covers the global keymap.
@@ -93,14 +89,10 @@ impl Editor {
                             if self.state.config.registry.get_mappable(&cmd).is_none() {
                                 self.report_unbound_key_command(&cmd);
                             }
-                            self.state.config.local_keymaps.bind(
-                                name,
-                                mode,
-                                &keys,
-                                cmd,
-                                force_extend,
-                                origin,
-                            )
+                            self.state
+                                .config
+                                .local_keymaps
+                                .bind(name, mode, &keys, cmd, origin)
                         }
                     };
                     if hidden {

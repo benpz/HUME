@@ -4,7 +4,7 @@ use termina::event::{KeyCode, KeyEvent, Modifiers};
 
 fn global_with(mode: BindMode, keys: &[KeyEvent], command: &'static str) -> Keymap {
     let mut global = Keymap::empty();
-    global.bind(mode, keys, command.into(), false, ConfigOrigin::User);
+    global.bind(mode, keys, command.into(), ConfigOrigin::User);
     global
 }
 
@@ -15,14 +15,7 @@ fn bind(
     keys: &[KeyEvent],
     command: &'static str,
 ) {
-    local.bind(
-        name.into(),
-        mode,
-        keys,
-        command.into(),
-        false,
-        ConfigOrigin::User,
-    );
+    local.bind(name.into(), mode, keys, command.into(), ConfigOrigin::User);
 }
 
 fn unbind(local: &mut LocalKeymaps, name: &str, mode: BindMode, keys: &[KeyEvent]) {
@@ -52,7 +45,7 @@ fn resolved(
     keys: &[KeyEvent],
 ) -> String {
     match local.resolve(global, buffer, mode, keys) {
-        WalkResult::Leaf(binding) => binding.command.name.to_string(),
+        WalkResult::Leaf(binding) => binding.name.to_string(),
         WalkResult::Interior => "<prefix>".to_owned(),
         WalkResult::NoMatch => "<none>".to_owned(),
     }
@@ -231,7 +224,6 @@ fn a_plugins_bind_into_a_named_keymap_stays_below_the_users() {
         BindMode::Normal,
         &[key!('z')],
         "plugin-z".into(),
-        false,
         ConfigOrigin::Plugin,
     );
     assert_eq!(
@@ -367,7 +359,6 @@ fn global_with_extend_override() -> Keymap {
         BindMode::Extend,
         &[key!('o')],
         "global-extend-o".into(),
-        false,
         ConfigOrigin::User,
     );
     global
@@ -381,9 +372,7 @@ fn unbinding_an_extend_override_leaves_the_global_normal_binding() {
     unbind(&mut local, "k", BindMode::Extend, &[key!('o')]);
     local.attach(buf, "k").expect("k exists");
     let found = local.resolve(&global, buf, BindMode::Extend, &[key!('o')]);
-    assert!(
-        matches!(found, WalkResult::Leaf(ref b) if &*b.command.name == "global-o" && !b.extend_override)
-    );
+    assert!(matches!(found, WalkResult::Leaf(ref b) if &*b.name == "global-o"));
 }
 
 #[test]
@@ -479,9 +468,7 @@ fn extend_mode_tries_each_keymap_whole_before_the_next() {
     let global = global_with(BindMode::Extend, &[key!('o')], "global-extend-o");
     let local = attached_with(buf, BindMode::Normal, &[key!('o')], "local-o");
     let found = local.resolve(&global, buf, BindMode::Extend, &[key!('o')]);
-    assert!(
-        matches!(found, WalkResult::Leaf(ref b) if &*b.command.name == "local-o" && !b.extend_override)
-    );
+    assert!(matches!(found, WalkResult::Leaf(ref b) if &*b.name == "local-o"));
 }
 
 #[test]
@@ -499,9 +486,7 @@ fn an_extend_override_wins_over_normal_in_its_own_keymap() {
     );
     local.attach(buf, "k").expect("k exists");
     let found = local.resolve(&global, buf, BindMode::Extend, &[key!('o')]);
-    assert!(
-        matches!(found, WalkResult::Leaf(ref b) if &*b.command.name == "local-extend-o" && b.extend_override)
-    );
+    assert!(matches!(found, WalkResult::Leaf(ref b) if &*b.name == "local-extend-o"));
 }
 
 #[test]
@@ -540,7 +525,7 @@ fn child_keys_list_every_origin_layer() {
         (key!('b'), ConfigOrigin::Plugin),
         (key!('c'), ConfigOrigin::User),
     ] {
-        global.bind(BindMode::Normal, &[g, key], "cmd".into(), false, origin);
+        global.bind(BindMode::Normal, &[g, key], "cmd".into(), origin);
     }
     let local = LocalKeymaps::default();
     assert_eq!(
@@ -557,7 +542,6 @@ fn child_keys_in_extend_mode_list_overrides_and_normal_keys() {
         BindMode::Extend,
         &[key!('g'), key!('x')],
         "extend-x".into(),
-        false,
         ConfigOrigin::User,
     );
     let local = LocalKeymaps::default();

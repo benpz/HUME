@@ -23,7 +23,6 @@ const EDITOR_GROUPS: &[(&str, &[&str])] = &[
         "Keys",
         &[
             "bind-key!",
-            "bind-key-extend!",
             "unbind-key!",
             "attach-keymap!",
             "detach-keymap!",

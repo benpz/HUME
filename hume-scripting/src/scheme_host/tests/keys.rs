@@ -30,14 +30,12 @@ fn assert_bind(
     expected_mode: BindMode,
     expected_keys: &[KeyEvent],
     expected_cmd: &str,
-    expected_extend: bool,
     expected_keymap: &KeymapTarget,
 ) {
     let Effect::BindKey {
         mode,
         keys,
         cmd,
-        force_extend,
         keymap,
         origin,
     } = effect
@@ -45,19 +43,11 @@ fn assert_bind(
         panic!("a bind effect: {effect:?}");
     };
     assert_eq!(
-        (
-            mode,
-            keys.as_slice(),
-            cmd.as_str(),
-            force_extend,
-            keymap,
-            origin
-        ),
+        (mode, keys.as_slice(), cmd.as_str(), keymap, origin),
         (
             &expected_mode,
             expected_keys,
             expected_cmd,
-            &expected_extend,
             expected_keymap,
             &ConfigOrigin::User
         )
@@ -78,7 +68,6 @@ fn bind_key_without_a_keymap_binds_the_global_keymap_and_with_one_the_named_keym
         BindMode::Normal,
         &[key('x')],
         "delete",
-        false,
         &KeymapTarget::Global,
     );
     assert_bind(
@@ -86,45 +75,7 @@ fn bind_key_without_a_keymap_binds_the_global_keymap_and_with_one_the_named_keym
         BindMode::Insert,
         &[key('y')],
         "move-left",
-        false,
         &KeymapTarget::Named("md".to_owned()),
-    );
-}
-
-#[test]
-fn bind_key_extend_marks_the_binding_as_extending_and_only_in_normal_mode() {
-    let effects = init_effects(
-        r#"(bind-key-extend! 'normal "x" "move-right")
-           (bind-key-extend! 'normal "ctrl-x" "move-right" #:keymap "md")"#,
-    );
-    let [global, named] = effects.as_slice() else {
-        panic!("two effects: {effects:?}");
-    };
-    assert_bind(
-        global,
-        BindMode::Normal,
-        &[key('x')],
-        "move-right",
-        true,
-        &KeymapTarget::Global,
-    );
-    assert_bind(
-        named,
-        BindMode::Normal,
-        &[KeyEvent::new(KeyCode::Char('x'), Modifiers::CONTROL)],
-        "move-right",
-        true,
-        &KeymapTarget::Named("md".to_owned()),
-    );
-    let mut host = editor_host();
-    let mut editor = RecordingHost::new();
-    assert_eq!(
-        refusal_on(
-            &mut host,
-            &mut editor,
-            r#"(bind-key-extend! 'insert "x" "move-right" #:keymap "md")"#
-        ),
-        "only a 'normal binding can extend, got 'insert"
     );
 }
 
@@ -181,7 +132,6 @@ fn a_global_bind_is_refused_in_a_command_session_and_a_named_one_runs_there() {
     let mut editor = RecordingHost::new();
     for call in [
         r#"(bind-key! 'normal "x" "delete")"#,
-        r#"(bind-key-extend! 'normal "x" "delete")"#,
         r#"(unbind-key! 'normal "x")"#,
     ] {
         assert_eq!(
@@ -194,18 +144,17 @@ fn a_global_bind_is_refused_in_a_command_session_and_a_named_one_runs_there() {
         &mut host,
         &mut editor,
         r#"(bind-key! 'normal "x" "delete" #:keymap "md")
-           (bind-key-extend! 'normal "y" "delete" #:keymap "md")
            (unbind-key! 'normal "z" #:keymap "md")"#,
     );
     ran.outcome.expect("named binds run in a command session");
-    assert_eq!(ran.effects.len(), 3);
+    assert_eq!(ran.effects.len(), 2);
 }
 
 #[test]
 fn a_keyword_the_call_does_not_declare_is_refused_before_any_effect() {
     let mut host = editor_host();
     let mut editor = RecordingHost::new();
-    for name in ["bind-key!", "bind-key-extend!", "unbind-key!"] {
+    for name in ["bind-key!", "unbind-key!"] {
         let call = format!(
             r#"({name} 'normal "x" {} #:map "md")"#,
             if name == "unbind-key!" {

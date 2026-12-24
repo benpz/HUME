@@ -47,7 +47,7 @@ impl Editor {
             .into_iter()
             .filter_map(|(key, resolved)| {
                 let target = match resolved {
-                    WalkResult::Leaf(binding) => HintTarget::Command(binding.command.name),
+                    WalkResult::Leaf(binding) => HintTarget::Command(binding.name),
                     WalkResult::Interior => HintTarget::Group,
                     WalkResult::NoMatch => return None,
                 };

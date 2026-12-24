@@ -89,7 +89,7 @@ The lambda takes `()`, `(pane)`, `(pane count)` or `(pane count extend)`:
 
 - `pane` is the pane the command was invoked through, as a [pane value](../writing-plugins.md#buffer-and-pane-values).
 - `count` is the key press's count prefix. `0` means no count was typed.
-- `extend` is whether Extend mode is active.
+- `extend` is whether the command is asked to extend the selection: Extend mode is active, or the key was pressed with `Ctrl` for a one-shot extend.
 
 Declare only as many as the command uses: one that only touches selections takes `(pane)`, not `(pane count extend)`. `define-command!` raises for a lambda that needs more than three arguments. It can take more as optional ones: see [Arguments only a script passes](#arguments-only-a-script-passes).
 

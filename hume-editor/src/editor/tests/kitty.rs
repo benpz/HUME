@@ -306,7 +306,6 @@ fn kitty_ctrl_dollar_extends_line_end() {
         BindMode::Normal,
         &[key('$')],
         "goto-line-end".into(),
-        false,
         hume_core::ConfigOrigin::User,
     );
     ed.handle_key(key_ctrl('$'));
@@ -327,47 +326,11 @@ fn kitty_ctrl_0_extends_line_start() {
         BindMode::Normal,
         &[key('0')],
         "goto-line-start".into(),
-        false,
         hume_core::ConfigOrigin::User,
     );
     ed.handle_key(key_ctrl('0'));
     // goto-line-start extend variant: head moves to col 0.
     assert_eq!(state(&ed), "<[hello w]-orld\n");
-}
-
-// ── Always-extending bindings without Ctrl ─────────────────────────────────
-
-/// The state after pressing `keys`, bound in Normal mode to `goto-line-end`
-/// with `force_extend`.
-fn force_extend_after(keys: &[KeyEvent]) -> String {
-    use hume_core::BindMode;
-    let mut ed = editor_from("-[h]>ello world\n");
-    ed.state.config.keymap.bind(
-        BindMode::Normal,
-        keys,
-        "goto-line-end".into(),
-        true,
-        hume_core::ConfigOrigin::User,
-    );
-    for &k in keys {
-        ed.handle_key(k);
-    }
-    state(&ed)
-}
-
-/// A plain key bound with `force_extend` extends in Normal mode.
-#[test]
-fn force_extend_binding_on_plain_key_extends() {
-    assert_eq!(force_extend_after(&[key('z')]), "-[hello world]>\n");
-}
-
-/// A key sequence bound with `force_extend` extends in Normal mode.
-#[test]
-fn force_extend_binding_on_key_sequence_extends() {
-    assert_eq!(
-        force_extend_after(&[key('g'), key('z')]),
-        "-[hello world]>\n"
-    );
 }
 
 // ── Ctrl-prefix sequences — one-shot extend via Interior nodes ─────────────

@@ -166,7 +166,6 @@ fn bind_effect(by: ConfigOrigin, command: &str) -> Effect {
         mode: BindMode::Normal,
         keys: vec![bound_key()],
         cmd: command.to_string(),
-        force_extend: false,
         keymap: KeymapTarget::Global,
         origin: by,
     }

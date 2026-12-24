@@ -196,8 +196,17 @@ Yours runs after HUME's, so what you set there wins. A global `set-option!` does
 `bind-key!` takes an editor command's name (as listed in [Editor Commands](reference/editor-commands.md)), never a typed command. There's no way to bind a typed command to a key.
 
 - `bind-key!` binds a key in the given mode (`'normal`, `'insert`, `'extend`, `'command`). An `'insert` or `'command` binding is a single key.
+- A `'normal` binding also runs in Extend mode, extending. An `'extend` binding takes the key's place there, and its command extends too.
 - `unbind-key!` unbinds a key.
-- `bind-key-extend!` binds a `'normal` key so it always extends the selection, as the one-shot `Ctrl-` motions do.
+
+To make a key extend the selection in Normal mode too, as the one-shot `Ctrl-` motions do, bind it to a command of your own that asks for it:
+
+```scheme
+(define-command! "my/grow-line" "Grow the selection by a line."
+  (lambda (pane count)
+    (call! "select-line" pane #:count count #:extend #t)))
+(bind-key! 'normal "x" "my/grow-line")
+```
 
 When bindings come from several places:
 
@@ -212,10 +221,6 @@ To set several bindings at once, use the plural forms:
 (bind-keys! 'normal
   ("ctrl-h" "select-prev-word")
   ("ctrl-l" "select-next-word"))
-
-(bind-keys-extend! 'normal
-  ("ctrl-n" "select-line")
-  ("ctrl-y" "select-line-backward"))
 
 (unbind-keys! 'normal "ctrl-j" "ctrl-k")
 ```
@@ -242,7 +247,7 @@ A keymap does nothing until you attach it to a buffer with `attach-keymap!`. `de
 
 The hook detaches the keymap when a buffer's language changes away from Markdown. Detaching removes only that keymap, so other keymaps attached to the buffer, a plugin's for instance, keep working.
 
-`bind-key!`, `bind-key-extend!` and `unbind-key!` take `#:keymap` after their other arguments, as in `(unbind-key! 'normal "ctrl-k" #:keymap "markdown-keys")`. The plural forms take it right after the mode.
+`bind-key!` and `unbind-key!` take `#:keymap` after their other arguments, as in `(unbind-key! 'normal "ctrl-k" #:keymap "markdown-keys")`. The plural forms take it right after the mode.
 
 Unbinding a key in a keymap turns the key off in the buffers the keymap is attached to, its global binding included. With this and the hook above, `Ctrl-e` does nothing in Markdown buffers and works as usual everywhere else:
 

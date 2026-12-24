@@ -159,7 +159,6 @@ fn the_prompt_does_not_open_over_another_minibuffer() {
         BindMode::Command,
         &[f2],
         "pipe".into(),
-        false,
         hume_core::ConfigOrigin::User,
     );
     ed.handle_key(key(':'));
@@ -180,7 +179,6 @@ fn call_refuses_pipe() {
         BindMode::Normal,
         &[f2],
         "f2-body".into(),
-        false,
         hume_core::ConfigOrigin::User,
     );
     ed.handle_key(f2);

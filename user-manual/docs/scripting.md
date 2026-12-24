@@ -156,7 +156,7 @@ HUME's libraries:
 | `(hume process)` | Running programs: `run-capture!`, `spawn-async!`, `cancel-async!`, `run-inline-output!`, `find-program`, `path-programs` |
 | `(hume platform)` | `platform-os`, `platform-arch`, `hume-version`, `hume-version>=?` |
 | `(hume text)` | Regular expressions, word splitting, text fitted to terminal cells, diffs and JSON |
-| `(hume prelude)` | `bind-keys!`, `bind-keys-extend!`, `unbind-keys!` and `configure-statusline!` |
+| `(hume prelude)` | `bind-keys!`, `unbind-keys!` and `configure-statusline!` |
 | `(hume shells)` | Imported by name. The [shell dialects](writing-plugins/completion.md#shell-dialects) of the `\|` prompt: `register-shell-dialect!`, the `shell-word` record and the shipped dialects' procedures |
 | `(hume grammars)` | Imported by name. Where installed grammars live, and the steps that install one: see [Importable Libraries](reference/libraries.md#hume-grammars) |
 

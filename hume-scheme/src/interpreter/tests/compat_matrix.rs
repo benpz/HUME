@@ -209,11 +209,6 @@ const DEFINITIONS: &[Definition] = &[
         &["mode", "key", "cmd"],
         &[named("keymap", FALSE)],
     ),
-    definition(
-        "bind-key-extend!",
-        &["mode", "key", "cmd"],
-        &[named("keymap", FALSE)],
-    ),
     definition("unbind-key!", &["mode", "key"], &[named("keymap", FALSE)]),
     definition(
         "buffer-display-path",
@@ -582,14 +577,14 @@ fn interpreter_with_the_definitions() -> Interpreter {
 
 #[test]
 fn the_matrix_names_each_definition_once() {
-    assert_eq!(DEFINITIONS.len(), 52);
+    assert_eq!(DEFINITIONS.len(), 51);
     let mut names: Vec<_> = DEFINITIONS
         .iter()
         .map(|definition| definition.name)
         .collect();
     names.sort_unstable();
     names.dedup();
-    assert_eq!(names.len(), 52);
+    assert_eq!(names.len(), 51);
 }
 
 #[test]

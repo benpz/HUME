@@ -1,6 +1,5 @@
-//! The keys group of `(hume editor)`: `bind-key!`, `bind-key-extend!`,
-//! `unbind-key!`, `attach-keymap!`, `detach-keymap!` and
-//! `set-register-prefix!`.
+//! The keys group of `(hume editor)`: `bind-key!`, `unbind-key!`,
+//! `attach-keymap!`, `detach-keymap!` and `set-register-prefix!`.
 
 use hume_core::BindMode;
 use hume_scheme::{Arity, Error, Heap, NamedParameter, Value};
@@ -17,11 +16,6 @@ const BIND_KEY: Keyed<3, 1> = Keyed {
     function: bind_key,
 };
 
-const BIND_KEY_EXTEND: Keyed<3, 1> = Keyed {
-    named: &[KEYMAP],
-    function: bind_key_extend,
-};
-
 const UNBIND_KEY: Keyed<2, 1> = Keyed {
     named: &[KEYMAP],
     function: unbind_key,
@@ -29,7 +23,6 @@ const UNBIND_KEY: Keyed<2, 1> = Keyed {
 
 pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[
     HostNative::with_parameters("bind-key!", &BIND_KEY),
-    HostNative::with_parameters("bind-key-extend!", &BIND_KEY_EXTEND),
     HostNative::with_parameters("unbind-key!", &UNBIND_KEY),
     HostNative::new("attach-keymap!", Arity::Exactly(2), attach_keymap),
     HostNative::new("detach-keymap!", Arity::Exactly(2), detach_keymap),
@@ -44,36 +37,17 @@ pub(in crate::scheme_host) const NATIVES: &[HostNative] = &[
 fn bind_key(
     ctx: &mut ScriptCtx<'_>,
     heap: &mut Heap,
-    arguments: Arguments<3, 0, 1>,
-) -> Result<Value, Error> {
-    bind(ctx, heap, arguments, false)
-}
-
-/// `(bind-key-extend! mode key command #:keymap name)`: `bind-key!` where
-/// the binding extends the selection.
-fn bind_key_extend(
-    ctx: &mut ScriptCtx<'_>,
-    heap: &mut Heap,
-    arguments: Arguments<3, 0, 1>,
-) -> Result<Value, Error> {
-    bind(ctx, heap, arguments, true)
-}
-
-fn bind(
-    ctx: &mut ScriptCtx<'_>,
-    heap: &Heap,
     Arguments {
         required: [mode, key, command],
         named: [keymap],
         ..
     }: Arguments<3, 0, 1>,
-    force_extend: bool,
 ) -> Result<Value, Error> {
     let mode = decode::symbol_of(heap, mode, "mode", &BindMode::NAMED)?;
     let key = decode::string(heap, key, "key")?;
     let command = decode::string(heap, command, "command")?.into_owned();
     let keymap = decode::optional_string(heap, or_false(keymap), "#:keymap")?;
-    keys::bind_key(ctx, mode, &key, command, force_extend, keymap).map_err(raise)?;
+    keys::bind_key(ctx, mode, &key, command, keymap).map_err(raise)?;
     Ok(Value::Unspecified)
 }
 

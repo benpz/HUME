@@ -92,7 +92,7 @@ fn extend_mode_extends_a_motion() {
 }
 
 #[test]
-fn a_command_bound_only_as_an_extend_override_runs_without_extending() {
+fn a_command_bound_only_in_extend_mode_extends_there() {
     let mut ed = editor_running_as_key("a-[b]>c\n", "move-left");
     for key in [key('h'), key_left()] {
         ed.state
@@ -108,7 +108,11 @@ fn a_command_bound_only_as_an_extend_override_runs_without_extending() {
     );
     ed.feed_event(key('e'));
     run_as_key(&mut ed);
-    assert_eq!(state(&ed), "-[a]>bc\n");
+
+    let mut pressed = editor_from("a-[b]>c\n");
+    pressed.feed_events([key('e'), key('h')]);
+    assert_eq!(state(&ed), state(&pressed));
+    assert_ne!(state(&ed), "-[a]>bc\n");
 }
 
 #[test]
@@ -125,22 +129,22 @@ fn a_command_bound_also_as_an_extend_override_extends() {
     assert_eq!(state(&ed), "-[ab]>c\n");
 }
 
+/// `select-line` with its plain `x` unbound is left on `Ctrl-x` alone, a key
+/// that always extends, so it runs extending in Normal mode as that key does.
 #[test]
-fn a_command_bound_only_to_extend_extends_in_normal_mode() {
-    let mut ed = editor_running_as_key("-[a]>bc\n", "move-right");
-    let keymap = &mut ed.state.config.keymap;
-    for key in [key('l'), key_right()] {
-        keymap.unbind(BindMode::Normal, &[key], ConfigOrigin::User);
-    }
-    keymap.bind(
-        BindMode::Normal,
-        &[key('M'), key('M')],
-        "move-right".into(),
-        true,
-        ConfigOrigin::User,
-    );
+fn a_command_bound_only_to_an_always_extending_key_extends_in_normal_mode() {
+    let mut ed = editor_running_as_key("-[a]>\nb\nc\n", "select-line");
+    ed.state
+        .config
+        .keymap
+        .unbind(BindMode::Normal, &[key('x')], ConfigOrigin::User);
     run_as_key(&mut ed);
-    assert_eq!(state(&ed), "-[ab]>c\n");
+    run_as_key(&mut ed);
+
+    let mut pressed = editor_from("-[a]>\nb\nc\n");
+    pressed.feed_events([key_ctrl('x'), key_ctrl('x')]);
+    assert_eq!(state(&ed), state(&pressed));
+    assert_eq!(state(&ed), "-[a\nb\n]>c\n");
 }
 
 #[test]

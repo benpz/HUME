@@ -708,7 +708,6 @@ fn reload_config_with_no_config_dir_fails_fast_and_resets_nothing() {
         BindMode::Normal,
         &[key('Q')],
         "move-down".into(),
-        false,
         hume_core::ConfigOrigin::User,
     );
     assert_eq!(

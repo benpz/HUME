@@ -373,7 +373,6 @@ fn bind_f2_after_a_delete(ed: &mut Editor, body: &str) -> termina::event::KeyEve
         BindMode::Normal,
         &[f2],
         "f2-body".into(),
-        false,
         hume_core::ConfigOrigin::User,
     );
     ed.feed_key(key('d'));
@@ -1384,7 +1383,6 @@ fn bind_z(ed: &mut Editor, name: &str) {
         hume_core::BindMode::Normal,
         &[key('Z')],
         name.into(),
-        false,
         hume_core::ConfigOrigin::User,
     );
 }

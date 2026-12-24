@@ -307,7 +307,7 @@ pub enum Effect {
         bid: BufferId,
         key: crate::host::SupersedeKey,
     },
-    /// `(bind-key! …)` / `(bind-key-extend! …)`: applied to the global keymap,
+    /// `(bind-key! …)`: applied to the global keymap,
     /// or with `#:keymap` to that named keymap.
     ///
     /// Queued so a failed plugin activation's binds are never applied:
@@ -319,7 +319,6 @@ pub enum Effect {
         mode: BindMode,
         keys: Vec<termina::event::KeyEvent>,
         cmd: String,
-        force_extend: bool,
         keymap: crate::host::KeymapTarget,
         /// Whose code bound it: a higher origin's binding of the sequence
         /// stays in force.

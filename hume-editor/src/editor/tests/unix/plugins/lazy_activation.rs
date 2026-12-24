@@ -801,7 +801,6 @@ fn key_press_activates_lazy_plugin_via_keymap() {
         BindMode::Normal,
         &[key('z')],
         "bar".into(),
-        false,
         hume_core::ConfigOrigin::User,
     );
     let before = state(&ed);

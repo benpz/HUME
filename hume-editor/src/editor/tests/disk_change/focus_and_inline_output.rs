@@ -224,7 +224,6 @@ fn inline_output_commands_own_warning_does_not_shadow_its_own_reload_confirm() {
         BindMode::Normal,
         &[key('\\')],
         "lint-and-fix".into(),
-        false,
         hume_core::ConfigOrigin::User,
     );
 

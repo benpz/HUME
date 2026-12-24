@@ -14,10 +14,6 @@ pub(in crate::scheme_host::tests) const CALLS: &[(&str, &str)] = &[
         "(bind-key! 'normal \"x\" \"gate\" #:keymap \"gate\")",
     ),
     (
-        "bind-key-extend!",
-        "(bind-key-extend! 'normal \"x\" \"gate\" #:keymap \"gate\")",
-    ),
-    (
         "unbind-key!",
         "(unbind-key! 'normal \"x\" #:keymap \"gate\")",
     ),

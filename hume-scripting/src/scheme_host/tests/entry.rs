@@ -60,13 +60,11 @@ pub(super) fn messages(host: &mut SchemeHost) -> Vec<(Severity, String)> {
 /// The declarations of a `prelude` runtime library that defines every name
 /// its row exports.
 const PRELUDE: &str = r#"(import (scheme base) (hume editor))
-(export bind-keys! bind-keys-extend! unbind-keys! configure-statusline!)
+(export bind-keys! unbind-keys! configure-statusline!)
 (begin
   (define-syntax bind-keys!
     (syntax-rules ()
       ((_ mode (key cmd) ...) (begin (bind-key! mode key cmd) ...))))
-  (define-syntax bind-keys-extend!
-    (syntax-rules () ((_ mode (key cmd) ...) #t)))
   (define-syntax unbind-keys!
     (syntax-rules () ((_ mode key ...) #t)))
   (define (configure-statusline! left center right) (list left center right))

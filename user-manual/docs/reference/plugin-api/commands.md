@@ -22,7 +22,7 @@ Every call here follows the Plugin API's [Conventions](../plugin-api.md#conventi
 
 `proc` declares the leading arguments it wants:
 
-- For `define-command!`: `()`, `(pane)`, `(pane count)` or `(pane count extend)`. `pane` is the pane the command was invoked through, `count` the count typed before the key (`0` when none was typed), and `extend` whether Extend mode is active.
+- For `define-command!`: `()`, `(pane)`, `(pane count)` or `(pane count extend)`. `pane` is the pane the command was invoked through, `count` the count typed before the key (`0` when none was typed), and `extend` whether the command is asked to extend the selection: Extend mode is active, or the key was pressed with `Ctrl` for a one-shot extend.
 - For `define-typed-command!`: `()`, `(pane)`, `(pane arg)` or `(pane arg force)`. `arg` is the text typed after the command's name, a string, or `#f` when there is none, and `force` whether `!` was appended. A `proc` without `arg` refuses an argument, and one without `force` refuses `!`.
 - For `define-function!`: the arguments `call!` is given.
 
@@ -91,9 +91,8 @@ The commands keys run come first, ordered by their first key; then each editor c
 | Call | Effect |
 |------|--------|
 | `bind-key!` | `(bind-key! mode key cmd [#:keymap name])`{.sig} Bind `key` to editor command `cmd` in `'normal`, `'insert`, `'extend`, or `'command` mode; an `'insert` or `'command` binding is a single key. With `#:keymap`, the binding goes in keymap `name`, created by the first key bound or unbound in it |
-| `bind-key-extend!` | `(bind-key-extend! mode key cmd [#:keymap name])`{.sig} Same, but the binding always extends the selection; `'normal` only |
 | `unbind-key!` | `(unbind-key! mode key [#:keymap name])`{.sig} Unbind `key` for the calling code and everything ranked below it: a plugin's unbind removes HUME's binding but leaves the user's, and the user's keeps any plugin from binding it again. With `#:keymap`, it also turns off the key's global binding in the buffers keymap `name` is attached to |
-| `bind-keys!`<br>`bind-keys-extend!`<br>`unbind-keys!` | `(bind-keys! mode [#:keymap name] (key cmd) ...)`{.sig} `(bind-keys-extend! mode [#:keymap name] (key cmd) ...)`{.sig} `(unbind-keys! mode [#:keymap name] key ...)`{.sig} Batched forms of the three above |
+| `bind-keys!`<br>`unbind-keys!` | `(bind-keys! mode [#:keymap name] (key cmd) ...)`{.sig} `(unbind-keys! mode [#:keymap name] key ...)`{.sig} Batched forms of the two above |
 | `attach-keymap!` | `(attach-keymap! buffer name)`{.sig} Turn on keymap `name` in `buffer`, ahead of the keymaps attached before it (an already attached one keeps its place). A name with no key bound or unbound in it logs a warning and does nothing |
 | `detach-keymap!` | `(detach-keymap! buffer name)`{.sig} Turn off keymap `name` in `buffer`; a name with no key bound or unbound in it logs a warning |
 

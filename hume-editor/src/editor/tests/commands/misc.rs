@@ -427,7 +427,6 @@ fn extend_trie_character_command_sequence_clears_pending_keys() {
         BindMode::Extend,
         &[key('g'), key('r')],
         "find-forward".into(),
-        false,
         hume_core::ConfigOrigin::User,
     );
     // A plain leaf on `x`, distinct from the `g`-prefixed sequence, so a
@@ -437,7 +436,6 @@ fn extend_trie_character_command_sequence_clears_pending_keys() {
         BindMode::Extend,
         &[key('x')],
         "delete-char-forward".into(),
-        false,
         hume_core::ConfigOrigin::User,
     );
 

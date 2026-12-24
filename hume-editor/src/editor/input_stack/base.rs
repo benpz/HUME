@@ -406,7 +406,7 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
 
     // ── Stage 2: Final extend merge ───────────────────────────────────────
     //
-    // `Binding::extends` merges the editor's mode, the Ctrl path's one-shot
+    // `KeymapCommand::extends` merges the editor's mode, the Ctrl path's one-shot
     // extend (`ctrl_extend`) and the binding's own. `extend` is passed as a
     // parameter; no mode transition occurs.
     match resolved {
@@ -414,7 +414,7 @@ fn handle_normal(ed: &mut Editor, key: KeyEvent) {
             let prefix = ed.state.pending.finish();
             let extend = binding.extends(&ed.state.config.registry, ed.state.mode(), ctrl_extend);
             ed.run_keymap_command(
-                &binding.command.name,
+                &binding.name,
                 CmdCtx {
                     count: prefix.count,
                     register: prefix.register,

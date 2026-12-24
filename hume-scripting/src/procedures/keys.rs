@@ -20,8 +20,7 @@ fn keymap_target(run: &RunState<'_>, keymap: Option<String>) -> Result<KeymapTar
 }
 
 /// Binds the key sequence `key_str` in `mode` to the command `command`, in
-/// the keymap `keymap` names or, for `None`, the global one. `force_extend`
-/// makes the binding extend the selection in normal mode. It ranks as the
+/// the keymap `keymap` names or, for `None`, the global one. It ranks as the
 /// calling code's origin. The command is not checked: it is resolved when
 /// the key is pressed.
 ///
@@ -33,7 +32,6 @@ pub(crate) fn bind_key(
     mode: BindMode,
     key_str: &str,
     command: String,
-    force_extend: bool,
     keymap: Option<String>,
 ) -> Result<(), String> {
     let keymap = keymap_target(run, keymap)?;
@@ -46,18 +44,11 @@ pub(crate) fn bind_key(
             mode.name()
         ));
     }
-    if force_extend && mode != BindMode::Normal {
-        return Err(format!(
-            "only a 'normal binding can extend, got '{}",
-            mode.name()
-        ));
-    }
     let origin = run.registration_origin();
     run.push_effect(Effect::BindKey {
         mode,
         keys,
         cmd: command,
-        force_extend,
         keymap,
         origin,
     })

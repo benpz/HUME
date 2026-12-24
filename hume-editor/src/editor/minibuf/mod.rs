@@ -299,7 +299,7 @@ pub(in crate::editor) fn command_line_input(
     if let InputEvent::Key(key) = ev
         && let WalkResult::Leaf(binding) = ed.resolve_keys(BindMode::Command, &[key])
     {
-        if let Some(cmd) = ed.resolve_mappable(binding.command.name.as_ref()) {
+        if let Some(cmd) = ed.resolve_mappable(binding.name.as_ref()) {
             dispatch_command_line_key(ed, cmd);
         }
         return None;

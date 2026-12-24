@@ -67,7 +67,6 @@ fn a_local_keymap_adds_to_a_global_prefix() {
         BindMode::Normal,
         &[key('M'), key('x')],
         "move-left".into(),
-        false,
         ConfigOrigin::User,
     );
     local.attach(bid, "test").expect("bound above");

@@ -193,7 +193,8 @@ keypress
 
 **1. Sticky extend mode.** `e` enters Extend mode, and every command runs
 with extend semantics until the mode is left. The extend trie is checked
-first for per-key overrides. Acting destructively on the selection (delete,
+first: a key bound there runs that command in place of its normal one, and
+extends like any other. Acting destructively on the selection (delete,
 paste, replace) leaves Extend mode; yank and motions keep it.
 
 **2. Ctrl-key one-shot extend.** On a terminal with the kitty keyboard
@@ -201,18 +202,21 @@ protocol, `Ctrl-l` strips the Control modifier, looks up `l` in the normal
 trie (`"move-right"`), and dispatches it in extend mode. On a terminal
 without the protocol, an unbound Ctrl-letter does nothing.
 
-**3. Force-extend bindings.** A binding can be declared to always extend:
-`Ctrl-x` always accumulates line selections, with or without sticky extend
-mode or kitty. This works on any terminal.
+**3. Force-extend bindings.** A built-in binding can be declared to always
+extend: `Ctrl-x` always accumulates line selections, with or without sticky
+extend mode or kitty. This works on any terminal.
+
+The one-shot is automatic only for an *unbound* Ctrl-letter: binding the key
+explicitly takes over. A config that wants a key of its own to always extend
+binds it to a small command that calls the base command with the extend flag
+set:
 
 ```scheme
-(bind-key! 'normal "f" "select-line")          ; move mode
-(bind-key-extend! 'normal "C-f" "select-line") ; always extends
+(define-command! "my/grow-line" "Grow the selection by a line."
+  (lambda (pane count)
+    (call! "select-line" pane #:count count #:extend #t)))
+(bind-key! 'normal "f" "my/grow-line")
 ```
-
-The user only ever writes the base command name. The one-shot is automatic
-only for an *unbound* Ctrl-letter: binding the key explicitly takes over, so
-a binding that should always extend says so with `bind-key-extend!`.
 
 ### Counts: a bare keypress versus an explicit count
 

@@ -10,7 +10,7 @@ use hume_scripting::host::KeyCommand;
 use rustc_hash::FxHashMap;
 
 use super::ConfigState;
-use super::keymap::{Binding, BoundSequence, KeymapCommand, key_order};
+use super::keymap::{BoundSequence, KeymapCommand, key_order};
 use super::registry::MappableCommand;
 
 impl ConfigState {
@@ -70,12 +70,9 @@ impl ConfigState {
             .map(|(_, bound)| bound.binding.extends(&self.registry, mode, false));
         match keys.next() {
             Some(first) if keys.all(|extends| extends == first) => first,
-            _ => Binding {
-                command: KeymapCommand {
-                    name: cmd.name().clone(),
-                    force_extend: false,
-                },
-                extend_override: false,
+            _ => KeymapCommand {
+                name: cmd.name().clone(),
+                force_extend: false,
             }
             .extends(&self.registry, mode, false),
         }
@@ -92,12 +89,7 @@ impl ConfigState {
         self.local_keymaps
             .bound_sequences(&self.keymap, buffer, mode)
             .into_iter()
-            .filter_map(|bound| {
-                Some((
-                    self.registry.get_mappable(&bound.binding.command.name)?,
-                    bound,
-                ))
-            })
+            .filter_map(|bound| Some((self.registry.get_mappable(&bound.binding.name)?, bound)))
     }
 }
 

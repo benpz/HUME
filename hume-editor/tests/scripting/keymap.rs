@@ -1,28 +1,11 @@
-//! `bind-key-extend!`, `unbind-key!`, and prelude macro behavior tests.
+//! `bind-key!`, `unbind-key!`, and prelude macro behavior tests.
 
 use super::*;
 
-// ── bind-key-extend! ──────────────────────────────────────────────────────
+// ── bind-key! ─────────────────────────────────────────────────────────────
 
 #[test]
-fn bind_key_extend_queues_force_extend_effect() {
-    let mut h = host();
-    let mut mock = MockHost::new();
-
-    let effects = h
-        .eval_source(r#"(bind-key-extend! 'normal "z" "select-line")"#, &mut mock)
-        .unwrap();
-    assert!(
-        matches!(
-            effects.as_slice(),
-            [Effect::BindKey { cmd, force_extend: true, .. }] if cmd == "select-line"
-        ),
-        "bind-key-extend! must produce force_extend = true; got: {effects:?}"
-    );
-}
-
-#[test]
-fn bind_key_does_not_force_extend() {
+fn bind_key_queues_a_bind_effect() {
     let mut h = host();
     let mut mock = MockHost::new();
 
@@ -32,22 +15,19 @@ fn bind_key_does_not_force_extend() {
     assert!(
         matches!(
             effects.as_slice(),
-            [Effect::BindKey {
-                force_extend: false,
-                ..
-            }]
+            [Effect::BindKey { cmd, .. }] if cmd == "select-line"
         ),
-        "bind-key! must produce force_extend = false; got: {effects:?}"
+        "got: {effects:?}"
     );
 }
 
 #[test]
-fn bind_key_extend_invalid_mode_errors() {
+fn bind_key_invalid_mode_errors() {
     let mut h = host();
     let mut mock = MockHost::new();
 
     let err = h
-        .eval_source(r#"(bind-key-extend! 'visual "f" "cmd")"#, &mut mock)
+        .eval_source(r#"(bind-key! 'visual "f" "cmd")"#, &mut mock)
         .unwrap_err();
     assert!(err.contains("mode"), "got: {err}");
 }
@@ -89,9 +69,9 @@ fn unbind_key_invalid_mode_errors() {
 
 // ── Prelude macro behavior ────────────────────────────────────────────────────
 //
-// The prelude defines bind-keys!, bind-keys-extend!, and unbind-keys! as
+// The prelude defines bind-keys! and unbind-keys! as
 // syntax-rules batch wrappers over the underlying single-pair builtins.
-// These tests load the three macros via eval_source (as init_scripting does via
+// These tests load the two macros via eval_source (as init_scripting does via
 // eval_init before init.scm), then exercise each macro.
 //
 // The expected bindings come from the literal key/cmd pairs
@@ -119,44 +99,12 @@ fn prelude_bind_keys_batch_binds_multiple() {
         matches!(
             effects.as_slice(),
             [
-                Effect::BindKey { keys: k1, cmd: c1, force_extend: false, .. },
-                Effect::BindKey { keys: k2, cmd: c2, force_extend: false, .. },
+                Effect::BindKey { keys: k1, cmd: c1, .. },
+                Effect::BindKey { keys: k2, cmd: c2, .. },
             ] if k1.as_slice() == [z, z] && c1 == "move-left"
                 && k2.as_slice() == [z, l] && c2 == "move-right"
         ),
-        "bind-keys! must expand to one non-force-extend bind per pair, in order; \
-         got: {effects:?}"
-    );
-}
-
-#[test]
-fn prelude_bind_keys_extend_creates_force_extend_leaves() {
-    use termina::event::{KeyCode, KeyEvent, Modifiers};
-
-    let mut mock = MockHost::new();
-    let mut h = prelude_host(&mut mock);
-    let effects = h
-        .eval_source(
-            r#"(bind-keys-extend! 'normal
-             ("Q" "select-line")
-             ("W" "select-to-end"))"#,
-            &mut mock,
-        )
-        .unwrap();
-
-    let q = KeyEvent::new(KeyCode::Char('Q'), Modifiers::NONE);
-    let w = KeyEvent::new(KeyCode::Char('W'), Modifiers::NONE);
-
-    assert!(
-        matches!(
-            effects.as_slice(),
-            [
-                Effect::BindKey { keys: k1, cmd: c1, force_extend: true, .. },
-                Effect::BindKey { keys: k2, cmd: c2, force_extend: true, .. },
-            ] if k1.as_slice() == [q] && c1 == "select-line"
-                && k2.as_slice() == [w] && c2 == "select-to-end"
-        ),
-        "bind-keys-extend! must expand to force-extending binds, in order; got: {effects:?}"
+        "bind-keys! must expand to one bind per pair, in order; got: {effects:?}"
     );
 }
 
@@ -194,7 +142,6 @@ fn prelude_batch_macros_bind_into_a_named_keymap() {
     let effects = h
         .eval_source(
             r#"(bind-keys! 'normal #:keymap "test-keys" ("z" "move-left") ("l" "move-right"))
-               (bind-keys-extend! 'normal #:keymap "test-keys" ("Q" "select-line"))
                (unbind-keys! 'normal #:keymap "test-keys" "h")"#,
             &mut mock,
         )
@@ -205,12 +152,11 @@ fn prelude_batch_macros_bind_into_a_named_keymap() {
         matches!(
             effects.as_slice(),
             [
-                Effect::BindKey { cmd: c1, force_extend: false, keymap: t1, .. },
-                Effect::BindKey { cmd: c2, force_extend: false, keymap: t2, .. },
-                Effect::BindKey { cmd: c3, force_extend: true, keymap: t3, .. },
-                Effect::UnbindKey { keymap: t4, .. },
-            ] if c1 == "move-left" && c2 == "move-right" && c3 == "select-line"
-                && named(t1) && named(t2) && named(t3) && named(t4)
+                Effect::BindKey { cmd: c1, keymap: t1, .. },
+                Effect::BindKey { cmd: c2, keymap: t2, .. },
+                Effect::UnbindKey { keymap: t3, .. },
+            ] if c1 == "move-left" && c2 == "move-right"
+                && named(t1) && named(t2) && named(t3)
         ),
         "each batch macro must pass #:keymap to every bind it expands to; got: {effects:?}"
     );

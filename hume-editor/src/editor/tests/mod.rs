@@ -1136,7 +1136,7 @@ fn bind_global(
     ed.state
         .config
         .keymap
-        .bind(mode, keys, command.into(), false, ConfigOrigin::User);
+        .bind(mode, keys, command.into(), ConfigOrigin::User);
 }
 
 /// Bind `keys` to `command` in a keymap attached to the focused buffer.
@@ -1148,7 +1148,6 @@ fn bind_here(ed: &mut Editor, mode: hume_core::BindMode, keys: &[KeyEvent], comm
         mode,
         keys,
         command.into(),
-        false,
         ConfigOrigin::User,
     );
     local.attach(bid, "test").expect("bound above");

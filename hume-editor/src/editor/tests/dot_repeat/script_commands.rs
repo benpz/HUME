@@ -16,7 +16,6 @@ fn setup_script_f2(ed: &mut Editor, snippet: &str, cmd_name: &str) -> termina::e
         BindMode::Normal,
         &[f2],
         cmd_name.into(),
-        false,
         hume_core::ConfigOrigin::User,
     );
     f2

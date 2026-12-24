@@ -81,19 +81,16 @@ pub(in crate::editor) struct KeymapCommand {
     /// When `true`, the dispatcher always dispatches this command with
     /// `extend = true`, regardless of kitty mode. Set on default Ctrl
     /// bindings whose extend-line semantics are inherent (e.g. `Ctrl-x` →
-    /// `select-line`), and on Normal-mode bindings made with
-    /// `bind-key-extend!`.
+    /// `select-line`).
     pub force_extend: bool,
 }
 
 /// The outcome of walking a key sequence through a keymap's layers, or
 /// through one layer's [`KeyTrie`]: either answers `None` when it knows
 /// nothing of the sequence, and [`WalkResult::NoMatch`] when it hides it.
-/// A trie's leaf is its [`KeymapCommand`]; a sequence resolved in a buffer
-/// ([`Resolved`]) ends at a [`Binding`].
-pub(super) enum WalkResult<Target = KeymapCommand> {
+pub(super) enum WalkResult {
     /// The sequence matches a leaf command: execute it.
-    Leaf(Target),
+    Leaf(KeymapCommand),
     /// At an interior trie node: more keys are needed.
     Interior,
     /// The sequence has no match. From one layer or keymap: it unbound the
@@ -102,32 +99,20 @@ pub(super) enum WalkResult<Target = KeymapCommand> {
     NoMatch,
 }
 
-/// What a key sequence resolves to in a buffer.
-pub(in crate::editor) type Resolved = WalkResult<Binding>;
-
-/// The binding a key sequence resolves to in a buffer.
-pub(in crate::editor) struct Binding {
-    pub(in crate::editor) command: KeymapCommand,
-    /// The binding is an Extend-mode override: a command of its own, not an
-    /// extend variant of a Normal one, so it never extends.
-    pub(in crate::editor) extend_override: bool,
-}
-
-impl Binding {
-    /// Whether pressing the binding's keys with the editor in `mode` runs its
-    /// command extending: in Extend mode, as a one-shot Ctrl extend
-    /// (`one_shot`), or where the binding always extends, for a command that
-    /// can extend and a binding that is no Extend-mode override.
+impl KeymapCommand {
+    /// Whether pressing this binding's keys with the editor in `mode` runs
+    /// its command extending: in Extend mode, whichever of that mode's
+    /// keymaps holds the binding, as a one-shot Ctrl extend (`one_shot`), or
+    /// where the binding always extends, for a command that can extend.
     pub(in crate::editor) fn extends(
         &self,
         registry: &CommandRegistry,
         mode: EditorMode,
         one_shot: bool,
     ) -> bool {
-        !self.extend_override
-            && (mode == EditorMode::Extend || one_shot || self.command.force_extend)
+        (mode == EditorMode::Extend || one_shot || self.force_extend)
             && registry
-                .get_mappable(&self.command.name)
+                .get_mappable(&self.name)
                 .is_some_and(MappableCommand::is_extendable)
     }
 }
@@ -328,9 +313,8 @@ pub(in crate::editor) struct Keymap {
     /// (e.g. `core:vim-keybind`'s `o → flip-selections`).
     ///
     /// Checked before this keymap's normal trie when the editor is in Extend
-    /// mode. A match dispatches directly with `extend = false`: these are
-    /// different commands, not extend variants of normal commands.
-    /// A miss falls through to the normal trie with `extend = true`.
+    /// mode: a match runs in place of the key's normal command, and a miss
+    /// falls through to the normal trie. Both run with `extend = true`.
     extend: Bindings,
     insert: Bindings,
     /// Keys bound in the command mode prompt, walked one key at a time
@@ -384,8 +368,7 @@ impl Keymap {
     /// Bind a key sequence to a command name in the given mode, in `by`'s
     /// layer, replacing that layer's binding of the same sequence.
     /// Single-key sequences are inserted as a `Leaf`; multi-key sequences
-    /// create interior nodes as needed. Pass `force_extend = true` for
-    /// bindings that should always extend (see `cmd_extend!`).
+    /// create interior nodes as needed.
     ///
     /// Returns whether a higher origin's binding, prefix or unbinding hides
     /// this one. `keys` must not be empty.
@@ -394,7 +377,6 @@ impl Keymap {
         mode: BindMode,
         keys: &[KeyEvent],
         command: Rc<str>,
-        force_extend: bool,
         by: ConfigOrigin,
     ) -> bool {
         debug_assert!(!keys.is_empty(), "bind called with empty key sequence");
@@ -403,7 +385,7 @@ impl Keymap {
             keys,
             KeymapCommand {
                 name: command,
-                force_extend,
+                force_extend: false,
             },
         );
         bindings.hidden_above(by, keys)

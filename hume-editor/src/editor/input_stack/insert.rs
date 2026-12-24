@@ -16,7 +16,7 @@ use hume_engine::types::EditorMode;
 
 use super::super::edit_session::InsertSession;
 use super::super::error::CommandError;
-use super::super::keymap::{Binding, WalkResult};
+use super::super::keymap::WalkResult;
 use super::super::paste_plan::PlannedPaste;
 use super::super::replay::{Input, dispatch_insert_key};
 use super::super::{Editor, EditorState, commands};
@@ -151,7 +151,7 @@ fn handle_insert(ed: &mut Editor, key: KeyEvent) {
     // default behaviour below.
     let trie_result = ed.resolve_keys(BindMode::Insert, &[key]);
     match trie_result {
-        WalkResult::Leaf(Binding { command: cmd, .. }) => {
+        WalkResult::Leaf(cmd) => {
             // A bound command edits through `commands::run_body`, never
             // `insert_default_key`, so it hands no `ChangeSet` back to an
             // open completion session. Dismissing that session is

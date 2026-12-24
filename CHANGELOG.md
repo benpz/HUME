@@ -19,8 +19,10 @@ This is the last beta planned to have breaking changes. After some testing and p
 - A session saved by an earlier version is not restored.
 - A control character other than a line break or a tab is an error in `--keys`: write that key's name in angle brackets instead.
 - `PageUp` and `PageDown` record no jump, as `Ctrl-d` and `Ctrl-u` never did: `Ctrl-o` after one goes to the jump before it, so scroll back to return.
+- A key bound in `'extend` runs its command extending, as every other key does in Extend mode. To keep a motion from extending there, bind a command of your own that calls it with `#:extend #f`.
 
 **Plugins & scripting**
+- `bind-key-extend!` and `bind-keys-extend!` are removed. Bind the key to a command of your own that calls the other with `#:extend #t`, as in `(call! "select-line" pane #:count count #:extend #t)`.
 - Renamed functions: `buffer-selections` → `pane-selections`, `buffer-cursor-line` → `pane-cursor-line`, `command-exists?` → `name-exists?`, `diagnostics-for-buffer` → `buffer-diagnostics`, `diagnostic-counts` → `buffer-diagnostic-counts`, `viewport-range` → `pane-viewport-range`, `selections-linewise?` → `pane-selections-linewise?`, `selections-charwise?` → `pane-selections-charwise?`, `show-popup!` → `popup-show!`, `close-popup!` → `popup-close!`, `show-menu!` → `menu-show!`, `close-menu!` → `menu-close!`, `show-drawer-list!` → `drawer-show-list!`, `update-drawer-list!` → `drawer-update-list!`, `close-drawer!` → `drawer-close!`, `picker!` → `picker-show!`, `live-picker!` → `picker-show-live!`, `prompt!` → `prompt-show!`. Rename them in your scripts.
 - Renamed hooks: `on-mode-change` → `on-mode-changed`, `on-viewport-change` → `on-viewport-changed`, `on-option-change` → `on-option-changed`. Rename them in your `register-hook!` calls and in `#:events`.
 - A buffer and a pane are now two kinds of value, and a call that acts through a pane refuses a buffer: pick a pane with `(buffer-panes buffer)`. `buffer-key` is replaced by `pane-buffer`. See [Buffer and pane values](user-manual/docs/reference/plugin-api.md#buffer-and-pane-values).

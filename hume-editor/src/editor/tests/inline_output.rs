@@ -23,7 +23,6 @@ fn bind_backslash(ed: &mut Editor, cmd: &str) {
         BindMode::Normal,
         &[key('\\')],
         cmd.to_owned().into(),
-        false,
         hume_core::ConfigOrigin::User,
     );
 }
