@@ -315,6 +315,48 @@ fn goto_next_argument_selects_the_trimmed_argument_with_no_comma() {
     assert_eq!(selected_text(&ed), "bbb");
 }
 
+// ── Select: `m i v` / `m a v` ────────────────────────────────────────────────
+
+/// What `keys` select on `source`, a Rust buffer in the marker DSL.
+fn rust_selected(source: &str, keys: &str) -> String {
+    let mut ed = rust_editor(source);
+    for ch in keys.chars() {
+        ed.handle_key(key(ch));
+    }
+    selected_text(&ed)
+}
+
+#[test]
+fn inner_value_selects_the_value_at_the_cursor() {
+    for (source, expected) in [
+        // An array element is its own value.
+        ("fn f() {\n    let v = [10, -[2]>0, 30];\n}\n", "20"),
+        ("fn f() {\n    let t = (-[a]>b, cd);\n}\n", "ab"),
+        // A field's value, with the cursor on it.
+        ("fn f() {\n    S { a: -[1]>2, b: 3 };\n}\n", "12"),
+        // The innermost value wins over the field value that holds it.
+        ("fn f() {\n    S { a: [1, -[2]>2], b: 3 };\n}\n", "22"),
+    ] {
+        assert_eq!(rust_selected(source, "miv"), expected, "{source:?}");
+    }
+}
+
+#[test]
+fn around_value_selects_the_value_and_its_separator_comma() {
+    for (source, expected) in [
+        ("fn f() {\n    let v = [10, -[2]>0, 30];\n}\n", ", 20"),
+        ("fn f() {\n    let v = [-[1]>0, 20, 30];\n}\n", "10, "),
+        ("fn f() {\n    let v = [10, 20, -[3]>0];\n}\n", ", 30"),
+        ("fn f() {\n    let v = [-[1]>0];\n}\n", "10"),
+        // A field with its name and value. The first of a list takes the
+        // blanks before it, as the first argument does.
+        ("fn f() {\n    S { a: -[1]>2, b: 3 };\n}\n", " a: 12, "),
+        ("fn f() {\n    S { a: 12, b: -[3]> };\n}\n", ", b: 3 "),
+    ] {
+        assert_eq!(rust_selected(source, "mav"), expected, "{source:?}");
+    }
+}
+
 // ── Multi-cursor ─────────────────────────────────────────────────────────────
 
 #[test]
@@ -775,24 +817,15 @@ fn inner_value_selects_a_struct_fields_name() {
     assert_eq!(selected_text(&ed), "x");
 }
 
+/// The whole `field_declaration`, with the comma after it and, as the first
+/// of its list, the blanks before it.
 #[test]
-fn around_value_selects_the_whole_field_declaration() {
+fn around_value_selects_the_whole_field_declaration_and_its_comma() {
     let mut ed = rust_editor("struct Point {\n    -[x]>: i32,\n}\n");
     for ch in "mav".chars() {
         ed.handle_key(key(ch));
     }
-    assert_eq!(selected_text(&ed), "x: i32");
-}
-
-/// `(array_expression (_) @entry.around)` captures each element on its own:
-/// no grouping, no separator, unlike the `parameter` family.
-#[test]
-fn around_value_on_an_array_element_selects_just_that_element() {
-    let mut ed = rust_editor("fn make_arr() {\n    let arr = [10, -[2]>0, 30];\n}\n");
-    for ch in "mav".chars() {
-        ed.handle_key(key(ch));
-    }
-    assert_eq!(selected_text(&ed), "20");
+    assert_eq!(selected_text(&ed), "\n    x: i32,");
 }
 
 #[test]

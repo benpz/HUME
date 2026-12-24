@@ -6,6 +6,7 @@ use hume_editing::selection::{Facing, Selection, SelectionSet};
 use hume_editing::state::EditState;
 use hume_editing::word::{CharClass, WordChars, is_word_boundary};
 use hume_engine::pipeline::EngineView;
+use hume_engine::types::EditorMode;
 use hume_ops::MotionMode;
 use hume_ops::search::{
     MatchScan, MatchSeed, PatternError, SearchDirection, SearchFlags, find_all_matches,
@@ -45,6 +46,7 @@ pub(super) fn open_search_prompt(
         SearchDirection::Forward => ("/", HistoryKind::SearchForward),
         SearchDirection::Backward => ("?", HistoryKind::SearchBackward),
     };
+    let resume_extend = state.input.mode() == EditorMode::Extend;
     state.push_mode_layer(
         view,
         SearchLayer::new(
@@ -53,6 +55,7 @@ pub(super) fn open_search_prompt(
             PaneSnapshot::new(fp.pid()),
             direction,
             then,
+            resume_extend,
         ),
     );
 }

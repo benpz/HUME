@@ -21,9 +21,11 @@ pub(in crate::editor) use init::theme_search_paths;
 /// don't each have to re-derive it from `config_source` separately.
 pub(in crate::editor) enum ConfigPath {
     /// The file to evaluate. `required` marks a `--config` override: the user
-    /// asserted the file exists, so a missing one is an error (checked at
-    /// `:reload-config` time in `init_scripting`), where a missing default
-    /// `<config_dir>/init.scm` is normal and silently skipped.
+    /// asserted the file exists, so a missing one is an error
+    /// (`typed_reload_config` refuses before it resets anything, and
+    /// `init_scripting` reports one gone by the time it reads), where a
+    /// missing default `<config_dir>/init.scm` is normal and skipped without a
+    /// message.
     Resolved { path: PathBuf, required: bool },
     /// `--no-config` (`ConfigSource::Skip`): the user asked for no `init.scm`.
     Skipped,

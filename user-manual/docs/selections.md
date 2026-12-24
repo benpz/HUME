@@ -94,7 +94,7 @@ Text objects select structured regions in one step. They use the `m` prefix: `m 
 | `m i t` / `m a t` | Inside a class or type / the class or type including its header |
 | `m i c` / `m a c` | Inside a comment / the whole comment block |
 | `m i u` / `m a u` | Inside a unit test function's body / the whole unit test, including its attribute or decorator |
-| `m i v` / `m a v` | Inside an array/tuple/struct value / the value plus its separator comma |
+| `m i v` / `m a v` | An array, tuple or struct value / the whole entry, a field with its name, plus its separator comma |
 | `m i x` / `m a x` | Between a pair of tags / the tags and everything between them |
 
 How `m i` and `m a` differ on a word and on brackets:

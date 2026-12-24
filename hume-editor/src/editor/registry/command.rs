@@ -274,6 +274,9 @@ pub(in crate::editor) enum StructuralBody {
     /// `m i a` / `m a a`: `parameter.inside`, with the lexical scan as
     /// fallback.
     Argument { around: bool },
+    /// `m i v` / `m a v`: the value of the smallest entry at each cursor, or
+    /// the entry with its separator comma.
+    Value { around: bool },
 }
 
 /// A command that can be bound to a key. The keymap trie stores command

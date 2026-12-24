@@ -94,12 +94,19 @@ pub enum SpanSelector {
     Exact(ObjectKind, ObjectSpan),
     /// The kind's best navigation span, per-layer priority.
     Navigation(ObjectKind),
+    /// What the kind holds: a match's `inside` span, or its `around` span
+    /// when its pattern captures no `inside`. An array element is captured
+    /// as `entry.around` alone, a field as `entry.around` with its value as
+    /// `entry.inside`, and this selects the value of either.
+    Content(ObjectKind),
 }
 
 impl SpanSelector {
     fn kind(self) -> ObjectKind {
         match self {
-            SpanSelector::Exact(kind, _) | SpanSelector::Navigation(kind) => kind,
+            SpanSelector::Exact(kind, _)
+            | SpanSelector::Navigation(kind)
+            | SpanSelector::Content(kind) => kind,
         }
     }
 
@@ -121,6 +128,18 @@ impl SpanSelector {
                 };
                 priority.into_iter().find(|&span| query.defines(kind, span))
             }
+            SpanSelector::Content(kind) => [ObjectSpan::Inside, ObjectSpan::Around]
+                .into_iter()
+                .find(|&span| query.defines(kind, span)),
+        }
+    }
+
+    /// The span a match whose pattern defines no `picked` span gives
+    /// instead, `picked` being what [`Self::pick`] answered.
+    fn otherwise(self, picked: ObjectSpan) -> Option<ObjectSpan> {
+        match (self, picked) {
+            (SpanSelector::Content(_), ObjectSpan::Inside) => Some(ObjectSpan::Around),
+            _ => None,
         }
     }
 }
@@ -524,7 +543,7 @@ impl ObjectSpans {
         let mut grammar_defines = false;
         for (layer, query, span) in defining_layers(layers, selector) {
             grammar_defines = true;
-            collect_hulls(query, selector.kind(), span, layer, text, &mut spans);
+            collect_hulls(query, selector, span, layer, text, &mut spans);
         }
         Self {
             grammar_defines,
@@ -608,7 +627,9 @@ fn defining_layers(
 }
 
 /// Run `query`'s matches over `layer`'s tree and push the clusters holding
-/// each region a match makes the `kind.span` object of. A zero-width region
+/// each region a match makes the `selector` kind's `span` object of, or the
+/// object of [`SpanSelector::otherwise`] in a match whose pattern defines no
+/// `span`. A zero-width region
 /// (a `MISSING` node standing in for absent syntax) contributes nothing. A
 /// region that starts or ends inside a cluster (a grammar that makes a
 /// combining mark its own token, an `#offset!` landing inside a character)
@@ -622,16 +643,21 @@ fn defining_layers(
 /// don't touch a queried region. So this always walks the whole tree.
 fn collect_hulls(
     query: &TextObjectsQuery,
-    kind: ObjectKind,
+    selector: SpanSelector,
     span: ObjectSpan,
     layer: &SyntaxLayer,
     text: &BufferText,
     out: &mut Vec<ClusterRange>,
 ) {
+    let kind = selector.kind();
+    let otherwise = selector.otherwise(span);
     let mut cursor = tree_sitter::QueryCursor::new();
     let root = layer.tree.root_node();
     let mut matches = cursor.matches(&query.query, root, RopeProvider(text.rope()));
     while let Some(m) = matches.next() {
+        let span = otherwise
+            .filter(|_| !query.pattern_defines(m.pattern_index, kind, span))
+            .unwrap_or(span);
         let captured = |capture| capture_hull(m, capture);
         query.regions(m, kind, span, text.rope(), captured, |region| {
             // Callers hand over only a tree parsed from `text`; a stale one

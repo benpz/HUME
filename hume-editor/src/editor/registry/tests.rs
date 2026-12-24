@@ -854,13 +854,7 @@ fn jump_and_visual_move_flags_are_correct() {
 
     let reg = CommandRegistry::with_defaults();
 
-    let primary = [
-        "search-next",
-        "search-prev",
-        "page-down",
-        "page-up",
-        "select-all",
-    ];
+    let primary = ["search-next", "search-prev", "select-all"];
     for name in primary {
         assert_eq!(
             reg.get_mappable(name).expect(name).meta().jump,
@@ -909,13 +903,17 @@ fn jump_and_visual_move_flags_are_correct() {
         );
     }
 
-    // Spot-check non-jump commands.
+    // Spot-check non-jump commands, the scroll commands among them.
     for name in [
         "move-left",
         "move-right",
         "delete",
         "undo",
         "insert-at-selection-start",
+        "page-down",
+        "page-up",
+        "half-page-down",
+        "half-page-up",
     ] {
         assert_eq!(
             reg.get_mappable(name).expect(name).meta().jump,

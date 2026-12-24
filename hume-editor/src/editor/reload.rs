@@ -249,7 +249,22 @@ pub(in crate::editor) fn typed_reload_config(
     // leaves the editor as it was. `--no-config` holds for the whole
     // session, so a reload refuses rather than load the real config.
     match ed.config_path() {
-        ConfigPath::Resolved { .. } => {}
+        ConfigPath::Resolved {
+            path,
+            required: true,
+        } => {
+            if let Err(e) = std::fs::metadata(&path) {
+                return Err(CommandError::new(match e.kind() {
+                    std::io::ErrorKind::NotFound => {
+                        format!("reload-config: --config: not found: {}", path.display())
+                    }
+                    _ => format!("reload-config: --config: {}: {e}", path.display()),
+                }));
+            }
+        }
+        ConfigPath::Resolved {
+            required: false, ..
+        } => {}
         ConfigPath::Skipped => {
             return Err(CommandError::new(
                 "reload-config: session started with --no-config",

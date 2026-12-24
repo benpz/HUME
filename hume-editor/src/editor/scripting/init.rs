@@ -110,9 +110,9 @@ impl Editor {
                     host.eval_init(&path, init_budget, &mut ih)
                 };
                 // A missing default `init.scm` is normal, but `--config`
-                // asserts its file (see `resolve` in `bin/hume/args.rs`), and
-                // the startup check says nothing about a later
-                // `:reload-config`.
+                // asserts its file (see `resolve` in `bin/hume/args.rs`).
+                // `:reload-config` refuses a missing one before it resets, so
+                // this reports a file that went away after either check.
                 let result = evaluated.and_then(|effects| match effects {
                     None if required => {
                         Err(format!("--config: not found: {}", path.display()).into())

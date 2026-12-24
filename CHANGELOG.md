@@ -18,6 +18,7 @@ This is the last beta planned to have breaking changes. After some testing and p
 - A second `define-language!` or `configure-language!` from `init.scm`, or from a plugin, replaces the first, where it was ignored with a warning: delete the one you don't want.
 - A session saved by an earlier version is not restored.
 - A control character other than a line break or a tab is an error in `--keys`: write that key's name in angle brackets instead.
+- `PageUp` and `PageDown` record no jump, as `Ctrl-d` and `Ctrl-u` never did: `Ctrl-o` after one goes to the jump before it, so scroll back to return.
 
 **Plugins & scripting**
 - Renamed functions: `buffer-selections` → `pane-selections`, `buffer-cursor-line` → `pane-cursor-line`, `command-exists?` → `name-exists?`, `diagnostics-for-buffer` → `buffer-diagnostics`, `diagnostic-counts` → `buffer-diagnostic-counts`, `viewport-range` → `pane-viewport-range`, `selections-linewise?` → `pane-selections-linewise?`, `selections-charwise?` → `pane-selections-charwise?`, `show-popup!` → `popup-show!`, `close-popup!` → `popup-close!`, `show-menu!` → `menu-show!`, `close-menu!` → `menu-close!`, `show-drawer-list!` → `drawer-show-list!`, `update-drawer-list!` → `drawer-update-list!`, `close-drawer!` → `drawer-close!`, `picker!` → `picker-show!`, `live-picker!` → `picker-show-live!`, `prompt!` → `prompt-show!`. Rename them in your scripts.
@@ -113,6 +114,9 @@ This is the last beta planned to have breaking changes. After some testing and p
 - Unbinding a sequence such as `g g` leaves a binding of `g` alone working, rather than turning it off too.
 - `--keys` takes a key stream that starts with `-`.
 - Headless `--output` keeps a file's CRLF line endings.
+- `m a v` selects a value with its separator comma, and `m i v` selects an array or tuple element.
+- A search confirmed from Extend mode stays in Extend mode, so `n` and `N` keep extending.
+- `:reload-config` leaves the loaded configuration in force when the `--config` file is gone.
 
 ## [0.24.0] - 2026-12-12
 

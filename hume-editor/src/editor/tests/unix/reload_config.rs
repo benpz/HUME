@@ -220,13 +220,12 @@ fn config_override_survives_reload_config() {
 }
 
 /// `:reload-config` against an override that existed at startup but is gone
-/// by reload time (moved, deleted) must report an error and leave `settings`
-/// at their post-reset defaults, not silently treat the missing file the way
-/// a missing *default* `init.scm` is treated (a normal, silent no-op): an
-/// explicit `--config` path is an assertion, and that assertion has to be
-/// re-checked on every reload, not just once at process start.
+/// by reload time (moved, deleted) refuses before it resets anything: the
+/// loaded config stays in force and the error names the path. A missing
+/// *default* `init.scm` is a normal, silent no-op, but an explicit `--config`
+/// path is an assertion, checked on every reload.
 #[test]
-fn config_override_missing_at_reload_reports_error_and_does_not_report_success() {
+fn config_override_missing_at_reload_refuses_and_keeps_the_loaded_config() {
     let fixture = ReloadFixture::new(r#"(set-option! "scroll-margin" 9)"#);
     let override_path =
         fixture.write_override("override.scm", r#"(set-option! "scroll-margin" 42)"#);
@@ -244,11 +243,8 @@ fn config_override_missing_at_reload_reports_error_and_does_not_report_success()
     type_cmd(&mut ed, ":reload-config");
 
     assert_eq!(
-        ed.state.settings.scroll_margin,
-        default_settings().scroll_margin,
-        "reset_config_state must still have reverted settings to defaults; \
-         the missing override must not leave the pre-reload value in place \
-         either"
+        ed.state.settings.scroll_margin, 42,
+        "a refused reload leaves the loaded config in force"
     );
     assert!(
         ed.state

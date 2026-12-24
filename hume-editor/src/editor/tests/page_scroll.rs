@@ -161,6 +161,32 @@ fn a_page_scroll_after_an_unrendered_jump_pages_from_the_jump() {
     assert_eq!(unrendered, page_after_jump(true));
 }
 
+/// A page or half-page scroll records no jump: `Ctrl-o` after one goes back
+/// to where the `50j` before it started, not to where the scroll started.
+#[test]
+fn scrolling_by_a_page_or_half_a_page_records_no_jump() {
+    for scroll in [key_pagedown(), key_pageup(), key_ctrl('d'), key_ctrl('u')] {
+        let mut ed = long_page_test_editor();
+        ed.feed_keys([key('5'), key('0'), key('j')]);
+        let before_scroll = ed.current_view().primary().head_line();
+        assert_eq!(before_scroll, hume_rope::line::ContentLine::new(50));
+
+        ed.handle_key(scroll);
+        assert_ne!(
+            ed.current_view().primary().head_line(),
+            before_scroll,
+            "{scroll:?} moves the cursor"
+        );
+
+        ed.handle_key(key_ctrl('o'));
+        assert_eq!(
+            ed.current_view().primary().head_line(),
+            hume_rope::line::ContentLine::new(0),
+            "{scroll:?}"
+        );
+    }
+}
+
 /// Keys with no frame between them leave the view where the same keys with
 /// a frame after each would. `g e` from line 10 reveals the last line, and
 /// `Ctrl-o` back to line 10 then reveals it from below, scroll-margin (3)

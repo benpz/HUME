@@ -646,13 +646,13 @@ fn the_users_scripts_are_beside_the_config_file_in_use() {
 }
 
 #[test]
-fn a_config_file_gone_at_a_reload_still_has_its_scripts_read() {
+fn a_reload_refused_for_a_config_file_gone_runs_no_language_script() {
     let site = site_with_two_configs();
     let config = site.path("other/custom.scm");
     let mut ed = site.start_with(&["a.css"], ConfigSource::File(config.clone()));
     std::fs::remove_file(&config).unwrap();
     let ran = noted_by(&mut ed, |ed| command(ed, ":reload-config"));
-    assert_eq!(ran, ["shipped", "other"]);
+    assert_eq!(ran, Vec::<String>::new());
     assert!(
         has_error(&ed, "--config: not found"),
         "{:?}",

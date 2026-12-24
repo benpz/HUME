@@ -36,6 +36,9 @@ pub(in crate::editor) struct SearchLayer {
     /// Enter. Its `ctx.extend` also drives the live preview, which extends
     /// from the pre-search anchor although `mode` is `Search` meanwhile.
     pub(in crate::editor) then: commands::PendingDispatch,
+    /// Whether the prompt opened from Extend mode, which Enter goes back to
+    /// so `n`/`N` keep extending. A cancelled prompt ends in Normal mode.
+    resume_extend: bool,
     /// The check this prompt passed as it opened.
     input: WaitingInput,
 }
@@ -47,12 +50,14 @@ impl SearchLayer {
         snap: PaneSnapshot,
         direction: SearchDirection,
         then: commands::PendingDispatch,
+        resume_extend: bool,
     ) -> Self {
         Self {
             minibuf,
             snap,
             direction,
             then,
+            resume_extend,
             input,
         }
     }
@@ -145,6 +150,9 @@ fn handle_search_event(ed: &mut Editor, r: LayerRef, event: MiniBufferEvent) {
                 search.input.take_scope(),
                 Some(pattern),
             );
+            if search.resume_extend {
+                ed.state.input.set_extend(true);
+            }
         }
         MiniBufferEvent::BackspaceOnEmpty => {
             // Input already empty: user pressed Backspace a second time to

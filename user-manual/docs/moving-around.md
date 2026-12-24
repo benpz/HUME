@@ -204,7 +204,7 @@ HUME keeps a jump list of the places you jumped from, one list per pane.
 | `Ctrl-i` | Jump to next position |
 | `Tab` | Jump to next position (except under the kitty protocol, where `Tab` moves between panes) |
 
-A command that takes you somewhere else records a jump: `g g` and `g e`, `#`, `{` and `}`, the structural jumps, a search and `n`/`N`, `%`, `PageUp` and `PageDown`, `:goto`, and a switch to another buffer. Any other motion records one when it moves the cursor more than `jump-list-min-lines` lines, 5 by default (see [Global options](reference/settings.md#global-options)). A command that leaves you where you were records nothing.
+A command that takes you somewhere else records a jump: `g g` and `g e`, `#`, `{` and `}`, the structural jumps, a search and `n`/`N`, `%`, `:goto`, and a switch to another buffer. Any other motion records one when it moves the cursor more than `jump-list-min-lines` lines, 5 by default (see [Global options](reference/settings.md#global-options)). Scrolling with `PageUp`, `PageDown`, `Ctrl-d` or `Ctrl-u` records none. A command that leaves you where you were records nothing.
 
 To get back to the buffer you were last in, use `:buffer #` (`:b#` for short). `:edit #` does the same for a buffer that has a file name.
 

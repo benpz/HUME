@@ -43,6 +43,10 @@ fn selector_for(body: StructuralBody) -> SpanSelector {
         StructuralBody::Argument { .. } => {
             SpanSelector::Exact(ObjectKind::Parameter, ObjectSpan::Inside)
         }
+        StructuralBody::Value { around: false } => SpanSelector::Content(ObjectKind::Entry),
+        StructuralBody::Value { around: true } => {
+            SpanSelector::Exact(ObjectKind::Entry, ObjectSpan::Around)
+        }
     }
 }
 
@@ -195,6 +199,7 @@ impl StructuralBody {
     fn unfindable_in(self, buf: &Buffer, spans: &ObjectSpans) -> Option<CommandError> {
         let kind = match self {
             StructuralBody::Select { kind, .. } | StructuralBody::Goto { kind, .. } => kind,
+            StructuralBody::Value { .. } => ObjectKind::Entry,
             StructuralBody::Argument { .. } => return None,
         };
         if spans.grammar_defines() || lexical_object(kind).is_some() {
@@ -256,6 +261,14 @@ impl StructuralBody {
                     enclosing(t, p)
                         .map(|s| around_from_inner(t, s))
                         .or_else(|| around_argument(t, p))
+                })
+            }
+            StructuralBody::Value { around: false } => {
+                seek_text_object_by_mode(state, mode, enclosing)
+            }
+            StructuralBody::Value { around: true } => {
+                seek_text_object_by_mode(state, mode, |t, p| {
+                    enclosing(t, p).map(|s| around_from_inner(t, s))
                 })
             }
         }

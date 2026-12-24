@@ -112,9 +112,9 @@ pub(in crate::editor) const STRUCTURAL_OBJECTS: &[StructuralObject] = &[
         kind: ObjectKind::Entry,
         key: 'v',
         inner: "inner-value",
-        inner_doc: "Select inside an array/tuple/struct value.",
+        inner_doc: "Select the array/tuple/struct value at the cursor.",
         around: "around-value",
-        around_doc: "Select an array/tuple/struct value and its comma.",
+        around_doc: "Select an array/tuple/struct entry and its comma.",
         next: "goto-next-value",
         prev: "goto-prev-value",
         noun: "array/tuple/struct value",
@@ -146,22 +146,25 @@ impl CommandRegistry {
     /// while an Extend step is).
     pub(super) fn register_structural(&mut self) {
         for obj in STRUCTURAL_OBJECTS {
-            let (inner_body, around_body) = if obj.kind == ObjectKind::Parameter {
-                (
+            let (inner_body, around_body) = match obj.kind {
+                ObjectKind::Parameter => (
                     StructuralBody::Argument { around: false },
                     StructuralBody::Argument { around: true },
-                )
-            } else {
-                (
+                ),
+                ObjectKind::Entry => (
+                    StructuralBody::Value { around: false },
+                    StructuralBody::Value { around: true },
+                ),
+                kind => (
                     StructuralBody::Select {
-                        kind: obj.kind,
+                        kind,
                         span: ObjectSpan::Inside,
                     },
                     StructuralBody::Select {
-                        kind: obj.kind,
+                        kind,
                         span: ObjectSpan::Around,
                     },
-                )
+                ),
             };
 
             self.register_builtin(MappableCommand::Native(NativeCommand::Selection {

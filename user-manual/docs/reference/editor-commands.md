@@ -127,7 +127,7 @@ Select a delimited region around the cursor. An object that needs grammar suppor
 | `around-tag` | `m a x` | Select a pair of tags and their content. Uses the grammar when it supports tags, a plain-text scan otherwise. |
 | `around-test` | `m a u` | Select the whole unit test, including its attribute or decorator. Needs grammar support. |
 | `around-uppercase-word` | `m a W` | Select uppercase word plus one adjacent whitespace run. |
-| `around-value` | `m a v` | Select an array/tuple/struct value plus its separator comma. Needs grammar support. |
+| `around-value` | `m a v` | Select an array/tuple/struct entry, a field with its name, plus its separator comma. Needs grammar support. |
 | `around-word` | `m a w` | Select word plus one adjacent whitespace run. |
 | `inner-angle` | `m i <` / `m i >` | Select content inside the nearest `<>`. |
 | `inner-argument` | `m i a` | Select the argument at the cursor (trimmed). Uses the grammar when it supports arguments, a plain-text scan otherwise. |
@@ -145,7 +145,7 @@ Select a delimited region around the cursor. An object that needs grammar suppor
 | `inner-tag` | `m i x` | Select the content between a pair of tags. Uses the grammar when it supports tags, a plain-text scan otherwise. |
 | `inner-test` | `m i u` | Select inside a unit test function's body. Needs grammar support. |
 | `inner-uppercase-word` | `m i W` | Select inner uppercase word (whitespace-delimited). |
-| `inner-value` | `m i v` | Select inside an array/tuple/struct value. Needs grammar support. |
+| `inner-value` | `m i v` | Select the array/tuple/struct value at the cursor: an element, or a field's value. Needs grammar support. |
 | `inner-word` | `m i w` | Select inner word. |
 | `select-uppercase-word` | `M M` | Select the uppercase word under the cursor. |
 | `select-word` | `m m` | Select the word under the cursor. |

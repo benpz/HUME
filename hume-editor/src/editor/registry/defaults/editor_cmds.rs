@@ -311,11 +311,9 @@ impl CommandRegistry {
             "Scroll down by one viewport height.",
             cmd_page_down,
         )
-        .jump(JumpRule::Primary)
         .selection_effect(SelectionEffect::Extends)
         .reg(self);
         ecmd_pane("page-up", "Scroll up by one viewport height.", cmd_page_up)
-            .jump(JumpRule::Primary)
             .selection_effect(SelectionEffect::Extends)
             .reg(self);
 

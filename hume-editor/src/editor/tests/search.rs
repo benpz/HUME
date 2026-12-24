@@ -204,11 +204,45 @@ fn extend_search_next_extends_selection() {
     ed.handle_key(key_enter());
 
     // n in extend mode: anchor stays at 0, head jumps to next match.
-    ed.state.input.set_extend(true);
     // Only one "world": wraps back to the same match.
     ed.handle_key(key('n'));
     // Selection should still cover from anchor=0 to the match end.
     assert_eq!(state(&ed), "-[hello world]>\n");
+}
+
+/// A search confirmed from Extend mode goes back to Extend mode, so `n`
+/// keeps extending from the anchor.
+#[test]
+fn a_search_confirmed_from_extend_mode_keeps_extending_with_n() {
+    let mut ed = editor_from("-[a]> foo b foo c foo d\n");
+    for ch in "e/foo".chars() {
+        ed.handle_key(key(ch));
+    }
+    ed.handle_key(key_enter());
+    assert_eq!(state(&ed), "-[a foo]> b foo c foo d\n");
+    assert_eq!(
+        ed.state.input.mode(),
+        hume_engine::types::EditorMode::Extend
+    );
+
+    ed.handle_key(key('n'));
+    assert_eq!(state(&ed), "-[a foo b foo]> c foo d\n");
+}
+
+/// A search cancelled from Extend mode ends in Normal mode, on the
+/// selections it started from.
+#[test]
+fn a_search_cancelled_from_extend_mode_ends_in_normal_mode() {
+    let mut ed = editor_from("-[a]> foo b foo c foo d\n");
+    for ch in "e/foo".chars() {
+        ed.handle_key(key(ch));
+    }
+    ed.handle_key(KeyEvent::new(KeyCode::Escape, Modifiers::NONE));
+    assert_eq!(state(&ed), "-[a]> foo b foo c foo d\n");
+    assert_eq!(
+        ed.state.input.mode(),
+        hume_engine::types::EditorMode::Normal
+    );
 }
 
 /// `Esc` in Normal mode clears the active search regex and its cached state.
