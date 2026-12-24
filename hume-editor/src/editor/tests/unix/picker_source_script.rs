@@ -536,3 +536,55 @@ fn live_picker_requery_with_no_output_clears_the_previous_rows() {
         "the disconnect-clear must also end the pending window, not just empty the rows"
     );
 }
+
+// ── An item key typed ahead of a source's rows ───────────────────────────────
+
+/// `:go` opening a picker over a source that prints `one` and `two` after a
+/// pause, long enough for keys to be typed before any row is read.
+fn picker_over_a_late_source() -> (Editor, tempfile::TempDir) {
+    let (mut ed, tmp) = editor_with(
+        r#"
+        (define-typed-command! "go" "" (lambda (pane)
+          (picker-source-spawn!
+            (picker-show! pane '() (test-picker-keys (lambda (x) (log! 'info (text-of "picked" x)))))
+            "sh" (list "-c" "sleep 0.2; printf 'one\ntwo\n'"))))
+        "#,
+    );
+    type_cmd(&mut ed, ":go");
+    (ed, tmp)
+}
+
+#[test]
+fn an_item_key_typed_ahead_of_a_source_gets_its_first_match() {
+    let (mut ed, _tmp) = picker_over_a_late_source();
+
+    ed.feed_key(key('t'));
+    ed.feed_key(key_enter());
+    ed.settle();
+    assert!(
+        ed.picker_key_waits(),
+        "nothing matches yet and the source still runs"
+    );
+
+    drain_until(&mut ed, |ed| ed.state.input.picker().is_none());
+
+    assert_eq!(ed.state.status_msg.text(), Some("picked two"));
+}
+
+#[test]
+fn an_item_key_gets_no_item_once_a_source_ends_without_a_match() {
+    let (mut ed, _tmp) = picker_over_a_late_source();
+
+    ed.feed_key(key('z'));
+    ed.feed_key(key_enter());
+    ed.settle();
+    assert!(ed.picker_key_waits());
+
+    drain_until(&mut ed, |ed| ed.state.input.picker().is_none());
+
+    assert_eq!(
+        ed.state.status_msg.text(),
+        Some("picked #f"),
+        "no more rows are coming, so the binding runs with no item"
+    );
+}

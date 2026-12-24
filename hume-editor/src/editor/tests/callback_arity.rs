@@ -61,8 +61,8 @@ fn a_callback_of_the_wrong_arity_raises_where_it_is_handed_over() {
             "expected a procedure that accepts 2 arguments",
         ),
         (
-            r#"(picker-show! pane (list (cons "a" 1)) (hashmap (make-default-comparator) "enter" (lambda (item) 1)))"#,
-            "keymap: expected a procedure that accepts 2 arguments",
+            r#"(picker-show! pane (list (cons "a" 1)) (hashmap (make-default-comparator) "enter" (lambda () 1)))"#,
+            "keymap 'enter': expected a procedure that accepts 1 or 2 arguments",
         ),
         (
             r#"(picker-show! pane (list (cons "a" 1)) (hashmap (make-default-comparator)) #:on-close (lambda (x) 1))"#,
@@ -77,8 +77,8 @@ fn a_callback_of_the_wrong_arity_raises_where_it_is_handed_over() {
             "#:render: expected a procedure that accepts 3 arguments",
         ),
         (
-            r#"(picker-show-live! pane (hashmap (make-default-comparator) "enter" (lambda (item) 1)) #:source (lambda (t q) 1))"#,
-            "keymap: expected a procedure that accepts 2 arguments",
+            r#"(picker-show-live! pane (hashmap (make-default-comparator) "enter" (lambda (a b c) 1)) #:source (lambda (t q) 1))"#,
+            "keymap 'enter': expected a procedure that accepts 1 or 2 arguments",
         ),
         (
             "(picker-show-live! pane (hashmap (make-default-comparator)) #:source (lambda (q) 1))",

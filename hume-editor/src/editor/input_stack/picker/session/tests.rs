@@ -553,3 +553,88 @@ fn selection_starts_on_the_top_ranked_item() {
         "fxxbxx"
     );
 }
+
+/// A live session after one query edit, its requery not yet delivered.
+fn open_live_requerying() -> PickerSession {
+    let mut s = open_live();
+    let _ = s.edit_query(key('a'));
+    s
+}
+
+#[test]
+fn rows_are_due_while_a_requery_is_out_or_nothing_matches_what_still_arrives() {
+    let delivered = |batch: &[&str]| {
+        let mut s = open_live_requerying();
+        s.replace(items(batch));
+        s
+    };
+    let pending_fed = |query: &str, batch: &[&str]| {
+        let mut s = open_pending();
+        s.set_query(query.to_owned());
+        s.push(items(batch));
+        s
+    };
+    for (case, session, due) in [
+        ("a live picker nobody typed in", open_live(), false),
+        ("a live requery not delivered", open_live_requerying(), true),
+        ("a live requery that delivered", delivered(&["a"]), false),
+        ("a live requery that found nothing", delivered(&[]), false),
+        (
+            "a complete list",
+            open_with(PickerOpts::default(), items(&["a"])),
+            false,
+        ),
+        ("a complete list nothing matches", open(), false),
+        ("a pending list with no rows yet", open_pending(), true),
+        (
+            "a pending list whose batch matched",
+            pending_fed("a", &["a"]),
+            false,
+        ),
+        (
+            "a pending list whose only batch missed",
+            pending_fed("z", &["a"]),
+            false,
+        ),
+    ] {
+        assert_eq!(session.rows_due(), due, "{case}");
+    }
+}
+
+/// A key and an item binding for it to wait with.
+fn waiting_enter() -> (CanonicalKey, Callback) {
+    let enter = termina::event::KeyEvent::new(
+        termina::event::KeyCode::Enter,
+        termina::event::Modifiers::NONE,
+    );
+    (
+        CanonicalKey::from(enter),
+        Callback::for_test(dummy_on_select()),
+    )
+}
+
+#[test]
+fn a_waiting_key_is_ready_once_its_rows_are_in() {
+    let (enter, binding) = waiting_enter();
+    let mut s = open_live_requerying();
+    s.wait(enter, binding);
+    assert!(s.key_waits());
+    assert!(s.take_ready_key().is_none(), "the requery is still out");
+    assert!(s.key_waits(), "a key not ready keeps waiting");
+
+    s.replace(items(&["a"]));
+
+    assert!(s.take_ready_key().is_some_and(|(key, _)| key == enter));
+    assert!(!s.key_waits(), "a taken key has left the session");
+}
+
+#[test]
+fn a_cancelled_wait_leaves_no_key_to_release() {
+    let (enter, binding) = waiting_enter();
+    let mut s = open_live_requerying();
+    s.wait(enter, binding);
+    s.cancel_wait();
+    s.replace(items(&["a"]));
+    assert!(!s.key_waits());
+    assert!(s.take_ready_key().is_none());
+}

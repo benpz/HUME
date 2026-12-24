@@ -1671,7 +1671,7 @@ impl Editor {
             keeps_session: false,
             detached: Some(detached),
             input_backlog: std::collections::VecDeque::new(),
-            inline_pipe_console: None,
+            inline_wait_console: None,
         }
     }
 
@@ -1964,7 +1964,7 @@ fn activate_asked(ed: &mut Editor) {
 ///   been evaluated ([`activate_asked`]). A plugin with a `manifest.scm`
 ///   stays lazy under `load-plugin!` alone, so a test that needs the body to
 ///   have run asks for it.
-const TEST_PRELUDE: &str = r#"(define (test-picker-keys on-select) (hashmap (make-default-comparator) "enter" (lambda (item token) (picker-close! token) (on-select item)) "esc" (lambda (item token) (picker-close! token) (on-select #f)) "down" (lambda (item token) (picker-move! token 1)) "up" (lambda (item token) (picker-move! token -1)))) (define (text-of . values) (let ((port (open-output-string))) (let loop ((rest values) (first #t)) (unless (null? rest) (unless first (write-char #\space port)) (if (string? (car rest)) (write-string (car rest) port) (write (car rest) port)) (loop (cdr rest) #f))) (get-output-string port))) (define test-activations '()) (define (activate-after-init! plugin entry) (set! test-activations (cons (list plugin entry) test-activations)))"#;
+const TEST_PRELUDE: &str = r#"(define (test-picker-keys on-select) (hashmap (make-default-comparator) "enter" (lambda (item token) (picker-close! token) (on-select item)) "esc" (lambda (token) (picker-close! token) (on-select #f)) "down" (lambda (token) (picker-move! token 1)) "up" (lambda (token) (picker-move! token -1)))) (define (text-of . values) (let ((port (open-output-string))) (let loop ((rest values) (first #t)) (unless (null? rest) (unless first (write-char #\space port)) (if (string? (car rest)) (write-string (car rest) port) (write (car rest) port)) (loop (cdr rest) #f))) (get-output-string port))) (define test-activations '()) (define (activate-after-init! plugin entry) (set! test-activations (cons (list plugin entry) test-activations)))"#;
 
 /// `s` as a Scheme string literal.
 fn scheme_str(s: &str) -> String {

@@ -103,3 +103,5 @@ Once a picker is open:
 | `Ctrl-v` | Open the selected item in a side-by-side split |
 | `Ctrl-s` | Open the selected item in a stacked split |
 | `Esc` | Close without opening anything |
+
+A key that opens an item acts on the list for what you typed: pressed while that list is still loading, it waits for it, and so do the keys pressed after it. `Ctrl-c` stops the wait.

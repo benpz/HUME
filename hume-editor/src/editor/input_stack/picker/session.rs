@@ -13,7 +13,7 @@ use hume_core::{HostToken, TruncateEnd};
 use hume_platform::process::line_source::SpawnedLineSource;
 use hume_rope::width::CursorWindow;
 use hume_scripting::host::{
-    LivePickerOpts, PickerBinding, PickerCommonOpts, PickerOpts, display_item,
+    LivePickerOpts, PickerBinding, PickerCommonOpts, PickerOpts, PickerProc, display_item,
 };
 use hume_scripting::{Callback, Rooted, ScriptValue};
 use hume_ui::list_row::ListRow;
@@ -217,7 +217,12 @@ pub(in crate::editor) struct PickerSession {
     /// Every key the picker answers besides typing, no key twice. A linear
     /// scan, not a map: a keymap holds a dozen entries or so, where scanning
     /// a `Vec` beats hashing into a map.
-    keymap: Vec<(CanonicalKey, Callback)>,
+    keymap: Vec<(CanonicalKey, PickerProc)>,
+    /// The key pressed while the rows were due ([`Self::rows_due`]), with
+    /// the item binding it runs once they are in. The editor takes no other
+    /// input while it is set, so it holds one key at most, and it goes with
+    /// the session when the picker closes.
+    waiting: Option<(CanonicalKey, Callback)>,
     /// Whether every item came from the list `picker-show!` opened with: no
     /// `#:pending`, no `picker-show-live!`, and nothing fed since (`push`,
     /// `replace`, an attached source). Only then does a re-run `picker-show!`
@@ -318,6 +323,7 @@ impl PickerSession {
             mode,
             requery_armed: false,
             keymap,
+            waiting: None,
         })
     }
 
@@ -350,6 +356,39 @@ impl PickerSession {
     /// first batch yet (see `requery_armed`'s doc).
     pub(in crate::editor) fn is_pending(&self) -> bool {
         self.requery_armed || !matches!(self.population, Population::Complete)
+    }
+
+    /// Whether an item binding called now would get a row of another query,
+    /// or none while one may still arrive: a live requery has not delivered,
+    /// or nothing matches and results are still arriving. A picker that
+    /// shows a match for its query has its rows in, whatever arrives after.
+    pub(in crate::editor) fn rows_due(&self) -> bool {
+        self.requery_armed
+            || (self.filtered.is_empty() && !matches!(self.population, Population::Complete))
+    }
+
+    /// Holds `key` until the rows are in, when `binding`, its item binding,
+    /// runs.
+    pub(in crate::editor) fn wait(&mut self, key: CanonicalKey, binding: Callback) {
+        self.waiting = Some((key, binding));
+    }
+
+    /// Whether a key waits for the rows.
+    pub(in crate::editor) fn key_waits(&self) -> bool {
+        self.waiting.is_some()
+    }
+
+    /// Drops the waiting key, if there is one, unrun.
+    pub(in crate::editor) fn cancel_wait(&mut self) {
+        self.waiting = None;
+    }
+
+    /// The waiting key and its binding, once the rows are in.
+    pub(in crate::editor) fn take_ready_key(&mut self) -> Option<(CanonicalKey, Callback)> {
+        if self.rows_due() {
+            return None;
+        }
+        self.waiting.take()
     }
 
     /// Clears `#:pending` on an applied batch: the `Awaiting` half of
@@ -832,7 +871,7 @@ impl PickerSession {
     }
 
     /// The keymap's binding for `key`, if it has one.
-    pub(in crate::editor) fn binding_for(&self, key: CanonicalKey) -> Option<&Callback> {
+    pub(in crate::editor) fn binding_for(&self, key: CanonicalKey) -> Option<&PickerProc> {
         self.keymap
             .iter()
             .find_map(|(bound, binding)| (*bound == key).then_some(binding))

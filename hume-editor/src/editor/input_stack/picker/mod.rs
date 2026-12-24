@@ -10,15 +10,17 @@ mod session;
 use hume_core::{HostToken, Severity};
 use hume_engine::pipeline::EngineView;
 use hume_engine::types::EditorMode;
-use hume_scripting::host::PickerStep;
-use hume_scripting::{ScriptCall, ScriptValue};
+use hume_scripting::host::{PickerProc, PickerStep};
+use hume_scripting::{Callback, ScriptCall, ScriptValue};
 use hume_ui::picker_panel::PanelGeometry;
+use termina::event::Event as TerminalEvent;
 
 use super::super::commands::half_page;
 use super::super::error::CommandError;
 use super::super::event::PendingWork;
 use super::super::keymap::CanonicalKey;
 use super::super::paste_plan::PlannedPaste;
+use super::super::pipe_run::{WaitEvent, wait_event};
 use super::super::replay::{
     Answer, AnswerTicket, InputOpener, InputScope, PendingAnswer, Pick, Picked, PickerKeyRun,
     ReplayRefusal, WaitingInput,
@@ -90,6 +92,74 @@ impl Layer for PickerLayer {
 }
 
 impl Editor {
+    /// Whether a key of the open picker waits for its rows
+    /// ([`picker_input`]). Whoever feeds the editor input takes none while
+    /// it does: the keys typed after the waiting one follow its binding.
+    pub(in crate::editor) fn picker_key_waits(&self) -> bool {
+        self.state
+            .input
+            .picker()
+            .is_some_and(PickerSession::key_waits)
+    }
+
+    /// Drops the open picker's waiting key, if it has one, unrun.
+    fn cancel_picker_wait(&mut self) {
+        if let Some(session) = self.state.input.picker_mut() {
+            session.cancel_wait();
+        }
+    }
+
+    /// Takes `event`, read from the terminal while a picker key waits,
+    /// without dispatching it: `Ctrl-c` stops the wait, a resize is read
+    /// off the terminal by the run loop's next pass, and anything else
+    /// joins [`Editor::input_backlog`] behind the waiting key.
+    pub(in crate::editor) fn hold_input(&mut self, event: TerminalEvent) {
+        match wait_event(&event) {
+            Some(WaitEvent::Interrupt) => self.cancel_picker_wait(),
+            Some(WaitEvent::Resized | WaitEvent::Woken) => {}
+            None => self.input_backlog.push_back(event),
+        }
+    }
+
+    /// Settles until no picker key waits, blocking between settles on the
+    /// console [`Editor::on_wait_console`] gives: a replay before its next
+    /// key and the headless runner, which have no run loop to hold their
+    /// input for them. `Ctrl-c`, a termination request and a console that
+    /// fails stop the wait and the replays in progress.
+    pub(crate) fn wait_picker_key(&mut self) {
+        if !self.picker_key_waits() {
+            return;
+        }
+        let waited = self.on_wait_console(|ed, console| {
+            let mut read = Ok(());
+            while ed.picker_key_waits() {
+                let stop = ed.state.terminate_requested()
+                    || match console.next(ed.wake_timeout()) {
+                        Ok(WaitEvent::Interrupt) => true,
+                        Ok(WaitEvent::Resized | WaitEvent::Woken) => false,
+                        Err(e) => {
+                            read = Err(e);
+                            true
+                        }
+                    };
+                if stop {
+                    ed.cancel_picker_wait();
+                    ed.state.stop_replays();
+                    break;
+                }
+                ed.settle();
+            }
+            ed.input_backlog.extend(console.take_deferred());
+            read
+        });
+        if let Err(e) = waited {
+            self.report(
+                Severity::Error,
+                format!("picker: reading the terminal failed: {e}"),
+            );
+        }
+    }
+
     /// Prepares the open picker's visible window for this frame: calls
     /// `PickerSession::move_selection(0, geo.list_rows)`, a pure
     /// scroll-clamp against the *current* geometry, so a terminal resize
@@ -260,19 +330,24 @@ pub(in crate::editor) fn open_picker(
                             .binding_for(key)
                             .ok_or(ReplayRefusal::UnboundKey)?
                             .clone();
-                        let item = match pick.picked {
-                            None => None,
-                            Some(Picked::Choice(choice)) => Some(
-                                session
-                                    .payload_for(&choice)
-                                    .ok_or_else(|| choice.missing())?,
-                            ),
-                            Some(Picked::Payload(payload)) => Some(payload),
-                            Some(Picked::PayloadForgotten) => {
-                                return Err(ReplayRefusal::ForgottenPayload);
+                        let call = match binding {
+                            PickerProc::OnPicker(proc) => picker_call(proc, None),
+                            PickerProc::OnItem(proc) => {
+                                let item = match pick.picked {
+                                    None => None,
+                                    Some(Picked::Choice(choice)) => Some(
+                                        session
+                                            .payload_for(&choice)
+                                            .ok_or_else(|| choice.missing())?,
+                                    ),
+                                    Some(Picked::Payload(payload)) => Some(payload),
+                                    Some(Picked::PayloadForgotten) => {
+                                        return Err(ReplayRefusal::ForgottenPayload);
+                                    }
+                                };
+                                item_call(proc, None, item)
                             }
                         };
-                        let call = binding_call(binding, None, item);
                         calls.push(PendingWork::answer(call, InputScope::default()));
                     }
                     if let Some(on_close) = session.on_close() {
@@ -291,16 +366,56 @@ pub(in crate::editor) fn open_picker(
     Ok(Some(token))
 }
 
-/// The call of a keymap binding: `(binding item token)`, with `#f` for a
+/// The call of an item binding: `(binding item token)`, with `#f` for a
 /// `None` item (nothing matches) or token (during `.`): the row first, as a
 /// drawer's or menu's callback gets it.
-fn binding_call(
-    binding: hume_scripting::Callback,
-    token: Option<HostToken>,
-    item: Option<ScriptValue>,
-) -> ScriptCall {
-    let token = token.map_or(ScriptValue::ABSENT, ScriptValue::Token);
-    ScriptCall::new(binding, vec![item.unwrap_or(ScriptValue::ABSENT), token])
+fn item_call(binding: Callback, token: Option<HostToken>, item: Option<ScriptValue>) -> ScriptCall {
+    ScriptCall::new(
+        binding,
+        vec![item.unwrap_or(ScriptValue::ABSENT), token_arg(token)],
+    )
+}
+
+/// The call of a picker binding: `(binding token)`, with `#f` for the token
+/// during `.`.
+fn picker_call(binding: Callback, token: Option<HostToken>) -> ScriptCall {
+    ScriptCall::new(binding, vec![token_arg(token)])
+}
+
+fn token_arg(token: Option<HostToken>) -> ScriptValue {
+    token.map_or(ScriptValue::ABSENT, ScriptValue::Token)
+}
+
+/// The run of `binding`, the item binding of `key` in `session`'s keymap,
+/// with the item selected now.
+fn item_run(
+    session: &PickerSession,
+    key: CanonicalKey,
+    binding: Callback,
+) -> (PickerKeyRun, ScriptCall) {
+    let token = session.token();
+    let selected = session.selected_index().map(|i| (i, session.payload(i)));
+    let item = selected.as_ref().map(|(_, payload)| payload.clone());
+    (
+        PickerKeyRun::new(token, key, selected),
+        item_call(binding, Some(token), item),
+    )
+}
+
+impl EditorState {
+    /// Queues the item binding of the open picker's waiting key once its
+    /// rows are in ([`PickerSession::rows_due`]), with the item selected
+    /// now, as a press of the key at this point would.
+    pub(in crate::editor) fn release_picker_key(&mut self) {
+        let Some(session) = self.input.picker_mut() else {
+            return;
+        };
+        let Some((key, binding)) = session.take_ready_key() else {
+            return;
+        };
+        let (run, call) = item_run(session, key, binding);
+        self.queue_picker_key(run, call);
+    }
 }
 
 fn on_close_call(on_close: &hume_scripting::Callback) -> ScriptCall {
@@ -419,10 +534,15 @@ pub(in crate::editor) fn move_picker(
 /// the menu (a stray key closes it and falls through) or the drawer (a
 /// stray key falls through untouched): the picker is full-modal, owning the
 /// entire interaction, so nothing leaks through to whatever mode sits
-/// underneath. A key the keymap binds queues its binding with the selected
-/// item's payload (`#f` when nothing matches) and the picker's token under
+/// underneath. A key the keymap binds queues its binding under
 /// [`CallGuard::PickerKey`](super::super::event::CallGuard::PickerKey),
-/// never invoked inline, and does nothing else. An unbound key goes to
+/// never invoked inline, and does nothing else: a picker binding with the
+/// picker's token, an item binding with the selected item's payload (`#f`
+/// when nothing matches) and the token. An item binding whose rows are due
+/// ([`PickerSession::rows_due`]) waits instead, and
+/// [`EditorState::release_picker_key`] queues it once they are in; the
+/// editor takes no other input meanwhile ([`Editor::picker_key_waits`]).
+/// An unbound key goes to
 /// [`LineInput::edit`](super::super::line_input::LineInput::edit); one that
 /// edits nothing is ignored. A mouse event (click, drag, or wheel) is
 /// swallowed the same way: full-modal means the picker owns the pointer
@@ -433,17 +553,26 @@ pub(in crate::editor) fn picker_input(ed: &mut Editor, r: LayerRef, ev: InputEve
     };
     let canonical = CanonicalKey::from(key);
     let session = picker_mut(&mut ed.state, r);
-    if let Some(binding) = session.binding_for(canonical).cloned() {
-        let token = session.token();
-        let selected = session.selected_index().map(|i| (i, session.payload(i)));
-        let item = selected.as_ref().map(|(_, payload)| payload.clone());
-        let call = binding_call(binding, Some(token), item);
-        ed.state
-            .queue_picker_key(PickerKeyRun::new(token, canonical, selected), call);
-        return;
+    match session.binding_for(canonical).cloned() {
+        Some(PickerProc::OnPicker(binding)) => {
+            let token = session.token();
+            ed.state.queue_picker_key(
+                PickerKeyRun::new(token, canonical, None),
+                picker_call(binding, Some(token)),
+            );
+        }
+        Some(PickerProc::OnItem(binding)) if session.rows_due() => {
+            session.wait(canonical, binding);
+        }
+        Some(PickerProc::OnItem(binding)) => {
+            let (run, call) = item_run(session, canonical, binding);
+            ed.state.queue_picker_key(run, call);
+        }
+        None => {
+            let cb = session.edit_query(key);
+            queue_query_change(&mut ed.state, r, cb);
+        }
     }
-    let cb = session.edit_query(key);
-    queue_query_change(&mut ed.state, r, cb);
 }
 
 /// Joined and flattened to one line, same as a minibuffer paste, then

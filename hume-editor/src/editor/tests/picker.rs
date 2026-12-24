@@ -11,7 +11,9 @@ use crate::editor::input_stack::PickerSession;
 use crate::editor::input_stack::picker;
 use hume_engine::pipeline::RenderContext;
 use hume_grid::Rect;
-use hume_scripting::host::{PickerBinding, PickerCommonOpts, PickerOpts, PickerStep, UiWrites};
+use hume_scripting::host::{
+    PickerBinding, PickerCommonOpts, PickerOpts, PickerProc, PickerStep, UiWrites,
+};
 use hume_scripting::{Rooted, ScriptValue};
 use hume_ui::picker_panel::panel_geometry;
 
@@ -19,7 +21,7 @@ fn binding(key: KeyEvent, name: &str) -> PickerBinding {
     PickerBinding {
         spec: name.to_string(),
         key,
-        binding: hume_scripting::Callback::for_test(marker(name)),
+        binding: PickerProc::OnItem(hume_scripting::Callback::for_test(marker(name))),
     }
 }
 

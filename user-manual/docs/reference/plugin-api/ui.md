@@ -8,7 +8,7 @@ Any plugin can drive a picker with these editor functions, opening one and pushi
 
 | Call | Effect |
 |------|--------|
-| `picker-show!` | `(picker-show! pane items keymap [#:prompt text] [#:pending bool] [#:query text] [#:truncate side] [#:render proc] [#:on-close thunk])`{.sig} Open a fuzzy-finder panel over a fixed `items` list of `(display . payload)` pairs. `keymap` is a hashmap from each key the picker answers, a string, to a `(lambda (payload token) ...)`. Returns a token, or `#f` when a `#:repeatable` command's `.` answers the picker without opening it. See [Picker keys](#picker-keys) and [Picker options](#picker-options). `pane` must be the focused pane |
+| `picker-show!` | `(picker-show! pane items keymap [#:prompt text] [#:pending bool] [#:query text] [#:truncate side] [#:render proc] [#:on-close thunk])`{.sig} Open a fuzzy-finder panel over a fixed `items` list of `(display . payload)` pairs. `keymap` is a hashmap from each key the picker answers, a string, to a `(lambda (token) ...)` or a `(lambda (payload token) ...)`. Returns a token, or `#f` when a `#:repeatable` command's `.` answers the picker without opening it. See [Picker keys](#picker-keys) and [Picker options](#picker-options). `pane` must be the focused pane |
 | `picker-show-live!` | `(picker-show-live! pane keymap #:source proc [#:prompt text] [#:query text] [#:debounce-ms ms] [#:truncate side] [#:render proc] [#:on-close thunk])`{.sig} Open a picker whose query runs `proc`, a function of the picker token and the query, on every keystroke, after `ms` milliseconds without typing (default 150). `keymap`, `#:truncate`, `#:render` and `#:on-close` as for `picker-show!`. Returns a token, or `#f` under `.` as `picker-show!` does. See [Picker options](#picker-options). `pane` must be the focused pane |
 | `picker-command-source` | `(picker-command-source argv-for [#:cwd dir] [#:nul bool] [#:ok-exit-codes codes])`{.sig} A `#:source` for `picker-show-live!` that runs the program `argv-for`, a procedure, names for the query. See [Picker options](#picker-options) |
 | `picker-push!` | `(picker-push! token items)`{.sig} Append a batch of `(display . payload)` items to an open picker. Returns `#t`, or `#f` for a stale token. A `picker-show-live!` source passes the token it was called with; once the user has typed on, that token stops feeding the picker |
@@ -22,7 +22,12 @@ Any plugin can drive a picker with these editor functions, opening one and pushi
 
 In an item, `display` is the string shown and matched against, and `payload` any value but `#f`.
 
-`keymap` is a hashmap, not a keymap `attach-keymap!` names. Each key is a string written as `bind-key!` writes one key, and each value a procedure of two arguments: the selected item's payload, or `#f` when nothing matches, and the picker's token.
+`keymap` is a hashmap, not a keymap `attach-keymap!` names. Each key is a string written as `bind-key!` writes one key, and each value a binding, a procedure of one of two shapes:
+
+- `(lambda (token) ...)` gets the picker's token and runs as soon as its key is pressed: use it to move the selection or close the picker.
+- `(lambda (payload token) ...)` also gets the selected item's payload, or `#f` when nothing matches. It runs once the picker has the item for the query as typed: the rows a live picker's source finds for that query have arrived, or a picker still filling shows a match or has no more rows coming. Keys pressed after it wait their turn, so `Enter` typed right after a query accepts a row of that query. `Ctrl-c` stops the wait and leaves the picker open.
+
+A procedure that accepts two arguments is called the second way.
 
 - A binding closes the picker with `picker-close!` and moves its selection with `picker-move!`. Nothing else does.
 - [`stdlib/picker-keymap`](../standard-library.md#picker-keymap) returns a keymap with the usual keys to move, close and open the selected item.

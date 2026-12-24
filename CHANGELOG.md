@@ -32,6 +32,7 @@ This is the last beta planned to have breaking changes. After some testing and p
 - `define-command!` and `define-typed-command!` raise for a procedure that needs more than three arguments: make it a script function with `define-function!`.
 - `define-typed-command!` refuses `#:complete` on a procedure that takes no argument: give the procedure an `arg` parameter, or drop `#:complete`.
 - `show-read-only-buffer!` is replaced by `read-only-buffer!` and the new `split-pane!`. Write `(switch-to-buffer! pane (read-only-buffer! name text))` instead.
+- A picker keymap binding that takes `(payload token)` waits for the rows of the query before it runs. Write a binding that only moves the selection or closes the picker as `(lambda (token) ...)`, so it runs at once. See [Picker keys](user-manual/docs/reference/plugin-api/ui.md#picker-keys).
 - A `stdlib/picker-keymap` handler takes a second argument: call it in place of `switch-to-buffer!`. `stdlib/with-tab`, `stdlib/with-vsplit` and `stdlib/with-split` take a buffer instead of a handler: pass them the buffer to show.
 - A `menu-show!` callback takes `(payload token)`: add the second parameter. `menu-close!` and `drawer-close!` call the callback with `#f`: handle that payload. `drawer-update-list!` takes the row to select as `#:selected`: pass it as a keyword.
 - A popup's text formatter is registered with the new `register-text-formatter!`, and a lazy plugin lists its languages under `#:text-formatters`. A script function named `format-text/<language>` does nothing for popups: register its procedure instead.
@@ -119,6 +120,7 @@ This is the last beta planned to have breaking changes. After some testing and p
 - `m a v` selects a value with its separator comma, and `m i v` selects an array or tuple element.
 - A search confirmed from Extend mode stays in Extend mode, so `n` and `N` keep extending.
 - `:reload-config` leaves the loaded configuration in force when the `--config` file is gone.
+- `Enter` typed right after a picker's query, as a macro types it, accepts a row of that query, rather than a row shown before it or none.
 
 ## [0.24.0] - 2026-12-12
 

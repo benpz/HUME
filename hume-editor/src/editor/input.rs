@@ -31,7 +31,9 @@ impl Editor {
     /// interactive loop settles once per iteration rather than once per input
     /// handler. The one exception is [`Self::drain_replay_queue`], which settles
     /// once per replayed key while the replay mark is still set (see that
-    /// function's doc). Here we use
+    /// function's doc). The caller's settle is also what a picker key waiting
+    /// for its rows needs, so the caller waits for one after it
+    /// ([`Self::wait_picker_key`]). Here we use
     /// [`Self::handle_key`] directly so the caller doesn't need a scripting host.
     pub(crate) fn step(&mut self, key: KeyEvent) {
         let runs_from = self.state.pipe_runs.mark();

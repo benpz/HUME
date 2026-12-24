@@ -74,8 +74,8 @@ pub use timers::{TimerHandle, TimerHost};
 pub use tracked::{TrackedFate, TrackedHold};
 pub use ui::{
     DrawerItems, LivePickerOpts, PickerBinding, PickerCommonOpts, PickerFeedMode, PickerOpts,
-    PickerSourceOpts, PickerStep, PopupKind, RowDisplay, RowSpanScopes, UiHost, UiReads, UiWrites,
-    display_item,
+    PickerProc, PickerSourceOpts, PickerStep, PopupKind, RowDisplay, RowSpanScopes, UiHost,
+    UiReads, UiWrites, display_item,
 };
 pub use workspace::{WorkspaceHost, WorkspaceReads, WorkspaceWrites};
 

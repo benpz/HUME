@@ -508,14 +508,14 @@ fn picker_opens_with_the_defaults_of_its_keywords() {
             Call::PickerShow {
                 pane,
                 items: vec!["a".to_owned(), "b".to_owned()],
-                keymap: vec!["esc".to_owned()],
+                keymap: vec![("esc".to_owned(), true)],
                 shown: default_picker(),
                 pending: false,
             },
             Call::PickerShow {
                 pane,
                 items: Vec::new(),
-                keymap: vec!["esc".to_owned()],
+                keymap: vec![("esc".to_owned(), true)],
                 shown: PickerShown {
                     prompt: "P> ".to_owned(),
                     query: "q".to_owned(),
@@ -530,7 +530,7 @@ fn picker_opens_with_the_defaults_of_its_keywords() {
 }
 
 #[test]
-fn a_picker_keymap_hands_the_host_each_binding_with_its_spec() {
+fn a_picker_keymap_hands_the_host_each_binding_with_its_spec_and_what_it_takes() {
     let (mut host, mut editor) = opened();
     run_on(
         &mut host,
@@ -538,32 +538,39 @@ fn a_picker_keymap_hands_the_host_each_binding_with_its_spec() {
         r#"(define seen '())
            (picker-show! (open-pane) (list (cons "a" 1))
                          (hashmap (make-default-comparator)
-                                  "esc" (lambda (item token) (set! seen (cons (list 'esc item token) seen)))
-                                  "ctrl-n" (lambda (item token) (set! seen (cons (list 'next item token) seen)))))"#,
+                                  "esc" (lambda (token) (set! seen (cons (list 'esc token) seen)))
+                                  "enter" (lambda (item token) (set! seen (cons (list 'enter item token) seen)))
+                                  "ctrl-n" (lambda args (set! seen (cons (cons 'next args) seen)))))"#,
     );
     let Call::PickerShow { keymap, .. } = &editor.calls[0] else {
         panic!("the picker opens: {:?}", editor.calls);
     };
-    let mut specs = keymap.clone();
-    specs.sort();
-    assert_eq!(specs, ["ctrl-n", "esc"]);
+    let keymap = keymap.clone();
+    let mut bindings = keymap.clone();
+    bindings.sort();
+    assert_eq!(
+        bindings,
+        [
+            ("ctrl-n".to_owned(), true),
+            ("enter".to_owned(), true),
+            ("esc".to_owned(), false),
+        ],
+        "a binding that accepts two arguments takes the item"
+    );
     let payload = editor.handed.payloads[0].clone();
-    for index in 0..2 {
-        call_handed(
-            &mut host,
-            &mut editor,
-            index,
-            vec![
-                ScriptValue::Held(payload.clone()),
-                ScriptValue::Token(HostToken::from_script(7)),
-            ],
-        )
-        .expect("the binding returns");
+    let token = ScriptValue::Token(HostToken::from_script(7));
+    for (index, (_, takes_item)) in keymap.iter().enumerate() {
+        let args = if *takes_item {
+            vec![ScriptValue::Held(payload.clone()), token.clone()]
+        } else {
+            vec![token.clone()]
+        };
+        call_handed(&mut host, &mut editor, index, args).expect("the binding returns");
     }
     holds_on(
         &mut host,
         &mut editor,
-        "(and (= (length seen) 2) (equal? (map caddr seen) '(7 7)) (equal? (map cadr seen) '(1 1)))",
+        "(and (member '(esc 7) seen) (member '(enter 1 7) seen) (member '(next 1 7) seen) #t)",
     );
 }
 
@@ -806,9 +813,14 @@ fn a_procedure_with_the_wrong_count_of_arguments_is_refused_where_a_widget_keeps
             "#:render: expected a procedure that accepts 2 arguments ",
         ),
         (
-            r#"(picker-show! (open-pane) '() (hashmap (make-default-comparator) "esc" (lambda (item) item)))"#
+            r#"(picker-show! (open-pane) '() (hashmap (make-default-comparator) "esc" (lambda () 1)))"#
                 .to_owned(),
-            "keymap: expected a procedure that accepts 2 arguments ",
+            "keymap 'esc': expected a procedure that accepts 1 or 2 arguments ",
+        ),
+        (
+            r#"(picker-show! (open-pane) '() (hashmap (make-default-comparator) "esc" 5))"#
+                .to_owned(),
+            "keymap 'esc': expected a procedure 5",
         ),
         (
             format!("(picker-show! (open-pane) '() {KEYMAP} #:render (lambda (item score) item))"),
@@ -831,10 +843,10 @@ fn a_procedure_with_the_wrong_count_of_arguments_is_refused_where_a_widget_keeps
             "#:on-close: expected a procedure that accepts 0 arguments ",
         ),
         (
-            r#"(picker-show-live! (open-pane) (hashmap (make-default-comparator) "esc" (lambda (item) item))
+            r#"(picker-show-live! (open-pane) (hashmap (make-default-comparator) "esc" (lambda (a b c) a))
                             #:source (lambda (t q) q))"#
                 .to_owned(),
-            "keymap: expected a procedure that accepts 2 arguments ",
+            "keymap 'esc': expected a procedure that accepts 1 or 2 arguments ",
         ),
     ] {
         let refused = refusal_on(&mut host, &mut editor, &call);
@@ -890,7 +902,7 @@ fn live_picker_opens_with_the_defaults_of_its_keywords_and_does_not_query_an_emp
         editor.calls,
         [Call::PickerShowLive {
             pane: editor.pane(),
-            keymap: vec!["esc".to_owned()],
+            keymap: vec![("esc".to_owned(), true)],
             shown: default_picker(),
         }]
     );
@@ -917,7 +929,7 @@ fn live_picker_passes_each_keyword_it_is_given_and_queries_a_non_empty_query_at_
         editor.calls,
         [Call::PickerShowLive {
             pane: editor.pane(),
-            keymap: vec!["esc".to_owned()],
+            keymap: vec![("esc".to_owned(), true)],
             shown: PickerShown {
                 prompt: "rg> ".to_owned(),
                 query: "abc".to_owned(),

@@ -91,10 +91,11 @@ To change or add a key, set it in that map:
 
 ### Keys of your own
 
-A keymap is a hashmap from a key, a string, to a procedure of two arguments:
+A keymap is a hashmap from a key, a string, to a binding:
 
 - The key is written as `bind-key!` writes one (`"ctrl-v"`, `"alt-o"`, `"f5"`), never a sequence like `"z f"`.
-- The procedure gets the selected item's payload, or `#f` when nothing matches, and the picker's token.
+- A binding that only moves the selection or closes the picker is a procedure of the picker's token, `(lambda (token) ...)`. It runs as soon as its key is pressed.
+- A binding that acts on the selected item is a procedure of the item's payload, or `#f` when nothing matches, and the token, `(lambda (payload token) ...)`. It runs once the picker has the item for the query as typed, so `Enter` pressed before the rows arrive still acts on the right one. `Ctrl-c` stops that wait.
 
 A binding never closes the picker by itself: it calls `(picker-close! token)`. To move the selection it calls `(picker-move! token count #:by 'row)`. `#:by` is `'row` (the default), `'page` or `'half-page`, and a negative `count` moves up.
 
@@ -108,7 +109,7 @@ So a keymap built by hand binds every key the picker needs, one that closes it i
 
 ```scheme
 (define (move-by count)
-  (lambda (payload token) (picker-move! token count)))
+  (lambda (token) (picker-move! token count)))
 
 (define-command! "my-plugin/greeting"
   "Pick a greeting and paste it."
@@ -117,7 +118,7 @@ So a keymap built by hand binds every key the picker needs, one that closes it i
       '(("Hello" . "Hello, world") ("Bye" . "Goodbye"))
       (hash "down" (move-by 1)
             "up" (move-by -1)
-            "esc" (lambda (payload token) (picker-close! token))
+            "esc" (lambda (token) (picker-close! token))
             "enter" (lambda (payload token)
                       (picker-close! token)
                       (when payload (paste-text! pane payload))))

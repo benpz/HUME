@@ -316,13 +316,15 @@ pub(crate) enum Call {
     PickerShow {
         pane: PaneRef,
         items: Vec<String>,
-        keymap: Vec<String>,
+        /// Each key spec, with whether its binding takes the item.
+        keymap: Vec<(String, bool)>,
         shown: PickerShown,
         pending: bool,
     },
     PickerShowLive {
         pane: PaneRef,
-        keymap: Vec<String>,
+        /// As [`Call::PickerShow`]'s.
+        keymap: Vec<(String, bool)>,
         shown: PickerShown,
     },
     PickerClose(HostToken),
@@ -368,6 +370,17 @@ pub(crate) struct PickerShown {
     pub(crate) truncate: TruncateEnd,
     pub(crate) render: bool,
     pub(crate) on_close: bool,
+}
+
+/// Each key spec of `keymap`, with whether its binding takes the item.
+fn recorded_keymap(keymap: &[PickerBinding]) -> Vec<(String, bool)> {
+    keymap
+        .iter()
+        .map(|entry| {
+            let takes_item = matches!(entry.binding, crate::host::PickerProc::OnItem(_));
+            (entry.spec.clone(), takes_item)
+        })
+        .collect()
 }
 
 impl PickerShown {
@@ -1927,14 +1940,16 @@ impl UiWrites for RecordingHost {
         self.calls.push(Call::PickerShow {
             pane,
             items,
-            keymap: keymap.iter().map(|binding| binding.spec.clone()).collect(),
+            keymap: recorded_keymap(&keymap),
             shown,
             pending: opts.pending,
         });
         self.handed.payloads.extend(payloads);
-        self.handed
-            .callbacks
-            .extend(keymap.into_iter().map(|binding| binding.binding));
+        self.handed.callbacks.extend(
+            keymap
+                .into_iter()
+                .map(|entry| entry.binding.into_callback()),
+        );
         self.handed.callbacks.extend(callbacks);
         let token = HostToken::mint();
         self.picker = Some(token);
@@ -1950,12 +1965,14 @@ impl UiWrites for RecordingHost {
         let (shown, callbacks) = PickerShown::split(opts.common);
         self.calls.push(Call::PickerShowLive {
             pane,
-            keymap: keymap.iter().map(|binding| binding.spec.clone()).collect(),
+            keymap: recorded_keymap(&keymap),
             shown,
         });
-        self.handed
-            .callbacks
-            .extend(keymap.into_iter().map(|binding| binding.binding));
+        self.handed.callbacks.extend(
+            keymap
+                .into_iter()
+                .map(|entry| entry.binding.into_callback()),
+        );
         self.handed.callbacks.extend(callbacks);
         self.handed.callbacks.push(opts.on_query_change);
         let token = HostToken::mint();

@@ -376,6 +376,8 @@ The default keys of every picker that uses `core:stdlib`'s picker keymap, the fi
 | `Ctrl-s` | Open the selected item in a stacked split |
 | `Esc` | Close without opening anything |
 
+A key that opens an item acts on the list for what you typed: pressed while that list is still loading, it waits for it, and so do the keys pressed after it. `Ctrl-c` stops the wait.
+
 ### Drawer
 
 The panel at the bottom of the screen that lists buffers (`:ls`), diagnostics, references and other results.

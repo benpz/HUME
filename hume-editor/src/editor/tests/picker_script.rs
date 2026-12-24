@@ -1507,3 +1507,265 @@ fn widget_token_builtins_treat_a_false_token_as_stale_not_an_error() {
          of the 6 that return a value must answer the stale case, not a live one"
     );
 }
+
+// ── A binding that takes the item waits for the rows of its query ────────────
+
+/// A live picker opened by `:go` whose `Enter` logs the item it is handed
+/// and whose `Esc` closes it, holding the row `stale` of an earlier query.
+/// `source` is its `#:source`; `tok` names the picker and `seed-row` is how
+/// the stale row got in.
+fn live_picker_over_a_stale_row(source: &str) -> (Editor, tempfile::TempDir) {
+    let (mut ed, tmp) = editor_with(&format!(
+        r#"
+        (define tok #f)
+        (define feed #f)
+        (define-typed-command! "go" "" (lambda (pane)
+          (set! tok (picker-show-live! pane
+            (test-picker-keys (lambda (x) (log! 'info (text-of "picked" x))))
+            #:debounce-ms 0
+            #:source {source}))))
+        (define-command! "seed-row" "" (lambda ()
+          (picker-push! tok (list (cons "stale" "stale")))))
+        (define-command! "deliver" "" (lambda ()
+          (picker-replace! feed (list (cons "late" "late")))))
+        (define-command! "close" "" (lambda () (picker-close! tok)))
+        "#
+    ));
+    type_cmd(&mut ed, ":go");
+    call(&mut ed, "seed-row");
+    assert_eq!(ed.state.input.picker().unwrap().total_len(), 1);
+    (ed, tmp)
+}
+
+/// The source of a picker whose rows are the query itself, fed at once.
+const ECHO_SOURCE: &str = "(lambda (token q) (picker-replace! token (list (cons q q))))";
+
+/// The source of a picker that keeps the token for `deliver` to feed later.
+const LATER_SOURCE: &str = "(lambda (token q) (set! feed token))";
+
+#[test]
+fn an_item_key_typed_ahead_of_a_live_requery_gets_the_row_of_its_query() {
+    let (mut ed, _tmp) = live_picker_over_a_stale_row(ECHO_SOURCE);
+
+    ed.feed_key(key('a'));
+    ed.settle();
+    ed.feed_key(key_enter());
+
+    assert!(
+        ed.picker_key_waits(),
+        "the requery for `a` is still out, so Enter waits"
+    );
+    assert_ne!(ed.state.status_msg.text(), Some("picked stale"));
+
+    ed.settle();
+
+    assert_eq!(
+        ed.state.status_msg.text(),
+        Some("picked a"),
+        "Enter acts on the row of the query typed before it"
+    );
+    assert!(ed.state.input.picker().is_none(), "the binding closed it");
+}
+
+#[test]
+fn an_item_key_waits_until_a_later_callback_delivers_the_rows() {
+    let (mut ed, _tmp) = live_picker_over_a_stale_row(LATER_SOURCE);
+
+    ed.feed_key(key('a'));
+    ed.settle();
+    ed.feed_key(key_enter());
+    ed.settle();
+    ed.settle();
+
+    assert!(ed.picker_key_waits(), "nothing delivered yet");
+    assert!(ed.state.status_msg.text().is_none());
+
+    call(&mut ed, "deliver");
+    ed.settle();
+
+    assert_eq!(ed.state.status_msg.text(), Some("picked late"));
+    assert!(!ed.picker_key_waits());
+}
+
+#[test]
+fn a_picker_key_runs_at_once_while_the_rows_are_due() {
+    let (mut ed, _tmp) = live_picker_over_a_stale_row(LATER_SOURCE);
+
+    ed.feed_key(key('a'));
+    ed.settle();
+    assert!(ed.state.input.picker().unwrap().rows_due());
+    ed.feed_key(key_esc());
+    ed.settle();
+
+    assert!(
+        ed.state.input.picker().is_none(),
+        "a binding of the token alone does not wait for rows"
+    );
+}
+
+#[test]
+fn closing_the_picker_ends_the_wait_of_its_key() {
+    let (mut ed, _tmp) = live_picker_over_a_stale_row(LATER_SOURCE);
+
+    ed.feed_key(key('a'));
+    ed.settle();
+    ed.feed_key(key_enter());
+    assert!(ed.picker_key_waits());
+
+    call(&mut ed, "close");
+    ed.settle();
+
+    assert!(!ed.picker_key_waits());
+    assert!(
+        ed.state.status_msg.text().is_none(),
+        "the waiting binding never ran"
+    );
+}
+
+#[test]
+fn an_item_key_typed_into_a_pending_picker_waits_for_its_first_rows() {
+    let (mut ed, _tmp) = editor_with(
+        r#"
+        (define tok #f)
+        (define-typed-command! "go" "" (lambda (pane)
+          (set! tok (picker-show! pane '()
+            (test-picker-keys (lambda (x) (log! 'info (text-of "picked" x))))
+            #:pending #t))))
+        (define-command! "feed" "" (lambda ()
+          (picker-push! tok (list (cons "one" "p1")))))
+        "#,
+    );
+    type_cmd(&mut ed, ":go");
+
+    ed.feed_key(key_enter());
+    ed.settle();
+
+    assert!(ed.picker_key_waits(), "no row has arrived to accept");
+    assert!(ed.state.status_msg.text().is_none());
+
+    call(&mut ed, "feed");
+    ed.settle();
+
+    assert_eq!(ed.state.status_msg.text(), Some("picked p1"));
+}
+
+// ── Later input is held while a picker key waits ─────────────────────────────
+
+use crate::editor::pipe_run::{WaitConsole, WaitEvent};
+
+/// A console of a wait under a held clock: each `next` returns the next of
+/// `events`, or with none left moves the clock on by the timeout it is
+/// given, as sleeping through it would.
+struct ClockConsole {
+    clock: crate::editor::clock::Clock,
+    events: std::collections::VecDeque<WaitEvent>,
+}
+
+impl ClockConsole {
+    fn install(ed: &mut Editor, events: impl IntoIterator<Item = WaitEvent>) {
+        ed.state.clock.hold();
+        ed.inline_wait_console = Some(Box::new(Self {
+            clock: ed.state.clock.clone(),
+            events: events.into_iter().collect(),
+        }));
+    }
+}
+
+impl WaitConsole for ClockConsole {
+    fn next(&mut self, timeout: Option<std::time::Duration>) -> std::io::Result<WaitEvent> {
+        if let Some(event) = self.events.pop_front() {
+            return Ok(event);
+        }
+        self.clock
+            .advance(timeout.expect("a wait with no event left has a deadline to sleep to"));
+        Ok(WaitEvent::Woken)
+    }
+}
+
+/// `:go` opening a live picker whose rows follow the query after `debounce`
+/// milliseconds, and the keys of a macro that opens it, types `a`, accepts
+/// and then deletes in the buffer.
+fn replayed_pick(debounce: u32, source: &str) -> (Editor, tempfile::TempDir) {
+    let (mut ed, tmp) = editor_with(&format!(
+        r#"
+        (define feed #f)
+        (define-typed-command! "go" "" (lambda (pane)
+          (picker-show-live! pane
+            (test-picker-keys (lambda (x) (log! 'warning (text-of "picked" x))))
+            #:debounce-ms {debounce}
+            #:source {source})))
+        "#
+    ));
+    let keys = [
+        key(':'),
+        key('g'),
+        key('o'),
+        key_enter(),
+        key('a'),
+        key_enter(),
+        key('d'),
+    ];
+    ed.state.macros.enqueue(&keys, Count::UNTYPED);
+    (ed, tmp)
+}
+
+#[test]
+fn a_replay_waits_for_the_rows_before_its_next_key() {
+    let (mut ed, _tmp) = replayed_pick(50, ECHO_SOURCE);
+    ClockConsole::install(&mut ed, []);
+
+    ed.drain_replay_queue();
+
+    assert!(
+        ed.state.message_log.entries().any(|e| e.text == "picked a"),
+        "Enter accepted the row of the query the macro typed"
+    );
+    assert!(ed.state.input.picker().is_none());
+    assert_eq!(
+        ed.doc().serialized(),
+        "bc\n",
+        "the key after Enter ran in the buffer, after the pick"
+    );
+}
+
+#[test]
+fn an_interrupt_stops_the_wait_and_the_replay() {
+    let (mut ed, _tmp) = replayed_pick(0, LATER_SOURCE);
+    ClockConsole::install(&mut ed, [WaitEvent::Interrupt]);
+
+    ed.drain_replay_queue();
+
+    assert!(!ed.picker_key_waits(), "the interrupt dropped the key");
+    let picker = ed.state.input.picker().expect("the picker stays open");
+    assert_eq!(picker.query(), "a", "the keys after the wait were dropped");
+    assert_eq!(ed.doc().serialized(), "abc\n");
+    assert_eq!(ed.state.message_log.totals(), (0, 0), "nothing was picked");
+}
+
+#[test]
+fn input_read_while_a_key_waits_is_kept_in_order_and_ctrl_c_stops_the_wait() {
+    let (mut ed, _tmp) = live_picker_over_a_stale_row(LATER_SOURCE);
+    ed.feed_key(key('a'));
+    ed.settle();
+    ed.feed_key(key_enter());
+    assert!(ed.picker_key_waits());
+
+    ed.hold_input(TerminalEvent::Key(key('x')));
+    ed.hold_input(TerminalEvent::Paste("y".to_owned()));
+
+    assert_eq!(
+        ed.input_backlog,
+        [
+            TerminalEvent::Key(key('x')),
+            TerminalEvent::Paste("y".to_owned())
+        ]
+    );
+    assert_eq!(ed.state.input.picker().unwrap().query(), "a");
+    assert!(ed.picker_key_waits());
+
+    ed.hold_input(TerminalEvent::Key(key_ctrl('c')));
+
+    assert!(!ed.picker_key_waits(), "Ctrl-c stops the wait");
+    assert_eq!(ed.input_backlog.len(), 2, "Ctrl-c itself is not kept");
+    assert!(ed.state.input.picker().is_some(), "the picker stays open");
+}

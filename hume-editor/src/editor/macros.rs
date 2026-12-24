@@ -146,7 +146,9 @@ impl Editor {
     /// before the macro's remaining keys type into the buffer, as it would for
     /// keys typed by hand. The replay mark stays set across these settles,
     /// so `confirm_permit` still holds back a confirm no queued key could
-    /// answer; it waits for the next real buffer-enter.
+    /// answer; it waits for the next real buffer-enter. A picker key that
+    /// waits for its rows is waited for before the next key, as a pipe run
+    /// is.
     ///
     /// `message_logged_this_input` is OR'd back in every iteration so a
     /// stale-buffer warning from a later key's settle doesn't lose an earlier
@@ -159,6 +161,7 @@ impl Editor {
             self.wait_pipe_runs_from(runs_from);
             self.state.message_logged_this_input |= message_already_logged;
             self.settle();
+            self.wait_picker_key();
             if self.state.should_quit {
                 break;
             }

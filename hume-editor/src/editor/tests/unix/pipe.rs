@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use crate::editor::frame::FRAME_GAP;
 use crate::editor::pipe_run::{
-    Detached, PipeConsole, PipeEnd, PipeKind, PipeProgress, PipeRuns, RunId, WaitEvent,
+    Detached, PipeEnd, PipeKind, PipeProgress, PipeRuns, RunId, WaitConsole, WaitEvent,
 };
 use crate::editor::replay::Answer;
 use hume_platform::path::test_support::write_program;
@@ -58,7 +58,7 @@ impl ScriptedConsole {
     }
 }
 
-impl PipeConsole for ScriptedConsole {
+impl WaitConsole for ScriptedConsole {
     fn next(&mut self, timeout: Option<Duration>) -> io::Result<WaitEvent> {
         match timeout.is_none().then(|| self.events.pop_front()).flatten() {
             Some(event) => Ok(event),
@@ -387,7 +387,7 @@ struct InterruptOnceStarted {
     pid_file: std::path::PathBuf,
 }
 
-impl PipeConsole for InterruptOnceStarted {
+impl WaitConsole for InterruptOnceStarted {
     fn next(&mut self, _timeout: Option<Duration>) -> io::Result<WaitEvent> {
         let deadline = Instant::now() + Duration::from_secs(5);
         while !self.pid_file.exists() {
@@ -414,7 +414,7 @@ fn an_interrupt_during_dot_kills_the_run_and_changes_nothing() {
     assert_eq!(state(&ed), "-[A]>\n");
 
     std::fs::write(&marker, "").expect("marker written");
-    ed.inline_pipe_console = Some(Box::new(InterruptOnceStarted {
+    ed.inline_wait_console = Some(Box::new(InterruptOnceStarted {
         pid_file: pid_file.clone(),
     }));
     ed.feed_key(key('.'));
@@ -454,7 +454,7 @@ fn a_failed_pipe_keeps_the_previous_change() {
 fn an_interrupted_pipe_keeps_the_previous_change() {
     let mut ed = editor_from("-[a]>\n");
     replace_with_x(&mut ed);
-    ed.inline_pipe_console = Some(Box::new(ScriptedConsole::new(&ed, [WaitEvent::Interrupt])));
+    ed.inline_wait_console = Some(Box::new(ScriptedConsole::new(&ed, [WaitEvent::Interrupt])));
     ed.feed_key(key('|'));
     type_cmd(&mut ed, "sleep 30");
     assert_eq!(status(&ed), "pipe cancelled");
@@ -519,7 +519,7 @@ fn an_interrupted_pipe_in_a_macro_stops_the_macro() {
     ed.feed_key(key('r'));
     ed.feed_key(key('b'));
     std::fs::write(&marker, "").expect("marker written");
-    ed.inline_pipe_console = Some(Box::new(ScriptedConsole::new(&ed, [WaitEvent::Interrupt])));
+    ed.inline_wait_console = Some(Box::new(ScriptedConsole::new(&ed, [WaitEvent::Interrupt])));
     ed.feed_key(key('q'));
     ed.feed_key(key('q'));
     assert_eq!(state(&ed), "-[b]>\n");
@@ -550,7 +550,7 @@ fn an_interrupted_dot_in_a_macro_stops_the_macro() {
     type_cmd(&mut ed, &command);
     assert_eq!(state(&ed), "-[X]>\n");
     std::fs::write(&marker, "").expect("marker written");
-    ed.inline_pipe_console = Some(Box::new(ScriptedConsole::new(&ed, [WaitEvent::Interrupt])));
+    ed.inline_wait_console = Some(Box::new(ScriptedConsole::new(&ed, [WaitEvent::Interrupt])));
     ed.feed_key(key('q'));
     ed.feed_key(key('q'));
     assert_eq!(state(&ed), "-[X]>\n");
@@ -575,7 +575,7 @@ fn an_interrupt_during_dot_stops_the_rest_of_its_insert_session() {
     assert_eq!(text(&ed), "avbz\n");
 
     std::fs::write(&marker, "").expect("marker written");
-    ed.inline_pipe_console = Some(Box::new(ScriptedConsole::new(&ed, [WaitEvent::Interrupt])));
+    ed.inline_wait_console = Some(Box::new(ScriptedConsole::new(&ed, [WaitEvent::Interrupt])));
     ed.feed_key(key('.'));
     assert_eq!(text(&ed), "aavbz\n");
     assert_eq!(ed.state.mode(), Mode::Normal);
@@ -871,7 +871,7 @@ struct CancelsOnRepaint {
     bid: BufferId,
 }
 
-impl PipeConsole for CancelsOnRepaint {
+impl WaitConsole for CancelsOnRepaint {
     fn next(&mut self, timeout: Option<Duration>) -> io::Result<WaitEvent> {
         self.detached.next(timeout)
     }

@@ -150,6 +150,10 @@ impl Editor {
             // see `MAX_EVENT_DRAIN`'s doc for why.
             self.detect_text_changed();
             self.detect_history_changed();
+            // Every pass: the rows a waiting picker key needs land from a
+            // script call of the last pass or from an async source drained
+            // before the loop, and its binding runs in this settle.
+            self.state.release_picker_key();
             total_processed += self.raise_parked_writes();
             self.commit_ready_writes();
             if self.state.config.pending_work.is_empty() && self.state.pending_writes.is_settled() {

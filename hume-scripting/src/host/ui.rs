@@ -82,12 +82,32 @@ hume_core::named_enum! {
 
 /// One `picker-show!`/`picker-show-live!` keymap entry: the key spec as the script
 /// wrote it (named in an error when two specs name the same key), the key
-/// it names, and the binding, called with the selected item's payload (`#f`
-/// when nothing matches) and the picker's token.
+/// it names, and the binding.
 pub struct PickerBinding {
     pub spec: String,
     pub key: KeyEvent,
-    pub binding: crate::Callback,
+    pub binding: PickerProc,
+}
+
+/// A picker keymap binding, by what it is called with.
+#[derive(Clone, Debug)]
+pub enum PickerProc {
+    /// `(lambda (token) ...)`: called with the picker's token as soon as
+    /// its key is pressed.
+    OnPicker(crate::Callback),
+    /// `(lambda (item token) ...)`: called with the selected item's payload
+    /// (`#f` when nothing matches) and the picker's token, once the picker
+    /// has the item for its query or no more rows are coming.
+    OnItem(crate::Callback),
+}
+
+impl PickerProc {
+    /// The procedure, whatever it is called with.
+    pub fn into_callback(self) -> crate::Callback {
+        match self {
+            Self::OnPicker(proc) | Self::OnItem(proc) => proc,
+        }
+    }
 }
 
 hume_core::named_enum! {
@@ -302,8 +322,10 @@ pub trait UiWrites {
     /// modal owner may be active.
     ///
     /// `keymap` is every key the picker answers besides typing: a bound key
-    /// runs its binding, queued, and nothing else, so the picker stays open
-    /// until a binding calls `picker-close!`. An unbound character with no
+    /// runs its binding ([`PickerProc`]), queued, and nothing else, so the
+    /// picker stays open until a binding calls `picker-close!`. A binding
+    /// that takes the item runs once the picker has the item for its query,
+    /// and the editor takes no other input until then. An unbound character with no
     /// modifier but Shift types into the query, an unbound `Backspace`
     /// deletes the grapheme before its cursor, an unbound Ctrl-w the word
     /// before it, an unbound Left or Right moves the cursor, and any other

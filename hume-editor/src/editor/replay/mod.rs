@@ -634,14 +634,15 @@ pub(in crate::editor) struct DotReplay {
     pending: VecDeque<PendingAnswer>,
     /// Every pipe run the replay starts has an id at least this.
     runs_from: RunId,
-    /// `Ctrl-c` stopped a pipe run the replay started: nothing after it runs.
+    /// `Ctrl-c` stopped a wait the replay started: nothing after it runs.
     stopped: bool,
 }
 
 impl EditorState {
-    /// Stop every replay in progress after a pipe run it waited for was
-    /// cancelled: the macro's queued keys are dropped, and a `.` runs
-    /// nothing after the input that started the run.
+    /// Stop every replay in progress after a wait of its own was cancelled,
+    /// for a pipe run or for a picker key's rows: the macro's queued keys
+    /// are dropped, and a `.` runs nothing after the input that started the
+    /// wait.
     pub(in crate::editor) fn stop_replays(&mut self) {
         self.macros.abort_replay();
         if let Some(replay) = self.dot_replay.as_mut() {

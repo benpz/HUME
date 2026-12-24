@@ -20,7 +20,7 @@ use hume_platform::wake::WakeCallback;
 use super::Editor;
 use super::buffer::lifecycle;
 use super::frame::{FramePacer, FrameTarget, InputBacklog};
-use super::pipe_run::{Detached, PipeConsole, ReaderConsole, WaitEvent};
+use super::pipe_run::{Detached, ReaderConsole, WaitConsole, WaitEvent};
 use super::tui::Tui;
 use crate::cli::{ConfigSource, FileArg};
 
@@ -54,7 +54,7 @@ struct TerminalConsole<'f, 'a> {
     input: ReaderConsole,
 }
 
-impl PipeConsole for TerminalConsole<'_, '_> {
+impl WaitConsole for TerminalConsole<'_, '_> {
     fn next(&mut self, timeout: Option<Duration>) -> io::Result<WaitEvent> {
         self.input.next(timeout)
     }
@@ -212,7 +212,7 @@ impl Editor {
             detached: None,
             input_backlog: VecDeque::new(),
             #[cfg(test)]
-            inline_pipe_console: None,
+            inline_wait_console: None,
         })
     }
 
@@ -511,7 +511,7 @@ impl Editor {
             }
 
             // ── 3. Terminal event ─────────────────────────────────────────────
-            // Input a pipe wait left behind comes first, oldest first.
+            // Input a wait left behind comes first, oldest first.
             // Otherwise blocks until an event is available, a wake from a
             // background thread (parse worker, LSP transport, SIGWINCH: the
             // reader's source routes it internally), or the nearest async
@@ -522,13 +522,23 @@ impl Editor {
             // drains every async source regardless of why we woke, and
             // `term.size()` re-reads the viewport (covers SIGWINCH). A frame
             // the pacer held back bounds the wait too.
+            let timeout = match (self.wake_timeout(), frame_wait) {
+                (Some(source), Some(frame)) => Some(source.min(frame)),
+                (source, frame) => source.or(frame),
+            };
+            // A picker key waits for its rows: what is read meanwhile is
+            // kept, not dispatched, and neither the backlog nor a replay
+            // moves until the loop top's `settle()` has released the key.
+            if self.picker_key_waits() {
+                if reader.poll(timeout, |_| true)? {
+                    let event = reader.read(|_| true)?;
+                    self.hold_input(event);
+                }
+                continue;
+            }
             let event = match self.input_backlog.pop_front() {
                 Some(event) => event,
                 None => {
-                    let timeout = match (self.wake_timeout(), frame_wait) {
-                        (Some(source), Some(frame)) => Some(source.min(frame)),
-                        (source, frame) => source.or(frame),
-                    };
                     match reader.poll(timeout, |_| true) {
                         Ok(true) => {}
                         Ok(false) => continue,

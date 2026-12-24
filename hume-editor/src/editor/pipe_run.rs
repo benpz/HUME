@@ -333,7 +333,7 @@ pub(crate) struct PipeProgress<'a> {
     pub(crate) total: usize,
 }
 
-/// What a [`PipeConsole`] saw while the run waited.
+/// What a [`WaitConsole`] saw during a wait.
 #[derive(Debug)]
 pub(in crate::editor) enum WaitEvent {
     /// `Ctrl-c`: cancel the run.
@@ -344,9 +344,11 @@ pub(in crate::editor) enum WaitEvent {
     Woken,
 }
 
-/// Where a pipe run reads input and draws its progress. A console blocks on
-/// the editor's waker, the one every pipe process fires when it finishes.
-pub(in crate::editor) trait PipeConsole {
+/// Where a wait that holds later input back reads the input meanwhile: a
+/// pipe run's, which also draws its progress here, and a picker key's
+/// (`Editor::wait_picker_key`). A console blocks on the editor's waker, the
+/// one every pipe process fires when it finishes.
+pub(in crate::editor) trait WaitConsole {
     /// Block until input arrives, the editor's waker fires, or `timeout`
     /// passes, if there is one.
     fn next(&mut self, timeout: Option<Duration>) -> io::Result<WaitEvent>;
@@ -372,7 +374,7 @@ pub(in crate::editor) struct ReaderConsole {
     pub(in crate::editor) deferred: Vec<TerminalEvent>,
 }
 
-impl PipeConsole for ReaderConsole {
+impl WaitConsole for ReaderConsole {
     fn next(&mut self, timeout: Option<Duration>) -> io::Result<WaitEvent> {
         if !self.reader.poll(timeout, |_| true)? {
             return Ok(WaitEvent::Woken);
@@ -437,7 +439,7 @@ impl Detached {
     }
 }
 
-impl PipeConsole for Detached {
+impl WaitConsole for Detached {
     fn next(&mut self, timeout: Option<Duration>) -> io::Result<WaitEvent> {
         const OPEN: &str = "the editor's waker keeps the channel open";
         let rx = self.rx.lock().unwrap_or_else(PoisonError::into_inner);
@@ -645,7 +647,7 @@ impl Editor {
     pub(in crate::editor) fn wait_pipe_run(
         &mut self,
         id: RunId,
-        console: &mut dyn PipeConsole,
+        console: &mut dyn WaitConsole,
     ) -> io::Result<PipeEnd> {
         self.state.pipe_runs.claim(id);
         let waited = self.wait_until_ended(id, console);
@@ -674,7 +676,7 @@ impl Editor {
     /// its progress, redraws it when it changes, at most once per
     /// [`FRAME_GAP`](super::frame::FRAME_GAP), and redraws it at once when the terminal is
     /// resized; a quicker one draws nothing.
-    fn wait_until_ended(&mut self, id: RunId, console: &mut dyn PipeConsole) -> io::Result<Waited> {
+    fn wait_until_ended(&mut self, id: RunId, console: &mut dyn WaitConsole) -> io::Result<Waited> {
         let mut shown = false;
         // Whether the progress differs from what the last frame showed.
         let mut stale = true;
@@ -717,15 +719,29 @@ impl Editor {
         if self.state.pipe_runs.oldest_from(mark).is_none() {
             return;
         }
-        #[cfg(test)]
-        if let Some(mut console) = self.inline_pipe_console.take() {
-            self.wait_runs_from(mark, console.as_mut())
-                .expect("a test console never fails");
-            return;
+        let waited = self.on_wait_console(|ed, console| ed.wait_runs_from(mark, console));
+        if let Err(e) = waited {
+            self.report(
+                Severity::Error,
+                format!("pipe: reading the terminal failed: {e}"),
+            );
         }
-        let result = match self.tui.terminal().map(|term| term.event_reader()) {
-            Some(reader) => self.wait_runs_from(
-                mark,
+    }
+
+    /// Runs `wait` on the console a wait outside the run loop reads: the
+    /// terminal's reader, or with no terminal the editor's own wake channel.
+    /// A test's console, when one is set, stands in for either, once.
+    pub(in crate::editor) fn on_wait_console(
+        &mut self,
+        wait: impl FnOnce(&mut Self, &mut dyn WaitConsole) -> io::Result<()>,
+    ) -> io::Result<()> {
+        #[cfg(test)]
+        if let Some(mut console) = self.inline_wait_console.take() {
+            return wait(self, console.as_mut());
+        }
+        match self.tui.terminal().map(|term| term.event_reader()) {
+            Some(reader) => wait(
+                self,
                 &mut ReaderConsole {
                     reader,
                     deferred: Vec::new(),
@@ -736,21 +752,15 @@ impl Editor {
                     .detached
                     .clone()
                     .expect("an editor with no terminal to read wakes through its own channel");
-                self.wait_runs_from(mark, &mut console)
+                wait(self, &mut console)
             }
-        };
-        if let Err(e) = result {
-            self.report(
-                Severity::Error,
-                format!("pipe: reading the terminal failed: {e}"),
-            );
         }
     }
 
     /// [`Self::wait_pipe_runs_from`]'s waits on `console`. A cancelled run,
     /// or a console that failed, withdraws the runs after it and stops the
     /// replays.
-    fn wait_runs_from(&mut self, mark: RunId, console: &mut dyn PipeConsole) -> io::Result<()> {
+    fn wait_runs_from(&mut self, mark: RunId, console: &mut dyn WaitConsole) -> io::Result<()> {
         while let Some(id) = self.state.pipe_runs.oldest_from(mark) {
             match self.wait_pipe_run(id, console) {
                 Ok(PipeEnd::Landed | PipeEnd::Failed) => {}

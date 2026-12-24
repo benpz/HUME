@@ -74,7 +74,7 @@
     (handler item place)))
 
 (define (stdlib/picker-mover count by)
-  (lambda (item token)
+  (lambda (token)
     (picker-move! token count #:by by)))
 
 ;;; See README.md's "Picker keymap".
@@ -87,7 +87,7 @@
         "pageup" (stdlib/picker-mover -1 'page)
         "ctrl-d" (stdlib/picker-mover 1 'half-page)
         "ctrl-u" (stdlib/picker-mover -1 'half-page)
-        "esc" (lambda (item token) (picker-close! token))
+        "esc" (lambda (token) (picker-close! token))
         "enter" (stdlib/picker-accept handler stdlib/in-pane)
         "ctrl-o" (stdlib/picker-accept handler stdlib/in-pane)
         "ctrl-t" (stdlib/picker-accept handler stdlib/with-tab)

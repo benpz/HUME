@@ -113,7 +113,8 @@ pub(in crate::scheme_host) fn drawer_rows(
 }
 
 /// A picker's keymap: a hashmap from a key spec naming one key to a
-/// procedure of two arguments, the selected item and the picker's token.
+/// procedure of the picker's token, or of the selected item and the token.
+/// One that accepts two arguments takes the item.
 pub(in crate::scheme_host) fn picker_keymap(
     heap: &Heap,
     value: Value,
@@ -124,10 +125,23 @@ pub(in crate::scheme_host) fn picker_keymap(
         .into_iter()
         .map(|(spec, binding)| {
             let key = single_key(&spec.text, parameter).map_err(libraries::raise)?;
+            let captured = || Callback::capture(ctx, keep(heap, binding));
+            let proc = match (heap.accepts(binding, 2), heap.accepts(binding, 1)) {
+                (Some(true), _) => PickerProc::OnItem(captured()),
+                (_, Some(true)) => PickerProc::OnPicker(captured()),
+                (accepts, _) => {
+                    let expected = match accepts {
+                        Some(_) => "a procedure that accepts 1 or 2 arguments",
+                        None => "a procedure",
+                    };
+                    let named = format!("{parameter} '{}'", spec.text);
+                    return Err(refuse(&named, expected, binding));
+                }
+            };
             Ok(PickerBinding {
                 key,
                 spec: spec.text.into_owned(),
-                binding: callback(heap, binding, parameter, 2, ctx)?,
+                binding: proc,
             })
         })
         .collect()

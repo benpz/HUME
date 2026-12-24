@@ -292,3 +292,22 @@ fn a_line_suffix_on_the_input_places_the_cursor_before_the_first_key() {
     assert_eq!(run.exit_code, Some(0), "{}", run.stderr);
     assert_eq!(run.output.as_deref(), Some("hello\n"));
 }
+
+/// A key stream that opens the command picker, types a command's name and
+/// accepts it runs that command: `Enter` waits for the rows of the query,
+/// and the key after it runs in the buffer once the pick has.
+#[test]
+fn a_command_picked_by_a_key_stream_is_the_one_its_query_names() {
+    let run = run_headless(
+        "(load-plugin! \"core:stdlib\")\n(load-plugin! \"core:pickers\")",
+        "Hgoto-last-line<ret>d",
+        "",
+    );
+
+    assert_eq!(run.exit_code, Some(0), "stderr:\n{}", run.stderr);
+    assert_eq!(
+        run.output.as_deref(),
+        Some("hello\norld\n"),
+        "goto-last-line ran, then `d` deleted on the last line"
+    );
+}

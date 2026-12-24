@@ -18,7 +18,7 @@ use hume_scheme::{Error, Heap, Opaque, Value};
 
 use super::{ScriptCtx, keep, libraries};
 use crate::host::{
-    EventShape, FocusedHandle, PickerBinding, RowDisplay, RowSpanScopes, SelectionInfo,
+    EventShape, FocusedHandle, PickerBinding, PickerProc, RowDisplay, RowSpanScopes, SelectionInfo,
     ShownHandle, TypedNames,
 };
 use crate::ids::{ScriptBuffer, ScriptPane};

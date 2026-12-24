@@ -298,3 +298,27 @@ fn snapshot_palette_rows() {
 fn snapshot_palette_rows_with_cut_keys() {
     insta::assert_snapshot!(palette_render(30));
 }
+
+#[test]
+fn enter_typed_ahead_of_the_rows_runs_the_command_the_query_names() {
+    let (mut ed, _guard, _tmp) = palette_editor("-[a]>bc\n");
+    press(&mut ed, "d");
+    let deleted = state(&ed);
+    assert_ne!(deleted, "-[a]>bc\n");
+
+    press(&mut ed, "Hundo");
+    ed.feed_event(key_enter());
+    ed.settle();
+
+    assert!(
+        ed.picker_key_waits(),
+        "the rows for `undo` are not ranked yet, so Enter waits"
+    );
+    assert_eq!(state(&ed), deleted, "no row of the full list ran");
+
+    ed.state.clock.advance(REQUERY_DELAY);
+    ed.settle();
+
+    assert!(ed.state.input.picker().is_none());
+    assert_eq!(state(&ed), "-[a]>bc\n", "Enter ran undo");
+}

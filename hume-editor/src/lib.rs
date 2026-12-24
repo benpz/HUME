@@ -92,8 +92,10 @@ pub fn run_keys(
             editor.step(key);
             // `step` only dispatches the key; `settle()` drains the work
             // dispatch queues (hooks, LSP/timer callbacks), as `Editor::run`'s
-            // loop does.
+            // loop does. A picker key that waits for its rows is waited for
+            // before the next key, as that loop holds its input.
             editor.settle();
+            editor.wait_picker_key();
             if editor.state.should_quit {
                 break;
             }

@@ -180,7 +180,7 @@ fn editor_fields_are_classified() {
             keeps_session: _,
             detached: _,            // preserved: pairs with state.wake
             input_backlog: _,       // preserved: input the user typed
-            inline_pipe_console: _, // preserved
+            inline_wait_console: _, // preserved
         } = e;
     }
 }

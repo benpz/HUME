@@ -132,8 +132,8 @@ doc:
 
 Ranking every command takes well under a millisecond, so `#:debounce-ms 30` is there to
 fold a held key or a paste into one requery, not to save work. The rows follow a keystroke
-one timer later whatever the delay, so `Enter` sent in the same key stream as the query, as
-a macro or `--keys` does, acts on the rows of the query before it.
+one timer later whatever the delay, and `Enter` sent in the same key stream as the query,
+as a macro or `--keys` does, waits for them: the accept bindings take the item.
 
 An item's text is the command's name. Its `#:render` lays a row out as a key column, a name column and the doc: each column is as wide
 as its widest entry, measured once when the picker opens, and at most a third of the

@@ -134,7 +134,9 @@ unless their keymap binds it.
 It is a plain hashmap built per call around the plugin's own handler, so a plugin reuses it
 whole or `hashmap-set`s the keys it wants different.
 
-Movement keys call `picker-move!` and leave the picker open. `Esc` only closes it.
+Movement keys call `picker-move!` and leave the picker open. `Esc` only closes it. Both
+are bindings of the token alone, so they run at once. The accept keys take the item, so
+one pressed before the rows of the query are in waits for them.
 `Enter`, `Ctrl-o`, `Ctrl-t`, `Ctrl-v` and `Ctrl-s` go through `stdlib/picker-accept`, which
 calls `picker-close!` before the handler: `.` runs the closing binding again in full, so
 nothing may come before the close that `.` should not repeat.

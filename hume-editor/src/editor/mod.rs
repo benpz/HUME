@@ -620,13 +620,14 @@ pub(crate) struct Editor {
     /// The receiving end of `state.wake`, which a pipe run with no terminal
     /// waits on. `None` when `state.wake` wakes a terminal's reader.
     pub(in crate::editor) detached: Option<pipe_run::Detached>,
-    /// Terminal input a pipe wait read and left to the run loop, oldest
-    /// first. The run loop handles it before reading the terminal again.
+    /// Terminal input a wait read and left to the run loop, oldest first: a
+    /// pipe run's, or a picker key's for its rows. The run loop handles it
+    /// before reading the terminal again.
     pub(in crate::editor) input_backlog: VecDeque<termina::event::Event>,
-    /// The console the next pipe run during a replay waits on, in place of
-    /// the terminal.
+    /// The console the next wait outside the run loop reads, in place of
+    /// the terminal: a pipe run's during a replay, or a picker key's.
     #[cfg(test)]
-    pub(in crate::editor) inline_pipe_console: Option<Box<dyn pipe_run::PipeConsole>>,
+    pub(in crate::editor) inline_wait_console: Option<Box<dyn pipe_run::WaitConsole>>,
 }
 
 impl Editor {
