@@ -109,6 +109,24 @@ impl ListRow {
     }
 }
 
+pub(super) fn compose_run_style(
+    row_style: ResolvedStyle,
+    over: ResolvedStyle,
+    is_selected: bool,
+) -> ResolvedStyle {
+    let composed = row_style.layer(over);
+
+    if is_selected {
+        ResolvedStyle {
+            fg: row_style.fg.or(over.fg),
+            bg: row_style.bg.or(over.bg),
+            ..composed
+        }
+    } else {
+        composed
+    }
+}
+
 /// Paint one list row over `area`, one cell row tall: a highlight bar
 /// across it when `is_selected`, then the row's runs up to its right edge,
 /// each layered over `selected_style` when `is_selected` or `base_style`
@@ -135,7 +153,7 @@ pub(crate) fn draw_row(
     let runs = row
         .into_iter()
         .flat_map(|row| row.runs(theme, is_selected))
-        .map(|(text, over)| (text, row_style.layer(over)));
+        .map(|(text, over)| (text, compose_run_style(row_style, over, is_selected)));
     paint_styled_row(canvas, area.x, area.y, runs, area.right());
 }
 

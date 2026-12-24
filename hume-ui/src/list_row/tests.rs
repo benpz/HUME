@@ -3,7 +3,10 @@ use std::sync::Arc;
 use hume_core::TruncateEnd;
 use hume_engine::render::Canvas;
 use hume_engine::theme::{ScopeRegistry, Theme};
-use hume_engine::types::ResolvedStyle;
+use hume_engine::types::{Modifiers, ResolvedStyle};
+use hume_grid::Rgb;
+
+use super::compose_run_style;
 use hume_grid::{Grid, Rect};
 
 use super::{ListRow, paint_styled_row};
@@ -94,4 +97,69 @@ fn styled_runs_stop_at_the_right_edge() {
     );
 
     insta::assert_snapshot!(symbols_in(&buf, Rect::new(0, 1, 8, 1)), @"abc");
+}
+
+#[test]
+fn selected_row_foreground_overrides_span_foreground() {
+    let selected_fg = Rgb(32, 39, 43);
+    let active_fg = Rgb(255, 0, 0);
+    let selected_bg = Rgb(96, 229, 211);
+
+    let row_style = ResolvedStyle {
+        fg: Some(selected_fg),
+        bg: Some(selected_bg),
+        ..Default::default()
+    };
+
+    let span_style = ResolvedStyle {
+        fg: Some(active_fg),
+        ..Default::default()
+    };
+
+    let result = compose_run_style(row_style, span_style, true);
+
+    assert_eq!(result.fg, Some(selected_fg));
+    assert_eq!(result.bg, Some(selected_bg));
+}
+
+#[test]
+fn unselected_row_preserves_span_foreground() {
+    let base_fg = Rgb(228, 234, 240);
+    let active_fg = Rgb(255, 0, 0);
+
+    let row_style = ResolvedStyle {
+        fg: Some(base_fg),
+        ..Default::default()
+    };
+
+    let span_style = ResolvedStyle {
+        fg: Some(active_fg),
+        ..Default::default()
+    };
+
+    let result = compose_run_style(row_style, span_style, false);
+
+    assert_eq!(result.fg, Some(active_fg));
+}
+
+#[test]
+fn selected_row_preserves_span_modifiers() {
+    let selected_fg = Rgb(32, 39, 43);
+
+    let row_style = ResolvedStyle {
+        fg: Some(selected_fg),
+        ..Default::default()
+    };
+
+    let span_style = ResolvedStyle {
+        fg: Some(Rgb(255, 0, 0)),
+        modifiers: Modifiers::BOLD | Modifiers::ITALIC,
+        ..Default::default()
+    };
+
+    let result = compose_run_style(row_style, span_style, true);
+
+    assert_eq!(result.fg, Some(selected_fg));
+    assert!(result.modifiers.contains(Modifiers::BOLD));
+    assert!(result.modifiers.contains(Modifiers::ITALIC));
 }
