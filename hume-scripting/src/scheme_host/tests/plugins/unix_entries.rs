@@ -585,7 +585,7 @@ fn init_host(
     std::fs::write(&init, init_src).unwrap();
     let mut host = activation_host(&Dirs::none());
     let result = host
-        .eval_init(&init, 10_000, editor_host)
+        .eval_init_file(&init, 10_000, editor_host)
         .map(drop)
         .map_err(|e| e.to_string());
     (dir, host, result)

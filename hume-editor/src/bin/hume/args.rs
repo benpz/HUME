@@ -67,9 +67,7 @@ pub(super) fn resolve(cli: Cli, cwd: &AbsolutePath) -> Result<Invocation, String
     // `Editor::init_scripting`), but a path the user named explicitly is an
     // assertion: a typo here should fail loudly before the terminal even
     // enters raw mode (or, in headless mode, before any key is replayed),
-    // not silently boot unconfigured. `File::open` (not `fs::metadata`, a
-    // bare `stat`) proves the path is both present and readable in one
-    // syscall. Runs for both modes.
+    // not boot unconfigured with no message. Runs for both modes.
     let config = if cli.no_config {
         hume_editor::cli::ConfigSource::Skip
     } else if let Some(path) = cli.config {
@@ -77,18 +75,11 @@ pub(super) fn resolve(cli: Cli, cwd: &AbsolutePath) -> Result<Invocation, String
         // startup cwd here. Otherwise `:reload-config` would re-resolve it
         // against wherever `:cd` last left the process, miss the file, and
         // reset to compiled-in defaults instead of erroring (see
-        // `Editor::config_path`).
+        // `Editor::read_config`).
         let pinned = hume_editor::cli::path_arg(&path, cwd)
             .map_err(|e| format!("--config: {}: {e}", path.display()))?;
-        let file = std::fs::File::open(&pinned)
+        hume_editor::cli::check_config_file(&pinned)
             .map_err(|e| format!("--config: {}: {e}", path.display()))?;
-        let is_file = file
-            .metadata()
-            .map_err(|e| format!("--config: {}: {e}", path.display()))?
-            .is_file();
-        if !is_file {
-            return Err(format!("--config: not a file: {}", path.display()));
-        }
         hume_editor::cli::ConfigSource::File(pinned.to_path_buf())
     } else {
         hume_editor::cli::ConfigSource::Default

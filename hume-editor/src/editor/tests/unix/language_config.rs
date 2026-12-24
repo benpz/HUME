@@ -25,7 +25,7 @@ pub(super) fn boot(
 pub(super) fn start(fixture: ReloadFixture) -> (Editor, ReloadFixture) {
     let mut ed = editor_from("-[a]>b\n");
     ed.state.dirs = fixture.dirs();
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
     (ed, fixture)
 }
 
@@ -636,7 +636,6 @@ fn k_command(ed: &Editor) -> Option<String> {
         .config
         .keymap
         .lookup_command(hume_core::BindMode::Normal, &[key('K')])
-        .map(|(name, _)| name)
 }
 
 #[test]

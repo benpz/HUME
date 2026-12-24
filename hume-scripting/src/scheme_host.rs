@@ -445,18 +445,19 @@ impl SchemeHost {
             .format_status(self.registries.plugin_records.entryless_rows(), lazy_cmds)
     }
 
-    /// Evaluate `init.scm` at `path` in the user's environment, giving the
-    /// natives access to editor state through `host` for the run.
+    /// Evaluate `source`, the text of the `init.scm` at `path`, in the user's
+    /// environment, giving the natives access to editor state through `host`
+    /// for the run. The caller reads the file, so it decides what a missing
+    /// or unreadable one means before anything is evaluated. `None` is no
+    /// file there: nothing is evaluated.
     ///
-    /// - Returns `Ok(None)` if the file does not exist, for the caller to say
-    ///   whether that is normal.
-    /// - Returns `Ok(Some(effects))` if the evaluation succeeds, with every
+    /// - Returns `Ok(effects)` if the evaluation succeeds, with every
     ///   effect it queued, in emission order. A plugin body that
     ///   raises is contained, not a cause of `Err`: its own activation is
     ///   rolled back (see `procedures::plugins::finish_lazy_activation`),
     ///   reported by name as an `Error` message, and the rest of the file
     ///   keeps running.
-    /// - Returns `Err(EvalError)` if the file exists but fails to parse, or
+    /// - Returns `Err(EvalError)` if `source` fails to parse, or
     ///   a top-level form outside any plugin or manifest body raises. The
     ///   effects the evaluation queued are discarded, except any a nested
     ///   plugin activation that succeeded committed, which the error
@@ -475,36 +476,29 @@ impl SchemeHost {
     pub fn eval_init(
         &mut self,
         path: &Path,
+        source: Option<&str>,
         budget_ms: u64,
         host: &mut dyn EditorHost,
-    ) -> Result<Option<Vec<Effect>>, EvalError> {
+    ) -> Result<Vec<Effect>, EvalError> {
         self.dirs.init_dir = path.parent().map(Path::to_path_buf);
+        let Some(source) = source else {
+            return Ok(Vec::new());
+        };
         let prefix = match path.file_name() {
             Some(name) => format!("{}: ", name.to_string_lossy()),
             None => format!("{}: ", path.display()),
         };
-        let source = match std::fs::read_to_string(path) {
-            Ok(source) => source,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(e) => {
-                return Err(
-                    EvalError::from(format!("reading {}: {e}", path.display())).prefixed(&prefix)
-                );
-            }
-        };
         let mut effects = Vec::new();
         let outcome = self.eval_user(
             &path.to_string_lossy(),
-            &source,
+            source,
             EvalSession::Init,
             Provenance::own(Owner::User),
             budget_ms,
             host,
             &mut effects,
         );
-        settle(effects, outcome)
-            .map(Some)
-            .map_err(|e| e.prefixed(&prefix))
+        settle(effects, outcome).map_err(|e| e.prefixed(&prefix))
     }
 
     /// Evaluate the bundled runtime file `file` with `eval_init`'s contract
@@ -1181,6 +1175,21 @@ impl SchemeHost {
 
 #[cfg(any(test, feature = "test-util"))]
 impl SchemeHost {
+    /// [`Self::eval_init`] on the text of the file at `path`.
+    ///
+    /// # Panics
+    /// Panics when the file cannot be read.
+    pub fn eval_init_file(
+        &mut self,
+        path: &Path,
+        budget_ms: u64,
+        host: &mut dyn EditorHost,
+    ) -> Result<Vec<Effect>, EvalError> {
+        let source = std::fs::read_to_string(path)
+            .unwrap_or_else(|e| panic!("reading {}: {e}", path.display()));
+        self.eval_init(path, Some(&source), budget_ms, host)
+    }
+
     /// Evaluates `source` as the user's `init.scm` code, with a budget of
     /// ten seconds, and returns the effects it queued, by
     /// [`Self::eval_init`]'s contract.

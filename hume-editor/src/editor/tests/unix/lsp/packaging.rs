@@ -303,7 +303,7 @@ fn every_default_lsp_binding_dispatches_without_error() {
             .config
             .keymap
             .lookup_command(BindMode::Normal, &[key('z'), key('k')]),
-        Some(("view-cursor-top".to_string(), false)),
+        Some("view-cursor-top".to_string()),
         "z k must still be the native viewport command with core:lsp loaded"
     );
     assert_eq!(
@@ -311,7 +311,7 @@ fn every_default_lsp_binding_dispatches_without_error() {
             .config
             .keymap
             .lookup_command(BindMode::Normal, &[key('G'), key('L')]),
-        Some(("make-text-lowercase".to_string(), false)),
+        Some("make-text-lowercase".to_string()),
         "G L must still be the case-transform command with core:lsp loaded"
     );
     drop(guard);

@@ -51,7 +51,7 @@ fn reset_reverts_bind_key_to_default() {
             .config
             .keymap
             .lookup_command(BindMode::Normal, &[key('Q')]),
-        Some(("move-down".to_string(), false)),
+        Some("move-down".to_string()),
         "sanity: the override must be live before reset"
     );
 
@@ -98,7 +98,7 @@ fn reset_reverts_unbind_key_to_default() {
             .config
             .keymap
             .lookup_command(BindMode::Normal, &[key('x')]),
-        Some(("select-line".to_string(), false)),
+        Some("select-line".to_string()),
         "must revert to the compiled-in default binding for 'x'"
     );
 }
@@ -127,7 +127,7 @@ fn reset_reinstalls_kitty_defaults_after_a_config_override() {
             .config
             .keymap
             .lookup_command(BindMode::Normal, &[key_ctrl(';')]),
-        Some(("move-down".to_string(), false)),
+        Some("move-down".to_string()),
         "sanity: the config override must win before reset"
     );
 
@@ -138,7 +138,7 @@ fn reset_reinstalls_kitty_defaults_after_a_config_override() {
             .config
             .keymap
             .lookup_command(BindMode::Normal, &[key_ctrl(';')]),
-        Some(("collapse-to-anchor-and-exit-extend".to_string(), false)),
+        Some("collapse-to-anchor-and-exit-extend".to_string()),
         "kitty-only default must be reinstalled, not left overridden or unbound"
     );
 }

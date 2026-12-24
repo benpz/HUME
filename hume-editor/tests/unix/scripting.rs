@@ -39,7 +39,7 @@ fn eager_load_no_keywords_reaches_loaded_state() {
     let mut h = host_with_data_dir(dir.path().to_path_buf());
     let mut mock = MockHost::new();
 
-    h.eval_init(&init_path, 10_000, &mut mock)
+    h.eval_init_file(&init_path, 10_000, &mut mock)
         .expect("eager load must succeed");
 
     let id = attribution::EntryId::main(attribution::PluginId::User {
@@ -73,7 +73,7 @@ fn lazy_load_stays_declared_body_not_evaluated() {
     let mut h = host_with_data_dir(dir.path().to_path_buf());
     let mut mock = MockHost::new();
 
-    h.eval_init(&init_path, 10_000, &mut mock)
+    h.eval_init_file(&init_path, 10_000, &mut mock)
         .expect("lazy load must not error during init");
 
     let id = attribution::EntryId::main(attribution::PluginId::User {
@@ -103,7 +103,7 @@ fn on_command_trigger_populates_registry_body_not_evaluated() {
     let mut h = host_with_data_dir(dir.path().to_path_buf());
     let mut mock = MockHost::new();
 
-    h.eval_init(&init_path, 10_000, &mut mock)
+    h.eval_init_file(&init_path, 10_000, &mut mock)
         .expect("#:commands declaration must not error during init");
 
     let id = attribution::EntryId::main(attribution::PluginId::User {
@@ -139,7 +139,7 @@ fn activate_plugin_idempotent_on_declared_lazy_plugin() {
     let mut h = host_with_data_dir(dir.path().to_path_buf());
     let mut mock = MockHost::new();
 
-    h.eval_init(&init_path, 10_000, &mut mock)
+    h.eval_init_file(&init_path, 10_000, &mut mock)
         .expect("init must succeed");
 
     let id = attribution::EntryId::main(attribution::PluginId::User {
@@ -185,7 +185,7 @@ fn eager_plugin_body_error_is_contained() {
     let mut h = host_with_data_dir(dir.path().to_path_buf());
     let mut mock = MockHost::new();
 
-    h.eval_init(&init_path, 10_000, &mut mock)
+    h.eval_init_file(&init_path, 10_000, &mut mock)
         .expect("a failed plugin load must be contained, not abort eval_init");
     assert!(
         h.peek_pending_messages().iter().any(|(level, msg)| {
@@ -229,7 +229,7 @@ fn declare_collision_with_builtin_raises_and_claims_nothing() {
     mock.native_names = ["move-right"].into_iter().collect();
 
     let err = h
-        .eval_init(&init_path, 10_000, &mut mock)
+        .eval_init_file(&init_path, 10_000, &mut mock)
         .expect_err("a builtin collision raises");
     assert!(
         err.message
@@ -259,7 +259,7 @@ fn declare_collision_with_builtin_raises_and_claims_nothing() {
     let mut mock2 = MockHost::new();
     mock2.native_names = ["move-right"].into_iter().collect();
 
-    h2.eval_init(&init_path2, 10_000, &mut mock2)
+    h2.eval_init_file(&init_path2, 10_000, &mut mock2)
         .expect("non-colliding activation entry must not error");
     assert!(
         !h2.peek_pending_messages()
@@ -302,7 +302,7 @@ fn command_plugin_names_lazy_stub_owner_before_activation() {
     let mut h = host_with_data_dir(dir.path().to_path_buf());
     let mut mock = MockHost::new();
 
-    h.eval_init(&init_path, 10_000, &mut mock)
+    h.eval_init_file(&init_path, 10_000, &mut mock)
         .expect("init must succeed");
 
     assert_eq!(
@@ -322,7 +322,7 @@ fn command_plugin_forgets_undefined_stub_after_activation() {
     let mut h = host_with_data_dir(dir.path().to_path_buf());
     let mut mock = MockHost::new();
 
-    h.eval_init(&init_path, 10_000, &mut mock)
+    h.eval_init_file(&init_path, 10_000, &mut mock)
         .expect("init must succeed");
     let id = attribution::EntryId::main(attribution::PluginId::User {
         user: "user".to_string(),
@@ -349,7 +349,7 @@ fn activate_plugin_drops_command_trigger_on_loaded() {
     let mut h = host_with_data_dir(dir.path().to_path_buf());
     let mut mock = MockHost::new();
 
-    h.eval_init(&init_path, 10_000, &mut mock)
+    h.eval_init_file(&init_path, 10_000, &mut mock)
         .expect("init must succeed");
 
     // Lazy stub is present before activation.
@@ -384,7 +384,7 @@ fn on_language_trigger_populates_registry_body_not_evaluated() {
     let mut h = host_with_data_dir(dir.path().to_path_buf());
     let mut mock = MockHost::new();
 
-    h.eval_init(&init_path, 10_000, &mut mock)
+    h.eval_init_file(&init_path, 10_000, &mut mock)
         .expect("#:languages declaration must not error during init");
 
     let id = attribution::EntryId::main(attribution::PluginId::User {
@@ -417,7 +417,7 @@ fn activate_plugin_drops_language_activation_on_loaded() {
     let mut h = host_with_data_dir(dir.path().to_path_buf());
     let mut mock = MockHost::new();
 
-    h.eval_init(&init_path, 10_000, &mut mock)
+    h.eval_init_file(&init_path, 10_000, &mut mock)
         .expect("init must succeed");
 
     assert!(
@@ -453,7 +453,7 @@ fn declare_then_load_keeps_the_plugin_lazy() {
     let mut h = host_with_data_dir(dir.path().to_path_buf());
     let mut mock = MockHost::new();
 
-    h.eval_init(&init_path, 10_000, &mut mock)
+    h.eval_init_file(&init_path, 10_000, &mut mock)
         .expect("declare-then-load must succeed");
 
     let id = attribution::EntryId::main(attribution::PluginId::User {
@@ -495,7 +495,7 @@ fn load_then_declare_raises() {
     let mut mock = MockHost::new();
 
     let err = h
-        .eval_init(&init_path, 10_000, &mut mock)
+        .eval_init_file(&init_path, 10_000, &mut mock)
         .expect_err("a declare after load-plugin! raises");
     assert!(
         err.message
@@ -541,7 +541,7 @@ fn load_then_declare_on_lazy_plugin_raises() {
     let mut mock = MockHost::new();
 
     let err = h
-        .eval_init(&init_path, 10_000, &mut mock)
+        .eval_init_file(&init_path, 10_000, &mut mock)
         .expect_err("a declare after load-plugin! raises");
     assert!(
         err.message
@@ -569,7 +569,7 @@ fn declare_load_declare_of_one_entry_raises() {
     let mut mock = MockHost::new();
 
     let err = h
-        .eval_init(&init_path, 10_000, &mut mock)
+        .eval_init_file(&init_path, 10_000, &mut mock)
         .expect_err("a second declare after load-plugin! raises");
     assert!(err.message.contains("'user/tp'"), "got: {err:?}");
 }
@@ -589,7 +589,7 @@ fn declare_then_load_of_an_absent_plugin_reports_it_once() {
     let mut h = host_with_data_dir(dir.path().to_path_buf());
     let mut mock = MockHost::new();
 
-    h.eval_init(&init_path, 10_000, &mut mock)
+    h.eval_init_file(&init_path, 10_000, &mut mock)
         .expect("an absent user plugin is not an error");
 
     let absent = h
@@ -625,7 +625,7 @@ fn load_plugin_in_plugin_body_rejected() {
     let mut h = host_with_data_dir(dir.path().to_path_buf());
     let mut mock = MockHost::new();
 
-    h.eval_init(&init_path, 10_000, &mut mock)
+    h.eval_init_file(&init_path, 10_000, &mut mock)
         .expect("a failed plugin load must be contained, not abort eval_init");
     assert!(
         h.peek_pending_messages().iter().any(|(level, msg)| {
@@ -670,7 +670,7 @@ fn declare_plugin_in_plugin_body_rejected() {
     let mut h = host_with_data_dir(dir.path().to_path_buf());
     let mut mock = MockHost::new();
 
-    h.eval_init(&init_path, 10_000, &mut mock)
+    h.eval_init_file(&init_path, 10_000, &mut mock)
         .expect("a failed plugin load must be contained, not abort eval_init");
     assert!(
         h.peek_pending_messages().iter().any(|(level, msg)| {
@@ -708,7 +708,7 @@ fn declare_plugin_without_triggers_hard_error_scripting_level() {
     let mut h = host_with_data_dir(dir.path().to_path_buf());
     let mut mock = MockHost::new();
 
-    let result = h.eval_init(&init_path, 10_000, &mut mock);
+    let result = h.eval_init_file(&init_path, 10_000, &mut mock);
     assert!(
         result.is_err(),
         "declare-plugin! without triggers must hard-error"
@@ -738,7 +738,7 @@ fn declare_plugin_with_a_built_in_command_name_raises() {
     let mut mock = MockHost::new();
     mock.native_names = ["move-right"].into_iter().collect();
 
-    let result = h.eval_init(&init_path, 10_000, &mut mock);
+    let result = h.eval_init_file(&init_path, 10_000, &mut mock);
     assert!(result.is_err(), "a built-in command name must raise");
 }
 
@@ -756,7 +756,7 @@ fn duplicate_declare_raises() {
     let mut mock = MockHost::new();
 
     let err = h
-        .eval_init(&init_path, 10_000, &mut mock)
+        .eval_init_file(&init_path, 10_000, &mut mock)
         .expect_err("a duplicate declare raises");
     assert!(
         err.message.contains("'user/tp' is declared twice"),
@@ -782,7 +782,7 @@ fn duplicate_load_remains_silent_noop() {
     let mut h = host_with_data_dir(dir.path().to_path_buf());
     let mut mock = MockHost::new();
 
-    h.eval_init(&init_path, 10_000, &mut mock)
+    h.eval_init_file(&init_path, 10_000, &mut mock)
         .expect("duplicate load must be a silent no-op, not an error");
 
     // No error-level message about the duplicate load.

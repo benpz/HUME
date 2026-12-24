@@ -218,7 +218,7 @@ fn assert_core_plugin_load_fails(dirs: Dirs, init: &str, plugin: &str, expected:
     let mut host = new_host(&ed);
     {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     }
     .expect("a failed plugin load must be contained, not abort eval_init");
     activate_asked_on(&mut ed, &mut host);
@@ -771,10 +771,9 @@ fn setup_plugin_editor_on(
     });
     let effects = {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     }
-    .expect("eval_init must succeed in setup_lazy_editor_on")
-    .expect("init.scm exists");
+    .expect("eval_init must succeed in setup_lazy_editor_on");
     ed.apply_script_effects(effects);
     ed.scripting = Some(host);
     (ed, dir)

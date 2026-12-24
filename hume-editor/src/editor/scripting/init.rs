@@ -10,7 +10,7 @@ use crate::cli::ConfigSource;
 use crate::editor::reload::{ExplicitLanguage, ReloadSnapshot};
 use crate::editor::{Editor, host_impl::EditorHostImpl};
 
-use super::ConfigPath;
+use super::ConfigRead;
 
 impl Editor {
     /// [`Self::apply_script_result`] for an init-mode eval of `host`, which
@@ -26,22 +26,31 @@ impl Editor {
         self.apply_script_result(result);
     }
 
-    /// [`Self::load_config`], then [`Self::attach_scripting`] with its host.
+    /// [`Self::load_config`] on `config`, then [`Self::attach_scripting`]
+    /// with its host.
     ///
     /// `typed_reload_config` calls it on every `:reload-config`, with the
-    /// `ReloadSnapshot` `reset_config_state` just produced. `Editor::start`
-    /// calls the two halves itself, with `snapshot` at its `Default`, to
-    /// finish the startup buffer between them.
-    pub(in crate::editor) fn init_scripting(&mut self, snapshot: &mut ReloadSnapshot) {
-        let host = self.load_config();
+    /// config it read before the reset and the `ReloadSnapshot`
+    /// `reset_config_state` just produced. `Editor::start` calls the two
+    /// halves itself, with `snapshot` at its `Default`, to finish the startup
+    /// buffer between them.
+    pub(in crate::editor) fn init_scripting(
+        &mut self,
+        config: ConfigRead,
+        snapshot: &mut ReloadSnapshot,
+    ) {
+        let host = self.load_config(config);
         self.attach_scripting(host, snapshot);
     }
 
-    /// A new scripting host with the runtime files evaluated, then
-    /// `init.scm` unless this session has no `init.scm` to run, each
-    /// evaluation's effects applied. Any error from `init.scm` is reported
-    /// as `Severity::Error` and shown in the statusline.
-    pub(in crate::editor) fn load_config(&mut self) -> hume_scripting::SchemeHost {
+    /// A new scripting host with the runtime files evaluated, then `config`
+    /// unless it holds no `init.scm` to run, each evaluation's effects
+    /// applied. Any error from `init.scm` is reported as `Severity::Error`
+    /// and shown in the statusline.
+    pub(in crate::editor) fn load_config(
+        &mut self,
+        config: ConfigRead,
+    ) -> hume_scripting::SchemeHost {
         let mut host = hume_scripting::SchemeHost::new(
             self.state.clock.clone(),
             &self.state.dirs,
@@ -86,15 +95,20 @@ impl Editor {
         // always loads regardless, it's HUME's own, not the user's. `Skipped`
         // is what the user asked for (no warning); `NoConfigDir` means
         // there's no meaningful place to look (warned).
-        match self.config_path() {
-            ConfigPath::Skipped => {}
-            ConfigPath::NoConfigDir => {
+        match config {
+            ConfigRead::Skipped => {}
+            ConfigRead::NoConfigDir => {
                 self.report(
                     Severity::Warning,
                     "scripting: no config directory: HOME/APPDATA unset; init.scm skipped",
                 );
             }
-            ConfigPath::Resolved { path, required } => {
+            // A startup goes on without its config. `:reload-config` refuses
+            // this read before it resets, so it never gets here.
+            ConfigRead::Unreadable(message) => {
+                self.apply_init_result(&mut host, Err(message.into()));
+            }
+            ConfigRead::File { path, source } => {
                 self.report(
                     Severity::Trace,
                     format!("scripting: config file = {}", path.display()),
@@ -107,19 +121,9 @@ impl Editor {
                         self.tui.clone(),
                         self.kitty_enabled,
                     );
-                    host.eval_init(&path, init_budget, &mut ih)
+                    host.eval_init(&path, source.as_deref(), init_budget, &mut ih)
                 };
-                // A missing default `init.scm` is normal, but `--config`
-                // asserts its file (see `resolve` in `bin/hume/args.rs`).
-                // `:reload-config` refuses a missing one before it resets, so
-                // this reports a file that went away after either check.
-                let result = evaluated.and_then(|effects| match effects {
-                    None if required => {
-                        Err(format!("--config: not found: {}", path.display()).into())
-                    }
-                    effects => Ok(effects.unwrap_or_default()),
-                });
-                self.apply_init_result(&mut host, result);
+                self.apply_init_result(&mut host, evaluated);
             }
         }
         crate::editor::settings::ops::apply_pending_theme(&mut self.state, &mut self.view);
@@ -237,24 +241,35 @@ impl Editor {
         }
     }
 
-    /// The `init.scm` this session evaluates, at startup and on every
+    /// Reads the `init.scm` this session evaluates, at startup and on every
     /// `:reload-config`, which must re-run the file the session booted from
     /// rather than falling back to the default one.
-    pub(in crate::editor) fn config_path(&self) -> ConfigPath {
-        match &self.config_source {
-            ConfigSource::File(path) => ConfigPath::Resolved {
-                path: path.clone(),
-                required: true,
-            },
-            ConfigSource::Skip => ConfigPath::Skipped,
+    pub(in crate::editor) fn read_config(&self) -> ConfigRead {
+        let (path, required) = match &self.config_source {
+            ConfigSource::File(path) => (path.clone(), true),
+            ConfigSource::Skip => return ConfigRead::Skipped,
             ConfigSource::Default => match &self.state.dirs.config {
-                Some(dir) => ConfigPath::Resolved {
-                    path: dir.join("init.scm"),
-                    required: false,
-                },
-                None => ConfigPath::NoConfigDir,
+                Some(dir) => (dir.join("init.scm"), false),
+                None => return ConfigRead::NoConfigDir,
             },
-        }
+        };
+        let what = if required { "--config" } else { "init.scm" };
+        let source = match std::fs::read_to_string(&path) {
+            Ok(source) => Some(source),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                if required {
+                    return ConfigRead::Unreadable(format!(
+                        "{what}: not found: {}",
+                        path.display()
+                    ));
+                }
+                None
+            }
+            Err(e) => {
+                return ConfigRead::Unreadable(format!("{what}: {}: {e}", path.display()));
+            }
+        };
+        ConfigRead::File { path, source }
     }
 
     /// Evaluate the bundled runtime file `file` as an init-mode evaluation.

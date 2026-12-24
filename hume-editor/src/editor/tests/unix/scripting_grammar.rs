@@ -50,7 +50,7 @@ fn register_grammar_command_mode_attaches_and_sweeps() {
     let bid = ed.focused_buffer_id();
     {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     }
     .expect("eval_init");
     ed.state
@@ -92,10 +92,9 @@ fn attach_json_via_init(register_grammar_call: &str) -> Arc<GrammarBundle> {
     let mut host = bare_host(&Dirs::none());
     let effects = {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     }
-    .expect("eval_init")
-    .expect("init.scm exists");
+    .expect("eval_init");
     ed.apply_script_effects(effects);
 
     let id = ed
@@ -272,10 +271,9 @@ fn passive_load_registers_grammar_and_an_unknown_call_raises() {
     let mut ed = Editor::for_testing(hume_editing::text::BufferText::empty());
     let effects = {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     }
-    .expect("eval_init must succeed")
-    .expect("init.scm exists");
+    .expect("eval_init must succeed");
 
     // Passive registration populated the effect log with LanguageReg entries.
     let regs: Vec<_> = effects
@@ -348,7 +346,7 @@ fn setup_editor_with_languages_scm(
         runtime: Some(runtime_tmp.path().to_path_buf()),
         ..Dirs::none()
     };
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
 
     (ed, vec![config_tmp, runtime_tmp, data_tmp])
 }
@@ -439,7 +437,7 @@ fn tsx_bundled_language_id_is_typescriptreact() {
         runtime: Some(repo_runtime_dir()),
         ..process_dirs()
     };
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
     let bid = ed.focused_buffer_id();
     ed.set_buffer_language_by_name(
         bid,
@@ -549,7 +547,7 @@ fn grammar_registration_survives_plum_absence() {
     let mut ed = editor_with_path("{\"x\": 1}\n", Path::new("/tmp/test.json"));
     ed.state.dirs = fixture.dirs();
     let bid = ed.focused_buffer_id();
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
     drop(fixture);
 
     let errors = error_log(&ed);
@@ -605,7 +603,7 @@ fn define_language_override_in_init_keeps_startup_grammar() {
     let mut ed = editor_with_path("{\"x\": 1}\n", Path::new("/tmp/test.jsonc"));
     ed.state.dirs = fixture.dirs();
     let bid = ed.focused_buffer_id();
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
     drop(fixture);
 
     let errors = error_log(&ed);
@@ -718,7 +716,7 @@ fn init_errors_with_json_data(
         runtime: Some(runtime_tmp.path().to_path_buf()),
         ..Dirs::none()
     };
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
 
     let errors = error_log(&ed);
     (errors, ed, vec![config_tmp, runtime_tmp, data_tmp])
@@ -865,7 +863,7 @@ fn runtime_register_grammar_with_a_bad_library_raises() {
     let mut ed = editor_from("-[a]>b\n");
     {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     }
     .expect("eval_init");
     ed.scripting = Some(host);
@@ -976,7 +974,7 @@ fn bundled_languages_carry_root_markers() {
         runtime: Some(repo_runtime_dir()),
         ..process_dirs()
     };
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
     let bid = ed.focused_buffer_id();
     ed.set_buffer_language_by_name(
         bid,

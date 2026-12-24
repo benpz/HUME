@@ -863,7 +863,7 @@ fn lazy_stub_rejected_when_name_taken_by_eager_plugin() {
     // declare-plugin! runs, so the filter loop rejects "foo".
     let init_err = {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     };
     let err =
         init_err.expect_err("eval_init must fail: declare-plugin! rejects 'foo' at declare time");
@@ -929,7 +929,7 @@ fn lazy_stub_collision_lazy_vs_lazy_raises_for_the_second() {
     });
     let err = {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     }
     .expect_err("the second claim of 'bar' raises");
     assert!(

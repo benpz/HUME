@@ -426,7 +426,7 @@ fn set_buffer_language_then_close_in_one_eval_does_not_panic() {
 fn editor_after_the_runtime_files() -> Editor {
     let mut ed = editor_from("-[a]>b\n");
     ed.state.dirs = repo_runtime_dirs();
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
     ed
 }
 

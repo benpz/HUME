@@ -162,7 +162,7 @@ impl ThemeDirsFixture {
     fn started_editor(&self) -> Editor {
         let mut ed = editor_from("-[a]>b\n");
         ed.state.dirs = self.dirs.clone();
-        ed.init_scripting(&mut Default::default());
+        ed.init_scripting(ed.read_config(), &mut Default::default());
         ed
     }
 }

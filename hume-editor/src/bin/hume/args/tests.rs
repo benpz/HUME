@@ -347,7 +347,7 @@ fn resolve_headless_config_flag_validates_and_pins() {
 // A relative `--config` path must be pinned to the startup cwd, not left
 // relative: the process cwd follows `:cd`, so a relative path
 // re-resolved against a later cwd at `:reload-config` time would
-// miss the file it named at startup (see `Editor::config_path`'s doc and
+// miss the file it named at startup (see `Editor::read_config`'s doc and
 // the `--config` flag's doc comment).
 #[test]
 fn resolve_config_relative_path_is_pinned_to_startup_cwd() {

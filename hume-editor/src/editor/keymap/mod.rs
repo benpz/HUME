@@ -425,16 +425,16 @@ impl Keymap {
         }
     }
 
-    /// Return the command name and `force_extend` flag for `keys` in `mode`,
-    /// or `None` if the sequence is unbound.
+    /// The name of the command `keys` run in `mode`, or `None` if the
+    /// sequence is unbound.
     #[cfg(test)]
     pub(in crate::editor) fn lookup_command(
         &self,
         mode: BindMode,
         keys: &[KeyEvent],
-    ) -> Option<(String, bool)> {
+    ) -> Option<String> {
         match self.bindings(mode).walk(keys) {
-            Some(WalkResult::Leaf(cmd)) => Some((cmd.name.to_string(), cmd.force_extend)),
+            Some(WalkResult::Leaf(cmd)) => Some(cmd.name.to_string()),
             _ => None,
         }
     }

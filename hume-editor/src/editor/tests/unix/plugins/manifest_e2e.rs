@@ -409,7 +409,7 @@ fn failed_third_party_load_does_not_block_plum_declared_afterward() {
         runtime: Some(runtime_dir),
         ..process_dirs()
     };
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
 
     // The failed load must still be reported, at the place of the error in
     // the plugin's file.

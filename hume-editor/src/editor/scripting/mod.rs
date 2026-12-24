@@ -15,23 +15,25 @@ mod lazy;
 
 pub(in crate::editor) use init::theme_search_paths;
 
-/// The `init.scm` a session should evaluate, or why there is none:
-/// `Editor::config_path`'s result. Carries the reason rather than collapsing
-/// it to `Option<PathBuf>` so callers (`init_scripting`, `typed_reload_config`)
-/// don't each have to re-derive it from `config_source` separately.
-pub(in crate::editor) enum ConfigPath {
-    /// The file to evaluate. `required` marks a `--config` override: the user
-    /// asserted the file exists, so a missing one is an error
-    /// (`typed_reload_config` refuses before it resets anything, and
-    /// `init_scripting` reports one gone by the time it reads), where a
-    /// missing default `<config_dir>/init.scm` is normal and skipped without a
-    /// message.
-    Resolved { path: PathBuf, required: bool },
+/// A session's `init.scm` as read from disk, or why there is none to
+/// evaluate: `Editor::read_config`'s result. The one read is both the check
+/// and what gets evaluated, so `typed_reload_config` refuses on it before it
+/// resets anything.
+pub(in crate::editor) enum ConfigRead {
+    /// The file and its text, `None` for a default `<config_dir>/init.scm`
+    /// that is not there, which is normal.
+    File {
+        path: PathBuf,
+        source: Option<String>,
+    },
     /// `--no-config` (`ConfigSource::Skip`): the user asked for no `init.scm`.
     Skipped,
     /// Default source with no resolvable config directory
     /// (`HOME`/`XDG_CONFIG_HOME`, `APPDATA` on Windows all unset).
     NoConfigDir,
+    /// The message for a file that cannot be read as text, or for a
+    /// `--config` file that is not there: the user asserted that one exists.
+    Unreadable(String),
 }
 
 impl Editor {

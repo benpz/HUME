@@ -1843,7 +1843,7 @@ fn load_with_init_in_runtime(
         tmp: None,
         search_path: ed.state.dirs.search_path.clone(),
     };
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
     activate_asked(ed);
     // `config_tmp` is deleted on return, so a later `:reload-config` has to
     // find no config directory rather than a dangling one.
@@ -2001,10 +2001,9 @@ fn eval_with_real_host(
     std::fs::write(&init_path, format!("{TEST_PRELUDE} {source}")).unwrap();
     let effects = {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     }
-    .expect("eval_init")
-    .expect("init.scm exists");
+    .expect("eval_init");
     ed.apply_script_effects(effects);
     activate_asked_on(ed, host);
 }

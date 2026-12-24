@@ -5,7 +5,7 @@
 //! them.
 
 use super::event::EditorEvent;
-use super::{ConfigPath, Editor};
+use super::{ConfigRead, Editor};
 use crate::editor::error::CommandError;
 use hume_core::{BufferId, Severity};
 
@@ -245,36 +245,20 @@ pub(in crate::editor) fn typed_reload_config(
     ed: &mut Editor,
     _fp: crate::editor::commands::FocusedPane,
 ) -> Result<(), CommandError> {
-    // Checked before anything is reset, so a reload that cannot proceed
+    // Read before anything is reset, so a reload that cannot proceed
     // leaves the editor as it was. `--no-config` holds for the whole
     // session, so a reload refuses rather than load the real config.
-    match ed.config_path() {
-        ConfigPath::Resolved {
-            path,
-            required: true,
-        } => {
-            if let Err(e) = std::fs::metadata(&path) {
-                return Err(CommandError::new(match e.kind() {
-                    std::io::ErrorKind::NotFound => {
-                        format!("reload-config: --config: not found: {}", path.display())
-                    }
-                    _ => format!("reload-config: --config: {}: {e}", path.display()),
-                }));
-            }
+    let config = ed.read_config();
+    let refusal = match &config {
+        ConfigRead::File { .. } => None,
+        ConfigRead::Unreadable(message) => Some(message.as_str()),
+        ConfigRead::Skipped => Some("session started with --no-config"),
+        ConfigRead::NoConfigDir => {
+            Some("no config directory: HOME/XDG_CONFIG_HOME (APPDATA on Windows) unset")
         }
-        ConfigPath::Resolved {
-            required: false, ..
-        } => {}
-        ConfigPath::Skipped => {
-            return Err(CommandError::new(
-                "reload-config: session started with --no-config",
-            ));
-        }
-        ConfigPath::NoConfigDir => {
-            return Err(CommandError::new(
-                "reload-config: no config directory: HOME/XDG_CONFIG_HOME (APPDATA on Windows) unset",
-            ));
-        }
+    };
+    if let Some(refusal) = refusal {
+        return Err(CommandError::new(format!("reload-config: {refusal}")));
     }
     // Lifetime totals, which eviction past `MAX_ENTRIES` cannot skew.
     // Warnings count too: most failures `init_scripting` and the hooks hit
@@ -283,7 +267,7 @@ pub(in crate::editor) fn typed_reload_config(
     let (errors_before, warnings_before) = ed.state.message_log.totals();
     let mut snapshot = ed.reset_config_state();
     ed.scripting = None;
-    ed.init_scripting(&mut snapshot);
+    ed.init_scripting(config, &mut snapshot);
     ed.resync_config_state(&snapshot);
     // Drained inside the accounting window: `resync_config_state` only
     // queues its hooks, and their errors must count. Not `settle`, which

@@ -105,13 +105,13 @@ fn a_definition_of_the_users_code_stays_for_its_later_sources() {
 }
 
 #[test]
-fn an_init_file_that_is_absent_answers_none() {
+fn an_init_file_that_is_absent_answers_no_effects() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut host = plain_host(&Dirs::none());
     let effects = host
-        .eval_init(&dir.path().join("init.scm"), 1000, &mut NullHost)
+        .eval_init(&dir.path().join("init.scm"), None, 1000, &mut NullHost)
         .expect("a missing file is no error");
-    assert!(effects.is_none(), "{effects:?}");
+    assert!(effects.is_empty(), "{effects:?}");
 }
 
 #[test]
@@ -125,9 +125,8 @@ fn an_init_file_returns_its_effects_and_includes_a_file_beside_it() {
     ]);
     let mut host = plain_host(&Dirs::none());
     let effects = host
-        .eval_init(&dir.path().join("init.scm"), 1000, &mut NullHost)
-        .expect("the file evaluates")
-        .expect("init.scm exists");
+        .eval_init_file(&dir.path().join("init.scm"), 1000, &mut NullHost)
+        .expect("the file evaluates");
     assert!(
         matches!(&effects[..], [Effect::BindKey { cmd, .. }] if cmd == "move-left"),
         "{effects:?}"
@@ -143,7 +142,7 @@ fn a_failed_init_file_reports_under_its_file_name_with_the_position() {
     let init = dir.path().join("init.scm");
     let mut host = plain_host(&Dirs::none());
     let error = host
-        .eval_init(&init, 1000, &mut NullHost)
+        .eval_init_file(&init, 1000, &mut NullHost)
         .expect_err("the file raises");
     let mut lines = error.message.lines();
     assert_eq!(lines.next(), Some("init.scm: boom 7"));
@@ -166,7 +165,7 @@ fn an_init_file_resolves_a_local_plugin_beside_it() {
     ]);
     let mut host = plain_host(&Dirs::none());
     let mut store = CommandStoreHost::default();
-    host.eval_init(&dir.path().join("init.scm"), 1000, &mut store)
+    host.eval_init_file(&dir.path().join("init.scm"), 1000, &mut store)
         .expect("the file evaluates");
     assert!(store.command_holder("local-run").is_some());
     assert!(messages(&mut host).is_empty());
@@ -185,9 +184,8 @@ fn an_exit_in_an_init_file_keeps_what_ran_before_it_and_reports_nothing() {
     let mut host = plain_host(&Dirs::none());
     let mut store = CommandStoreHost::default();
     let effects = host
-        .eval_init(&dir.path().join("init.scm"), 1000, &mut store)
-        .expect("a successful exit is no error")
-        .expect("init.scm exists");
+        .eval_init_file(&dir.path().join("init.scm"), 1000, &mut store)
+        .expect("a successful exit is no error");
     assert!(
         matches!(&effects[..], [Effect::BindKey { cmd, .. }] if cmd == "before"),
         "{effects:?}"
@@ -205,7 +203,7 @@ fn a_failing_exit_in_an_init_file_is_an_error_naming_the_status_and_drops_its_ef
     )]);
     let mut host = plain_host(&Dirs::none());
     let error = host
-        .eval_init(&dir.path().join("init.scm"), 1000, &mut NullHost)
+        .eval_init_file(&dir.path().join("init.scm"), 1000, &mut NullHost)
         .expect_err("a failing exit is an error");
     assert_eq!(
         error.message,

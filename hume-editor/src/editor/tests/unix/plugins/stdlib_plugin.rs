@@ -49,7 +49,7 @@ fn setup_stdlib_editor() -> (Editor, SchemeHost, RuntimeDirs, tempfile::TempDir)
     let mut host = new_host(&ed);
     {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     }
     .expect("eval_init must succeed loading core:stdlib");
     activate_entry_on(&mut ed, &mut host, "core:stdlib", None);

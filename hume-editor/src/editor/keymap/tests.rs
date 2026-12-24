@@ -189,7 +189,6 @@ fn bind_from(km: &mut Keymap, keys: &[KeyEvent], name: &'static str, by: ConfigO
 /// The command `keys` resolve to in Normal mode.
 fn resolved(km: &Keymap, keys: &[KeyEvent]) -> Option<String> {
     km.lookup_command(BindMode::Normal, keys)
-        .map(|(name, _)| name)
 }
 
 #[test]

@@ -61,6 +61,18 @@ pub enum ConfigSource {
     Skip,
 }
 
+/// Whether `path`, a `--config` file, is a file this process can read: the
+/// check startup makes of it before the editor starts. It opens the file,
+/// since a `stat` succeeds for one that cannot be read.
+/// A path that opens but is no regular file is an error too.
+pub fn check_config_file(path: &Path) -> io::Result<()> {
+    if std::fs::File::open(path)?.metadata()?.is_file() {
+        Ok(())
+    } else {
+        Err(io::Error::new(io::ErrorKind::InvalidInput, "not a file"))
+    }
+}
+
 /// Parses one positional CLI argument into a [`FileArg`].
 ///
 /// A path that names a real file or symlink *as typed* always wins over

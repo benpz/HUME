@@ -191,7 +191,7 @@ fn write_binding_or_unbinding(ed: &mut Editor, by: ConfigOrigin, label: u8) {
 }
 
 fn read_binding(ed: &Editor) -> Option<u8> {
-    let (command, _) = ed
+    let command = ed
         .state
         .config
         .keymap

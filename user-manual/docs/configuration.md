@@ -65,7 +65,7 @@ If the file fails partway through this time, you're left with defaults plus what
 
 Buffers stay open and language servers stay attached across a reload. It behaves as if every open file were closed and reopened. Completion triggers, inline diagnostics, and any per-language setup from a [language script](#language-scripts) or an `on-language-set` hook come back too, without restarting the language server or losing your place in the file.
 
-A file named with `--config` must exist. If it is missing at startup or when you reload, HUME reports an error instead of falling back to defaults, and a reload leaves the configuration you had in force.
+A file named with `--config` must exist. If it is missing at startup or when you reload, HUME reports an error instead of falling back to defaults. A reload that finds it missing, or that cannot read it or `init.scm`, leaves the configuration you had in force.
 :::
 
 ## Setting options

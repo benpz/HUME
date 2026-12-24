@@ -20,9 +20,9 @@ fn script_host(files: &[(&str, &str)]) -> (SchemeHost, tempfile::TempDir) {
     let mut host = SchemeHost::new(TestClock::new(), &dirs, &OsWait::default());
     let init = dir.path().join("config").join("init.scm");
     let evaluated = host
-        .eval_init(&init, 1000, &mut NullHost)
+        .eval_init(&init, None, 1000, &mut NullHost)
         .expect("a missing file is no error");
-    assert!(evaluated.is_none(), "{evaluated:?}");
+    assert!(evaluated.is_empty(), "{evaluated:?}");
     (host, dir)
 }
 

@@ -149,7 +149,7 @@ fn a_named_bind_leaves_the_global_keymap_alone() {
             .config
             .keymap
             .lookup_command(BindMode::Normal, &[key('l')]),
-        Some(("move-right".to_owned(), false))
+        Some("move-right".to_owned())
     );
     attach_here(&mut ed, "test-keys");
     ed.feed_key(key('l'));

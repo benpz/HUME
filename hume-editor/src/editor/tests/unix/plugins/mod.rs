@@ -56,7 +56,7 @@ fn setup_editor_with_init_files(
         runtime: Some(runtime_path.to_path_buf()),
         ..process_dirs()
     };
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
 
     let mut tmps = vec![config_tmp, data_tmp];
     tmps.extend(runtime_tmp);
@@ -94,7 +94,7 @@ fn setup_lang_lint_editor(init_body: &str) -> (Editor, Vec<tempfile::TempDir>) {
         runtime: Some(runtime_tmp.path().to_path_buf()),
         ..Dirs::none()
     };
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
 
     (ed, vec![config_tmp, runtime_tmp, data_tmp])
 }

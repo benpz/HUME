@@ -119,7 +119,7 @@ This is the last beta planned to have breaking changes. After some testing and p
 - Headless `--output` keeps a file's CRLF line endings.
 - `m a v` selects a value with its separator comma, and `m i v` selects an array or tuple element.
 - A search confirmed from Extend mode stays in Extend mode, so `n` and `N` keep extending.
-- `:reload-config` leaves the loaded configuration in force when the `--config` file is gone.
+- `:reload-config` leaves the loaded configuration in force when the `--config` file is gone or the config file cannot be read.
 - `Enter` typed right after a picker's query, as a macro types it, accepts a row of that query, rather than a row shown before it or none.
 - A live picker whose source fills it with `picker-push!` stops showing "refreshing" once its rows arrive.
 

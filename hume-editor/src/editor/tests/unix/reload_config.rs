@@ -28,14 +28,14 @@ fn reload_config_command_resets_state_from_a_real_init_scm() {
     );
     let mut ed = editor_from("-[a]>b\n");
     ed.state.dirs = fixture.dirs();
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
 
     assert_eq!(
         ed.state
             .config
             .keymap
             .lookup_command(BindMode::Normal, &[key('Q')]),
-        Some(("move-down".to_string(), false)),
+        Some("move-down".to_string()),
         "sanity: the initial init.scm must have applied"
     );
     assert_eq!(
@@ -125,7 +125,7 @@ fn reload_config_repopulates_statusline_text_pushed_from_on_buffer_enter() {
     );
     let mut ed = editor_from("-[a]>b\n");
     ed.state.dirs = fixture.dirs();
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
     ed.settle();
     assert_eq!(
         custom_text(&ed, "greeting"),
@@ -170,7 +170,7 @@ fn config_override_is_evaluated_instead_of_default_init_scm() {
     let mut ed = editor_from("-[a]>b\n");
     ed.state.dirs = fixture.dirs();
     ed.set_config_source(ConfigSource::File(override_path));
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
 
     assert_eq!(
         ed.state.settings.scroll_margin, 42,
@@ -191,7 +191,7 @@ fn config_override_survives_reload_config() {
     let mut ed = editor_from("-[a]>b\n");
     ed.state.dirs = fixture.dirs();
     ed.set_config_source(ConfigSource::File(override_path.clone()));
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
     assert_eq!(
         ed.state.settings.scroll_margin, 42,
         "sanity: the override must have applied at startup"
@@ -219,51 +219,116 @@ fn config_override_survives_reload_config() {
     );
 }
 
-/// `:reload-config` against an override that existed at startup but is gone
-/// by reload time (moved, deleted) refuses before it resets anything: the
-/// loaded config stays in force and the error names the path. A missing
-/// *default* `init.scm` is a normal, silent no-op, but an explicit `--config`
-/// path is an assertion, checked on every reload.
-#[test]
-fn config_override_missing_at_reload_refuses_and_keeps_the_loaded_config() {
-    let fixture = ReloadFixture::new(r#"(set-option! "scroll-margin" 9)"#);
-    let override_path =
-        fixture.write_override("override.scm", r#"(set-option! "scroll-margin" 42)"#);
+/// A way a config file read at startup stops being text this process can
+/// read.
+#[derive(Clone, Copy, Debug)]
+enum Spoiled {
+    Removed,
+    Directory,
+    NotText,
+}
 
+impl Spoiled {
+    fn apply(self, path: &std::path::Path) {
+        match self {
+            Spoiled::Removed => std::fs::remove_file(path).unwrap(),
+            Spoiled::Directory => {
+                std::fs::remove_file(path).unwrap();
+                std::fs::create_dir(path).unwrap();
+            }
+            Spoiled::NotText => std::fs::write(path, [0xff, 0xfe]).unwrap(),
+        }
+    }
+}
+
+/// An editor started on `source` in `fixture`'s directories, after a
+/// `:reload-config` that found the config file at `path` `spoiled`.
+fn reloaded_over(
+    fixture: &ReloadFixture,
+    source: ConfigSource,
+    path: &std::path::Path,
+    spoiled: Spoiled,
+) -> Editor {
     let mut ed = editor_from("-[a]>b\n");
     ed.state.dirs = fixture.dirs();
-    ed.set_config_source(ConfigSource::File(override_path.clone()));
-    ed.init_scripting(&mut Default::default());
-    assert_eq!(
-        ed.state.settings.scroll_margin, 42,
-        "sanity: the override must have applied at startup"
-    );
-
-    std::fs::remove_file(&override_path).unwrap();
+    ed.set_config_source(source);
+    ed.init_scripting(ed.read_config(), &mut Default::default());
+    spoiled.apply(path);
     type_cmd(&mut ed, ":reload-config");
+    ed
+}
 
+/// Asserts `ed` refused its reload: the scroll margin its config set at
+/// startup, `margin`, is in force, and the error names `path`.
+fn assert_reload_refused(ed: &Editor, margin: usize, path: &std::path::Path, spoiled: Spoiled) {
     assert_eq!(
-        ed.state.settings.scroll_margin, 42,
-        "a refused reload leaves the loaded config in force"
+        ed.state.settings.scroll_margin, margin,
+        "{spoiled:?}: a refused reload leaves the loaded config in force"
     );
     assert!(
-        ed.state
-            .message_log
-            .entries()
-            .any(|e| e.severity == Severity::Error
-                && e.text.contains(&override_path.display().to_string())),
-        "a reload against a missing --config override must log an error \
-         naming the path; messages: {:?}",
-        ed.state
-            .message_log
-            .entries()
-            .map(|e| format!("{:?}: {}", e.severity, e.text))
-            .collect::<Vec<_>>()
+        has_error(ed, &path.display().to_string()),
+        "{spoiled:?}: the refusal must name the path; messages: {:?}",
+        log_entries(ed)
     );
     assert_ne!(
         ed.state.status_msg.text(),
         Some("Config reloaded"),
-        "a reload that just errored must not also report success"
+        "{spoiled:?}: a reload that just errored must not also report success"
+    );
+}
+
+/// `:reload-config` against an override that was read at startup and cannot
+/// be read by reload time refuses before it resets anything. An explicit
+/// `--config` path is an assertion, so a missing one refuses too.
+#[test]
+fn config_override_unreadable_at_reload_refuses_and_keeps_the_loaded_config() {
+    for spoiled in [Spoiled::Removed, Spoiled::Directory, Spoiled::NotText] {
+        let fixture = ReloadFixture::new(r#"(set-option! "scroll-margin" 9)"#);
+        let override_path =
+            fixture.write_override("override.scm", r#"(set-option! "scroll-margin" 42)"#);
+        let ed = reloaded_over(
+            &fixture,
+            ConfigSource::File(override_path.clone()),
+            &override_path,
+            spoiled,
+        );
+        assert_reload_refused(&ed, 42, &override_path, spoiled);
+    }
+}
+
+/// `:reload-config` against a default `init.scm` that is there and cannot
+/// be read refuses before it resets anything.
+#[test]
+fn default_init_unreadable_at_reload_refuses_and_keeps_the_loaded_config() {
+    for spoiled in [Spoiled::Directory, Spoiled::NotText] {
+        let fixture = ReloadFixture::new(r#"(set-option! "scroll-margin" 9)"#);
+        let init_path = fixture.config_dir.join("init.scm");
+        let ed = reloaded_over(&fixture, ConfigSource::Default, &init_path, spoiled);
+        assert_reload_refused(&ed, 9, &init_path, spoiled);
+    }
+}
+
+/// A default `init.scm` that is gone by reload time is no error: the reload
+/// resets to the compiled-in defaults and evaluates nothing.
+#[test]
+fn default_init_removed_at_reload_resets_to_the_defaults() {
+    let fixture = ReloadFixture::new(r#"(set-option! "scroll-margin" 9)"#);
+    let init_path = fixture.config_dir.join("init.scm");
+    let ed = reloaded_over(
+        &fixture,
+        ConfigSource::Default,
+        &init_path,
+        Spoiled::Removed,
+    );
+
+    let default_margin = editor_from("-[a]>b\n").state.settings.scroll_margin;
+    assert_ne!(default_margin, 9, "the config must set another margin");
+    assert_eq!(ed.state.settings.scroll_margin, default_margin);
+    assert_eq!(
+        ed.state.status_msg.text(),
+        Some("Config reloaded"),
+        "messages: {:?}",
+        log_entries(&ed)
     );
 }
 
@@ -290,7 +355,7 @@ fn config_override_works_with_no_config_dir() {
         ..Dirs::none()
     };
     ed.set_config_source(ConfigSource::File(override_path));
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
 
     assert!(
         ed.scripting.is_some(),
@@ -327,7 +392,7 @@ fn no_config_skips_init_scm_but_keeps_bundled_runtime() {
     let mut ed = editor_from("-[a]>b\n");
     ed.state.dirs = fixture.dirs();
     ed.set_config_source(ConfigSource::Skip);
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
 
     assert_eq!(
         ed.state.settings.scroll_margin,
@@ -349,7 +414,7 @@ fn reload_config_under_no_config_errors() {
     let mut ed = editor_from("-[a]>b\n");
     ed.state.dirs = fixture.dirs();
     ed.set_config_source(ConfigSource::Skip);
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
 
     type_cmd(&mut ed, ":reload-config");
 
@@ -531,7 +596,7 @@ fn reload_config_does_not_report_success_when_init_scm_errors() {
     let fixture = ReloadFixture::new(r#"(set-option! "scroll-margin" 9)"#);
     let mut ed = editor_from("-[a]>b\n");
     ed.state.dirs = fixture.dirs();
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
     assert_eq!(
         ed.state.settings.scroll_margin, 9,
         "sanity: the initial init.scm must have applied"
@@ -690,7 +755,7 @@ fn reload_config_keeps_a_startup_grammar_registered() {
 
 // :reload-config with no resolvable config directory fails fast
 
-/// `typed_reload_config` checks `config_path()` *before* touching anything:
+/// `typed_reload_config` reads the config *before* touching anything:
 /// past `reset_config_state`, which wipes languages/keymap/theme/highlighting,
 /// `init_scripting`'s own `None`-directory early return leaves the editor
 /// permanently degraded, with `scripting` left `None`. This asserts nothing
@@ -715,7 +780,7 @@ fn reload_config_with_no_config_dir_fails_fast_and_resets_nothing() {
             .config
             .keymap
             .lookup_command(BindMode::Normal, &[key('Q')]),
-        Some(("move-down".to_string(), false)),
+        Some("move-down".to_string()),
         "sanity: the override must be live before the failed reload"
     );
 
@@ -726,7 +791,7 @@ fn reload_config_with_no_config_dir_fails_fast_and_resets_nothing() {
             .config
             .keymap
             .lookup_command(BindMode::Normal, &[key('Q')]),
-        Some(("move-down".to_string(), false)),
+        Some("move-down".to_string()),
         "a reload that fails before touching anything must leave the live \
          keymap override in place, not reset it and then fail to reload"
     );
@@ -755,7 +820,7 @@ fn reload_config_twice_in_a_row_both_apply_cleanly() {
     let fixture = ReloadFixture::new(r#"(set-option! "scroll-margin" 3)"#);
     let mut ed = editor_from("-[a]>b\n");
     ed.state.dirs = fixture.dirs();
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
     assert_eq!(
         ed.state.settings.scroll_margin, 3,
         "sanity: first init must apply"
@@ -846,7 +911,7 @@ fn reload_config_explicit_language_restore_skips_a_bid_that_closed_after_the_sna
         "setup: bid's slot must actually be freed"
     );
 
-    ed.init_scripting(&mut snapshot);
+    ed.init_scripting(ed.read_config(), &mut snapshot);
 
     assert!(
         ed.state.buffers.try_get(bid).is_none(),
@@ -873,7 +938,7 @@ fn reload_config_preserves_undo_jumplist_history_registers_mode_and_focus() {
     let fixture = ReloadFixture::new("");
     let mut ed = editor_from("-[o]>ne\ntwo\nthree\nfour\nfive\n");
     ed.state.dirs = fixture.dirs();
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
 
     let pre_reload_bid = ed.focused_buffer_id();
     let pre_reload_pid = ed.view.focused_pane();
@@ -1012,7 +1077,7 @@ fn a_collection_after_reload_traces_nothing_from_the_old_engine() {
     );
     let mut ed = editor_from("-[a]>b\n");
     ed.state.dirs = fixture.dirs();
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
     type_cmd(&mut ed, ":count");
     type_cmd(&mut ed, ":fill");
     assert!(
@@ -1037,7 +1102,7 @@ fn reload_config_keeps_init_scm_programs_off_the_live_screen() {
     let fixture = ReloadFixture::new("");
     let mut ed = editor_from("-[a]>b\n");
     ed.state.dirs = fixture.dirs();
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
     ed.tui = crate::editor::tui::Tui::OnHeadless;
 
     let record = fixture.config_dir.join("ran.txt");
@@ -1087,7 +1152,7 @@ fn reload_keeps_the_servers_a_language_plugin_registers() {
     let mut ed = editor_from("-[a]>\n");
     ed.state.lsp = crate::editor::lsp::LspState::with_backend(Box::new(backend));
     ed.state.dirs = fixture.dirs();
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
     ed.execute_typed("e", Some(file.to_str().unwrap())).unwrap();
     ed.settle();
     ed.drain_lsp();
@@ -1135,7 +1200,7 @@ fn reload_config_replays_one_open_per_buffer_in_scope() {
     .unwrap();
     let mut ed = editor_from("-[a]>b\n");
     ed.state.dirs = fixture.dirs();
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
     let file = fixture.config_dir.join("main.rs");
     std::fs::write(&file, "fn main() {}\n").unwrap();
     open_path(&mut ed, &file);

@@ -278,7 +278,8 @@ impl Editor {
             editor.state.clipboard = super::clipboard::SystemClipboard::new();
         }
         editor.set_config_source(config);
-        let host = editor.load_config();
+        let config = editor.read_config();
+        let host = editor.load_config(config);
         // Finished once init.scm has set what it reads, such as
         // `undo-directory`, and before the drain that detects its language,
         // so its plugins edit the restored history. What init.scm itself does

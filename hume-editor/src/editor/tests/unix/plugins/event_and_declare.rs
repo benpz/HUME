@@ -192,7 +192,7 @@ fn event_trigger_one_to_many_activates_all() {
     });
     {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     }
     .expect("eval_init must succeed");
     ed.scripting = Some(host);
@@ -362,7 +362,7 @@ fn declare_plugin_no_triggers_is_hard_error() {
     let mut ed = editor_from("-[a]>b\n");
     let result = {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     };
     assert!(
         result.is_err(),
@@ -390,7 +390,7 @@ fn load_plugin_absent_top_level_silently_skips() {
     let mut ed = editor_from("-[a]>b\n");
     {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     }
     .expect("absent top-level load-plugin! must not error");
 
@@ -441,7 +441,7 @@ fn plugin_calls_cross_plugin_cmd_auto_activates_dep() {
     });
     {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     }
     .expect("eval_init must succeed");
     ed.scripting = Some(host);
@@ -572,7 +572,7 @@ fn nested_activation_multi_file_via_real_editor_host() {
     });
     {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     }
     .expect("eval_init must succeed: B's top-level call! must inline-activate multi-file A");
     ed.scripting = Some(host);
@@ -652,7 +652,7 @@ fn plugin_config_scoped_correctly_after_nested_activation() {
     });
     {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     }
     .expect("eval_init must succeed: B must see its own #:config after nested-activating A");
 }

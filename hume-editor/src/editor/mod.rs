@@ -91,7 +91,7 @@ mod triggers;
 mod visual_move;
 
 // Re-export module-level helpers so sibling submodules can call `super::foo()`.
-pub(in crate::editor) use scripting::ConfigPath;
+pub(in crate::editor) use scripting::ConfigRead;
 use scripting::theme_search_paths;
 
 /// A scripting host with no editor, for a test that drives one against a

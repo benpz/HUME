@@ -58,7 +58,7 @@ fn effect_log_preserves_emission_order_across_kinds() {
     // declare-plugin! queues no effects: nothing to apply from this eval.
     {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     }
     .expect("eval_init must succeed");
 
@@ -160,7 +160,7 @@ fn failed_command_delivers_committed_activation_effects() {
     });
     {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     }
     .expect("eval_init must succeed");
     ed.scripting = Some(host);
@@ -227,7 +227,7 @@ fn failed_init_eval_salvages_eager_plugin_effects() {
     });
     let err = {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     }
     .expect_err("eval_init must fail on the top-level error");
 
@@ -274,7 +274,7 @@ fn a_failing_init_scms_log_lands_before_its_error() {
     let mut ed = editor_from("-[a]>b\n");
     ed.state.dirs = fixture.dirs();
 
-    ed.init_scripting(&mut Default::default());
+    ed.init_scripting(ed.read_config(), &mut Default::default());
 
     let texts: Vec<&str> = ed
         .state
@@ -328,7 +328,7 @@ fn script_open_buffer_detects_language() {
     let mut host = bare_host(&Dirs::none());
     {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     }
     .expect("eval_init must succeed");
     ed.scripting = Some(host);
@@ -376,7 +376,7 @@ fn script_open_buffer_detects_a_symlinked_file_by_its_typed_name() {
     let mut host = bare_host(&Dirs::none());
     {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     }
     .expect("eval_init must succeed");
     ed.scripting = Some(host);
@@ -418,7 +418,7 @@ fn script_open_buffer_missing_path_opens_new_file() {
     let mut host = bare_host(&Dirs::none());
     {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     }
     .expect("eval_init must succeed");
     ed.scripting = Some(host);
@@ -479,7 +479,7 @@ fn buffer_opened_and_closed_in_one_eval_fires_neither_hook() {
     let mut host = bare_host(&Dirs::none());
     {
         let mut ih = init_host!(ed);
-        host.eval_init(&init_path, 10_000, &mut ih)
+        host.eval_init_file(&init_path, 10_000, &mut ih)
     }
     .expect("eval_init must succeed");
     ed.scripting = Some(host);
