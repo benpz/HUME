@@ -119,7 +119,7 @@ Select a delimited region around the cursor. An object that needs grammar suppor
 | `around-class` | `m a t` | Select the class or type including its header. Needs grammar support. |
 | `around-comment` | `m a c` | Select the whole comment block. Needs grammar support. |
 | `around-double-quote` | `m a "` | Select content including the nearest `"`. |
-| `around-function` | `m a f` | Select the function including its signature (and attributes/decorators). Needs grammar support. |
+| `around-function` | `m a f` | Select the function including its signature, and whatever the language's grammar counts as part of it (Rust attributes are, Python decorators are not). Needs grammar support. |
 | `around-line` | `m a l` | Select the line including its newline. |
 | `around-paragraph` | `m a p` | Select the paragraph plus its trailing blank gap. |
 | `around-paren` | `m a (` / `m a )` | Select content including the nearest `()`. |

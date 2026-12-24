@@ -83,7 +83,7 @@ Spell every `#:entry` as the file is named on disk, letter case included. HUME c
 
 Here `plugin.scm` runs when a buffer gets a language, keeping startup cheap. The heavier `commands.scm` runs the first time `:my-install` is used or its argument is completed with `Tab`.
 
-Each file is loaded, rolled back on failure and reported on its own: a failing `commands.scm` leaves what `plugin.scm` registered in place. Every entry runs in the plugin's one environment, so `commands.scm` sees what `plugin.scm` defined, and each entry brings in the files it needs with `include` (see [Splitting code into files](../scripting.md#splitting-code-into-files)).
+Each file is loaded, rolled back on failure and reported on its own: a failing `commands.scm` leaves what `plugin.scm` registered in place. Every entry runs in the plugin's one environment, so `commands.scm` sees what `plugin.scm` defined once `plugin.scm` has loaded. Either can load first, so each entry brings in the files it needs with `include` (see [Splitting code into files](../scripting.md#splitting-code-into-files)).
 
 The user's `#:config` belongs to the plugin as a whole, and `(plugin-config)` returns the same value in every file.
 

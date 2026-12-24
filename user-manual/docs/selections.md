@@ -90,7 +90,7 @@ Text objects select structured regions in one step. They use the `m` prefix: `m 
 | `m i a` / `m a a` | Argument (trimmed) / argument + separator comma |
 | `m i l` / `m a l` | Line content (no newline) / full line (with newline) |
 | `m i p` / `m a p` | Paragraph text / the paragraph plus its trailing blank gap |
-| `m i f` / `m a f` | Inside a function / the function including its signature (and attributes, decorators, …) |
+| `m i f` / `m a f` | Inside a function / the function including its signature, and whatever the language's grammar counts as part of it: Rust attributes are, Python decorators are not |
 | `m i t` / `m a t` | Inside a class or type / the class or type including its header |
 | `m i c` / `m a c` | Inside a comment / the whole comment block |
 | `m i u` / `m a u` | Inside a unit test function's body / the whole unit test, including its attribute or decorator |

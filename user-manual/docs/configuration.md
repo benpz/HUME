@@ -330,8 +330,6 @@ In Scheme string literals `\` is the escape character, so to bind the `\` key wr
 ```scheme
 (bind-key! 'normal "\\" "my-command")
 ```
-
-The same applies to the double quote: bind `"` as `"\""`.
 :::
 
 ## Statusline

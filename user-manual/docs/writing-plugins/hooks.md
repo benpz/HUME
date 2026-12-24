@@ -97,7 +97,7 @@ So an `on-buffer-close` handler clears what its plugin drew when `(buffer-live? 
 
 `on-text-changed` covers edits, undo, redo, `:e!` reload, and refreshes of read-only view buffers (`:messages`, `:plugin-status`). Those buffers have no file, so a handler that looks up a path must handle a missing one.
 
-All changes one command makes (a multi-cursor edit, a macro, a paste) fire it once. Each keystroke while typing is its own command and fires on its own. To react only after typing settles, pair it with `debounce`: `(debounce ms proc)` returns a procedure that waits until `ms` milliseconds have passed since its last call, then calls `proc` once. `debounce-by` does the same for each key on its own, such as each buffer.
+All changes one command makes (a multi-cursor edit, a paste) fire it once. Each keystroke while typing is its own command and fires on its own, and so does each key a macro replays. To react only after typing settles, pair it with `debounce`: `(debounce ms proc)` returns a procedure that waits until `ms` milliseconds have passed since its last call, then calls `proc` once. `debounce-by` does the same for each key on its own, such as each buffer.
 
 `changes` is a list of hunks shaped like those `diff-lines` returns, from the text at the previous `on-text-changed` (the old side) to the current one. It is `#f` when HUME can't say what changed:
 

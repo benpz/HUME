@@ -208,7 +208,7 @@ c          change them all at once
 new<Esc>   type the replacement
 ```
 
-That replaces Vim's `:%s/old/new/g`. To scope it to a region, select the region first and skip the `%`.
+That is the multi-cursor way to do what Vim's `:%s/old/new/g` does. To scope it to a region, select the region first and skip the `%`.
 
 To replace only some matches, drop the unwanted ones before pressing `c`:
 
