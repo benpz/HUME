@@ -257,22 +257,16 @@ fn live_session_query_change_is_pending_until_the_next_batch() {
 }
 
 #[test]
-fn live_session_batch_from_a_stale_source_does_not_end_the_pending_window() {
-    // A batch queued from the *outgoing* source can still land (via
-    // `push`) after a keystroke has armed the next requery but before
-    // `settle()` gets to the queued `picker-source-stop!` callback:
-    // `drain_async_sources` runs ahead of `drain_pending_work` (see
-    // `Editor::settle`'s doc). Only the requery's own swap (`replace`)
-    // may end the window; an ordinary append must leave it armed.
-    let mut s = open_live();
-    assert!(s.edit_query(key('a')).is_some());
+fn a_push_for_the_current_query_ends_a_live_requerys_pending_window() {
+    // `picker-push!` reaches `push` through the current query's feed token,
+    // so its rows are the requery's answer as much as a `replace`'s are.
+    let mut s = open_live_requerying();
     assert!(s.is_pending());
 
     s.push(items(&["x"]));
     assert!(
-        s.is_pending(),
-        "a plain append must not end a live requery's pending window, only \
-             the swap `replace` performs does"
+        !s.is_pending(),
+        "a push answers the query the session waits on"
     );
 }
 
@@ -568,6 +562,11 @@ fn rows_are_due_while_a_requery_is_out_or_nothing_matches_what_still_arrives() {
         s.replace(items(batch));
         s
     };
+    let pushed = |batch: &[&str]| {
+        let mut s = open_live_requerying();
+        s.push(items(batch));
+        s
+    };
     let pending_fed = |query: &str, batch: &[&str]| {
         let mut s = open_pending();
         s.set_query(query.to_owned());
@@ -579,6 +578,7 @@ fn rows_are_due_while_a_requery_is_out_or_nothing_matches_what_still_arrives() {
         ("a live requery not delivered", open_live_requerying(), true),
         ("a live requery that delivered", delivered(&["a"]), false),
         ("a live requery that found nothing", delivered(&[]), false),
+        ("a live requery a push answered", pushed(&["a"]), false),
         (
             "a complete list",
             open_with(PickerOpts::default(), items(&["a"])),

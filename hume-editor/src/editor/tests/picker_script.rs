@@ -937,20 +937,7 @@ fn live_picker_keystroke_keeps_previous_rows_until_the_new_search_delivers() {
 /// A live picker with `#:debounce-ms 0` and `source`, holding one row of an
 /// earlier query, after a keystroke whose debounced requery has fired.
 fn requeried_over_a_stale_row(source: &str) -> (Editor, tempfile::TempDir) {
-    let (mut ed, tmp) = editor_with(&format!(
-        r#"
-        (define tok #f)
-        (define-typed-command! "go" "" (lambda (pane)
-          (set! tok (picker-show-live! pane (test-picker-keys (lambda (x) (if #f #f)))
-            #:debounce-ms 0
-            #:source {source}))))
-        (define-command! "seed-row" "" (lambda ()
-          (picker-push! tok (list (cons "stale" "p")))))
-        "#
-    ));
-    type_cmd(&mut ed, ":go");
-    call(&mut ed, "seed-row");
-    assert_eq!(ed.state.input.picker().unwrap().total_len(), 1);
+    let (mut ed, tmp) = live_picker_over_a_stale_row(source);
 
     ed.feed_key(key('a'));
     // Two settles, same as every other debounce-ms-0 test here: the first

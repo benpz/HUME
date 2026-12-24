@@ -101,15 +101,6 @@ pub enum PickerProc {
     OnItem(crate::Callback),
 }
 
-impl PickerProc {
-    /// The procedure, whatever it is called with.
-    pub fn into_callback(self) -> crate::Callback {
-        match self {
-            Self::OnPicker(proc) | Self::OnItem(proc) => proc,
-        }
-    }
-}
-
 hume_core::named_enum! {
     /// What `picker-move!`'s count counts: its `#:by` symbol.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]

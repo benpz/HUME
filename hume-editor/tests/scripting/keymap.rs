@@ -1,36 +1,6 @@
-//! `bind-key!`, `unbind-key!`, and prelude macro behavior tests.
+//! `unbind-key!` and prelude macro behavior tests.
 
 use super::*;
-
-// ── bind-key! ─────────────────────────────────────────────────────────────
-
-#[test]
-fn bind_key_queues_a_bind_effect() {
-    let mut h = host();
-    let mut mock = MockHost::new();
-
-    let effects = h
-        .eval_source(r#"(bind-key! 'normal "z" "select-line")"#, &mut mock)
-        .unwrap();
-    assert!(
-        matches!(
-            effects.as_slice(),
-            [Effect::BindKey { cmd, .. }] if cmd == "select-line"
-        ),
-        "got: {effects:?}"
-    );
-}
-
-#[test]
-fn bind_key_invalid_mode_errors() {
-    let mut h = host();
-    let mut mock = MockHost::new();
-
-    let err = h
-        .eval_source(r#"(bind-key! 'visual "f" "cmd")"#, &mut mock)
-        .unwrap_err();
-    assert!(err.contains("mode"), "got: {err}");
-}
 
 // ── unbind-key! ───────────────────────────────────────────────────────────
 

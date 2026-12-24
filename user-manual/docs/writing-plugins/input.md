@@ -255,7 +255,7 @@ A non-empty `#:query` (the `seed` above, resuming a search where the last one le
 
 ### A source of your own
 
-`#:source` is a function of the picker token and the current query. HUME calls it on every keystroke, after the debounce window, and it fills the picker with `picker-replace!`, which swaps in a new list of items, `picker-push!` or `picker-source-spawn!`. A source that never answers leaves the previous rows up.
+`#:source` is a function of the picker token and the current query. HUME calls it on every keystroke, after the debounce window, and it fills the picker with `picker-replace!`, which swaps in a new list of items, `picker-push!` or `picker-source-spawn!`. A source that does not answer a query leaves the previous rows up, and a key that acts on the selected item waits for the answer until `Ctrl-c` stops it.
 
 Each query gets its own token, the one `#:source` is called with. Fill the picker through that token, not the one `picker-show-live!` returns. Once the user has typed on, `picker-replace!`, `picker-push!` and `picker-source-spawn!` on an earlier query's token do nothing and return `#f`, so a late answer never overwrites newer rows.
 

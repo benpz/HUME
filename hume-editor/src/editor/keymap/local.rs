@@ -146,10 +146,8 @@ impl LocalKeymaps {
                 continue;
             }
             match bindings.walk(keys) {
-                Some(WalkResult::Leaf(command)) => return WalkResult::Leaf(command),
-                Some(WalkResult::Interior) => return WalkResult::Interior,
                 Some(WalkResult::NoMatch) if extend_override => overrides_hidden = true,
-                Some(WalkResult::NoMatch) => return WalkResult::NoMatch,
+                Some(decided) => return decided,
                 None => {}
             }
         }

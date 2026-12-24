@@ -108,7 +108,7 @@
 
 ;; ── Command palette ───────────────────────────────────────────────────────────
 
-;;; See README.md's "Command palette".
+;;; See README.md's "Command picker".
 (define pickers/key-separator " / ")
 
 (define (pickers/widest texts)
@@ -160,7 +160,6 @@
             [(char=? (string-ref word i) (string-ref text j)) (loop (+ i 1) (+ j 1))]
             [else (loop i (+ j 1))]))))
 
-;;; See README.md's "Command picker".
 (define (pickers/word-rank word name keys doc)
   (cond [(string=? name word) 0]
         [(string-prefix? word name) 1]
@@ -184,23 +183,19 @@
 (define (pickers/ranked-commands entries words)
   (if (null? words)
       (map (lambda (entry) (vector-ref entry 0)) entries)
-      (map cddr
-           (list-sort (lambda (a b)
-                        (or (< (car a) (car b))
-                            (and (= (car a) (car b)) (< (cadr a) (cadr b)))))
-                      (filter-map (lambda (entry index)
-                                    (let ([rank (pickers/command-rank entry words)])
-                                      (and rank (cons rank (cons index (vector-ref entry 0))))))
-                                  entries
-                                  (iota (length entries)))))))
+      (map cdr
+           (list-stable-sort (lambda (a b) (< (car a) (car b)))
+                             (filter-map (lambda (entry)
+                                           (let ([rank (pickers/command-rank entry words)])
+                                             (and rank (cons rank (vector-ref entry 0)))))
+                                         entries)))))
 
 (define (pickers/command-source entries)
   (lambda (token query)
     (picker-replace! token
                      (pickers/ranked-commands
                       entries
-                      (filter (lambda (word) (not (string-null? word)))
-                              (string-split (string-downcase query) " "))))))
+                      (remove string-null? (string-split (string-downcase query) " "))))))
 
 (define-command! "pickers/commands"
   "Pick an editor command and run it."
@@ -208,7 +203,7 @@
     (let* ([entries (map pickers/command-entry (key-commands pane))]
            [items (pickers/ranked-commands entries '())]
            [key-widest (pickers/widest (map cadr items))]
-           [name-widest (pickers/widest (map (lambda (item) (hashmap-ref (cddr item) 'name)) items))]
+           [name-widest (pickers/widest (map car items))]
            [token (picker-show-live!
                    pane
                    (hashmap-delete (call! "stdlib/picker-keymap"

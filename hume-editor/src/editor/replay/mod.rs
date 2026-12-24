@@ -135,7 +135,8 @@ pub(in crate::editor) struct PickerKeyRun {
 impl PickerKeyRun {
     /// The binding for `key` pressed in the picker `picker` names, with
     /// `selected` the index in the picker's items and the payload of the
-    /// item it was handed, `None` when nothing matched.
+    /// item it was handed, `None` when nothing matched or the binding takes
+    /// no item.
     pub(in crate::editor) fn new(
         picker: HostToken,
         key: CanonicalKey,

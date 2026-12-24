@@ -372,15 +372,16 @@ pub(crate) struct PickerShown {
     pub(crate) on_close: bool,
 }
 
-/// Each key spec of `keymap`, with whether its binding takes the item.
-fn recorded_keymap(keymap: &[PickerBinding]) -> Vec<(String, bool)> {
+/// Each key spec of `keymap` with whether its binding takes the item, and
+/// the procedures it holds.
+fn split_keymap(keymap: Vec<PickerBinding>) -> (Vec<(String, bool)>, Vec<Callback>) {
     keymap
-        .iter()
-        .map(|entry| {
-            let takes_item = matches!(entry.binding, crate::host::PickerProc::OnItem(_));
-            (entry.spec.clone(), takes_item)
+        .into_iter()
+        .map(|entry| match entry.binding {
+            crate::host::PickerProc::OnItem(proc) => ((entry.spec, true), proc),
+            crate::host::PickerProc::OnPicker(proc) => ((entry.spec, false), proc),
         })
-        .collect()
+        .unzip()
 }
 
 impl PickerShown {
@@ -1937,19 +1938,16 @@ impl UiWrites for RecordingHost {
         let pane = self.focused(pane)?;
         let (items, payloads): (Vec<_>, Vec<_>) = items.into_iter().unzip();
         let (shown, callbacks) = PickerShown::split(opts.common);
+        let (keymap, bindings) = split_keymap(keymap);
         self.calls.push(Call::PickerShow {
             pane,
             items,
-            keymap: recorded_keymap(&keymap),
+            keymap,
             shown,
             pending: opts.pending,
         });
         self.handed.payloads.extend(payloads);
-        self.handed.callbacks.extend(
-            keymap
-                .into_iter()
-                .map(|entry| entry.binding.into_callback()),
-        );
+        self.handed.callbacks.extend(bindings);
         self.handed.callbacks.extend(callbacks);
         let token = HostToken::mint();
         self.picker = Some(token);
@@ -1963,16 +1961,13 @@ impl UiWrites for RecordingHost {
     ) -> Result<Option<HostToken>, String> {
         let pane = self.focused(pane)?;
         let (shown, callbacks) = PickerShown::split(opts.common);
+        let (keymap, bindings) = split_keymap(keymap);
         self.calls.push(Call::PickerShowLive {
             pane,
-            keymap: recorded_keymap(&keymap),
+            keymap,
             shown,
         });
-        self.handed.callbacks.extend(
-            keymap
-                .into_iter()
-                .map(|entry| entry.binding.into_callback()),
-        );
+        self.handed.callbacks.extend(bindings);
         self.handed.callbacks.extend(callbacks);
         self.handed.callbacks.push(opts.on_query_change);
         let token = HostToken::mint();

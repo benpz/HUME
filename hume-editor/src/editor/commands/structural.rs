@@ -212,9 +212,9 @@ impl StructuralBody {
         }))
     }
 
-    /// Interpret this body against `spans`: the one place `Select`, `Goto`,
-    /// and `Argument` become an actual selection transform, in place of a
-    /// near-identical thin command function per structural command name.
+    /// Interpret this body against `spans`: the one place a structural body
+    /// becomes an actual selection transform, in place of a near-identical
+    /// thin command function per structural command name.
     ///
     /// The `Argument` fallback to the lexical scan is per-probe, not per
     /// buffer: a comma list the query doesn't cover (a top-level array

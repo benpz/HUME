@@ -101,6 +101,9 @@ struct AttachedSource {
     /// respawn but not yet drained) can never carry this flag; only the
     /// source actually attached when a batch arrives can.
     supersedes_rows: bool,
+    /// The feed token current when it was attached, the one its rows
+    /// arrive under.
+    feed: HostToken,
     /// The query current when it was attached, the one its rows answer.
     query: String,
 }
@@ -204,16 +207,10 @@ pub(in crate::editor) struct PickerSession {
     /// Whether the query drives the local fuzzy filter or an external
     /// source; see [`PickerMode`].
     mode: PickerMode,
-    /// A live session's query changed and its requery (stop old source,
-    /// debounce, spawn new one) hasn't delivered a first batch yet. Can't
-    /// ride `population`: `picker-source-stop!` takes the source and
-    /// resets `population` to `Complete` well before the respawn's first
-    /// batch lands, and `is_pending` must keep reading "still arriving"
-    /// across that whole gap. Armed by `query_changed`; cleared only
-    /// by `replace_items`, not by `append`'s ordinary path, which a batch
-    /// still in flight from the *outgoing* source can also reach (see
-    /// `replace_items`'s doc).
-    requery_armed: bool,
+    /// The feed token the rows in `items` arrived under. A live session's
+    /// lags `feed_token` from a keystroke until a feed or source made for
+    /// the new query delivers; see [`Self::requery_out`].
+    rows_feed: HostToken,
     /// Every key the picker answers besides typing, no key twice. A linear
     /// scan, not a map: a keymap holds a dozen entries or so, where scanning
     /// a `Vec` beats hashing into a map.
@@ -321,7 +318,7 @@ impl PickerSession {
             items_from_opener: !mode.is_live() && matches!(population, Population::Complete),
             population,
             mode,
-            requery_armed: false,
+            rows_feed: token,
             keymap,
             waiting: None,
         })
@@ -352,10 +349,20 @@ impl PickerSession {
     }
 
     /// Whether results are still arriving: `population` is anything but
-    /// `Complete`, or a live requery is armed and hasn't delivered its
-    /// first batch yet (see `requery_armed`'s doc).
+    /// `Complete`, or a live requery is out.
     pub(in crate::editor) fn is_pending(&self) -> bool {
-        self.requery_armed || !matches!(self.population, Population::Complete)
+        self.requery_out() || !matches!(self.population, Population::Complete)
+    }
+
+    /// Whether a live session's query changed and its requery (stop old
+    /// source, debounce, spawn new one) has delivered nothing: the rows
+    /// arrived under an earlier feed token. `population` cannot say so:
+    /// `picker-source-stop!` takes the source and resets it to `Complete`
+    /// well before the respawn's first batch lands. A batch still in flight
+    /// from the outgoing source arrives under that source's token, so it
+    /// does not end the wait.
+    fn requery_out(&self) -> bool {
+        self.rows_feed != self.feed_token
     }
 
     /// Whether an item binding called now would get a row of another query,
@@ -363,7 +370,7 @@ impl PickerSession {
     /// or nothing matches and results are still arriving. A picker that
     /// shows a match for its query has its rows in, whatever arrives after.
     pub(in crate::editor) fn rows_due(&self) -> bool {
-        self.requery_armed
+        self.requery_out()
             || (self.filtered.is_empty() && !matches!(self.population, Population::Complete))
     }
 
@@ -409,7 +416,7 @@ impl PickerSession {
     pub(in crate::editor) fn push(&mut self, items: Vec<PickerItem>) {
         self.items_from_opener = false;
         self.append(items);
-        self.rows_answer(self.query.text().to_owned());
+        self.rows_answer(self.feed_token, self.query.text().to_owned());
     }
 
     /// Appends `items` and reranks: the body of `push`, `new` and
@@ -442,7 +449,7 @@ impl PickerSession {
     /// the rows answer the current query.
     pub(in crate::editor) fn replace(&mut self, items: Vec<PickerItem>) {
         self.replace_items(items);
-        self.rows_answer(self.query.text().to_owned());
+        self.rows_answer(self.feed_token, self.query.text().to_owned());
     }
 
     /// Replaces the item list wholesale and reranks, with the same
@@ -457,19 +464,10 @@ impl PickerSession {
     /// `take_supersede`: an explicit replace already *is* the swap a live
     /// requery's first batch would otherwise perform, so that later batch
     /// must append, not replace again.
-    ///
-    /// The one place `requery_armed` clears; see its doc. `append`'s
-    /// ordinary path does not: a batch queued from the *outgoing* source
-    /// can still land there after a keystroke has armed the next requery
-    /// but before the queued `picker-source-stop!` callback runs
-    /// (`drain_async_sources` precedes `drain_pending_work` in
-    /// `Editor::settle`), and that stale batch must not read as "the
-    /// requery landed."
     fn replace_items(&mut self, items: Vec<PickerItem>) {
         self.items_from_opener = false;
         self.take_supersede();
         self.batch_arrived();
-        self.requery_armed = false;
         self.items = items;
         self.forget_rendered();
         self.rerank();
@@ -478,10 +476,14 @@ impl PickerSession {
     /// The attached source's lines since the last drain, and whether it has
     /// disconnected: `Editor::drain_picker_source`'s one batch per frame.
     /// No token guard: the session holds its source directly. The rows
-    /// answer the query the source was attached for, which a keystroke since
-    /// does not change while that source's stop is still queued.
+    /// answer the feed and the query the source was attached for, which a
+    /// keystroke since does not change while that source's stop is still
+    /// queued.
     pub(in crate::editor) fn source_batch(&mut self, items: Vec<PickerItem>, disconnected: bool) {
-        let Some(query) = self.attached().map(|attached| attached.query.clone()) else {
+        let Some((feed, query)) = self
+            .attached()
+            .map(|attached| (attached.feed, attached.query.clone()))
+        else {
             return;
         };
         if !items.is_empty() {
@@ -495,7 +497,7 @@ impl PickerSession {
         } else {
             return;
         }
-        self.rows_answer(query);
+        self.rows_answer(feed, query);
     }
 
     /// The query `#:render` gets with the rows: a filter session's rows
@@ -508,10 +510,12 @@ impl PickerSession {
         }
     }
 
-    /// Records that a live session's rows answer `query`. The rows
-    /// `#:render` made for another query are forgotten. A filter session's
-    /// rows always answer its query, so nothing changes there.
-    fn rows_answer(&mut self, query: String) {
+    /// Records that the rows arrived under `feed` and, in a live session,
+    /// answer `query`. The rows `#:render` made for another query are
+    /// forgotten. A filter session has one feed token and its rows always
+    /// answer its query, so nothing changes there.
+    fn rows_answer(&mut self, feed: HostToken, query: String) {
+        self.rows_feed = feed;
         let PickerMode::Live { rows_query, .. } = &mut self.mode else {
             return;
         };
@@ -553,6 +557,7 @@ impl PickerSession {
             source,
             ok_exit_codes,
             supersedes_rows,
+            feed: self.feed_token,
             query: self.query.text().to_owned(),
         });
     }
@@ -680,9 +685,10 @@ impl PickerSession {
     /// Shared tail of every query mutator. A filter session's rows answer
     /// the new query, so the rows `#:render` made are forgotten. A live
     /// session's keep theirs until its requery delivers: this returns its
-    /// `on_query_change` callback and arms `requery_armed` so `is_pending`
-    /// reads "still arriving" for the whole stop/debounce/respawn gap a
-    /// requery opens, not just while a source happens to be attached.
+    /// `on_query_change` callback and mints the feed token of the new
+    /// query, so `is_pending` reads "still arriving" for the whole
+    /// stop/debounce/respawn gap a requery opens ([`Self::requery_out`]),
+    /// not just while a source happens to be attached.
     fn query_changed(&mut self) -> Option<Callback> {
         let PickerMode::Live {
             on_query_change, ..
@@ -693,7 +699,6 @@ impl PickerSession {
         };
         let on_query_change = on_query_change.clone();
         self.feed_token = HostToken::mint();
-        self.requery_armed = true;
         Some(on_query_change)
     }
 

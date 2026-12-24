@@ -215,9 +215,7 @@ fn extend_search_next_extends_selection() {
 #[test]
 fn a_search_confirmed_from_extend_mode_keeps_extending_with_n() {
     let mut ed = editor_from("-[a]> foo b foo c foo d\n");
-    for ch in "e/foo".chars() {
-        ed.handle_key(key(ch));
-    }
+    keys(&mut ed, "e/foo");
     ed.handle_key(key_enter());
     assert_eq!(state(&ed), "-[a foo]> b foo c foo d\n");
     assert_eq!(
@@ -234,10 +232,8 @@ fn a_search_confirmed_from_extend_mode_keeps_extending_with_n() {
 #[test]
 fn a_search_cancelled_from_extend_mode_ends_in_normal_mode() {
     let mut ed = editor_from("-[a]> foo b foo c foo d\n");
-    for ch in "e/foo".chars() {
-        ed.handle_key(key(ch));
-    }
-    ed.handle_key(KeyEvent::new(KeyCode::Escape, Modifiers::NONE));
+    keys(&mut ed, "e/foo");
+    ed.handle_key(key_esc());
     assert_eq!(state(&ed), "-[a]> foo b foo c foo d\n");
     assert_eq!(
         ed.state.input.mode(),

@@ -121,6 +121,7 @@ This is the last beta planned to have breaking changes. After some testing and p
 - A search confirmed from Extend mode stays in Extend mode, so `n` and `N` keep extending.
 - `:reload-config` leaves the loaded configuration in force when the `--config` file is gone.
 - `Enter` typed right after a picker's query, as a macro types it, accepts a row of that query, rather than a row shown before it or none.
+- A live picker whose source fills it with `picker-push!` stops showing "refreshing" once its rows arrive.
 
 ## [0.24.0] - 2026-12-12
 

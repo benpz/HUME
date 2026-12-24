@@ -31,7 +31,7 @@ fn a_local_extend_binding_runs_extending() {
     pressed.feed_key(key('e'));
     pressed.feed_key(key('h'));
     assert_eq!(state(&ed), state(&pressed));
-    assert_ne!(state(&ed), "-[a]>bc\n");
+    assert_eq!(state(&ed), "<[ab]-c\n");
 }
 
 #[test]

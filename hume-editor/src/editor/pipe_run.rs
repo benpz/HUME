@@ -336,7 +336,7 @@ pub(crate) struct PipeProgress<'a> {
 /// What a [`WaitConsole`] saw during a wait.
 #[derive(Debug)]
 pub(in crate::editor) enum WaitEvent {
-    /// `Ctrl-c`: cancel the run.
+    /// `Ctrl-c`: stop what the wait is for.
     Interrupt,
     /// The terminal changed size.
     Resized,
@@ -363,7 +363,7 @@ pub(in crate::editor) trait WaitConsole {
     }
 }
 
-/// Reads the terminal for `Ctrl-c` and resizes and draws nothing: a run
+/// Reads the terminal for `Ctrl-c` and resizes and draws nothing: a wait
 /// during replay, and the input side of the run loop's console. It reads
 /// every event and keeps the rest, in order, for the run loop: a filtered
 /// `EventReader::poll` that a wake interrupts holds the events it skipped
@@ -398,8 +398,8 @@ const STOP_KEY: (KeyCode, Modifiers) = (KeyCode::Char('c'), Modifiers::CONTROL);
 /// [`STOP_KEY`] as a message names it.
 pub(in crate::editor) const STOP_KEY_NAME: &str = "Ctrl-c";
 
-/// What `event` means to a waiting run, `None` for an event it leaves to
-/// the main loop.
+/// What `event` means to a wait, `None` for an event it leaves to the main
+/// loop.
 pub(in crate::editor) fn wait_event(event: &TerminalEvent) -> Option<WaitEvent> {
     let (stop_code, stop_modifiers) = STOP_KEY;
     match event {

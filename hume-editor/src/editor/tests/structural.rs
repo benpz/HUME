@@ -317,12 +317,10 @@ fn goto_next_argument_selects_the_trimmed_argument_with_no_comma() {
 
 // ── Select: `m i v` / `m a v` ────────────────────────────────────────────────
 
-/// What `keys` select on `source`, a Rust buffer in the marker DSL.
-fn rust_selected(source: &str, keys: &str) -> String {
+/// What typing `typed` selects on `source`, a Rust buffer in the marker DSL.
+fn rust_selected(source: &str, typed: &str) -> String {
     let mut ed = rust_editor(source);
-    for ch in keys.chars() {
-        ed.handle_key(key(ch));
-    }
+    keys(&mut ed, typed);
     selected_text(&ed)
 }
 
@@ -810,22 +808,20 @@ fn goto_next_unit_test_skips_a_plain_function_and_lands_on_the_test() {
 /// `STRUCTURAL_OBJECTS`'s entry row for why the capture stays `entry`.
 #[test]
 fn inner_value_selects_a_struct_fields_name() {
-    let mut ed = rust_editor("struct Point {\n    -[x]>: i32,\n}\n");
-    for ch in "miv".chars() {
-        ed.handle_key(key(ch));
-    }
-    assert_eq!(selected_text(&ed), "x");
+    assert_eq!(
+        rust_selected("struct Point {\n    -[x]>: i32,\n}\n", "miv"),
+        "x"
+    );
 }
 
 /// The whole `field_declaration`, with the comma after it and, as the first
 /// of its list, the blanks before it.
 #[test]
 fn around_value_selects_the_whole_field_declaration_and_its_comma() {
-    let mut ed = rust_editor("struct Point {\n    -[x]>: i32,\n}\n");
-    for ch in "mav".chars() {
-        ed.handle_key(key(ch));
-    }
-    assert_eq!(selected_text(&ed), "\n    x: i32,");
+    assert_eq!(
+        rust_selected("struct Point {\n    -[x]>: i32,\n}\n", "mav"),
+        "\n    x: i32,"
+    );
 }
 
 #[test]

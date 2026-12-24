@@ -333,18 +333,18 @@ pub(in crate::editor) fn open_picker(
                         let call = match binding {
                             PickerProc::OnPicker(proc) => picker_call(proc, None),
                             PickerProc::OnItem(proc) => {
-                                let item = match pick.picked {
-                                    None => None,
-                                    Some(Picked::Choice(choice)) => Some(
-                                        session
+                                let item = pick
+                                    .picked
+                                    .map(|picked| match picked {
+                                        Picked::Choice(choice) => session
                                             .payload_for(&choice)
-                                            .ok_or_else(|| choice.missing())?,
-                                    ),
-                                    Some(Picked::Payload(payload)) => Some(payload),
-                                    Some(Picked::PayloadForgotten) => {
-                                        return Err(ReplayRefusal::ForgottenPayload);
-                                    }
-                                };
+                                            .ok_or_else(|| choice.missing()),
+                                        Picked::Payload(payload) => Ok(payload),
+                                        Picked::PayloadForgotten => {
+                                            Err(ReplayRefusal::ForgottenPayload)
+                                        }
+                                    })
+                                    .transpose()?;
                                 item_call(proc, None, item)
                             }
                         };

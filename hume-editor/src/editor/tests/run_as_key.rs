@@ -112,7 +112,7 @@ fn a_command_bound_only_in_extend_mode_extends_there() {
     let mut pressed = editor_from("a-[b]>c\n");
     pressed.feed_events([key('e'), key('h')]);
     assert_eq!(state(&ed), state(&pressed));
-    assert_ne!(state(&ed), "-[a]>bc\n");
+    assert_eq!(state(&ed), "<[ab]-c\n");
 }
 
 #[test]

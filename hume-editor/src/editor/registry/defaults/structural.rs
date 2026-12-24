@@ -136,9 +136,10 @@ pub(in crate::editor) const STRUCTURAL_OBJECTS: &[StructuralObject] = &[
 impl CommandRegistry {
     /// Register every structural kind's four commands (the two `Parameter`
     /// names are `inner-argument`/`around-argument`, `Argument`-bodied with
-    /// the lexical scan as fallback).
+    /// the lexical scan as fallback, and the two `Entry` names are
+    /// `inner-value`/`around-value`, `Value`-bodied).
     ///
-    /// `Select`/`Argument` register as `Selection` (`Establishes`: each
+    /// `Select`/`Argument`/`Value` register as `Selection` (`Establishes`: each
     /// replayable on its own from a fresh cursor, same as `select-line`/
     /// `ms(`); `Goto` registers as `Motion` (a `JumpRule::Selections` jump, since
     /// a goto records a jump-list entry, and `Motion` always carries

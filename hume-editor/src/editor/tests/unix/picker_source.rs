@@ -385,7 +385,8 @@ fn live_session_second_batch_from_the_same_source_appends() {
 
 /// A source still attached after a keystroke (its stop is queued, not yet
 /// run) delivers rows for the query it was spawned for, so a render of them
-/// gets that query, not the one being typed.
+/// gets that query, not the one being typed, and the requery of the typed
+/// one stays out.
 #[test]
 fn a_stale_sources_late_batch_keeps_the_query_its_rows_answer() {
     let mut ed = editor_from("-[a]>bc\n");
@@ -408,6 +409,11 @@ fn a_stale_sources_late_batch_keeps_the_query_its_rows_answer() {
     gate.open();
     drain_sources_until(&mut ed, |ed| picker_total(ed) == 2);
     assert_eq!(render_query(&ed), "a");
+    let session = ed.state.input.picker().unwrap();
+    assert!(
+        session.is_pending() && session.rows_due(),
+        "rows of the query typed before are not the requery's answer"
+    );
 
     attach_sh(&mut ed, "printf 'fresh\\n'", vec![0]);
     drain_sources_until(&mut ed, |ed| {
@@ -417,6 +423,28 @@ fn a_stale_sources_late_batch_keeps_the_query_its_rows_answer() {
             .is_some_and(|p| p.window(10).eq(["fresh"]))
     });
     assert_eq!(render_query(&ed), "ab");
+}
+
+/// A source the user typed past before its first batch delivers rows of its
+/// own query: they replace the rows shown, and the requery of the typed
+/// query stays out.
+#[test]
+fn a_stale_sources_first_batch_leaves_the_requery_out() {
+    let mut ed = editor_from("-[a]>bc\n");
+    open_live_test_picker(&mut ed);
+    let _ = ed.state.input.picker_mut().unwrap().edit_query(key('a'));
+    attach_sh(&mut ed, "printf 'first\\n'", vec![0]);
+    let _ = ed.state.input.picker_mut().unwrap().edit_query(key('b'));
+
+    drain_sources_until(&mut ed, |ed| {
+        ed.state.input.picker().is_some_and(|p| p.total_len() == 1)
+    });
+    let session = ed.state.input.picker().unwrap();
+    assert_eq!(session.render_query(), "a");
+    assert!(
+        session.rows_due(),
+        "rows of the query typed before are not the requery's answer"
+    );
 }
 
 #[test]
