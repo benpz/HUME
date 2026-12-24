@@ -5,13 +5,18 @@ use super::*;
 
 #[test]
 fn init_scm_is_stopped_by_the_init_budget() {
-    // An empty runtime directory: only the test's own scripts run.
-    let runtime = tempfile::tempdir().unwrap();
-    let data = tempfile::tempdir().unwrap();
+    // The loop is the whole file: the budget counts wall-clock time, so on a
+    // loaded machine it can run out in anything evaluated before the loop.
+    let config = tempfile::tempdir().unwrap();
+    std::fs::write(config.path().join("init.scm"), "(let loop () (loop))").unwrap();
     let mut ed = editor_from("-[a]>b\n");
+    ed.state.dirs = Dirs {
+        config: Some(config.path().to_path_buf()),
+        ..Dirs::none()
+    };
     ed.state.settings.script_init_budget_ms = 50;
 
-    load_with_init_in_runtime(&mut ed, runtime.path(), data.path(), "(let loop () (loop))");
+    ed.init_scripting(ed.read_config(), &mut Default::default());
 
     assert!(
         has_error(&ed, "interrupted: ran past its 50 ms budget"),
